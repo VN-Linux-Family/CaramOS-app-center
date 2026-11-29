@@ -256,5 +256,112 @@ printf 'ta' >> "$out"
             self.assertEqual("dadata", (root / "file").read_text(encoding="utf-8"))
 
 
+APT_SIMULATION = """NOTE: This is only a simulation!
+      apt-get needs root privileges for real execution.
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages will be REMOVED:
+  ky-so-da-nang libccid libnss3-tools network-manager-openconnect opensc opensc-pkcs11 pcscd vgca-signer
+0 upgraded, 0 newly installed, 8 to remove and 0 not upgraded.
+Remv ky-so-da-nang [2026.11.02.1]
+Remv libccid [1.5.5-1]
+Remv libnss3-tools [2:3.98-1build1]
+Remv network-manager-openconnect:amd64 [1.2.10-3build2]
+Remv vgca-signer [1.0]
+Remv opensc [0.25.0~rc1-1build2]
+Remv opensc-pkcs11:amd64 [0.25.0~rc1-1build2]
+Remv pcscd [2.0.3-1build1]
+"""
+TOKEN_PACKAGES = ("pcscd", "libccid", "opensc", "opensc-pkcs11", "libnss3-tools")
+
+
+class RemovalGuardTests(unittest.TestCase):
+    """Removing an app through apt-get also removes the software that needs its packages, without that software's own
+    removal (Ký số đa năng's takes FlyGo's root certificate away): the helper refuses and names it. Packages apt
+    installed only as dependencies may still go. Until App Center 0.5.0 the catalog had such an app, "Hỗ trợ USB
+    token" (pcscd, libccid, OpenSC), which Ký số đa năng and VGCA_XeOnline need; the tests keep it as a stand-in. Ký số
+    CaramOS, which took its place, is one package nothing depends on: removing it leaves the token packages alone."""
+
+    def test_names_what_apt_get_would_remove_that_someone_installed_on_purpose(self) -> None:
+        calls = []
+
+        def run(args):
+            calls.append(args)
+            return {"apt-get": APT_SIMULATION, "apt-mark": "libccid\nnetwork-manager-openconnect\n"}[args[0]]
+
+        self.assertEqual(["ky-so-da-nang", "vgca-signer"], helper.removed_along(TOKEN_PACKAGES, run))
+        self.assertEqual(["apt-get", "-s"], calls[0][:2])
+        self.assertEqual(list(TOKEN_PACKAGES), calls[0][calls[0].index("--") + 1:])
+
+    def test_nothing_when_apt_get_removes_only_the_app_or_cannot_say(self) -> None:
+        only = "Remv vlc [3.0.20-3build6]\nRemv vlc-plugin-base [3.0.20-3build6]\n"
+        self.assertEqual([], helper.removed_along(("vlc", "vlc-plugin-base"), lambda args: only))
+        self.assertEqual([], helper.removed_along(("vlc",), lambda args: ""))
+
+    def run_remove(self, app_id: str, needed: list[str]) -> tuple[int, list[dict], list[list[str]]]:
+        from dataclasses import replace
+
+        from caramos_app_center.catalog import load_catalog
+
+        catalog = load_catalog(DATA / "catalog.json", DATA / "recipes")
+        catalog.apps["usb-token"] = replace(catalog.apps["caramos-ky-so"], id="usb-token", name="Hỗ trợ USB token",
+                                            targets=TOKEN_PACKAGES, detect=None, caramos=False)
+        stream = io.StringIO()
+        runner = helper.Helper(catalog, DATA / "recipes", stream)
+        runner.dpkg_interrupted = lambda: False
+        runner.removed_along = lambda packages: needed
+        calls = []
+
+        def fake_stream(args, on_line, *, env=None, timeout=helper.RECIPE_TIMEOUT):
+            calls.append(args)
+            return 0
+
+        with patch.object(helper, "_stream", side_effect=fake_stream):
+            code = runner.run("remove", [app_id])
+        return code, [json.loads(line) for line in stream.getvalue().splitlines()], calls
+
+    def test_usb_token_support_stays_while_the_signing_programs_need_it(self) -> None:
+        code, events, calls = self.run_remove("usb-token", ["ky-so-da-nang", "vgca-signer"])
+        self.assertEqual(helper.EXIT_FAILED, code)
+        self.assertEqual([], calls)            # apt-get remove never ran
+        done = next(event for event in events if event["event"] == "done")
+        self.assertEqual(("needed-by", ["Ký số đa năng", "VGCA_XeOnline"]), (done["code"], done["packages"]))
+        with patch.dict(os.environ, {"LANGUAGE": "en_US:en"}):
+            self.assertEqual("Other software on this computer needs it: Ký số đa năng, VGCA_XeOnline. Remove that "
+                             "software first.", problem.failure_text(done))
+
+    def test_a_part_of_the_system_that_needs_it_is_not_for_the_user_to_remove(self) -> None:
+        # A Linux Mint metapackage is not an app of the catalog: no "remove that software first".
+        for needed, apps in ((["mint-meta-cinnamon"], []), (["ky-so-da-nang", "mint-meta-cinnamon"], ["Ký số đa năng"])):
+            with self.subTest(needed=needed):
+                code, events, calls = self.run_remove("usb-token", needed)
+                self.assertEqual(helper.EXIT_FAILED, code)
+                self.assertEqual([], calls)
+                done = next(event for event in events if event["event"] == "done")
+                self.assertEqual(("needed-by", apps, ["mint-meta-cinnamon"]),
+                                 (done["code"], done["packages"], done["system"]))
+                with patch.dict(os.environ, {"LANGUAGE": "en_US:en"}):
+                    text = problem.failure_text(done)
+                self.assertEqual("Another part of the system needs it (mint-meta-cinnamon), so the App Center does not "
+                                 "remove it.", text)
+                self.assertNotIn("Remove that", text)
+        code, events, _calls = self.run_remove("usb-token", ["ky-so-da-nang"])
+        self.assertNotIn("system", next(event for event in events if event["event"] == "done"))
+
+    def test_otherwise_it_is_removed_as_before(self) -> None:
+        code, events, calls = self.run_remove("usb-token", [])
+        self.assertEqual(helper.EXIT_OK, code)
+        self.assertEqual(list(TOKEN_PACKAGES), calls[0][calls[0].index("--") + 1:])
+        self.assertIn("remove", calls[0])
+
+    def test_removing_caramos_digital_signatures_leaves_the_token_packages(self) -> None:
+        # Ký số đa năng and VGCA_XeOnline go on finding pcscd and OpenSC: apt-get is asked to remove one package.
+        code, events, calls = self.run_remove("caramos-ky-so", [])
+        self.assertEqual(helper.EXIT_OK, code)
+        self.assertEqual(["caramos-ky-so"], calls[0][calls[0].index("--") + 1:])
+        self.assertIn("remove", calls[0])
+
+
 if __name__ == "__main__":
     unittest.main()

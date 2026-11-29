@@ -1,0 +1,186 @@
+#!/usr/bin/python3 -I
+"""Install VGCA_XeOnline, a PDF signer for USB tokens that one person published on GitHub (TranManhHungDNO/VGCA_XeOnline).
+It is not software of the Government Cipher Committee (Ban Cơ yếu Chính phủ, VGCA) or of CaramOS; the App Center says
+so, and what else to know, before it installs it (the app's warning in catalog.json).
+
+install: the vgca-signer .deb of the newest release, checked against the size and sha256 GitHub publishes for it. When
+         GitHub's API does not answer (60 requests an hour from one address), the release reviewed for CaramOS, pinned
+         below with its sha256. pcscd and libccid come with it: its package needs OpenSC only, but the token drivers it
+         works with (Bit4id, SafeNet) reach the token through pcscd, which Linux Mint does not install as a
+         recommendation.
+remove:  remove the package (pcscd and libccid stay: other token software may use them).
+
+The download goes to a new directory that only root can read. Nothing from it runs but the .deb that matched the
+checksum, and only after dpkg-deb says it is the vgca-signer package. The package has no maintainer scripts (reviewed
+for 1.1.5): it puts the program in /opt/vgca-signer, a launcher and an icon.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from pathlib import Path
+from typing import NamedTuple
+
+REPOSITORY = "TranManhHungDNO/VGCA_XeOnline"
+API_URL = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=20"
+DOWNLOAD_PREFIX = f"https://github.com/{REPOSITORY}/releases/download/"
+PACKAGE = "vgca-signer"
+# Every release carries its .deb under the same name.
+ASSET = "vgca-signer.deb"
+TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+# The token's way to the computer: the PC/SC daemon and its USB driver, from Ubuntu.
+ALSO_INSTALL = ["pcscd", "libccid"]
+APT_GET = ["apt-get", "-o", "DPkg::Lock::Timeout=600", "-o", "Dpkg::Options::=--force-confdef",
+           "-o", "Dpkg::Options::=--force-confold"]
+TIMEOUT = 60
+NAME = "VGCA_XeOnline"
+
+
+class Asset(NamedTuple):
+    name: str
+    url: str
+    sha256: str
+    size: int
+    version: str
+
+
+# The newest release on 2026-11-28 (tag v1.1.5, 8 July 2026), reviewed for CaramOS: for when GitHub's API does not answer.
+PINNED = Asset(ASSET, DOWNLOAD_PREFIX + "v1.1.5/" + ASSET,
+               "6b967fb7b5a34368845d8ce490b57fd79850b4e6176ec0c028cdeeeddc0039d3", 61024342, "1.1.5")
+
+
+def say(line: str) -> None:
+    print(line, flush=True)
+
+
+def newest_asset(releases: object) -> Asset:
+    """The .deb of the newest release that is neither a draft nor a pre-release, with the sha256 GitHub gives for it."""
+
+    found: list[tuple[tuple[int, ...], Asset]] = []
+    for release in releases if isinstance(releases, list) else []:
+        if not isinstance(release, dict) or release.get("draft") or release.get("prerelease"):
+            continue
+        tag_name = str(release.get("tag_name") or "")
+        tag = TAG.fullmatch(tag_name)
+        if tag is None:
+            continue
+        for item in release.get("assets") or []:
+            if not isinstance(item, dict) or item.get("name") != ASSET:
+                continue
+            digest = str(item.get("digest") or "")
+            url = str(item.get("browser_download_url") or "")
+            size = item.get("size")
+            if re.fullmatch(r"sha256:[0-9a-f]{64}", digest) and url == f"{DOWNLOAD_PREFIX}{tag_name}/{ASSET}" and \
+                    isinstance(size, int) and size > 0:
+                found.append((tuple(int(part) for part in tag.groups()),
+                              Asset(ASSET, url, digest.removeprefix("sha256:"), size, ".".join(tag.groups()))))
+    if not found:
+        raise RuntimeError(f"no release of {REPOSITORY} has {ASSET} with a sha256")
+    return max(found)[1]
+
+
+def fetch_releases() -> object:
+    request = urllib.request.Request(API_URL, headers={"Accept": "application/vnd.github+json",
+                                                       "User-Agent": "caramos-app-center"})
+    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        return json.load(response)
+
+
+def choose_asset() -> Asset:
+    try:
+        return newest_asset(fetch_releases())
+    except (OSError, ValueError, RuntimeError) as error:
+        say(f"GitHub's list of releases did not answer ({error}); installing {NAME} {PINNED.version}")
+        return PINNED
+
+
+def download(asset: Asset, directory: Path) -> Path:
+    """Fetch the asset into directory and check it (5-80 %)."""
+
+    target = directory / asset.name
+    digest = hashlib.sha256()
+    done = 0
+    request = urllib.request.Request(asset.url, headers={"User-Agent": "caramos-app-center"})
+    with target.open("wb") as out, urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        last = -1
+        while chunk := response.read(1024 * 1024):
+            out.write(chunk)
+            digest.update(chunk)
+            done += len(chunk)
+            if done > asset.size:
+                break
+            percent = 5 + done * 75 // asset.size
+            if percent != last:
+                say(f"PROGRESS {percent}")
+                last = percent
+    if done != asset.size or digest.hexdigest() != asset.sha256:
+        target.unlink(missing_ok=True)
+        raise RuntimeError(f"{asset.name} does not match the sha256 published for it")
+    return target
+
+
+def package_name(deb: Path) -> str:
+    result = subprocess.run(["dpkg-deb", "--field", str(deb), "Package"], check=False, capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def apt_install(deb: Path) -> None:
+    command = [*APT_GET, "install", "-y", str(deb), *ALSO_INSTALL]
+    if subprocess.run(command, check=False).returncode == 0:
+        return
+    # The package lists may be too old for its dependencies (a live USB, a computer offline for a long time).
+    say("Refreshing the package lists and trying once more")
+    subprocess.run([*APT_GET, "update"], check=False)
+    if subprocess.run(command, check=False).returncode != 0:
+        raise RuntimeError("apt-get could not install the package")
+
+
+def install() -> None:
+    asset = choose_asset()
+    say("PROGRESS 5")
+    say(f"Downloading {asset.name} {asset.version}")
+    work = Path(tempfile.mkdtemp(prefix="caramos-app-center-vgca-xeonline."))
+    try:
+        deb = download(asset, work)
+        if package_name(deb) != PACKAGE:
+            raise RuntimeError(f"{asset.name} is not the {PACKAGE} package")
+        say("PROGRESS 82")
+        apt_install(deb)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    say("PROGRESS 100")
+    say(f"{NAME} {asset.version} is installed.")
+
+
+def remove() -> None:
+    if subprocess.run([*APT_GET, "remove", "-y", PACKAGE], check=False).returncode != 0:
+        raise RuntimeError("apt-get could not remove the package")
+    say("PROGRESS 100")
+    say(f"{NAME} is removed.")
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 2 or argv[1] not in ("install", "remove"):
+        print(f"usage: {argv[0]} install|remove", file=sys.stderr)
+        return 2
+    try:
+        if argv[1] == "install":
+            install()
+        else:
+            remove()
+    except (OSError, ValueError, RuntimeError) as error:
+        # The App Center shows the last line of a failed recipe as the reason.
+        say(f"{NAME} could not be {'installed' if argv[1] == 'install' else 'removed'}: {error}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

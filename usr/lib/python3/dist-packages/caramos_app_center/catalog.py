@@ -64,6 +64,45 @@ def localized_list(value: object, environ: Mapping[str, str] | None = None) -> l
 
 
 @dataclass(frozen=True)
+class InstallWarning:
+    """What to know before installing an app that CaramOS has not tried, or that changes more than its own files (the
+    digital signature tools): the App Center asks Cancel / Learn more / Install before it installs one (ui/warning.py).
+    learn_more: the page that explains it, in each language."""
+
+    heading: Mapping[str, str]
+    body: Mapping[str, str]
+    points: Mapping[str, list[str]]
+    learn_more: Mapping[str, str]
+
+    def heading_text(self, environ: Mapping[str, str] | None = None) -> str:
+        return localized(self.heading, environ)
+
+    def body_text(self, environ: Mapping[str, str] | None = None) -> str:
+        return localized(self.body, environ)
+
+    def points_list(self, environ: Mapping[str, str] | None = None) -> list[str]:
+        return localized_list(self.points, environ)
+
+    def learn_more_url(self, environ: Mapping[str, str] | None = None) -> str:
+        return localized(self.learn_more, environ)
+
+
+@dataclass(frozen=True)
+class StepLink:
+    """A page about a step, linked under its description instead of the VNLF app site's category (the digital
+    signature step links to the CaramOS page about digital signatures)."""
+
+    url: Mapping[str, str]
+    label: Mapping[str, str]
+
+    def url_text(self, environ: Mapping[str, str] | None = None) -> str:
+        return localized(self.url, environ)
+
+    def label_text(self, environ: Mapping[str, str] | None = None) -> str:
+        return localized(self.label, environ)
+
+
+@dataclass(frozen=True)
 class App:
     id: str
     name: str
@@ -91,6 +130,8 @@ class App:
     # The same app's Flathub id, for an app the App Center installs another way (Ubuntu's VLC, Google's Chrome): an
     # install link for that id opens this app's card (links.py).
     flathub_alias: str = ""
+    # Asked before every install the user starts (ticking it in the picker, an Install button).
+    warning: InstallWarning | None = None
 
     @property
     def source(self) -> str:
@@ -147,6 +188,8 @@ class Step:
     default: tuple[str, ...]
     # Category slug on the VNLF app site for the step's "See more" link, e.g. "office".
     web_category: str = ""
+    # A page about the step, linked instead of "See more".
+    link: StepLink | None = None
 
 
 @dataclass(frozen=True)
@@ -196,6 +239,34 @@ def _bilingual(raw: Mapping[str, object], key: str, where: str, *, is_list: bool
         else:
             _require(isinstance(item, str) and bool(item.strip()), f"{where}: {key}.{language} is empty")
     return dict(value)
+
+
+def _is_https_url(url: object) -> bool:
+    if not isinstance(url, str) or any(char.isspace() for char in url):
+        return False
+    parts = urllib.parse.urlsplit(url)
+    return parts.scheme == "https" and bool(parts.hostname) and not parts.username and not parts.password
+
+
+def _bilingual_urls(raw: Mapping[str, object], key: str, where: str) -> dict:
+    value = _bilingual(raw, key, where)
+    for language in ("vi", "en"):
+        _require(_is_https_url(value[language]), f"{where}: {key}.{language} must be an https address")
+    return value
+
+
+def _parse_warning(raw: object, where: str) -> InstallWarning:
+    keys = {"heading", "body", "points", "learn_more"}
+    _require(isinstance(raw, Mapping) and set(raw) == keys, f"{where}: warning needs exactly {', '.join(sorted(keys))}")
+    where = f"{where} warning"
+    return InstallWarning(heading=_bilingual(raw, "heading", where), body=_bilingual(raw, "body", where),
+                          points=_bilingual(raw, "points", where, is_list=True),
+                          learn_more=_bilingual_urls(raw, "learn_more", where))
+
+
+def _parse_step_link(raw: object, where: str) -> StepLink:
+    _require(isinstance(raw, Mapping) and set(raw) == {"url", "label"}, f"{where}: link needs exactly url and label")
+    return StepLink(url=_bilingual_urls(raw, "url", f"{where} link"), label=_bilingual(raw, "label", f"{where} link"))
 
 
 def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
@@ -255,6 +326,8 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
     alias = raw.get("flathub", "")
     _require(isinstance(alias, str) and (not alias or bool(FLATPAK_RE.fullmatch(alias))), f"{where}: invalid flathub id")
     _require(not alias or method != "flatpak", f"{where}: a Flathub app is found by its own id")
+    warning = _parse_warning(raw["warning"], where) if "warning" in raw else None
+    _require(warning is None or method != "preinstalled", f"{where}: an app CaramOS comes with is never installed")
     return App(
         id=app_id,
         # "name_en": the name in English sessions, for the few apps whose name is Vietnamese (CaramOS Doanh nghiệp).
@@ -277,6 +350,7 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
         block_ads=bool(web.get("block_ads", False)),
         web_window=web.get("open", "window") == "window",
         flathub_alias=alias,
+        warning=warning,
     )
 
 
@@ -314,10 +388,17 @@ def parse_catalog(data: Mapping[str, object], recipe_dir: Path | None = None) ->
             _require(app_id in apps, f"{where}: unknown app {app_id}")
         _require(set(default) <= set(step_apps), f"{where}: default must be among its apps")
         _require(choice == "multi" or len(default) <= 1, f"{where}: single choice allows one default")
+        # The picker asks about an app with a warning when it is ticked: never ticked for the user, and a check box
+        # (a radio button cannot go back to unticked when the user says no).
+        for app_id in step_apps:
+            if apps[app_id].warning is not None:
+                _require(app_id not in default, f"{where}: {app_id} has a warning, so it is never ticked by default")
+                _require(choice == "multi", f"{where}: {app_id} has a warning, so its step must take any number")
         web_category = str(raw.get("web_category") or "")
         _require(not web_category or bool(ID_RE.fullmatch(web_category)), f"{where}: invalid web_category")
+        link = _parse_step_link(raw["link"], where) if "link" in raw else None
         steps.append(Step(step_id, _bilingual(raw, "title", where), _bilingual(raw, "subtitle", where), choice,
-                          bool(raw.get("allow_none")), step_apps, default, web_category))
+                          bool(raw.get("allow_none")), step_apps, default, web_category, link))
     return Catalog(apps=apps, steps=tuple(steps), categories=tuple(categories))
 
 

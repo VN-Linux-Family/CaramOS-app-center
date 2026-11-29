@@ -1,0 +1,450 @@
+#!/usr/bin/python3 -I
+"""Install Ký số đa năng, FlyGo Technology's signing program for USB tokens (signer.flygo.vn). CaramOS did not make it
+and has not tried it with a real token; the App Center says so, and what else to know, before it installs it (the app's
+warning in catalog.json).
+
+install: the Linux .deb that FlyGo's release.json names, checked against the size and sha256 given there. Both come from
+         FlyGo's own server and FlyGo signs nothing, so the check catches a damaged or cut download, not a changed
+         server. When release.json does not answer, the build reviewed for CaramOS, pinned below, if the download is
+         still that build. Then the App Center takes the world-writable mode out of the package's udev rule: the package
+         lets every account on the computer open the token (MODE="0666"), so any of them could try PINs and lock it. A
+         rule of the same name in /etc/udev/rules.d takes its place, with the same devices and TAG+="uaccess": the
+         person at the computer (and pcscd, which reads the token for the program) keeps access.
+remove:  remove the package and that rule, then what the program leaves outside its package:
+         - the root certificate it adds to this computer's trust store when a portal needs it
+           (/usr/local/share/ca-certificates/magic-sign-epayment247-local-root-ca.crt, then update-ca-certificates);
+         - the same certificate in each user's certificate database that Chrome uses (~/.pki/nssdb, with certutil run
+           as that user);
+         - its PKCS#11 module file in each user's settings (~/.config/pkcs11/modules/magic-sign.module), which would
+           point other programs at a library that is gone.
+         The package's own scripts remove none of these. The paths and the certificate's name come from reading the
+         2026.11.02.1 package and program (not running them).
+
+The download goes to a new directory that only root can read. Nothing from it runs but the .deb that matched the
+checksum, and only after dpkg-deb says it is the ky-so-da-nang package.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from pathlib import Path
+from typing import NamedTuple
+
+RELEASE_URL = "https://signer.flygo.vn/downloads/release.json"
+DOWNLOAD_PREFIX = "https://signer.flygo.vn/downloads/"
+ASSET = "ky-so-da-nang-linux-amd64.deb"
+PACKAGE = "ky-so-da-nang"
+NAME = "Ký số đa năng"
+VERSION = re.compile(r"^\d{4}\.\d{2}\.\d{2}\.\d{1,4}$")
+MAX_BYTES = 300 * 1000 * 1000
+MAX_RELEASE_JSON = 1000 * 1000
+APT_GET = ["apt-get", "-o", "DPkg::Lock::Timeout=600", "-o", "Dpkg::Options::=--force-confdef",
+           "-o", "Dpkg::Options::=--force-confold"]
+TIMEOUT = 60
+
+# udev: the package's rules, and the ones the App Center writes in their place.
+PACKAGE_RULES = re.compile(r"^/(usr/)?lib/udev/rules\.d/[A-Za-z0-9._-]+\.rules$")
+RULES_DIR = Path("/etc/udev/rules.d")
+RULE_MARK = "# Written by the CaramOS App Center (recipe ky-so-da-nang)"
+OPEN_MODE = re.compile(r'^MODE\s*=\s*"0?666"$')
+
+# The root certificate the program trusts for its localhost bridges (EPayment247, VNPT): one key for every installation,
+# valid until 2036, with no name constraints.
+CA_DIR = Path("/usr/local/share/ca-certificates")
+CA_FILE_NAME = "magic-sign-epayment247-local-root-ca.crt"
+CA_NICKNAME = "Vietnam USB Token Signer EPayment247 Local Root CA"
+CA_SHA256 = "acc618d2d680fff10c79b5d861243bde4fdbcb9271ae078113ed1845e80d26d9"
+# The subject organisation of FlyGo's local certificates, for a root it may make later with another key.
+CA_ORGANIZATION = "Vietnam USB Token Signer"
+SYSTEM_BUNDLE = Path("/etc/ssl/certs/ca-certificates.crt")
+NSS_DIR = ".pki/nssdb"
+MODULE_FILE = ".config/pkcs11/modules/magic-sign.module"
+PEM = re.compile(r"-----BEGIN CERTIFICATE-----\s+(.+?)\s+-----END CERTIFICATE-----", re.S)
+CERTUTIL_ROW = re.compile(r"^(?P<nickname>.+?)\s+(?P<trust>[A-Za-z]*,[A-Za-z]*,[A-Za-z]*)\s*$")
+USER_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"}
+
+
+class Asset(NamedTuple):
+    name: str
+    url: str
+    sha256: str
+    size: int
+    version: str
+
+
+# The build on FlyGo's server on 2026-11-27, read for CaramOS (its files, scripts and program text), for when
+# release.json does not answer.
+PINNED = Asset(ASSET, DOWNLOAD_PREFIX + ASSET, "1c165356939c8fc0b1915800205a1f128a973439f1c66288299a5f4a4814e991",
+               10140934, "2026.11.02.1")
+
+
+def say(line: str) -> None:
+    print(line, flush=True)
+
+
+# Install ----------------------------------------------------------------------------------------------------------
+
+
+def newest_asset(release: object) -> Asset:
+    """The Linux .deb that release.json names, with its size and sha256."""
+
+    if not isinstance(release, dict) or not VERSION.fullmatch(str(release.get("version") or "")):
+        raise RuntimeError("release.json does not name a version")
+    for item in release.get("assets") or []:
+        if not isinstance(item, dict) or item.get("name") != ASSET:
+            continue
+        size, sha256 = item.get("bytes"), str(item.get("sha256") or "")
+        if isinstance(size, int) and not isinstance(size, bool) and 0 < size <= MAX_BYTES and \
+                re.fullmatch(r"[0-9a-f]{64}", sha256):
+            return Asset(ASSET, DOWNLOAD_PREFIX + ASSET, sha256, size, str(release["version"]))
+    raise RuntimeError(f"release.json has no {ASSET} with a size and a sha256")
+
+
+def fetch_release() -> object:
+    request = urllib.request.Request(RELEASE_URL, headers={"User-Agent": "caramos-app-center"})
+    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        body = response.read(MAX_RELEASE_JSON + 1)
+    if len(body) > MAX_RELEASE_JSON:
+        raise RuntimeError("release.json is too large")
+    return json.loads(body)
+
+
+def choose_asset() -> Asset:
+    try:
+        return newest_asset(fetch_release())
+    except (OSError, ValueError, RuntimeError) as error:
+        say(f"FlyGo's release.json did not answer ({error}); installing the build {PINNED.version} if it is still there")
+        return PINNED
+
+
+def download(asset: Asset, directory: Path) -> Path:
+    """Fetch the asset into directory and check it (5-80 %)."""
+
+    target = directory / asset.name
+    digest = hashlib.sha256()
+    done = 0
+    request = urllib.request.Request(asset.url, headers={"User-Agent": "caramos-app-center"})
+    with target.open("wb") as out, urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        last = -1
+        while chunk := response.read(1024 * 1024):
+            out.write(chunk)
+            digest.update(chunk)
+            done += len(chunk)
+            if done > asset.size:
+                break
+            percent = 5 + done * 75 // asset.size
+            if percent != last:
+                say(f"PROGRESS {percent}")
+                last = percent
+    if done != asset.size or digest.hexdigest() != asset.sha256:
+        target.unlink(missing_ok=True)
+        raise RuntimeError(f"{asset.name} does not match the sha256 FlyGo gives for build {asset.version}")
+    return target
+
+
+def package_name(deb: Path) -> str:
+    result = subprocess.run(["dpkg-deb", "--field", str(deb), "Package"], check=False, capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def apt_install(deb: Path) -> None:
+    command = [*APT_GET, "install", "-y", str(deb)]
+    if subprocess.run(command, check=False).returncode == 0:
+        return
+    # The package lists may be too old for its dependencies (a live USB, a computer offline for a long time).
+    say("Refreshing the package lists and trying once more")
+    subprocess.run([*APT_GET, "update"], check=False)
+    if subprocess.run(command, check=False).returncode != 0:
+        raise RuntimeError("apt-get could not install the package")
+
+
+def _split_rule(line: str) -> list[str]:
+    """The comma-separated keys of a udev rule line (commas inside quotes stay)."""
+
+    keys, current, quoted = [], [], False
+    for char in line:
+        if char == '"':
+            quoted = not quoted
+        if char == "," and not quoted:
+            keys.append("".join(current).strip())
+            current = []
+        else:
+            current.append(char)
+    keys.append("".join(current).strip())
+    return [key for key in keys if key]
+
+
+def without_open_mode(text: str) -> str | None:
+    """The rules with MODE="0666" taken out of every rule line, or None when no line has it."""
+
+    lines, changed = [], False
+    for line in text.splitlines():
+        if line.strip() and not line.lstrip().startswith("#"):
+            keys = _split_rule(line)
+            kept = [key for key in keys if not OPEN_MODE.fullmatch(key)]
+            if len(kept) != len(keys):
+                changed = True
+                line = ", ".join(kept)
+        lines.append(line)
+    return "\n".join(lines) + "\n" if changed else None
+
+
+def package_rules() -> list[Path]:
+    result = subprocess.run(["dpkg-query", "-L", PACKAGE], check=False, capture_output=True, text=True)
+    return [Path(line) for line in result.stdout.splitlines() if PACKAGE_RULES.fullmatch(line)]
+
+
+def reload_udev() -> None:
+    subprocess.run(["udevadm", "control", "--reload-rules"], check=False)
+    subprocess.run(["udevadm", "trigger", "--action=change", "--subsystem-match=usb"], check=False)
+
+
+def write_rules(rules: list[Path], rules_dir: Path = RULES_DIR) -> list[Path]:
+    """For each udev rule file of the package that opens a device to everyone, the same rules without MODE="0666" in
+    rules_dir under the same name (it takes the package's place). Returns the files written."""
+
+    written = []
+    for rule in rules:
+        try:
+            text = without_open_mode(rule.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            continue
+        if text is None:
+            continue
+        target = rules_dir / rule.name
+        header = (f"{RULE_MARK} in place of {rule}, without MODE=\"0666\":\n"
+                  "# only the person at the computer, and pcscd, open the token. The App Center deletes this file when\n"
+                  "# it removes Ký số đa năng.\n")
+        rules_dir.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_name(f".{target.name}.caramos-app-center")
+        temporary.write_text(header + text, encoding="utf-8")
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, target)
+        written.append(target)
+    return written
+
+
+def install() -> None:
+    asset = choose_asset()
+    say("PROGRESS 5")
+    say(f"Downloading {asset.name} {asset.version}")
+    work = Path(tempfile.mkdtemp(prefix="caramos-app-center-ky-so-da-nang."))
+    try:
+        deb = download(asset, work)
+        if package_name(deb) != PACKAGE:
+            raise RuntimeError(f"{asset.name} is not the {PACKAGE} package")
+        say("PROGRESS 82")
+        apt_install(deb)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    written = write_rules(package_rules())
+    for path in written:
+        say(f"Wrote {path}: the token opens only for the person at the computer")
+    if written:
+        reload_udev()
+    say("PROGRESS 100")
+    say(f"{NAME} {asset.version} is installed.")
+
+
+# Remove -----------------------------------------------------------------------------------------------------------
+
+
+def remove_rules(rules_dir: Path = RULES_DIR) -> list[Path]:
+    removed = []
+    for path in sorted(rules_dir.glob("*.rules")):
+        try:
+            if path.is_file() and not path.is_symlink() and path.read_text(encoding="utf-8").startswith(RULE_MARK):
+                path.unlink()
+                removed.append(path)
+        except (OSError, UnicodeDecodeError):
+            continue
+    return removed
+
+
+def pem_certificates(text: str) -> list[bytes]:
+    """The DER of each certificate in a PEM text."""
+
+    found = []
+    for block in PEM.findall(text):
+        try:
+            found.append(base64.b64decode("".join(block.split()), validate=True))
+        except ValueError:
+            continue
+    return found
+
+
+def subject_organization(der: bytes) -> str:
+    """The certificate's subject O, read by openssl (empty when openssl cannot say)."""
+
+    pem = "-----BEGIN CERTIFICATE-----\n" + base64.encodebytes(der).decode() + "-----END CERTIFICATE-----\n"
+    try:
+        result = subprocess.run(["openssl", "x509", "-noout", "-subject", "-nameopt", "sep_multiline,utf8"], input=pem,
+                                check=False, capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    for line in result.stdout.splitlines():
+        key, _, value = line.strip().partition("=")
+        if key == "O":
+            return value.strip()
+    return ""
+
+
+def is_flygo_root(der: bytes) -> bool:
+    return hashlib.sha256(der).hexdigest() == CA_SHA256 or subject_organization(der) == CA_ORGANIZATION
+
+
+def flygo_root_files(ca_dir: Path = CA_DIR) -> list[Path]:
+    """The certificate files in the local trust store that hold FlyGo's root: its own file name, and any file whose
+    certificate is that root or another of FlyGo's local roots."""
+
+    found = []
+    for path in sorted(ca_dir.rglob("*.crt")) if ca_dir.is_dir() else []:
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if path.name == CA_FILE_NAME or any(is_flygo_root(der) for der in pem_certificates(text)):
+            found.append(path)
+    return found
+
+
+def bundle_has_root(bundle: Path = SYSTEM_BUNDLE) -> bool:
+    try:
+        text = bundle.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return any(hashlib.sha256(der).hexdigest() == CA_SHA256 for der in pem_certificates(text))
+
+
+def remove_system_root(ca_dir: Path = CA_DIR, bundle: Path = SYSTEM_BUNDLE) -> list[Path]:
+    """Take FlyGo's root out of this computer's trust store; the files removed."""
+
+    removed = []
+    for path in flygo_root_files(ca_dir):
+        path.unlink(missing_ok=True)
+        removed.append(path)
+    if removed or bundle_has_root(bundle):
+        if subprocess.run(["update-ca-certificates", "--fresh"], check=False).returncode != 0:
+            raise RuntimeError("update-ca-certificates could not rebuild the trust store")
+    return removed
+
+
+def local_users() -> list[pwd.struct_passwd]:
+    """The people's accounts: user ids 1000 to 59999 with a home directory."""
+
+    return [entry for entry in pwd.getpwall()
+            if 1000 <= entry.pw_uid < 60000 and entry.pw_dir.startswith("/") and Path(entry.pw_dir).is_dir()]
+
+
+def as_user(user: pwd.struct_passwd, command: list[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(["runuser", "-u", user.pw_name, "--", *command], check=False, capture_output=True, text=True,
+                          env=dict(USER_ENV), timeout=60)
+
+
+def certutil_nicknames(listing: str) -> list[str]:
+    """The nicknames in `certutil -L` output (rows end with the trust attributes, such as C,, or CT,C,C)."""
+
+    names = []
+    for line in listing.splitlines():
+        match = CERTUTIL_ROW.match(line)
+        if match and not line.startswith("Certificate Nickname"):
+            names.append(match.group("nickname").strip())
+    return names
+
+
+def remove_user_roots(user: pwd.struct_passwd) -> int:
+    """Delete FlyGo's root from one user's NSS database (as that user); how many certificates went."""
+
+    nssdb = Path(user.pw_dir) / NSS_DIR
+    if not (nssdb / "cert9.db").is_file() or shutil.which("certutil") is None:
+        return 0
+    database = f"sql:{nssdb}"
+    listing = as_user(user, ["certutil", "-L", "-d", database])
+    if listing.returncode != 0:
+        return 0
+    deleted = 0
+    for nickname in dict.fromkeys(certutil_nicknames(listing.stdout)):
+        match = nickname == CA_NICKNAME
+        if not match:
+            pem = as_user(user, ["certutil", "-L", "-d", database, "-n", nickname, "-a"])
+            match = pem.returncode == 0 and any(is_flygo_root(der) for der in pem_certificates(pem.stdout))
+        # One certificate per deletion: a nickname may name more than one.
+        while match and deleted < 20 and as_user(user, ["certutil", "-D", "-d", database, "-n", nickname]).returncode == 0:
+            deleted += 1
+    return deleted
+
+
+def remove_module_file(user: pwd.struct_passwd) -> bool:
+    path = Path(user.pw_dir) / MODULE_FILE
+    if not (path.exists() or path.is_symlink()):
+        return False
+    return as_user(user, ["rm", "-f", "--", str(path)]).returncode == 0
+
+
+def clean_up() -> None:
+    """What the program leaves outside its package; each step is tried even when another fails."""
+
+    problems = []
+    rules = remove_rules()
+    for path in rules:
+        say(f"Removed {path}")
+    if rules:
+        reload_udev()
+    try:
+        for path in remove_system_root():
+            say(f"Removed FlyGo's root certificate {path} from this computer's trust store")
+    except (OSError, RuntimeError) as error:
+        problems.append(str(error))
+    for user in local_users():
+        try:
+            count = remove_user_roots(user)
+            if count:
+                say(f"Removed FlyGo's root certificate from {user.pw_name}'s certificate database ({count})")
+            if remove_module_file(user):
+                say(f"Removed {user.pw_name}'s {MODULE_FILE}")
+        except (OSError, subprocess.SubprocessError) as error:
+            problems.append(f"{user.pw_name}: {error}")
+    if problems:
+        raise RuntimeError("; ".join(problems))
+
+
+def remove() -> None:
+    removed = subprocess.run([*APT_GET, "remove", "-y", PACKAGE], check=False).returncode == 0
+    say("PROGRESS 70")
+    clean_up()
+    if not removed:
+        raise RuntimeError("apt-get could not remove the package")
+    say("PROGRESS 100")
+    say(f"{NAME} is removed.")
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 2 or argv[1] not in ("install", "remove"):
+        print(f"usage: {argv[0]} install|remove", file=sys.stderr)
+        return 2
+    try:
+        if argv[1] == "install":
+            install()
+        else:
+            remove()
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        # The App Center shows the last line of a failed recipe as the reason.
+        say(f"{NAME} could not be {'installed' if argv[1] == 'install' else 'removed'}: {error}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

@@ -1,3 +1,29 @@
+caramos-app-center (0.5.0) noble; urgency=medium
+
+  * A new last step, "Chữ ký số" (digital signatures), with nothing
+    preselected and a link to caramos.vietnamlinuxfamily.net/chu-ky-so/:
+    - Ký số CaramOS (CaramOS Digital Signatures), CaramOS's own package
+      caramos-ky-so from the CaramOS PPA. It checks the digital signatures
+      in PDF files and signs PDF files with a USB token, and it brings the
+      token software (pcscd, CCID, and CaramOS's OpenSC build with patches
+      from the OpenSC project that read the Feitian ePass2003 tokens most
+      Vietnamese providers issue). Tried with emulated tokens only, not yet
+      with a real token.
+    - VGCA_XeOnline, a personal project on GitHub (pinned to 1.1.5 and
+      checked against GitHub's SHA-256), and Ký số đa năng by FlyGo (pinned
+      to 2026.11.02.1 and checked against FlyGo's release.json). Each one
+      opens a notice first, with Hủy, Tìm hiểu thêm (the default, which
+      opens its part of the page) and Cài đặt, and lists its own risks as
+      Vietnam Linux Family's own analysis. Ký số đa năng's udev rule loses
+      MODE="0666", and removing it also removes the root certificate it
+      adds and its entries in each user's NSS database.
+    - Generic icons of the theme, no makers' logos.
+  * Removing an app first asks apt what would go with it. The App Center
+    refuses when another app that was installed on purpose would go too,
+    and says so when the system itself needs the package.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 29 Nov 2026 08:57:27 +0700
+
 caramos-app-center (0.4.2) noble; urgency=medium
 
   * The app picker that opens at the first login shows itself once per

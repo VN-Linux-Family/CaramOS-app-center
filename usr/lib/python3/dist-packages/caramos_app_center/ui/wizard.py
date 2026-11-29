@@ -2,7 +2,8 @@
 
 Each step of the catalog is a section with a boxed list: radio buttons when the step takes one app, check boxes
 when it takes any. Installed apps are not choices: their rows say so, and the ones the App Center installs have a
-Remove button. A row's info button shows what the app is good at and what to know about it.
+Remove button. A row's info button shows what the app is good at and what to know about it. Ticking an app with a
+warning (the digital signature tools) first asks Cancel / Learn more / Install; it stays ticked only on Install.
 """
 
 from __future__ import annotations
@@ -20,24 +21,35 @@ from .common import (MORE_APPS_SITE, boxed_list, clamp, label, link_label, logo,
                      secondary, section)
 from .detail import detail_dialog
 from .rows import ChoiceRow, InstalledRow, NoneRow
+from .warning import ask_before_install, needs_asking
+
+Ask = Callable[[Gtk.Widget, App, Callable[[bool], None]], None]
 
 
 class WizardView(Adw.Bin):
     def __init__(self, catalog: Catalog, installed: set[str], *, on_install: Callable[[list[str]], None],
                  on_remove: Callable[[App], None], on_finish: Callable[[], None],
-                 on_later: Callable[[], None] | None, selection: dict[str, set[str]] | None = None) -> None:
+                 on_later: Callable[[], None] | None, selection: dict[str, set[str]] | None = None,
+                 agreed: set[str] | None = None, ask: Ask = ask_before_install) -> None:
         super().__init__()
         self.catalog = catalog
         self.installed = installed
         self.on_install = on_install
         self.on_remove = on_remove
         self.on_finish = on_finish
+        # The apps whose warning the user answered with Install (the window keeps the set, so a picker built again
+        # after a removal does not ask twice), and how to ask (a test answers without a dialog).
+        self.agreed = agreed if agreed is not None else set()
+        self.ask = ask
         # The choices made before an app was removed stay, without what is installed now.
         if selection is None:
             self.selection = default_selection(catalog, installed)
         else:
             self.selection = {step.id: {app_id for app_id in selection.get(step.id, set()) if app_id not in installed}
                               for step in catalog.steps}
+        # Nothing with a warning is ticked unless the user agreed to it.
+        for chosen in self.selection.values():
+            chosen -= {app_id for app_id in chosen if needs_asking(catalog.app(app_id), self.agreed)}
 
         header = Adw.HeaderBar()
         header.set_title_widget(Adw.WindowTitle(title=_("Choose apps for this computer")))
@@ -103,9 +115,13 @@ class WizardView(Adw.Bin):
             listbox.append(NoneRow(_("Not now"), group=group, active=not chosen, check_sizes=checks))
         listbox.connect("row-activated", self._on_row_activated)
         hint = _("Pick one") if single else _("Pick as many as you like")
-        # "See more" opens the step's category on the VNLF app site; the sentence stays secondary, the link a link.
-        uri = more_apps_url(category=step.web_category)
-        description = link_label(localized(step.subtitle), _("See more"), uri, "secondary-text", "secondary",
+        # "See more" opens the step's category on the VNLF app site, or the step's own page when it has one; the
+        # sentence stays secondary, the link a link.
+        if step.link is not None:
+            uri, link_text = step.link.url_text(), step.link.label_text()
+        else:
+            uri, link_text = more_apps_url(category=step.web_category), _("See more")
+        description = link_label(localized(step.subtitle), link_text, uri, "secondary-text", "secondary",
                                  tooltip=_("Open %s in the web browser") % uri.split("://", 1)[-1])
         return section(localized(step.title), listbox, hint=hint, description=description)
 
@@ -171,6 +187,17 @@ class WizardView(Adw.Bin):
         chosen = self.selection[step.id]
         if check.get_active():
             chosen.add(app_id)
+            app = self.catalog.app(app_id)
+            if needs_asking(app, self.agreed):
+                self.ask(self, app, lambda install: self._on_answer(check, app_id, install))
         else:
             chosen.discard(app_id)
         self._sync_bar()
+
+    def _on_answer(self, check: Gtk.CheckButton, app_id: str, install: bool) -> None:
+        """The user's answer to an app's warning: Install keeps it ticked; anything else unticks it."""
+
+        if install:
+            self.agreed.add(app_id)
+        elif check.get_active():
+            check.set_active(False)

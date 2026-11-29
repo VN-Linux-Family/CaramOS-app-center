@@ -100,6 +100,23 @@
       "allow_none": true,
       "apps": ["caramos-business", "remmina"],
       "default": []
+    },
+    {
+      "id": "signing",
+      "web_category": "office",
+      "title": {"vi": "Chữ ký số", "en": "Digital signatures"},
+      "subtitle": {
+        "vi": "Ký giấy tờ điện tử bằng USB token. Máy ở nhà, không dùng chữ ký số thì bỏ qua bước này.",
+        "en": "Sign electronic documents with a USB token. Skip this step on a home computer that does not use digital signatures."
+      },
+      "link": {
+        "url": {"vi": "https://caramos.vietnamlinuxfamily.net/chu-ky-so/", "en": "https://caramos.vietnamlinuxfamily.net/en/digital-signatures/"},
+        "label": {"vi": "Tìm hiểu về chữ ký số trên CaramOS", "en": "About digital signatures on CaramOS"}
+      },
+      "choice": "multi",
+      "allow_none": true,
+      "apps": ["caramos-ky-so", "vgca-xeonline", "ky-so-da-nang"],
+      "default": []
     }
   ],
   "categories": [
@@ -110,7 +127,8 @@
     {"id": "media", "title": {"vi": "Đa phương tiện", "en": "Media"}, "icon": "applications-multimedia-symbolic"},
     {"id": "graphics", "title": {"vi": "Đồ hoạ", "en": "Graphics"}, "icon": "applications-graphics-symbolic"},
     {"id": "tools", "title": {"vi": "Tiện ích", "en": "Tools"}, "icon": "applications-utilities-symbolic"},
-    {"id": "business", "title": {"vi": "Doanh nghiệp", "en": "Business"}, "icon": "network-workgroup-symbolic"}
+    {"id": "business", "title": {"vi": "Doanh nghiệp", "en": "Business"}, "icon": "network-workgroup-symbolic"},
+    {"id": "signing", "title": {"vi": "Chữ ký số", "en": "Digital signatures"}, "icon": "document-edit-symbolic"}
   ],
   "apps": [
     {
@@ -997,6 +1015,101 @@
       "flathub": "org.remmina.Remmina",
       "detect": {"deb": "remmina"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+    },
+    {
+      "id": "caramos-ky-so",
+      "name": "Ký số CaramOS",
+      "name_en": "CaramOS Digital Signatures",
+      "category": "signing",
+      "icon_name": "gcr-key",
+      "summary": {
+        "vi": "Ký file PDF bằng USB token và kiểm tra chữ ký số trong file PDF",
+        "en": "Sign PDF files with a USB token and check the digital signatures in PDF files"
+      },
+      "pros": {
+        "vi": ["Kiểm tra chữ ký PDF: ai ký, còn nguyên vẹn không, có dấu thời gian không, có dẫn về chứng thư gốc của Việt Nam không", "Ký PDF bằng USB token, có dấu thời gian, giữ nguyên chữ ký của người ký trước; file gốc không bị ghi đè", "Gõ sai mã PIN là dừng ngay, không tự thử lại (lần sai đó token vẫn tính)", "Cài kèm phần mềm đọc token (pcscd, OpenSC có thêm bản vá lấy từ dự án OpenSC để đọc token Feitian ePass2003, loại phần lớn nhà cung cấp ở Việt Nam phát)"],
+        "en": ["Check PDF signatures: who signed, whether the file is intact, whether it has a timestamp, whether the certificate leads to a Vietnamese root", "Sign PDF files with a USB token, with a timestamp, keeping earlier signatures intact; the original is never overwritten", "A wrong PIN stops at once, with no second try (the token still counts that wrong try)", "Installs the token software too (pcscd, and an OpenSC with patches from the OpenSC project that read the Feitian ePass2003 tokens most Vietnamese providers issue)"]
+      },
+      "cons": {
+        "vi": ["Không ký được trên cổng thuế, BHXH, hải quan hay hóa đơn: các cổng đó cần chương trình ký riêng", "Token Longmai, Bit4id (của Ban Cơ yếu) và SafeNet vẫn cần driver của hãng", "Mới thử với token giả lập (kể cả token ePass2003 giả lập qua cổng USB ảo), chưa thử với USB token thật nào. Với token ePass2003 kiểu của Feitian, chưa đọc được số lần thử mã PIN còn lại", "Kết quả kiểm tra chỉ để tham khảo, không thay cho xác thực chính thức và không có giá trị pháp lý"],
+        "en": ["It cannot sign on the tax, social insurance, customs or e-invoice portals: they need their own signing programs", "Longmai, Bit4id (from the Government Cipher Committee) and SafeNet tokens still need the maker's driver", "Tried only with emulated tokens so far (an emulated ePass2003 on a virtual USB port too), not with a real USB token. With ePass2003 tokens in Feitian’s layout, it cannot read how many PIN tries are left yet", "The check is for reference only: it does not replace an official validation and has no legal value"]
+      },
+      "size_mb": 12,
+      "website": "https://caramos.vietnamlinuxfamily.net/chu-ky-so/#ky-so-caramos",
+      "install": {"apt": ["caramos-ky-so"]},
+      "detect": {"deb": "caramos-ky-so"},
+      "caramos": true,
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (GPL-3.0 trở lên), dùng miễn phí, kể cả trong công ty.", "en": "Open source (GPL-3.0 or later), free to use, also in companies."}}
+    },
+    {
+      "id": "vgca-xeonline",
+      "name": "VGCA_XeOnline",
+      "category": "signing",
+      "icon_name": "x-office-document",
+      "summary": {
+        "vi": "Ký file PDF bằng USB token, một dự án cá nhân trên GitHub",
+        "en": "Signs PDF files with a USB token; a personal project on GitHub"
+      },
+      "pros": {
+        "vi": ["Ký file PDF bằng token cắm vào máy, có hình con dấu trên trang", "Ký được nhiều file một lần", "Mã nguồn công khai trên GitHub"],
+        "en": ["Signs PDF files with a token plugged into this computer, with a seal image on the page", "Signs several files at once", "Its source code is public on GitHub"]
+      },
+      "cons": {
+        "vi": ["Không phải phần mềm của Ban Cơ yếu Chính phủ, dù tên có chữ VGCA. Trong menu, nó có tên VGCA Token Signing Tool", "Chưa ký được trên các cổng hay trong hệ thống quản lý văn bản. Chữ ký không có dấu thời gian", "Ký vào file đã có chữ ký thì chữ ký cũ bị hỏng. Ký nhiều file một lần mà gõ sai PIN thì token có thể bị khóa", "Cần driver của hãng token (Bit4id, SafeNet). Dự án không được cập nhật từ tháng 7/2026"],
+        "en": ["Not software from the Government Cipher Committee (Ban Cơ yếu Chính phủ), though its name says VGCA. In the menu it is called VGCA Token Signing Tool", "It cannot sign on portals or in document management systems yet. Signatures have no timestamp", "Signing a file that already has a signature breaks the earlier one. Signing several files at once with a wrong PIN may lock the token", "Needs the token maker's driver (Bit4id, SafeNet). The project has not been updated since July 2026"]
+      },
+      "size_mb": 170,
+      "website": "https://github.com/TranManhHungDNO/VGCA_XeOnline",
+      "install": {"recipe": "vgca-xeonline"},
+      "detect": {"deb": "vgca-signer"},
+      "warning": {
+        "heading": {"vi": "Cài VGCA_XeOnline?", "en": "Install VGCA_XeOnline?"},
+        "body": {
+          "vi": "Đây là dự án cá nhân trên GitHub, không phải phần mềm của Ban Cơ yếu Chính phủ hay của CaramOS. Bọn mình chưa thử nó với token thật. Các điểm dưới đây là phân tích chủ quan của Vietnam Linux Family, có\u00a0thể\u00a0đã\u00a0cũ.",
+          "en": "This is a personal project on GitHub, not software from the Government Cipher Committee (Ban Cơ yếu Chính phủ) or from CaramOS. We have not tried it with a real token. The points below are Vietnam Linux Family's own analysis and may be out of date."
+        },
+        "points": {
+          "vi": ["Dùng để ký file PDF bằng token cắm vào máy. Chưa ký được trên các cổng hay trong hệ thống quản lý văn bản.", "Bạn cần tự cài driver của hãng token trước, ví dụ Bit4id hay SafeNet.", "Chữ ký không có dấu thời gian. Nếu ký vào file đã có chữ ký, chữ ký cũ bị hỏng.", "Nếu ký nhiều file một lần mà gõ sai PIN, token có thể bị khóa.", "Dự án không được cập nhật từ tháng 7/2026."],
+          "en": ["It signs PDF files with a token plugged into this computer. It cannot sign on portals or in document management systems yet.", "You need to install the token maker's driver first, for example Bit4id or SafeNet.", "Signatures have no timestamp. If you sign a file that already has a signature, the earlier signature breaks.", "If you sign several files at once and type a wrong PIN, the token may get locked.", "The project has not been updated since July 2026."]
+        },
+        "learn_more": {"vi": "https://caramos.vietnamlinuxfamily.net/chu-ky-so/#vgca-xeonline", "en": "https://caramos.vietnamlinuxfamily.net/en/digital-signatures/#vgca-xeonline"}
+      },
+      "licence": {"class": "unknown", "note": {"vi": "README ghi giấy phép MIT nhưng kho mã không có file giấy phép. Gói cài kèm thư viện PyMuPDF (AGPL).", "en": "The README says MIT, but the repository has no licence file. The package bundles the PyMuPDF library (AGPL)."}}
+    },
+    {
+      "id": "ky-so-da-nang",
+      "name": "Ký số đa năng",
+      "category": "signing",
+      "icon_name": "application-certificate",
+      "summary": {
+        "vi": "Phần mềm của Công ty FlyGo để ký trên cổng thuế, hóa đơn, BHXH và hải quan bằng USB token",
+        "en": "FlyGo's software for signing on the tax, e-invoice, social insurance and customs portals with a USB token"
+      },
+      "pros": {
+        "vi": ["Theo FlyGo: thay chương trình ký chỉ có trên Windows của cổng thuế, hóa đơn điện tử, kê khai BHXH (EFY, VNPT), nộp thuế hải quan 24/7, MISA meInvoice và M-Invoice", "Nói chuyện thẳng với token qua pcscd, không cần driver của hãng token", "Có bản cho Linux, Windows và macOS"],
+        "en": ["According to FlyGo: it replaces the Windows-only signing programs of the tax portals, e-invoices, social insurance filing (EFY, VNPT), customs payments (24/7), MISA meInvoice and M-Invoice", "Talks to the token directly through pcscd, without the token maker's driver", "Has versions for Linux, Windows and macOS"]
+      },
+      "cons": {
+        "vi": ["Chỉ nhận USB token ePass2003 của MISA-CA, FPT-CA và VNPT-CA", "Bản beta theo trang của FlyGo, mã nguồn đóng; bọn mình chưa thấy điều khoản sử dụng. Bọn mình chưa thử với token và tài khoản thật", "Tiện ích cho Chrome phải tự cài theo hướng dẫn của FlyGo. Khi ký trên một số cổng, nó thêm một chứng thư gốc vào máy", "Có phần gửi số liệu sử dụng về máy chủ của FlyGo, và tự cập nhật"],
+        "en": ["Takes only ePass2003 USB tokens from MISA-CA, FPT-CA and VNPT-CA", "A beta, FlyGo's page says, closed source; we found no terms of use. We have not tried it with a real token and real accounts", "Its Chrome extension has to be added by hand, following FlyGo's guide. When you sign on some portals, it adds a root certificate to this computer", "It includes a component that sends usage data to FlyGo's server, and it updates itself"]
+      },
+      "size_mb": 30,
+      "website": "https://signer.flygo.vn/",
+      "install": {"recipe": "ky-so-da-nang"},
+      "detect": {"deb": "ky-so-da-nang"},
+      "warning": {
+        "heading": {"vi": "Cài Ký số đa năng?", "en": "Install Ký số đa năng?"},
+        "body": {
+          "vi": "Đây là phần mềm của Công ty TNHH Công nghệ FlyGo, không phải của CaramOS. Bọn mình chưa thử nó với token thật. Các điểm dưới đây là phân tích chủ quan của Vietnam Linux Family, có\u00a0thể\u00a0đã\u00a0cũ.",
+          "en": "This is software from FlyGo Technology Co., Ltd., not from CaramOS. We have not tried it with a real token. The points below are Vietnam Linux Family's own analysis and may be out of date."
+        },
+        "points": {
+          "vi": ["Chỉ dùng được với USB token ePass2003 của MISA-CA, FPT-CA và VNPT-CA.", "Khi ký trên một số cổng, nó thêm một chứng thư gốc vào máy. Nếu bạn gỡ bằng App Center, chứng thư này được gỡ theo.", "Nó có phần gửi số liệu sử dụng về máy chủ của FlyGo, và nó tự cập nhật.", "Nếu bạn cho người khác ký bằng token của mình, mọi chữ ký đều được tính là của bạn."],
+          "en": ["It works only with ePass2003 USB tokens from MISA-CA, FPT-CA and VNPT-CA.", "When you sign on some portals, it adds a root certificate to this computer. If you remove it with the App Center, that certificate is removed too.", "It includes a component that sends usage data to FlyGo's server, and it updates itself.", "If you let other people sign with your token, every signature counts as yours."]
+        },
+        "learn_more": {"vi": "https://caramos.vietnamlinuxfamily.net/chu-ky-so/#ky-so-da-nang", "en": "https://caramos.vietnamlinuxfamily.net/en/digital-signatures/#ky-so-da-nang"}
+      },
+      "licence": {"class": "unknown", "note": {"vi": "Mã nguồn đóng. Bọn mình chưa thấy FlyGo công bố giấy phép, điều khoản sử dụng hay bảng giá.", "en": "Closed source. We found no licence, terms of use or prices published by FlyGo."}}
     }
   ]
 }

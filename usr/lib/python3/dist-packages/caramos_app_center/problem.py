@@ -95,6 +95,13 @@ def failure_text(event: dict) -> str:
         if "nvidia" in packages:
             text += " " + _("Open Driver Check to replace the NVIDIA driver, then try again.")
         return text
+    if code == "needed-by":
+        # A part of the system (a Linux Mint metapackage) is not for the user to remove: no advice to remove it.
+        system = ", ".join(str(name) for name in event.get("system") or [])
+        if system:
+            return _("Another part of the system needs it (%s), so the App Center does not remove it.") % system
+        if packages:
+            return _("Other software on this computer needs it: %s. Remove that software first.") % packages
     if code == "busy":
         return _("Another program is installing software (the CaramOS installer or the Update Manager). "
                  "Wait until it is done, then try again.")

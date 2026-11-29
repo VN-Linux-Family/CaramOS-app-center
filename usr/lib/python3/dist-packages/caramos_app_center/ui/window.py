@@ -24,6 +24,7 @@ from .common import MORE_APPS_SITE, app_icon, boxed_list, clamp, label, secondar
 from .install import InstallView, Results
 from .linkpage import catalog_page, flathub_page, loading_page
 from .store import StoreView
+from .warning import ask_before_install
 from .wizard import WizardView
 
 MB = 1000 * 1000
@@ -48,6 +49,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.last_apps: list[App] = []
         self.last_logs: dict[str, list[str]] = {}
         self.last_reasons: dict[str, str] = {}
+        self.last_codes: dict[str, str] = {}
         self.last_finished: datetime | None = None
         self.reopen_hint_shown = False
         # An install link waiting for the installed apps to be known or for an installation to finish.
@@ -57,6 +59,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.link_back = ""
         # Each link fetched from Flathub gets a number: only the newest one's answer is shown.
         self.link_token = 0
+        # The apps whose warning (ui/warning.py) the user answered with Install while this window is open.
+        self.agreed: set[str] = set()
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=220)
         self.toasts = Adw.ToastOverlay(child=self.stack)
@@ -129,7 +133,8 @@ class MainWindow(Adw.ApplicationWindow):
             return
         self.wizard = WizardView(self.catalog, self.installed, on_install=self._install_from_wizard,
                                  on_remove=self._remove_from_wizard, on_finish=self._finish_wizard,
-                                 on_later=self.close if self.first_run else None, selection=selection)
+                                 on_later=self.close if self.first_run else None, selection=selection,
+                                 agreed=self.agreed)
         self._set_page("wizard", self.wizard)
 
     def _show_offline(self) -> None:
@@ -173,6 +178,7 @@ class MainWindow(Adw.ApplicationWindow):
                 self.last_apps = list(apps)
                 self.last_logs = {app_id: list(lines) for app_id, lines in self.install_view.logs.items()}
                 self.last_reasons = dict(self.install_view.reasons)
+                self.last_codes = dict(self.install_view.codes)
                 self.last_finished = datetime.now()
             self.install_view = None
             self._detect_after(results, after)
@@ -213,6 +219,20 @@ class MainWindow(Adw.ApplicationWindow):
 
         self._start_install(apps, "install", after)
 
+    def _ask_then_install(self, app: App, install) -> None:
+        """An Install button: an app with a warning asks first (Cancel / Learn more / Install); install() runs when the
+        user picks Install, or at once for any other app."""
+
+        def answered(yes: bool) -> None:
+            if yes:
+                self.agreed.add(app.id)
+                install()
+
+        if app.warning is None or app.id in self.agreed:
+            install()
+        else:
+            ask_before_install(self, app, answered)
+
     def _confirm_remove(self, app: App, remove) -> None:
         """Ask before removing an app; remove() runs when the user agrees."""
 
@@ -234,7 +254,7 @@ class MainWindow(Adw.ApplicationWindow):
             def after(results: Results | None) -> None:
                 self.show_wizard(selection=selection)
                 if results is not None:
-                    self.toasts.add_toast(self._result_toast(app, "remove", results))
+                    self._report_change(app, "remove", results)
 
             self._start_install([app], "remove", after)
 
@@ -320,12 +340,27 @@ class MainWindow(Adw.ApplicationWindow):
         def after(results: Results | None) -> None:
             self.show_store()
             if results is not None:
-                self.toasts.add_toast(self._result_toast(app, action, results))
+                self._report_change(app, action, results)
 
         if action == "remove":
             self._confirm_remove(app, lambda: self._start_install([app], action, after))
         else:
-            self._start_install([app], action, after)
+            self._ask_then_install(app, lambda: self._start_install([app], action, after))
+
+    def _report_change(self, app: App, action: str, results: Results) -> None:
+        """How one app's install or removal went: a toast, or, when the removal was refused because other software
+        needs the app (helper.py, code needed-by), a dialog with the whole reason and a Close button: a toast cuts
+        long text off, and there is nothing to report to VNLF."""
+
+        ok, reason = results.get(app.id, (False, ""))
+        if ok or self.last_codes.get(app.id) != "needed-by":
+            self.toasts.add_toast(self._result_toast(app, action, results))
+            return
+        dialog = Adw.AlertDialog(heading=_("%s was not removed") % app.name, body=reason)
+        dialog.add_response("close", _("Close"))
+        dialog.set_default_response("close")
+        dialog.set_close_response("close")
+        dialog.present(self)
 
     def _result_toast(self, app: App, action: str, results: Results) -> Adw.Toast:
         toast = Adw.Toast(title=_change_text(app, action, results), timeout=6)
@@ -387,7 +422,7 @@ class MainWindow(Adw.ApplicationWindow):
     def _show_catalog_link(self, app: App) -> None:
         setup = flatpak_ops.flathub_state() if app.method == "flatpak" else flatpak_ops.READY
         page = catalog_page(app, installed=app.id in self.installed, setup=setup,
-                            on_install=lambda app_: self._link_install(app_, None),
+                            on_install=lambda app_: self._ask_then_install(app_, lambda: self._link_install(app_, None)),
                             on_remove=lambda app_: self._link_remove(app_, None), on_back=self._link_back_action())
         self._set_page("link", page)
 
@@ -462,7 +497,7 @@ class MainWindow(Adw.ApplicationWindow):
         def after(results: Results | None) -> None:
             self._reopen_link(app, info, icon)
             if results is not None:
-                self.toasts.add_toast(self._result_toast(app, "install", results))
+                self._report_change(app, "install", results)
 
         self._start_install([app], "install", after, helper_action="" if info is None else "flathub-install")
 
@@ -471,7 +506,7 @@ class MainWindow(Adw.ApplicationWindow):
             def after(results: Results | None) -> None:
                 self._reopen_link(app, info, icon)
                 if results is not None:
-                    self.toasts.add_toast(self._result_toast(app, "remove", results))
+                    self._report_change(app, "remove", results)
 
             self._start_install([app], "remove", after, helper_action="" if info is None else "flathub-remove")
 

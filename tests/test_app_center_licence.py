@@ -41,6 +41,11 @@ class LicenceFieldTests(unittest.TestCase):
         self.assertEqual("commercial", classes["anydesk"], "free for personal use only")
         self.assertEqual("commercial", classes["spotify"], "personal, non-commercial use")
         self.assertEqual("unknown", classes["wps-office"])
+        # Ký số CaramOS is CaramOS's own (GPL-3.0). VGCA_XeOnline's README says MIT but the repository has no licence
+        # file; FlyGo publishes no licence or terms for Ký số đa năng.
+        self.assertEqual("free", classes["caramos-ky-so"])
+        self.assertEqual("unknown", classes["vgca-xeonline"])
+        self.assertEqual("unknown", classes["ky-so-da-nang"])
 
 
 if __name__ == "__main__":

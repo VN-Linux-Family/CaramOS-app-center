@@ -147,6 +147,107 @@ class WidgetTests(unittest.TestCase):
         self.assertIn("Website", self.labels(choices["thecolor"]))
         self.assertIn(size, self.labels(choices["klickety"]))
 
+    def test_ticking_an_app_with_a_warning_asks_first(self) -> None:
+        # The digital signature tools CaramOS did not make: Cancel / Learn more / Install before they are ticked
+        # (ui/warning.py); a test answers instead of the dialog.
+        from caramos_app_center.ui.rows import ChoiceRow
+        from caramos_app_center.ui.wizard import WizardView
+
+        asked, answers, agreed = [], [], set()
+
+        def ask(parent, app, on_answer):
+            asked.append(app.id)
+            on_answer(answers.pop(0))
+
+        picker = WizardView(CATALOG, set(), on_install=lambda ids: None, on_remove=lambda app: None,
+                            on_finish=lambda: None, on_later=None, agreed=agreed, ask=ask)
+        choices = {row.app.id: row for row in self.rows(picker, ChoiceRow)}
+        answers.append(False)                   # Cancel or Learn more
+        choices["ky-so-da-nang"].activate_choice()
+        self.assertEqual(["ky-so-da-nang"], asked)
+        self.assertFalse(choices["ky-so-da-nang"].check.get_active())
+        self.assertNotIn("ky-so-da-nang", picker.selected_ids())
+        answers.append(True)                    # Install
+        choices["ky-so-da-nang"].activate_choice()
+        self.assertTrue(choices["ky-so-da-nang"].check.get_active())
+        self.assertIn("ky-so-da-nang", picker.selected_ids())
+        self.assertEqual({"ky-so-da-nang"}, agreed)
+        choices["ky-so-da-nang"].activate_choice()
+        choices["ky-so-da-nang"].activate_choice()   # once agreed, it does not ask again
+        choices["caramos-ky-so"].activate_choice()   # CaramOS's own entry asks nothing
+        self.assertEqual(["ky-so-da-nang", "ky-so-da-nang"], asked)
+        self.assertLessEqual({"ky-so-da-nang", "caramos-ky-so"}, set(picker.selected_ids()))
+
+        # A picker built again keeps an agreed choice and drops one that was never agreed to.
+        again = WizardView(CATALOG, set(), on_install=lambda ids: None, on_remove=lambda app: None,
+                           on_finish=lambda: None, on_later=None, agreed=agreed, ask=ask,
+                           selection={"signing": {"ky-so-da-nang", "vgca-xeonline"}})
+        self.assertEqual(["ky-so-da-nang"], [app_id for app_id in again.selected_ids() if app_id != "caramos-ky-so"
+                                              and CATALOG.app(app_id).category == "signing"])
+
+    def test_the_signing_step_links_to_the_caramos_page(self) -> None:
+        from caramos_app_center.ui.wizard import WizardView
+
+        with mock.patch.dict(os.environ, {"LANGUAGE": "vi_VN:vi"}):
+            picker = WizardView(CATALOG, set(), on_install=lambda ids: None, on_remove=lambda app: None,
+                                on_finish=lambda: None, on_later=None)
+        link = next(text for text in self.labels(picker) if "chu-ky-so" in text)
+        self.assertIn('href="https://caramos.vietnamlinuxfamily.net/chu-ky-so/"', link)
+        self.assertIn("Tìm hiểu về chữ ký số trên CaramOS", link)
+        self.assertNotIn("category=office", link)
+
+    def test_the_warning_dialog_answers(self) -> None:
+        from caramos_app_center.ui import warning
+
+        self.assertTrue(warning.goes_ahead(warning.INSTALL))
+        for response in (warning.CANCEL, warning.LEARN_MORE, "close", ""):
+            self.assertFalse(warning.goes_ahead(response), response)
+        app = CATALOG.app("vgca-xeonline")
+        self.assertTrue(warning.needs_asking(app, set()))
+        self.assertFalse(warning.needs_asking(app, {"vgca-xeonline"}))
+        self.assertFalse(warning.needs_asking(CATALOG.app("caramos-ky-so"), set()))
+        with mock.patch.dict(os.environ, {"LANGUAGE": "vi_VN:vi"}):
+            dialog = warning.warning_dialog(app)
+            self.assertEqual("Cài VGCA_XeOnline?", dialog.get_heading())
+        self.assertEqual(warning.LEARN_MORE, dialog.get_default_response())
+        self.assertEqual(warning.CANCEL, dialog.get_close_response())
+        self.assertTrue(dialog.has_response(warning.INSTALL))
+        text = " ".join(self.labels(dialog.get_extra_child()))
+        self.assertIn("token có thể bị khóa", text)
+
+    def test_a_refused_removal_says_why_in_full_without_asking_for_help(self) -> None:
+        # The helper refuses to remove an app while other software needs its packages (code needed-by; the stand-in is
+        # the "Hỗ trợ USB token" entry of App Center 0.4, whose packages Ký số đa năng needs): a dialog with the whole
+        # sentence and Close, instead of a toast that cuts it off and offers Ask for help.
+        from dataclasses import replace
+        from types import SimpleNamespace
+
+        from gi.repository import Adw
+
+        from caramos_app_center.ui import window
+
+        reason = ("Other software on this computer needs it: Ký số đa năng, VGCA_XeOnline. Remove that software "
+                  "first.")
+        app = replace(CATALOG.app("caramos-ky-so"), id="usb-token", name="Hỗ trợ USB token")
+        toasts, shown = [], []
+        stub = SimpleNamespace(last_codes={"usb-token": "needed-by"}, toasts=SimpleNamespace(add_toast=toasts.append),
+                               _result_toast=lambda app_, action, results: ("toast", app_.id, action))
+        with mock.patch.object(Adw.AlertDialog, "present", lambda dialog, parent: shown.append(dialog)):
+            window.MainWindow._report_change(stub, app, "remove", {"usb-token": (False, reason)})
+            self.assertEqual([], toasts)
+            dialog = shown[0]
+            self.assertEqual(reason, dialog.get_body())
+            self.assertTrue(dialog.get_body_use_markup() is False)
+            self.assertEqual(["close"], [response for response in ("close", "help", "cancel")
+                                         if dialog.has_response(response)])
+            self.assertEqual("close", dialog.get_close_response())
+            # Any other failure, and a success, stay toasts.
+            stub.last_codes = {"usb-token": "broken-packages"}
+            window.MainWindow._report_change(stub, app, "remove", {"usb-token": (False, "dpkg")})
+            window.MainWindow._report_change(stub, app, "install", {"usb-token": (True, "")})
+        self.assertEqual([("toast", "usb-token", "remove"), ("toast", "usb-token", "install")], toasts)
+        self.assertEqual(1, len(shown))
+
     def test_search_ignores_vietnamese_accents(self) -> None:
         from caramos_app_center.ui.store import StoreView
 

@@ -68,12 +68,15 @@ class UsageError(ValueError):
 
 
 class InstallError(RuntimeError):
-    """A failure the App Center explains in the user's language (code), with the packages it is about."""
+    """A failure the App Center explains in the user's language (code), with the packages it is about. system: packages
+    of the system itself (not apps of the catalog) that it is about too."""
 
-    def __init__(self, message: str, code: str = "", packages: tuple[str, ...] = ()) -> None:
+    def __init__(self, message: str, code: str = "", packages: tuple[str, ...] = (),
+                 system: tuple[str, ...] = ()) -> None:
         super().__init__(message)
         self.code = code
         self.packages = packages
+        self.system = system
 
 
 def debconf_locked(path: Path = DEBCONF_DB) -> bool:
@@ -158,6 +161,23 @@ def _stream(args: list[str], on_line: Callable[[str], None], *, env: dict[str, s
         timer.cancel()
 
 
+def removed_along(packages: tuple[str, ...] | list[str], run: Callable[[list[str]], str] = detect._run) -> list[str]:
+    """The packages someone installed on purpose that apt-get would remove together with these, because they need
+    them: what removing an app must not take away without asking (Ký số đa năng and VGCA_XeOnline needed the packages
+    of the "Hỗ trợ USB token" entry up to App Center 0.4). Packages apt installed only as dependencies may go, as
+    before. Empty when apt-get cannot say."""
+
+    removed = set()
+    for line in run(["apt-get", "-s", "-o", "Debug::NoLocking=1", "remove", "--", *packages]).splitlines():
+        if line.startswith("Remv "):
+            removed.add(line.split()[1].split(":")[0])
+    others = removed - set(packages)
+    if not others:
+        return []
+    automatic = set(run(["apt-mark", "showauto"]).split())
+    return sorted(name for name in others if name not in automatic)
+
+
 def dpkg_interrupted(updates: Path = DPKG_UPDATES) -> bool:
     try:
         return any(entry.name.isdigit() for entry in updates.iterdir())
@@ -180,6 +200,7 @@ class Helper:
         self.flathub_state = flatpak_ops.flathub_state
         self.dpkg_interrupted = dpkg_interrupted
         self.dpkg_finished = False
+        self.removed_along = removed_along
 
     def emit(self, event: str, **fields) -> None:
         emit(event, self.stream, **fields)
@@ -236,8 +257,28 @@ class Helper:
                 self._log(app, "apt-get update reported errors; installing from the lists it has")
             self.apt_updated = True
         verb = "install" if action == "install" else "remove"
+        if action == "remove":
+            apps, system = self._needed_by(self.removed_along(packages))
+            if apps or system:
+                raise InstallError(f"other software on this computer needs it: {', '.join(apps + system)}",
+                                   code="needed-by", packages=tuple(apps), system=tuple(system))
         if _stream([*APT_BASE, verb, "--", *packages], on_line, env=env) != 0:
             raise RuntimeError(f"apt-get {verb} failed")
+
+    def _needed_by(self, packages: list[str]) -> tuple[list[str], list[str]]:
+        """These packages as the catalog's apps that need them (Ký số đa năng for ky-so-da-nang), and the rest by
+        package name: parts of the system, such as a Linux Mint metapackage, that the user is not asked to remove."""
+
+        apps: list[str] = []
+        system: list[str] = []
+        for package in packages:
+            app = next((app for app in self.catalog.apps.values()
+                        if package == (app.detect or {}).get("deb") or package in app.apt_packages), None)
+            if app is None:
+                system.append(package)
+            elif app.name not in apps:
+                apps.append(app.name)
+        return apps, system
 
     def _web(self, app: App, action: str) -> None:
         """A website in its own window: its launcher, written from the catalog; the window's WebKit bindings come with
@@ -334,6 +375,8 @@ class Helper:
             fields = {}
             if isinstance(exc, InstallError) and exc.code:
                 fields = {"code": exc.code, "packages": list(exc.packages)}
+                if exc.system:
+                    fields["system"] = list(exc.system)
             elif broken:
                 fields = {"code": "broken-packages", "packages": list(broken)}
             self.emit("done", id=app.id, ok=False, error=str(exc), **fields)

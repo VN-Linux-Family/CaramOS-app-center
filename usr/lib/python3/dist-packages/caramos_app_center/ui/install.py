@@ -33,8 +33,10 @@ class InstallView(Adw.Bin):
         self.results: Results = {}
         # Each app's helper output, for asking VNLF for help when it fails (problem.py).
         self.logs: dict[str, deque[str]] = {}
-        # What the helper reported for each failed app, as it said it (the done page's Details).
+        # What the helper reported for each failed app, as it said it (the done page's Details), and its code when the
+        # App Center explains it (problem.failure_text).
         self.reasons: dict[str, str] = {}
+        self.codes: dict[str, str] = {}
         self.run: HelperRun | None = None
         installing = action == "install"
 
@@ -69,6 +71,7 @@ class InstallView(Adw.Bin):
         self.results = {}
         self.logs = {}
         self.reasons = {}
+        self.codes = {}
         self.run = HelperRun(self.helper_action, [app.id for app in self.apps], self._on_event, self._on_exit)
 
     def _working_text(self, percent: int | None = None) -> str:
@@ -99,6 +102,7 @@ class InstallView(Adw.Bin):
                 row.finish(True, _("Installed") if self.action == "install" else _("Removed"))
             else:
                 self.reasons[event["id"]] = str(event.get("error") or error or _("unknown error"))
+                self.codes[event["id"]] = str(event.get("code") or "")
                 row.finish(False, self._failed_text())
 
     def _on_exit(self, code: int, auth_cancelled: bool) -> None:

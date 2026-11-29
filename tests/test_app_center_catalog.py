@@ -22,11 +22,11 @@ class ShippedCatalogTests(unittest.TestCase):
     def test_loads_with_every_recipe_present_and_executable(self) -> None:
         recipes = {app.recipe for app in self.catalog.apps.values() if app.method == "recipe"}
         self.assertEqual({"wps-office", "google-chrome", "coccoc", "microsoft-edge", "zalo-full", "zoom", "ms-fonts",
-                          "exelearning", "anydesk"}, recipes)
+                          "exelearning", "anydesk", "vgca-xeonline", "ky-so-da-nang"}, recipes)
 
     def test_first_run_steps_offer_the_choices_from_issue_46(self) -> None:
         steps = {step.id: step for step in self.catalog.steps}
-        self.assertEqual(["office", "browser", "chat", "extras", "media", "education", "teaching", "business"],
+        self.assertEqual(["office", "browser", "chat", "extras", "media", "education", "teaching", "business", "signing"],
                          [step.id for step in self.catalog.steps])
         self.assertEqual({"wps-office", "onlyoffice", "libreoffice"}, set(steps["office"].apps))
         self.assertEqual("single", steps["office"].choice)
@@ -179,13 +179,15 @@ class ShippedCatalogTests(unittest.TestCase):
         # "From the developer".
         sources = {app.id: app.source for app in self.catalog.apps.values()}
         self.assertEqual("community", sources["zalo-full"])
-        for app_id in ("wps-office", "google-chrome", "microsoft-edge", "coccoc", "zoom", "exelearning", "anydesk"):
+        for app_id in ("wps-office", "google-chrome", "microsoft-edge", "coccoc", "zoom", "exelearning", "anydesk",
+                       "vgca-xeonline", "ky-so-da-nang"):
             self.assertEqual("developer", sources[app_id], app_id)
         self.assertEqual("website", sources["thecolor"])
         self.assertEqual("flathub", sources["telegram"])
         self.assertEqual("ubuntu", sources["vlc"])
         self.assertEqual("caramos", sources["firefox"])
         self.assertEqual("caramos-package", sources["caramos-business"])  # from the CaramOS PPA, not Ubuntu's
+        self.assertEqual("caramos-package", sources["caramos-ky-so"])
 
     def test_business_apps(self) -> None:
         # CaramOS Doanh nghiệp: the company's wallpaper and shared folders, a package of the CaramOS PPA.
@@ -213,6 +215,71 @@ class ShippedCatalogTests(unittest.TestCase):
         self.assertEqual(b"\x89PNG", icon.read_bytes()[:4])
         self.assertEqual((128, 128), (int.from_bytes(icon.read_bytes()[16:20], "big"),
                                       int.from_bytes(icon.read_bytes()[20:24], "big")))
+
+    def test_the_digital_signature_step(self) -> None:
+        # The owner's plan (2026-11-28): a Chữ ký số step with what CaramOS offers (its own Ký số CaramOS, which brings
+        # the token software from Ubuntu along), the open-source project and the company's program, each with a short
+        # description; the step links to the CaramOS page that explains them, and installing one of the two that
+        # CaramOS did not make first asks Cancel / Learn more / Install.
+        step = next(step for step in self.catalog.steps if step.id == "signing")
+        self.assertEqual(("caramos-ky-so", "vgca-xeonline", "ky-so-da-nang"), step.apps)
+        self.assertEqual(("multi", True, ()), (step.choice, step.allow_none, step.default))
+        self.assertEqual("Chữ ký số", step.title["vi"])
+        self.assertEqual({"vi": "https://caramos.vietnamlinuxfamily.net/chu-ky-so/",
+                          "en": "https://caramos.vietnamlinuxfamily.net/en/digital-signatures/"}, dict(step.link.url))
+        self.assertEqual("Tìm hiểu về chữ ký số trên CaramOS", step.link.label_text({"LANG": "vi_VN.UTF-8"}))
+        self.assertEqual({app.id for app in self.catalog.apps_in("signing")}, set(step.apps))
+
+        # One package of the CaramOS PPA; it depends on pcscd, libccid, opensc and opensc-pkcs11, which the old "Hỗ trợ
+        # USB token" entry installed one by one. The page's "Ký số CaramOS" block (#ky-so-caramos) explains it.
+        own = self.catalog.app("caramos-ky-so")
+        self.assertEqual(("caramos-ky-so",), own.apt_packages)
+        self.assertEqual({"deb": "caramos-ky-so"}, dict(own.detect))
+        self.assertEqual("caramos-package", own.source)
+        self.assertIsNone(own.warning)      # CaramOS's own: installed without the three-button question
+        self.assertEqual("", own.badge)
+        self.assertTrue(own.website.endswith("/chu-ky-so/#ky-so-caramos"))
+        self.assertEqual("gcr-key", own.icon_name)
+        self.assertNotIn("usb-token", self.catalog.apps)
+
+        anchors = {"vgca-xeonline": "#vgca-xeonline", "ky-so-da-nang": "#ky-so-da-nang"}
+        for app_id, anchor in anchors.items():
+            app = self.catalog.app(app_id)
+            with self.subTest(app=app_id):
+                self.assertEqual("", app.badge)
+                self.assertEqual("developer", app.source)
+                self.assertEqual(step.link.url["vi"] + anchor, app.warning.learn_more["vi"])
+                self.assertEqual(step.link.url["en"] + anchor, app.warning.learn_more["en"])
+                for language in ("vi", "en"):
+                    self.assertTrue(app.warning.heading[language].endswith("?"))
+                    self.assertGreaterEqual(len(app.warning.points[language]), 4)
+                # The owner (2026-11-28): the points are VNLF's own reading and may be out of date, said right before
+                # them.
+                # No-break spaces keep "có thể đã cũ." together, so neither "cũ." nor "đã cũ." ends up alone on the
+                # last line (it did in the XeOnline dialog).
+                self.assertTrue(app.warning.body["vi"].endswith(
+                    "Bọn mình chưa thử nó với token thật. Các điểm dưới đây là phân tích chủ quan của Vietnam Linux "
+                    "Family, có\u00a0thể\u00a0đã\u00a0cũ."))
+                self.assertTrue(app.warning.body["en"].endswith(
+                    "We have not tried it with a real token. The points below are Vietnam Linux Family's own analysis "
+                    "and may be out of date."))
+        self.assertEqual({"deb": "vgca-signer"}, dict(self.catalog.app("vgca-xeonline").detect))
+        self.assertEqual({"deb": "ky-so-da-nang"}, dict(self.catalog.app("ky-so-da-nang").detect))
+        xeonline = self.catalog.app("vgca-xeonline").warning
+        self.assertIn("không phải phần mềm của Ban Cơ yếu Chính phủ", xeonline.body["vi"])
+        self.assertIn("khóa", " ".join(xeonline.points["vi"]))
+        flygo = self.catalog.app("ky-so-da-nang").warning
+        self.assertIn("Công ty TNHH Công nghệ FlyGo", flygo.body["vi"])
+        self.assertIn("chứng thư gốc", " ".join(flygo.points["vi"]))
+        self.assertIn("ePass2003", " ".join(flygo.points["vi"]))
+        # No maker's logo without a licence: XeOnline's icon is Ban Cơ yếu's VGCA logo, and FlyGo states no licence
+        # for its own. Both show a generic icon of the theme (Tela-circle has these two); not application-pdf, whose
+        # Tela-circle picture is the Adobe Acrobat mark.
+        self.assertEqual(("", "x-office-document"), (self.catalog.app("vgca-xeonline").icon,
+                                                     self.catalog.app("vgca-xeonline").icon_name))
+        self.assertEqual(("", "application-certificate"), (self.catalog.app("ky-so-da-nang").icon,
+                                                           self.catalog.app("ky-so-da-nang").icon_name))
+        self.assertFalse((DATA / "icons/ky-so-da-nang.png").exists())
 
     def test_more_apps_link_goes_to_the_vnlf_app_site(self) -> None:
         # from=caramos: the site knows the visitor runs CaramOS and shows its "Cài trên CaramOS" buttons.
@@ -281,6 +348,40 @@ class ValidationTests(unittest.TestCase):
         self.broken(site(open="browser", block_ads=True))          # only a window of ours can block anything
         self.broken(site(script="https://example.net/x.js"))          # nothing but url, hosts, block_ads
         self.broken(lambda d: next(a for a in d["apps"] if a["id"] == "thecolor").update(detect={"deb": "x"}))
+
+    def test_rejects_bad_warnings_and_step_links(self) -> None:
+        def app(app_id):
+            return lambda d: next(a for a in d["apps"] if a["id"] == app_id)
+
+        def warning(**changes):
+            def mutate(d):
+                app("ky-so-da-nang")(d)["warning"].update(changes)
+            return mutate
+
+        self.broken(warning(learn_more={"vi": "http://caramos.vietnamlinuxfamily.net/", "en": "https://x.example/"}))
+        self.broken(warning(learn_more={"vi": "https://user@x.example/", "en": "https://x.example/"}))
+        self.broken(warning(points={"vi": [], "en": ["x"]}))
+        self.broken(warning(heading={"vi": "Cài?"}))
+        self.broken(warning(extra={"vi": "x", "en": "x"}))                     # nothing but its four parts
+        self.broken(lambda d: app("ky-so-da-nang")(d)["warning"].pop("body"))
+        self.broken(lambda d: app("firefox")(d).update(warning=app("ky-so-da-nang")(d)["warning"]))  # never installed
+        # Never ticked for the user, and only in a step that takes any number (a radio button cannot be unticked).
+        self.broken(lambda d: next(s for s in d["steps"] if s["id"] == "signing").update(default=["ky-so-da-nang"]))
+
+        def single(d):
+            step = next(s for s in d["steps"] if s["id"] == "signing")
+            step.update(choice="single", default=[])
+        self.broken(single)
+
+        def link(**changes):
+            def mutate(d):
+                next(s for s in d["steps"] if s["id"] == "signing")["link"].update(changes)
+            return mutate
+
+        self.broken(link(url={"vi": "javascript:alert(1)", "en": "https://x.example/"}))
+        self.broken(link(label={"vi": "", "en": "x"}))
+        self.broken(link(extra="x"))
+        self.broken(lambda d: next(s for s in d["steps"] if s["id"] == "signing")["link"].pop("label"))
 
     def test_community_is_a_flag_of_recipes(self) -> None:
         self.broken(lambda d: d["apps"][0].update(community=True))   # ONLYOFFICE, from Flathub
