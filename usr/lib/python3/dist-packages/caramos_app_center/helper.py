@@ -262,7 +262,9 @@ class Helper:
             if apps or system:
                 raise InstallError(f"other software on this computer needs it: {', '.join(apps + system)}",
                                    code="needed-by", packages=tuple(apps), system=tuple(system))
-        if _stream([*APT_BASE, verb, "--", *packages], on_line, env=env) != 0:
+        # "recommends": false in the catalog: only what the packages need (catalog.App.recommends).
+        without = ["--no-install-recommends"] if action == "install" and not app.recommends else []
+        if _stream([*APT_BASE, verb, *without, "--", *packages], on_line, env=env) != 0:
             raise RuntimeError(f"apt-get {verb} failed")
 
     def _needed_by(self, packages: list[str]) -> tuple[list[str], list[str]]:

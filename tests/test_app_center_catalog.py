@@ -123,6 +123,35 @@ class ShippedCatalogTests(unittest.TestCase):
         self.assertIn("Cisco AnyConnect", openconnect.summary["vi"])
         self.assertIn("Cisco AnyConnect", openconnect.summary["en"])
 
+    def test_chinese_input_from_ubuntu_without_its_recommends(self) -> None:
+        # Ticket H-1232: Pinyin for whoever needs it, nothing ticked. Linux Mint installs Recommends, and Pinyin's
+        # bring a dictionary manager on Qt WebEngine: 59 packages and 105 MB on CaramOS instead of 17 and 37 MB.
+        # Ctrl+Shift+F needs the chttrans module; quick phrases come with fcitx5-modules already, and naming that
+        # virtual package here would make a removal take fcitx5-modules, and Lotus with it.
+        steps = {step.id: step for step in self.catalog.steps}
+        self.assertIn("chinese-input", steps["extras"].apps)
+        self.assertNotIn("chinese-input", steps["extras"].default)
+        app = self.catalog.app("chinese-input")
+        self.assertEqual(("apt", "ubuntu", "tools"), (app.method, app.source, app.category))
+        self.assertEqual(("fcitx5-chinese-addons", "fcitx5-pinyin", "fcitx5-table", "fcitx5-module-chttrans",
+                          "fcitx5-module-fullwidth", "fcitx5-module-pinyinhelper"), app.apt_packages)
+        self.assertNotIn("fcitx5-module-quickphrase", app.apt_packages)
+        self.assertFalse(app.recommends)
+        self.assertEqual({"deb": "fcitx5-pinyin"}, dict(app.detect))
+        self.assertEqual(("", "preferences-desktop-locale"), (app.icon, app.icon_name))
+        for language in ("vi", "en"):
+            text = " ".join(app.pros[language] + app.cons[language])
+            for words in ("Pinyin", "Ctrl+Shift+F", "Fcitx 5", "Lotus"):
+                self.assertIn(words, text, language)
+        # The names the menu shows for the settings window of Fcitx 5 (fcitx5-configtool.desktop). Pinyin is in its
+        # list only once "Only Show Current Language" is unticked, a box that has no Vietnamese translation yet
+        # (fcitx5-configtool 5.1 on caramxfce1.5.2, 2026-11-30), so both languages quote it as the window shows it.
+        self.assertIn("Cấu hình Fcitx 5", " ".join(app.cons["vi"]))
+        self.assertIn("Fcitx 5 Configuration", " ".join(app.cons["en"]))
+        for language in ("vi", "en"):
+            self.assertIn("“Only Show Current Language”", " ".join(app.cons[language]), language)
+        self.assertTrue(all(other.recommends for other in self.catalog.apps.values() if other.id != app.id))
+
     def test_every_app_can_be_reached_in_the_picker(self) -> None:
         # The store list is hidden (window.py), so an app in no step of the picker cannot be installed.
         in_steps = [app_id for step in self.catalog.steps for app_id in step.apps]
@@ -151,7 +180,7 @@ class ShippedCatalogTests(unittest.TestCase):
     def test_photos_video_and_design(self) -> None:
         steps = {step.id: step for step in self.catalog.steps}
         self.assertEqual(("vlc", "spotify", "obs-studio", "kdenlive", "gimp", "inkscape"), steps["media"].apps)
-        self.assertEqual(("ms-fonts", "thunderbird", "obsidian", "rustdesk", "anydesk", "openconnect"),
+        self.assertEqual(("ms-fonts", "thunderbird", "obsidian", "rustdesk", "anydesk", "openconnect", "chinese-input"),
                          steps["extras"].apps)
         self.assertEqual("audiovideo", steps["media"].web_category)
 
@@ -386,6 +415,10 @@ class ValidationTests(unittest.TestCase):
     def test_community_is_a_flag_of_recipes(self) -> None:
         self.broken(lambda d: d["apps"][0].update(community=True))   # ONLYOFFICE, from Flathub
         self.broken(lambda d: d["apps"][1].update(community="yes"))
+
+    def test_recommends_is_a_flag_of_apt_packages(self) -> None:
+        self.broken(lambda d: d["apps"][0].update(recommends=False))   # ONLYOFFICE, from Flathub
+        self.broken(lambda d: next(a for a in d["apps"] if a["id"] == "chinese-input").update(recommends="no"))
 
     def test_rejects_duplicate_ids(self) -> None:
         self.broken(lambda d: d["apps"].append(copy.deepcopy(d["apps"][0])))

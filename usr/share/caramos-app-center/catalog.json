@@ -43,11 +43,11 @@
       "web_category": "utility",
       "title": {"vi": "Tiện ích thường dùng", "en": "Everyday tools"},
       "subtitle": {
-        "vi": "Phông chữ cho file Word, thư điện tử, ghi chú, hỗ trợ từ xa và VPN của cơ quan.",
-        "en": "Fonts for Word files, email, notes, remote help and your workplace's VPN."
+        "vi": "Phông chữ cho file Word, thư điện tử, ghi chú, hỗ trợ từ xa, VPN của cơ quan và bộ gõ tiếng Trung.",
+        "en": "Fonts for Word files, email, notes, remote help, your workplace's VPN and Chinese input."
       },
       "choice": "multi",
-      "apps": ["ms-fonts", "thunderbird", "obsidian", "rustdesk", "anydesk", "openconnect"],
+      "apps": ["ms-fonts", "thunderbird", "obsidian", "rustdesk", "anydesk", "openconnect", "chinese-input"],
       "default": ["ms-fonts"]
     },
     {
@@ -512,6 +512,28 @@
       "website": "https://www.infradead.org/openconnect/",
       "install": {"apt": ["openconnect", "network-manager-openconnect-gnome"]},
       "detect": {"deb": "network-manager-openconnect-gnome"},
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+    },
+    {
+      "id": "chinese-input",
+      "name": "Bộ gõ tiếng Trung",
+      "name_en": "Chinese input",
+      "category": "tools",
+      "icon_name": "preferences-desktop-locale",
+      "summary": {"vi": "Gõ chữ Hán bằng phiên âm Pinyin", "en": "Type Chinese characters with Pinyin"},
+      "pros": {
+        "vi": ["Gõ phiên âm Pinyin rồi chọn chữ Hán trong danh sách gợi ý", "Có cả chữ giản thể và phồn thể: Ctrl+Shift+F để chuyển", "Đổi giữa Pinyin và Lotus: bấm chuột phải vào biểu tượng bộ gõ trên thanh tác vụ, chọn Pinyin hoặc Lotus"],
+        "en": ["Type the Pinyin, then pick the characters from the suggestions", "Simplified and traditional characters: Ctrl+Shift+F switches between them", "Switch between Pinyin and Lotus: right-click the input method icon on the taskbar, then pick one"]
+      },
+      "cons": {
+        "vi": ["Cài xong phải tự thêm Pinyin: đăng xuất rồi đăng nhập lại, mở Cấu hình Fcitx 5, bỏ chọn ô “Only Show Current Language” (cửa sổ này chưa có tiếng Việt), tìm Pinyin rồi thêm vào danh sách bên trái"],
+        "en": ["After installing, add Pinyin yourself: log out and back in, open Fcitx 5 Configuration, untick “Only Show Current Language”, find Pinyin and add it to the list on the left"]
+      },
+      "size_mb": 46,
+      "website": "https://gh.ali360.cloudns.ch/fcitx/fcitx5-chinese-addons",
+      "install": {"apt": ["fcitx5-chinese-addons", "fcitx5-pinyin", "fcitx5-table", "fcitx5-module-chttrans", "fcitx5-module-fullwidth", "fcitx5-module-pinyinhelper"]},
+      "recommends": false,
+      "detect": {"deb": "fcitx5-pinyin"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
     },
     {

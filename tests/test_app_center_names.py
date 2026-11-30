@@ -31,12 +31,16 @@ class NameTests(unittest.TestCase):
         vi, en = catalog_in("vi"), catalog_in("en")
         self.assertEqual("Remmina", en.apps["remmina"].name)
         for app_id, app in vi.apps.items():
-            if app_id not in ("caramos-business", "caramos-ky-so"):
+            if app_id not in ("caramos-business", "caramos-ky-so", "chinese-input"):
                 self.assertEqual(app.name, en.apps[app_id].name, app_id)
 
     def test_caramos_digital_signatures_has_an_english_name(self) -> None:
         self.assertEqual("Ký số CaramOS", catalog_in("vi").apps["caramos-ky-so"].name)
         self.assertEqual("CaramOS Digital Signatures", catalog_in("en").apps["caramos-ky-so"].name)
+
+    def test_chinese_input_has_an_english_name(self) -> None:
+        self.assertEqual("Bộ gõ tiếng Trung", catalog_in("vi").apps["chinese-input"].name)
+        self.assertEqual("Chinese input", catalog_in("en").apps["chinese-input"].name)
 
     def test_the_business_step_is_reachable_in_the_picker(self) -> None:
         steps = {step.id: step for step in catalog_in("vi").steps}

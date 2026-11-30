@@ -57,7 +57,9 @@ echo PROGRESS 100
         apps = [dict(base, id="chrome-test", install={"recipe": "broken-dpkg"}, detect={"deb": "chrome-test"}),
                 dict(base, id="good-app", install={"recipe": "good"}, detect={"deb": "good-app"}),
                 dict(base, id="fonts-test", install={"recipe": "fonts"}, detect={"deb": "fonts-test"}),
-                dict(base, id="vlc-test", install={"apt": ["vlc"]}, detect={"deb": "vlc"})]
+                dict(base, id="vlc-test", install={"apt": ["vlc"]}, detect={"deb": "vlc"}),
+                dict(base, id="pinyin-test", install={"apt": ["fcitx5-chinese-addons", "fcitx5-pinyin"]},
+                     detect={"deb": "fcitx5-pinyin"}, recommends=False)]
         self.catalog = parse_catalog({"schema": 1, "apps": apps, "categories": data["categories"], "steps": []},
                                      self.recipes)
 
@@ -158,6 +160,35 @@ echo PROGRESS 100
         self.assertEqual("noninteractive", env["DEBIAN_FRONTEND"])
         common = (DATA / "recipes/lib/common.sh").read_text(encoding="utf-8")
         self.assertIn("-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold", common)
+
+    def test_recommends_false_installs_only_what_the_packages_need(self) -> None:
+        """Pinyin without the Qt WebEngine dictionary manager it recommends (ticket H-1232); other apps as before,
+        and a removal takes no option."""
+
+        calls = []
+
+        def fake_stream(args, on_line, *, env=None, timeout=helper.RECIPE_TIMEOUT):
+            calls.append(args)
+            return 0
+
+        with patch.object(helper, "_stream", side_effect=fake_stream):
+            code, _events = self.run_helper(["pinyin-test", "vlc-test"])
+        self.assertEqual(helper.EXIT_OK, code)
+        installs = [args for args in calls if "install" in args]
+        pinyin = next(args for args in installs if "fcitx5-pinyin" in args)
+        self.assertEqual(["install", "--no-install-recommends", "--", "fcitx5-chinese-addons", "fcitx5-pinyin"],
+                         pinyin[pinyin.index("install"):])
+        vlc = next(args for args in installs if "vlc" in args)
+        self.assertEqual(["install", "--", "vlc"], vlc[vlc.index("install"):])
+
+        calls.clear()
+        runner = helper.Helper(self.catalog, self.recipes, io.StringIO())
+        runner.installed_apps = lambda catalog: {"pinyin-test"}
+        runner.removed_along = lambda packages: []
+        with patch.object(helper, "_stream", side_effect=fake_stream):
+            runner.run("remove", ["pinyin-test"])
+        removal = next(args for args in calls if "remove" in args)
+        self.assertEqual(["remove", "--", "fcitx5-chinese-addons", "fcitx5-pinyin"], removal[removal.index("remove"):])
 
     def test_an_interrupted_dpkg_is_finished_first_once(self) -> None:
         """dpkg stopped half-way (the computer was turned off while it installed): every apt-get install failed with

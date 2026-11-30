@@ -122,6 +122,10 @@ class App:
     community: bool = False
     # An apt package that CaramOS makes, from its package archive (the PPA every CaramOS has), not Ubuntu's.
     caramos: bool = False
+    # An apt package installed without the packages it only recommends ("recommends": false). Linux Mint installs
+    # them, and Pinyin's would add a dictionary manager built on Qt WebEngine: 59 packages and 105 MB instead of 17
+    # and 37 MB.
+    recommends: bool = True
     # A website in its own window (webapp.py): the hosts whose pages stay in the window, and whether the ad and
     # tracker servers are blocked there.
     web_hosts: tuple[str, ...] = ()
@@ -322,6 +326,9 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
     caramos = raw.get("caramos", False)
     _require(isinstance(caramos, bool), f"{where}: caramos must be true or false")
     _require(not caramos or method == "apt", f"{where}: caramos only applies to an apt package")
+    recommends = raw.get("recommends", True)
+    _require(isinstance(recommends, bool), f"{where}: recommends must be true or false")
+    _require(recommends or method == "apt", f"{where}: recommends only applies to an apt package")
     web = value if method == "web" else {}
     alias = raw.get("flathub", "")
     _require(isinstance(alias, str) and (not alias or bool(FLATPAK_RE.fullmatch(alias))), f"{where}: invalid flathub id")
@@ -346,6 +353,7 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
         detect=dict(detect) if detect else None,
         community=community,
         caramos=caramos,
+        recommends=recommends,
         web_hosts=tuple(web.get("hosts") or ()),
         block_ads=bool(web.get("block_ads", False)),
         web_window=web.get("open", "window") == "window",

@@ -64,7 +64,7 @@ Máy CaramOS tự nhận bản mới trong vòng một ngày: lần kiểm tra O
 |---|---|---|
 | `flatpak` | Flathub có bản chính chủ (verified), hoặc bản Flathub dễ cài hơn bản của hãng (Spotify không phải thêm kho phần mềm) | ONLYOFFICE, LibreOffice, Brave, Telegram, LeoCAD, Spotify |
 | `recipe` | Phải dùng gói chính hãng của nhà phát hành, hoặc Flathub chỉ có bản cộng đồng/cũ | WPS, Chrome, Edge, Cốc Cốc, Zoom, Zalo, eXeLearning, AnyDesk |
-| `apt` | Gói trong kho Ubuntu/Mint là đủ | VLC, KTouch, LeoCAD, OpenConnect |
+| `apt` | Gói trong kho Ubuntu/Mint là đủ | VLC, KTouch, LeoCAD, OpenConnect, Bộ gõ tiếng Trung |
 | `web` | Một trang web dùng như ứng dụng: mở trong cửa sổ riêng, hoặc bằng trình duyệt | TheColor.com, MiniMouse, Tangram (Polypad) |
 | `preinstalled` | Có sẵn trong CaramOS, chỉ để hiển thị | Firefox |
 
@@ -116,6 +116,7 @@ caramos-app-center (user)  ──pkexec──>  /usr/lib/caramos-app-center/cara
    ```
    - `badge` (không bắt buộc): `recommended` hoặc `popular`.
    - `warning` (không bắt buộc): điều cần biết trước khi cài, cho phần mềm CaramOS không làm và chưa thử kỹ (mục Chữ ký số). Bốn phần, mỗi phần có `vi` và `en`: `heading`, `body`, `points` (danh sách) và `learn_more` (địa chỉ `https://` của trang giải thích). Trước mỗi lần người dùng chọn cài (tích trong trình chọn, nút Cài đặt), App Center hỏi bằng hộp thoại ba nút Hủy / Tìm hiểu thêm / Cài đặt; nút mặc định là Tìm hiểu thêm, chỉ Cài đặt mới cài. App có `warning` không được chọn sẵn (`default`) và chỉ nằm trong bước `multi`.
+   - `recommends` (không bắt buộc, chỉ với `apt`): `false` thì cài không kèm các gói mà gói đó chỉ gợi ý (Recommends, `apt-get install --no-install-recommends`). Linux Mint cài cả các gói gợi ý; gói Pinyin của Bộ gõ tiếng Trung gợi ý một trình quản lý từ điển dùng Qt WebEngine, nên cài kèm thì thành 59 gói, 105 MB thay vì 17 gói, 37 MB. Gỡ thì như mọi app `apt`.
    - `detect` bắt buộc với `recipe` và `preinstalled`: `{"deb": "ten-goi"}` hoặc `{"zalo_flavour": "full"}`. App `web` không có `detect`: đã cài là khi có launcher của nó.
    - `size_mb`: dung lượng sau khi cài (ước lượng). Runtime Flathub dùng chung tính riêng (`FLATPAK_RUNTIME_MB` trong `plan.py`).
 2. Thêm icon PNG 128×128 vào `usr/share/caramos-app-center/icons/` (với app Flathub, lấy từ `https://flathub.org/api/v2/appstream/<id>` trường `icon`), hoặc đặt `icon_name` theo theme icon.

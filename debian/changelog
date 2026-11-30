@@ -1,3 +1,18 @@
+caramos-app-center (0.5.1) noble; urgency=medium
+
+  * Bộ gõ tiếng Trung (Chinese input) in the "Tiện ích thường dùng" step,
+    not preselected (ticket H-1232): Pinyin for Fcitx 5 from Ubuntu
+    (fcitx5-chinese-addons, with the modules for simplified and traditional
+    characters, full-width characters and the Pinyin helper). Its card says
+    how to add Pinyin after installing: log out and back in, then add it in
+    Fcitx 5 Configuration.
+  * A catalog app installed with apt can say "recommends": false to leave out
+    the packages it only recommends. Pinyin's would add a dictionary manager
+    built on Qt WebEngine: 59 packages and 105 MB on CaramOS instead of 17
+    and 37 MB.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Mon, 30 Nov 2026 10:56:37 +0700
+
 caramos-app-center (0.5.0) noble; urgency=medium
 
   * A new last step, "Chữ ký số" (digital signatures), with nothing
