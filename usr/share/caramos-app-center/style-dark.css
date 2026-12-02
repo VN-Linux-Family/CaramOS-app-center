@@ -4,6 +4,10 @@
 @define-color accent_fg_color #ffffff;
 @define-color accent_color #8ccfa5;
 @define-color caramos_line_color rgba(255, 255, 255, 0.08);
+@define-color caramos_tint alpha(#3a855a, 0.24);
+@define-color caramos_tint_hover alpha(#3a855a, 0.32);
+@define-color caramos_tint_active alpha(#3a855a, 0.42);
+@define-color caramos_chosen alpha(#f9a825, 0.16);
 
 .secondary-text {
   color: mix(@window_bg_color, white, 0.55);
