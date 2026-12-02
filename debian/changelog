@@ -1,3 +1,31 @@
+caramos-app-center (0.5.2) noble; urgency=medium
+
+  * Veyon 4.7 cho Phòng máy (Veyon 4.7 for Computer Lab), in the "Lập trình,
+    Toán, Khoa học và soạn bài giảng" step, not preselected: a school lab
+    that ran better before Veyon 4.11 goes back to Ubuntu's Veyon
+    4.7.5+repack1-1ubuntu5, the version Phòng máy used up to CaramOS 1.5.1.
+    - The recipe writes an apt pin (/etc/apt/preferences.d/
+      caramos-veyon-4-7.pref, priority 1001) and takes the installed Veyon
+      packages down to it, so the Update Center, Mint's Update Manager and
+      later CaramOS migrations leave them there. A computer without Veyon
+      gets the pin only, for Phòng máy to use. Remove takes the pin away and
+      brings Veyon back up to 4.11.5 from the CaramOS PPA.
+    - Teacher's and students' computers choose one by one: a 4.7.5 Master
+      locks and messages 4.11.5 students and the other way round.
+    - A warning before the install, a remove dialog that says the computer
+      goes back to the new Veyon, and a card that says it comes from
+      Ubuntu's archive.
+  * The catalog: "detect": {"file": ...} for an app that is a choice about
+    packages every lab computer has anyway, "remove_note" for a remove dialog
+    of its own, and "source": "ubuntu" for a recipe that takes Ubuntu's
+    packages.
+  * A touch of CaramOS green and orange (DESIGN.md in the CaramOS
+    repository): the buttons other than the main one are light green with
+    green text, a short orange mark stands before each section title, and
+    the chosen category of the store's sidebar is light orange.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 02 Dec 2026 16:08:20 +0700
+
 caramos-app-center (0.5.1) noble; urgency=medium
 
   * Bộ gõ tiếng Trung (Chinese input) in the "Tiện ích thường dùng" step,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import io
 import json
 import os
@@ -12,7 +13,7 @@ from unittest.mock import patch
 
 from caramos_app_center import firstrun, helper, runner
 from caramos_app_center.catalog import load_catalog, parse_catalog
-from caramos_app_center.detect import installed_apps, parse_dpkg_status, parse_flatpak_list, zalo_flavour
+from caramos_app_center.detect import installed_apps, is_installed, parse_dpkg_status, parse_flatpak_list, zalo_flavour
 from caramos_app_center.events import emit, parse_event
 from caramos_app_center.plan import FLATPAK_RUNTIME_MB, default_selection, format_size, make_plan
 
@@ -49,6 +50,18 @@ class DetectTests(unittest.TestCase):
             state.write_text(json.dumps({"sha256": "x"}), encoding="utf-8")
             self.assertEqual("light", zalo_flavour(state))
             self.assertEqual("", zalo_flavour(Path(tmp) / "missing.json"))
+
+
+    def test_a_file_detects_a_choice_about_packages_every_lab_computer_has(self) -> None:
+        # Veyon 4.7: veyon-service is installed either way; the recipe's apt pin says which version was chosen.
+        app = CATALOG.app("veyon-4-7")
+        self.assertEqual({"file": "/etc/apt/preferences.d/caramos-veyon-4-7.pref"}, dict(app.detect))
+        with tempfile.TemporaryDirectory() as tmp:
+            pin = Path(tmp) / "caramos-veyon-4-7.pref"
+            chosen = dataclasses.replace(app, detect={"file": str(pin)})
+            self.assertFalse(is_installed(chosen, set(), {"veyon-service"}, ""))
+            pin.write_text("Pin-Priority: 1001\n", encoding="utf-8")
+            self.assertTrue(is_installed(chosen, set(), set(), ""))
 
 
 class PlanTests(unittest.TestCase):

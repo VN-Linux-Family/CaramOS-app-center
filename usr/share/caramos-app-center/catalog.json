@@ -80,12 +80,12 @@
       "web_category": "education",
       "title": {"vi": "Lập trình, Toán, Khoa học và soạn bài giảng", "en": "Programming, maths, science and lessons"},
       "subtitle": {
-        "vi": "Scratch và Python, hình học, bầu trời sao, lắp mô hình LEGO cho tiết STEM, và soạn bài giảng điện tử cho thầy cô.",
-        "en": "Scratch and Python, geometry, the night sky, LEGO models for STEM lessons, and e-lessons for teachers to make."
+        "vi": "Scratch và Python, hình học, bầu trời sao, lắp mô hình LEGO cho tiết STEM, soạn bài giảng điện tử cho thầy cô, và Veyon bản cũ cho Phòng máy.",
+        "en": "Scratch and Python, geometry, the night sky, LEGO models for STEM lessons, e-lessons for teachers to make, and the older Veyon for Computer Lab."
       },
       "choice": "multi",
       "allow_none": true,
-      "apps": ["turbowarp", "kturtle", "thonny", "geogebra", "stellarium", "leocad", "exelearning"],
+      "apps": ["turbowarp", "kturtle", "thonny", "geogebra", "stellarium", "leocad", "exelearning", "veyon-4-7"],
       "default": []
     },
     {
@@ -994,6 +994,41 @@
       "install": {"recipe": "exelearning"},
       "detect": {"deb": "exelearning"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+    },
+    {
+      "id": "veyon-4-7",
+      "name": "Veyon 4.7 cho Phòng máy",
+      "name_en": "Veyon 4.7 for Computer Lab",
+      "category": "education",
+      "icon_name": "preferences-desktop-remote-desktop",
+      "summary": {"vi": "Đưa Phòng máy về bản Veyon của CaramOS 1.4, khi bản mới chạy không ổn", "en": "Takes Computer Lab back to the Veyon of CaramOS 1.4 when the new one does not run well"},
+      "pros": {
+        "vi": ["Là bản Veyon mà Phòng máy dùng tới CaramOS 1.5.1, lấy từ kho phần mềm của Ubuntu", "Đổi riêng máy giáo viên hay cả phòng đều được: bản cũ và bản mới vẫn kết nối được với nhau", "Mã phòng, máy đã ghép và thiết lập của Phòng máy giữ nguyên. Gỡ mục này là về lại bản mới"],
+        "en": ["The Veyon that Computer Lab used up to CaramOS 1.5.1, from Ubuntu's software archive", "Change only the teacher's computer or the whole room: the old and new versions still connect to each other", "The room code, paired computers and Computer Lab settings stay. Remove this to go back to the new version"]
+      },
+      "cons": {
+        "vi": ["Không có các sửa lỗi của bản 4.11. Ở một phòng máy, chiếu màn hình toàn màn hình (Demo) từng không chạy với bản này", "Veyon trên máy đó khởi động lại vài giây khi cài hay gỡ, nên làm lúc không có tiết", "Máy giữ ở bản 4.7.5, không tự lên bản mới cho tới khi gỡ mục này"],
+        "en": ["None of the fixes of 4.11. In one school's lab, full-screen Demo did not work with this version", "Veyon on that computer restarts for a few seconds when this is installed or removed, so do it between lessons", "The computer stays on 4.7.5 and does not move to newer versions until this is removed"]
+      },
+      "size_mb": 10,
+      "website": "https://veyon.io/",
+      "install": {"recipe": "veyon-4-7"},
+      "source": "ubuntu",
+      "detect": {"file": "/etc/apt/preferences.d/caramos-veyon-4-7.pref"},
+      "remove_note": {"vi": "Máy này về lại Veyon mới (4.11.5) của CaramOS. Veyon khởi động lại vài giây, nên làm lúc không có tiết. Phòng máy và các máy đã ghép giữ\u00a0nguyên.", "en": "This computer goes back to the new Veyon (4.11.5) of CaramOS. Veyon restarts for a few seconds, so do it between lessons. Computer Lab and the paired computers stay."},
+      "warning": {
+        "heading": {"vi": "Đưa Veyon về bản 4.7.5?", "en": "Go back to Veyon 4.7.5?"},
+        "body": {
+          "vi": "Chỉ nên dùng khi Phòng máy chạy không ổn với Veyon mới, ví dụ máy học sinh hay rớt khỏi Veyon Master. Máy này sẽ dùng Veyon 4.7.5 của Ubuntu, như CaramOS 1.4, và giữ ở\u00a0bản\u00a0đó.",
+          "en": "Use this only when Computer Lab does not run well with the new Veyon, for example when students' computers keep dropping out of Veyon Master. This computer then uses Ubuntu's Veyon 4.7.5, as in CaramOS 1.4, and stays on it."
+        },
+        "points": {
+          "vi": ["Veyon trên máy này khởi động lại vài giây trong lúc cài, nên làm lúc không có tiết.", "Mã phòng, máy đã ghép và thiết lập của Phòng máy giữ nguyên.", "Có thể chỉ đổi máy giáo viên, hoặc cả phòng. Bản cũ và bản mới vẫn kết nối được với nhau.", "Muốn về lại bản mới thì gỡ Veyon 4.7 trong App Center."],
+          "en": ["Veyon on this computer restarts for a few seconds during the install, so do it between lessons.", "The room code, paired computers and Computer Lab settings stay.", "You can change only the teacher's computer, or the whole room. The old and new versions still connect to each other.", "To go back to the new version, remove Veyon 4.7 in the App Center."]
+        },
+        "learn_more": {"vi": "https://caramos.vietnamlinuxfamily.net/#release-notes", "en": "https://caramos.vietnamlinuxfamily.net/en/#release-notes"}
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (GPL), dùng miễn phí, kể cả trong công ty.", "en": "Open source (GPL), free to use, also in companies."}}
     },
     {
       "id": "caramos-business",
