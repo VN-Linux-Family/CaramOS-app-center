@@ -4,6 +4,16 @@ App Center (`caramos-app-center`) là **trình chọn ứng dụng**: một tran
 
 App Center chỉ gợi ý các ứng dụng cơ bản. Ứng dụng khác nằm trên [apps.vietnamlinuxfamily.net](https://apps.vietnamlinuxfamily.net/): liên kết "Xem thêm" trong lời mô tả của từng nhóm mở đúng danh mục trên trang đó, dòng cuối trang mở trang chính. Mọi liên kết tới trang đó có thêm `from=caramos` để trang biết người xem dùng CaramOS.
 
+## Bấm đúp file cài của Windows (.exe, .msi)
+
+`usr/share/applications/caramos-app-center-windows.desktop` (`NoDisplay=true`) nhận các kiểu file của Windows (`application/x-msdownload` và tên khác `x-ms-dos-executable`, `vnd.microsoft.portable-executable`, `x-dosexec`, `x-msi`, `msix`, `appx`...) và mở `caramos-app-center --windows-file <file>`. App Center đang mở thì nhận file qua action `open-windows-file`, như liên kết cài.
+
+- `windows_files.py` đọc tên phần mềm ghi trong phần version information của file (ProductName, FileDescription, CompanyName), chỉ đọc, không chạy gì. Luật tạo khoá tên giống `backend/src/lib/names.ts` của trang apps; test giữ các ca của trang.
+- Danh sách phần mềm thay thế lấy từ `GET https://apps-api.vietnamlinuxfamily.net/api/alternatives/export` (cộng đồng bình chọn trên trang), lưu một ngày trong `~/.cache/caramos-app-center/alternatives.json`; không có mạng thì dùng bản cũ trong cache, rồi tới bản đóng kèm gói (`usr/share/caramos-app-center/alternatives.json`).
+- Trang (`ui/windowspage.py`) hiện ứng dụng của App Center trước (mở đúng thẻ của nó: Zalo, Cốc Cốc, bộ văn phòng...), rồi tới ứng dụng Flathub khác (mở trang như liên kết cài). Ứng dụng đã có trên máy ghi "Đã cài", có nút Mở. UniKey, EVKey và các bộ gõ khác: trang nói CaramOS gõ tiếng Việt sẵn và dẫn tới trang hướng dẫn gõ.
+- Chưa ai biết phần mềm đó: phần "Nhờ cộng đồng tìm giúp" gửi `POST /api/installers/report` với tên file, tên ghi trong file và câu người dùng tự gõ (không bắt buộc), chỉ khi người dùng bấm Gửi. Ô "Luôn gửi tên các file cài Windows được mở trên máy này" mặc định tắt (`~/.config/caramos-app-center/windows-files.json`).
+- File Windows không phải file cài (.dll...) chỉ có một câu: CaramOS không mở được.
+
 ## Liên kết cài ứng dụng từ trang apps.vietnamlinuxfamily.net
 
 Nút "Cài trên CaramOS" của trang mở `caramos-app://install/<Flathub app id>` (ví dụ `caramos-app://install/org.gimp.GIMP`).

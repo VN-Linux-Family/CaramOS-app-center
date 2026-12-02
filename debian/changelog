@@ -1,3 +1,28 @@
+caramos-app-center (0.6.0) noble; urgency=medium
+
+  * Double-clicking a Windows installer (.exe, .msi, .msix, .appx) opens the
+    App Center (caramos-app-center-windows.desktop, --windows-file): the
+    page says it is a program for Windows and shows the apps that do its job
+    on CaramOS.
+    - The App Center reads the name the installer carries in its version
+      information, without running anything, and looks it up in the list of
+      alternatives the VNLF app site keeps with its community (GET
+      /api/alternatives/export, cached for a day, a copy in the package).
+    - Apps the App Center installs itself open on their own cards (Zalo,
+      Cốc Cốc, the office suites...); other Flathub apps open on the page an
+      install link opens. Apps already on the computer show Installed, and
+      Open when they are not on the App Center's list.
+    - UniKey, EVKey and the like: CaramOS already types Vietnamese with
+      Lotus; the page says so and links the typing guide.
+    - When nobody knows the program yet, "Nhờ cộng đồng tìm giúp" sends the
+      file name, the names written inside the file and an optional sentence
+      (POST /api/installers/report); nothing is sent unless the user presses
+      Send, or ticks "always send", which is off.
+    - Other Windows files (.dll and the like) get one sentence: CaramOS does
+      not open them.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 02 Dec 2026 19:33:16 +0700
+
 caramos-app-center (0.5.2) noble; urgency=medium
 
   * Veyon for Phòng máy (Computer Lab), two items side by side in the "Lập
