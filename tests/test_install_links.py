@@ -309,7 +309,8 @@ class LauncherTests(unittest.TestCase):
 
     def test_links_reach_the_running_app_center(self) -> None:
         source = (ROOT / "usr/lib/python3/dist-packages/caramos_app_center/ui/app.py").read_text(encoding="utf-8")
-        self.assertIn('Gio.SimpleAction.new("open-link", GLib.VariantType.new("s"))', source)
+        self.assertIn('("open-link", open_link), ("open-windows-file", open_windows_file)', source)
+        self.assertIn('Gio.SimpleAction.new(name, GLib.VariantType.new("s"))', source)
         self.assertIn('application.activate_action("open-link", GLib.Variant("s", args.link))', source)
 
 

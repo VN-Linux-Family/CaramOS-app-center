@@ -1,5 +1,6 @@
 """Main window: loading, offline, app picker, install (or remove) progress and done page, and the pages an install
-link of the VNLF app site opens (caramos-app://install/<Flathub app id>, links.py and linkpage.py).
+link of the VNLF app site opens (caramos-app://install/<Flathub app id>, links.py and linkpage.py), and the page a
+Windows installer opens (windows_files.py and windowspage.py).
 
 The store list (StoreView) is hidden for now and only opens with --store: it should list apps from the
 VNLF app site API, which is not ready. Everything else, including the Desktop and menu launchers, opens
@@ -9,6 +10,8 @@ the picker.
 from __future__ import annotations
 
 import threading
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -16,23 +19,26 @@ from gi.repository import Adw, Gio, GLib, Gtk
 
 from ..i18n import _, ngettext
 
-from .. import firstrun, flatpak_ops, links, problem
-from ..catalog import App, Catalog, flathub_app
+from .. import firstrun, flatpak_ops, links, problem, windows_files
+from ..catalog import App, Catalog, data_dir, flathub_app
 from ..detect import flatpak_app_installed, flatpak_runtime_installed, installed_apps
 from ..flathub import FlathubApp, FlathubError, fetch_app, fetch_icon
-from .common import MORE_APPS_SITE, app_icon, boxed_list, clamp, label, secondary
+from .common import MORE_APPS_SITE, app_icon, boxed_list, clamp, label, open_uri, secondary
 from .install import InstallView, Results
 from .linkpage import catalog_page, flathub_page, loading_page
 from .store import StoreView
 from .warning import ask_before_install
+from .windowspage import Asking, Choice, windows_loading_page, windows_page
 from .wizard import WizardView
 
 MB = 1000 * 1000
+# The Flathub apps a Windows file's page shows at most (each one is a question to Flathub).
+MAX_FLATHUB_CHOICES = 6
 
 
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, application: Adw.Application, catalog: Catalog, *, store: bool, first_run: bool,
-                 link: str | None = None) -> None:
+                 link: str | None = None, windows_file: str | None = None) -> None:
         super().__init__(application=application, title=_("CaramOS App Center"), default_width=1080,
                          default_height=760)
         self.set_size_request(360, 480)
@@ -61,6 +67,12 @@ class MainWindow(Adw.ApplicationWindow):
         self.link_token = 0
         # The apps whose warning (ui/warning.py) the user answered with Install while this window is open.
         self.agreed: set[str] = set()
+        # A Windows file waiting like pending_link; the page it goes back to; the number of the newest look at one;
+        # what its page shows (look, choices, asking), to show it again after an app's page.
+        self.pending_windows_file = windows_file
+        self.windows_back = ""
+        self.windows_token = 0
+        self.windows_state: tuple[windows_files.Look, list[Choice], Asking] | None = None
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=220)
         self.toasts = Adw.ToastOverlay(child=self.stack)
@@ -114,6 +126,9 @@ class MainWindow(Adw.ApplicationWindow):
         if self.pending_link is not None:
             link, self.pending_link = self.pending_link, None
             self.open_link(link)
+        elif self.pending_windows_file is not None:
+            path, self.pending_windows_file = self.pending_windows_file, None
+            self.open_windows_file(path)
         elif self.want_store:
             self.show_store()
         else:
@@ -203,6 +218,9 @@ class MainWindow(Adw.ApplicationWindow):
                 if self.pending_link is not None:
                     link, self.pending_link = self.pending_link, None
                     self.open_link(link)
+                elif self.pending_windows_file is not None:
+                    path, self.pending_windows_file = self.pending_windows_file, None
+                    self.open_windows_file(path)
             return False
 
         threading.Thread(target=work, daemon=True).start()
@@ -391,7 +409,7 @@ class MainWindow(Adw.ApplicationWindow):
             self.pending_link = raw
             return
         current = self.stack.get_visible_child_name()
-        if current in ("wizard", "store"):
+        if current in ("wizard", "store", "windows"):
             self.link_back = current
         self.link_token += 1
         try:
@@ -410,6 +428,8 @@ class MainWindow(Adw.ApplicationWindow):
             return lambda: self.show_wizard(keep_choices=True)
         if self.link_back == "store" and self.store is not None:
             return self.show_store
+        if self.link_back == "windows" and self.windows_state is not None:
+            return self._back_to_windows
         return None
 
     def _link_later(self) -> None:
@@ -523,6 +543,187 @@ class MainWindow(Adw.ApplicationWindow):
         self._set_page("link", loading_page())
         threading.Thread(target=self._check_flathub, args=(token, info, icon), daemon=True).start()
 
+    # Windows files -------------------------------------------------------------------------------
+
+    def open_windows_file(self, path: str) -> None:
+        """Show the page of a Windows file: the apps that do its job on CaramOS, or asking the community. A file that
+        comes while the apps are being checked or installed waits for that."""
+
+        if not self.detected or (self.install_view is not None and self.install_view.running):
+            if self.install_view is not None and self.install_view.running:
+                self.toasts.add_toast(Adw.Toast(title=_("The file opens once the installation is done."), timeout=6))
+            self.pending_windows_file = path
+            return
+        current = self.stack.get_visible_child_name()
+        if current in ("wizard", "store"):
+            self.windows_back = current
+        elif current not in ("windows", "link"):
+            self.windows_back = ""
+        self.windows_token += 1
+        token = self.windows_token
+        self._set_page("windows", windows_loading_page())
+        threading.Thread(target=self._look_at_windows_file, args=(token, path), daemon=True).start()
+
+    def _look_at_windows_file(self, token: int, path: str) -> None:
+        """In a worker thread: what the file is, what the site's list says, the apps to show; then the page. With
+        "always send" ticked, the file's names go to the site afterwards."""
+
+        windows_file = windows_files.inspect_file(path)
+        try:
+            alternatives = windows_files.load_alternatives(data_dir() / "alternatives.json")
+        except windows_files.ExportError:
+            alternatives = None
+        look = windows_files.look_at(windows_file, alternatives, windows_files.catalog_flatpak_ids(self.catalog),
+                                     self.catalog.apps)
+        choices = [] if look.vietnamese_input else self._choices_for(look)
+        always = windows_files.always_send()
+        GLib.idle_add(self._show_windows_page, token, look, choices, always, Asking())
+        if always and look.installer:
+            try:
+                windows_files.send_report("opened", windows_file, look.software)
+            except windows_files.ReportError:
+                pass
+
+    def _choices_for(self, look: windows_files.Look) -> list[Choice]:
+        """In a worker thread: the suggestions as the page shows them, the catalog's apps by their cards, the other
+        Flathub apps by what Flathub says (asked side by side); an app Flathub no longer has is left out."""
+
+        flathub_ids = [item.flatpak_id for item in look.suggestions if not item.catalog_id][:MAX_FLATHUB_CHOICES]
+        icons = Path(GLib.get_user_cache_dir()) / "caramos-app-center" / "flathub-icons"
+
+        def ask(app_id: str):
+            try:
+                info = fetch_app(app_id)
+            except FlathubError as exc:
+                return None if exc.kind == "not-found" else (None, "")
+            icon = fetch_icon(info, icons)
+            return info, str(icon) if icon else ""
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            answers = dict(zip(flathub_ids, pool.map(ask, flathub_ids)))
+        choices = []
+        for item in look.suggestions:
+            if item.catalog_id:
+                app = self.catalog.app(item.catalog_id)
+                choices.append(Choice(item, app, installed=app.preinstalled or app.id in self.installed))
+                continue
+            if item.flatpak_id not in answers or answers[item.flatpak_id] is None:
+                continue
+            info, icon = answers[item.flatpak_id]
+            if info is not None:
+                app = flathub_app(info.id, name=info.name, summary=info.summary,
+                                  size_mb=round(info.installed_size / MB), website=info.homepage, icon=icon)
+            else:
+                app = flathub_app(item.flatpak_id, name=item.name, summary="", size_mb=0)
+            choices.append(self._flathub_choice(Choice(item, app, installed=False)))
+        return choices
+
+    @staticmethod
+    def _flathub_choice(choice: Choice) -> Choice:
+        """In a worker thread: whether a Flathub app is on this computer, from Flathub or as a .deb of the same name
+        (File Roller is org.gnome.FileRoller either way), and the desktop file that opens it."""
+
+        app_id = choice.suggestion.flatpak_id
+        info = _desktop_app(f"{app_id}.desktop")
+        launch_id = info.get_id() if info is not None and info.should_show() else ""
+        installed = bool(launch_id) or flatpak_app_installed(app_id)
+        return replace(choice, installed=installed, launch_id=launch_id if installed else "")
+
+    def _show_windows_page(self, token: int, look: windows_files.Look, choices: list[Choice], always: bool,
+                           asking: Asking) -> bool:
+        if token != self.windows_token:
+            return False
+        self.windows_state = (look, choices, asking)
+        self._render_windows(always)
+        return False
+
+    def _render_windows(self, always: bool | None = None) -> None:
+        if self.windows_state is None:
+            return
+        look, choices, asking = self.windows_state
+        back = None
+        if self.windows_back == "wizard" and self.wizard is not None:
+            back = lambda: self.show_wizard(keep_choices=True)  # noqa: E731
+        elif self.windows_back == "store" and self.store is not None:
+            back = self.show_store
+        page = windows_page(look, choices, always_send=windows_files.always_send() if always is None else always,
+                            asking=asking, on_choice=self._windows_choice, on_launch=self._launch,
+                            on_ask=self._windows_ask, on_always_send=self._set_always_send,
+                            on_open=lambda url: open_uri(self, url), on_back=back)
+        self._set_page("windows", page)
+
+    def _windows_choice(self, choice: Choice) -> None:
+        self.link_back = "windows"
+        self.link_token += 1
+        if choice.suggestion.catalog_id:
+            self._show_catalog_link(choice.app)
+        else:
+            self._fetch_flathub(choice.app.id)
+
+    def _back_to_windows(self) -> None:
+        """The Windows file's page again, with what is installed now."""
+
+        look, choices, asking = self.windows_state
+        self.windows_token += 1
+        token = self.windows_token
+        self.stack.set_visible_child_name("windows")
+
+        def work() -> None:
+            now = [replace(choice, installed=choice.app.preinstalled or choice.app.id in self.installed)
+                   if choice.suggestion.catalog_id else self._flathub_choice(choice) for choice in choices]
+            GLib.idle_add(self._show_windows_page, token, look, now, windows_files.always_send(), asking)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _launch(self, desktop_id: str) -> None:
+        info = _desktop_app(desktop_id)
+        launched = False
+        if info is not None:
+            try:
+                launched = info.launch([], None)
+            except GLib.Error:
+                launched = False
+        if not launched:
+            self.toasts.add_toast(Adw.Toast(title=_("The app could not be opened."), timeout=6))
+
+    def _windows_ask(self, use: str) -> None:
+        if self.windows_state is None:
+            return
+        look, _choices, asking = self.windows_state
+        asking.sending, asking.use = True, use
+        self._render_windows()
+
+        def work() -> None:
+            try:
+                answer = windows_files.send_report("asked", look.windows_file, look.software, use)
+            except windows_files.ReportError as exc:
+                GLib.idle_add(done, None, exc.kind)
+                return
+            GLib.idle_add(done, answer, "")
+
+        def done(answer, kind: str) -> bool:
+            asking.sending = False
+            asking.answer = answer
+            if self.windows_state is not None and self.windows_state[2] is asking:
+                self._render_windows()
+            if answer is None:
+                if kind == "network":
+                    text = _("Not sent: there is no Internet connection. Try again once the computer is online.")
+                elif kind == "rate-limited":
+                    text = _("The VNLF app site takes no more requests from this computer today. Try again tomorrow.")
+                else:
+                    text = _("The VNLF app site did not take the request. Try again later.")
+                self.toasts.add_toast(Adw.Toast(title=text, timeout=8))
+            return False
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _set_always_send(self, value: bool) -> None:
+        try:
+            windows_files.set_always_send(value)
+        except OSError:
+            self.toasts.add_toast(Adw.Toast(title=_("The setting could not be saved."), timeout=6))
+
     # Closing while installing ----------------------------------------------------------------
 
     def _on_close_request(self, _window) -> bool:
@@ -584,6 +785,15 @@ def _change_text(app: App, action: str, results: Results) -> str:
     if action == "install":
         return _("Could not install %(app)s: %(error)s") % values
     return _("Could not remove %(app)s: %(error)s") % values
+
+
+def _desktop_app(desktop_id: str) -> Gio.DesktopAppInfo | None:
+    """The app of a desktop file id, or None (PyGObject raises TypeError where GIO returns NULL)."""
+
+    try:
+        return Gio.DesktopAppInfo.new(desktop_id)
+    except TypeError:
+        return None
 
 
 def _pill(text: str, on_clicked, *, suggested: bool = False) -> Gtk.Button:
