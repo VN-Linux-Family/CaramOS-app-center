@@ -1,24 +1,27 @@
 caramos-app-center (0.5.2) noble; urgency=medium
 
-  * Veyon 4.7 cho Phòng máy (Veyon 4.7 for Computer Lab), in the "Lập trình,
-    Toán, Khoa học và soạn bài giảng" step, not preselected: a school lab
-    that ran better before Veyon 4.11 goes back to Ubuntu's Veyon
-    4.7.5+repack1-1ubuntu5, the version Phòng máy used up to CaramOS 1.5.1.
-    - The recipe writes an apt pin (/etc/apt/preferences.d/
-      caramos-veyon-4-7.pref, priority 1001) and takes the installed Veyon
-      packages down to it, so the Update Center, Mint's Update Manager and
-      later CaramOS migrations leave them there. A computer without Veyon
-      gets the pin only, for Phòng máy to use. Remove takes the pin away and
-      brings Veyon back up to 4.11.5 from the CaramOS PPA.
-    - Teacher's and students' computers choose one by one: a 4.7.5 Master
-      locks and messages 4.11.5 students and the other way round.
-    - A warning before the install, a remove dialog that says the computer
-      goes back to the new Veyon, and a card that says it comes from
-      Ubuntu's archive.
-  * The catalog: "detect": {"file": ...} for an app that is a choice about
-    packages every lab computer has anyway, "remove_note" for a remove dialog
-    of its own, and "source": "ubuntu" for a recipe that takes Ubuntu's
-    packages.
+  * Veyon for Phòng máy (Computer Lab), two items side by side in the "Lập
+    trình, Toán, Khoa học và soạn bài giảng" step, neither preselected:
+    "Veyon 4.11 (bản mới)" and "Veyon 4.7 (bản cũ)". A school lab that ran
+    better before Veyon 4.11 asked for the old version back (2/12/2026);
+    each computer takes the one its teacher wants, and the one in use shows
+    as installed.
+    - Veyon 4.7 writes an apt pin (/etc/apt/preferences.d/
+      caramos-veyon-4-7.pref, priority 1001) and takes the Veyon packages
+      down to Ubuntu's 4.7.5+repack1-1ubuntu5, the version Phòng máy used up
+      to CaramOS 1.5.1; the Update Center, Mint's Update Manager and later
+      CaramOS migrations leave them there.
+    - Veyon 4.11 takes the pin away and brings the packages up to the newest
+      apt has (4.11.5 from the CaramOS PPA).
+    - A computer without Veyon gets all of it; remove takes Veyon away (its
+      settings and keys stay), with a dialog that says how to change
+      versions instead. One shared module, recipes/lib/veyon_versions.py.
+    - A 4.7.5 Master locks and messages 4.11.5 students and the other way
+      round.
+  * The catalog: "detect" may combine "deb", "file" and "not_file" (the two
+    Veyon versions are one set of packages, told apart by the pin),
+    "remove_note" for a remove dialog of its own, and "source": "ubuntu" or
+    "caramos-package" for a recipe that takes those archives' packages.
   * A touch of CaramOS green and orange (DESIGN.md in the CaramOS
     repository): the buttons other than the main one are light green with
     green text, a short orange mark stands before each section title, and

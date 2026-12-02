@@ -1,131 +1,20 @@
 #!/usr/bin/python3 -I
-"""Go back to Veyon 4.7.5, the version Phòng máy (Computer Lab) used up to CaramOS 1.5.1, and stay there.
+"""Veyon 4.7 (bản cũ), Ubuntu's 4.7.5 held by an apt pin.
 
-CaramOS 1.5.2 moved the lab computers to Veyon 4.11.5 (caramos-ota migrations 20261126120000 and 20261130120000, the
-packages in the CaramOS PPA). A school whose lab ran better before can come back to Ubuntu's own build,
-4.7.5+repack1-1ubuntu5 in noble's universe, which every computer can download from its Ubuntu mirror. Teacher's and
-students' computers each choose: a 4.7.5 Master watches 4.11.5 students and the other way round (tested 26/11/2026).
+Install: this computer moves to it. Remove: Veyon goes from this computer.
 
-install: write an apt pin (PIN) that holds the Veyon packages at that version with priority 1001, so neither the
-         Update Center, Mint's Update Manager, nor a later CaramOS migration moves them back up; then take every Veyon
-         package that is installed down to it. A computer without Veyon gets the pin only: Phòng máy then sets it up
-         with 4.7.5. When apt fails, the pin goes and nothing changed.
-remove:  take the pin away and bring the installed Veyon packages back up to the newest version apt offers (4.11.5 from
-         the CaramOS PPA).
-
-Either way the Veyon packages' own scripts restart veyon.service: the teacher's Master loses this computer for a few
-seconds, so do it between lessons. The lab's keys, room and settings (/etc/veyon) stay as they are.
+See lib/veyon_versions.py, which the two Veyon recipes share.
 """
 
-from __future__ import annotations
-
-import os
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
-VERSION = "4.7.5+repack1-1ubuntu5"
-# The binary packages of Ubuntu's (and the CaramOS PPA's) Veyon source package.
-PACKAGES = ("libveyon-core", "veyon-service", "veyon-plugins", "veyon-master", "veyon-configurator")
-PIN = Path("/etc/apt/preferences.d/caramos-veyon-4-7.pref")
-APT_GET = ["apt-get", "-o", "DPkg::Lock::Timeout=600", "-o", "Dpkg::Options::=--force-confdef",
-           "-o", "Dpkg::Options::=--force-confold"]
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 
-
-def say(line: str) -> None:
-    print(line, flush=True)
-
-
-def pin_text() -> str:
-    return ("# CaramOS App Center: Veyon 4.7 for Phòng máy. Remove \"Veyon 4.7\" in the App Center to go back to the\n"
-            "# newer Veyon.\n"
-            f"Package: {' '.join(PACKAGES)}\n"
-            f"Pin: version {VERSION}\n"
-            "Pin-Priority: 1001\n")
-
-
-def write_pin() -> None:
-    PIN.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
-    fd, name = tempfile.mkstemp(prefix=f".{PIN.name}.", dir=PIN.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(pin_text())
-        os.chmod(name, 0o644)
-        os.replace(name, PIN)
-    except BaseException:
-        Path(name).unlink(missing_ok=True)
-        raise
-
-
-def installed_packages() -> list[str]:
-    """The Veyon packages installed on this computer, in PACKAGES' order."""
-
-    result = subprocess.run(["dpkg-query", "-W", "-f=${Package}\t${db:Status-Status}\n", *PACKAGES], check=False,
-                            capture_output=True, text=True)
-    installed = {line.split("\t")[0] for line in result.stdout.splitlines() if line.endswith("\tinstalled")}
-    return [package for package in PACKAGES if package in installed]
-
-
-def apt_install(arguments: list[str]) -> bool:
-    return subprocess.run([*APT_GET, "install", "-y", "--no-install-recommends", *arguments], check=False).returncode == 0
-
-
-def install() -> None:
-    say("PROGRESS 5")
-    packages = installed_packages()
-    write_pin()
-    say(f"Veyon is held at {VERSION} ({PIN})")
-    if not packages:
-        say("PROGRESS 100")
-        say("Veyon is not set up on this computer yet; Phòng máy will set it up with Veyon 4.7.5.")
-        return
-    # libveyon-core goes with the others: each of them needs the very same version of it.
-    targets = [f"{package}={VERSION}" for package in dict.fromkeys(["libveyon-core", *packages])]
-    try:
-        say("PROGRESS 15")
-        if not apt_install(["--allow-downgrades", *targets]):
-            # Lists that never had noble's universe, or that are very old: read them again once.
-            say("apt-get could not find Veyon 4.7.5; reading the package lists again")
-            subprocess.run([*APT_GET, "update"], check=False)
-            say("PROGRESS 40")
-            if not apt_install(["--allow-downgrades", *targets]):
-                raise RuntimeError(f"apt-get could not install Veyon {VERSION}")
-    except BaseException:
-        PIN.unlink(missing_ok=True)
-        raise
-    say("PROGRESS 100")
-    say(f"Veyon {VERSION} is installed: {', '.join(packages)}.")
-
-
-def remove() -> None:
-    PIN.unlink(missing_ok=True)
-    say("Veyon is no longer held at 4.7.5")
-    packages = installed_packages()
-    if packages:
-        say("PROGRESS 20")
-        if not apt_install(packages):
-            raise RuntimeError("apt-get could not bring Veyon back to the newer version")
-    say("PROGRESS 100")
-    say("Veyon is back to the newer version." if packages else "Veyon is not installed on this computer.")
-
-
-def main(argv: list[str]) -> int:
-    if len(argv) != 2 or argv[1] not in ("install", "remove"):
-        print(f"usage: {argv[0]} install|remove", file=sys.stderr)
-        return 2
-    os.environ["DEBIAN_FRONTEND"] = "noninteractive"
-    try:
-        if argv[1] == "install":
-            install()
-        else:
-            remove()
-    except (OSError, RuntimeError) as error:
-        # The App Center shows the last line of a failed recipe as the reason.
-        say(f"Veyon 4.7 could not be {'installed' if argv[1] == 'install' else 'removed'}: {error}")
-        return 1
-    return 0
-
+import veyon_versions  # noqa: E402
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv))
+    if len(sys.argv) != 2 or sys.argv[1] not in ("install", "remove"):
+        print(f"usage: {sys.argv[0]} install|remove", file=sys.stderr)
+        raise SystemExit(2)
+    raise SystemExit(veyon_versions.main(sys.argv, veyon_versions.OLD_NAME))

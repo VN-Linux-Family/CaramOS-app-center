@@ -55,13 +55,15 @@ class DetectTests(unittest.TestCase):
     def test_a_file_detects_a_choice_about_packages_every_lab_computer_has(self) -> None:
         # Veyon 4.7: veyon-service is installed either way; the recipe's apt pin says which version was chosen.
         app = CATALOG.app("veyon-4-7")
-        self.assertEqual({"file": "/etc/apt/preferences.d/caramos-veyon-4-7.pref"}, dict(app.detect))
+        self.assertEqual({"deb": "veyon-service", "file": "/etc/apt/preferences.d/caramos-veyon-4-7.pref"},
+                         dict(app.detect))
         with tempfile.TemporaryDirectory() as tmp:
             pin = Path(tmp) / "caramos-veyon-4-7.pref"
-            chosen = dataclasses.replace(app, detect={"file": str(pin)})
+            chosen = dataclasses.replace(app, detect={"deb": "veyon-service", "file": str(pin)})
             self.assertFalse(is_installed(chosen, set(), {"veyon-service"}, ""))
             pin.write_text("Pin-Priority: 1001\n", encoding="utf-8")
-            self.assertTrue(is_installed(chosen, set(), set(), ""))
+            self.assertTrue(is_installed(chosen, set(), {"veyon-service"}, ""))
+            self.assertFalse(is_installed(chosen, set(), set(), ""), "a pin without Veyon is no Veyon")
 
 
 class PlanTests(unittest.TestCase):

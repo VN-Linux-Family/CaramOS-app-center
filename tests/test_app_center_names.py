@@ -31,12 +31,13 @@ class NameTests(unittest.TestCase):
         vi, en = catalog_in("vi"), catalog_in("en")
         self.assertEqual("Remmina", en.apps["remmina"].name)
         for app_id, app in vi.apps.items():
-            if app_id not in ("caramos-business", "caramos-ky-so", "chinese-input", "veyon-4-7"):
+            if app_id not in ("caramos-business", "caramos-ky-so", "chinese-input", "veyon-4-11", "veyon-4-7"):
                 self.assertEqual(app.name, en.apps[app_id].name, app_id)
 
-    def test_veyon_4_7_says_what_it_is_for_in_each_language(self) -> None:
-        self.assertEqual("Veyon 4.7 cho Phòng máy", catalog_in("vi").apps["veyon-4-7"].name)
-        self.assertEqual("Veyon 4.7 for Computer Lab", catalog_in("en").apps["veyon-4-7"].name)
+    def test_the_two_veyons_say_which_is_new_in_each_language(self) -> None:
+        self.assertEqual("Veyon 4.7 (bản cũ)", catalog_in("vi").apps["veyon-4-7"].name)
+        self.assertEqual("Veyon 4.7 (older)", catalog_in("en").apps["veyon-4-7"].name)
+        self.assertEqual("Veyon 4.11 (bản mới)", catalog_in("vi").apps["veyon-4-11"].name)
 
     def test_caramos_digital_signatures_has_an_english_name(self) -> None:
         self.assertEqual("Ký số CaramOS", catalog_in("vi").apps["caramos-ky-so"].name)
