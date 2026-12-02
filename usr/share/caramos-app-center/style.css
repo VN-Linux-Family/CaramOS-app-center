@@ -1,6 +1,8 @@
 /* CaramOS App Center, after CaramOS's design rules (DESIGN.md in the CaramOS repository): libadwaita's own
- * header bars, surfaces and lists, and the forest green accent as the only colour of CaramOS's own. The font is
- * the system's (Be Vietnam Pro): this file only sets sizes and the two weights, 400 and 600.
+ * header bars, surfaces and lists, with CaramOS's colours used lightly: forest green for the main button, a light
+ * green for the other buttons, and the orange of the CaramOS logo for the short mark before a section title and the
+ * chosen category. The font is the system's (Be Vietnam Pro): this file only sets sizes and the two weights, 400
+ * and 600.
  * style-dark.css has the dark values and is loaded on top when the system uses a dark style.
  * The rules here win over libadwaita's whatever their selectors, so they stay narrow. */
 
@@ -8,6 +10,11 @@
 @define-color accent_fg_color #ffffff;
 @define-color accent_color #276140;
 @define-color caramos_line_color rgba(0, 0, 0, 0.09);
+@define-color caramos_orange #f9a825;
+@define-color caramos_tint alpha(#2b6a44, 0.10);
+@define-color caramos_tint_hover alpha(#2b6a44, 0.16);
+@define-color caramos_tint_active alpha(#2b6a44, 0.24);
+@define-color caramos_chosen alpha(#f9a825, 0.18);
 
 /* Two weights. libadwaita's titles are 700 to 800 and its buttons bold. */
 .title-1,
@@ -102,4 +109,34 @@ button.row-info:focus-visible > image {
  * opaque: the colour .dim-label text has on the window background. style-dark.css has the dark one. */
 .secondary-text {
   color: mix(@window_bg_color, black, 0.44);
+}
+
+/* The short orange mark before a section title. */
+.section-mark {
+  min-width: 4px;
+  min-height: 18px;
+  border-radius: 2px;
+  background-color: @caramos_orange;
+}
+
+/* The buttons other than the main one: light green with green text instead of grey. */
+button.tinted {
+  background-color: @caramos_tint;
+  color: @accent_color;
+}
+button.tinted:hover {
+  background-color: @caramos_tint_hover;
+}
+button.tinted:active {
+  background-color: @caramos_tint_active;
+}
+button.tinted:disabled {
+  background-color: alpha(currentColor, 0.06);
+  color: alpha(@window_fg_color, 0.5);
+}
+
+/* The chosen category of the store's sidebar: a light orange instead of grey. */
+.navigation-sidebar > row:selected,
+.navigation-sidebar > row:selected:hover {
+  background-color: @caramos_chosen;
 }

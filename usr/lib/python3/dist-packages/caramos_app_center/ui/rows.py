@@ -43,6 +43,8 @@ def _button(text: str, on_clicked: Callable[[], None], *css: str, tooltip: str =
     button = Gtk.Button(label=text, valign=Gtk.Align.CENTER)
     for css_class in css:
         button.add_css_class(css_class)
+    if not {"suggested-action", "destructive-action", "flat"} & set(css):
+        button.add_css_class("tinted")   # DESIGN.md: the other buttons light green, the main one forest green
     if tooltip:
         button.set_tooltip_text(tooltip)
     button.connect("clicked", lambda _button: on_clicked())

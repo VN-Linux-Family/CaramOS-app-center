@@ -591,7 +591,6 @@ def _pill(text: str, on_clicked, *, suggested: bool = False) -> Gtk.Button:
 
     button = Gtk.Button(label=text)
     button.add_css_class("pill")
-    if suggested:
-        button.add_css_class("suggested-action")
+    button.add_css_class("suggested-action" if suggested else "tinted")
     button.connect("clicked", lambda _button: on_clicked())
     return button
