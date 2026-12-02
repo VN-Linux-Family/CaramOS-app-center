@@ -1,3 +1,15 @@
+caramos-app-center (0.7.0) noble; urgency=medium
+
+  * Install links also take the id of a catalog app
+    (caramos-app://install/zalo-full): CaramOS 1.5.3's Start Menu suggests
+    apps the App Center offers, Zalo and Chrome among them, which it installs
+    its own way and not from Flathub, and opens their cards this way.
+    - A catalog id has lowercase letters, digits and dashes, never a dot, so
+      it cannot be taken for a Flathub id. An id the catalog does not have
+      shows the page for a link that cannot be opened.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 02 Dec 2026 23:29:57 +0700
+
 caramos-app-center (0.6.0) noble; urgency=medium
 
   * Double-clicking a Windows installer (.exe, .msi, .msix, .appx) opens the

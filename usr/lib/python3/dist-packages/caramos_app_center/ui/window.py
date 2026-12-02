@@ -417,6 +417,14 @@ class MainWindow(Adw.ApplicationWindow):
         except links.LinkError:
             self._show_link_status("invalid")
             return
+        if link.catalog:
+            # From the Start Menu: one of the catalog's apps, by its id.
+            app = self.catalog.apps.get(link.app_id)
+            if app is None:
+                self._show_link_status("invalid")
+            else:
+                self._show_catalog_link(app)
+            return
         app = self.catalog.app_for_flathub_id(link.app_id)
         if app is not None:
             self._show_catalog_link(app)

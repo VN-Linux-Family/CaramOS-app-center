@@ -35,6 +35,21 @@ class LinkTests(unittest.TestCase):
                              ("caramos-app://install/io.github.some_one.App-Name", "io.github.some_one.App-Name")):
             self.assertEqual(app_id, links.parse_link(text).app_id, text)
 
+    def test_catalog_ids(self) -> None:
+        # The Start Menu opens a catalog app the App Center installs its own way by its catalog id.
+        for text, app_id in (("caramos-app://install/zalo-full", "zalo-full"),
+                             ("caramos-app://install/google-chrome/", "google-chrome"),
+                             ("caramos-app://install/vlc", "vlc")):
+            link = links.parse_link(text)
+            self.assertEqual((app_id, True), (link.app_id, link.catalog), text)
+        self.assertFalse(links.parse_link("caramos-app://install/org.gimp.GIMP").catalog)
+        for app_id in CATALOG.apps:
+            self.assertEqual(app_id, links.parse_link(f"caramos-app://install/{app_id}").app_id)
+        for text in ("caramos-app://install/Zalo", "caramos-app://install/-zalo", "caramos-app://install/zalo_full",
+                     "caramos-app://install/" + "a" * 42, "caramos-app://install/zalo full"):
+            with self.assertRaises(links.LinkError, msg=repr(text)):
+                links.parse_link(text)
+
     def test_anything_else_is_refused(self) -> None:
         for text in ("", "org.gimp.GIMP", "https://apps.vietnamlinuxfamily.net/app/gimp", "caramos-app://install/",
                      "caramos-app://remove/org.gimp.GIMP", "caramos-app:install/org.gimp.GIMP",
@@ -430,6 +445,11 @@ class LinkPageTests(unittest.TestCase):
             texts = self.labels(window)
             self.assertIn("VLC", texts)
             self.assertIn("Install", self.buttons(window))
+            window.open_link("caramos-app://install/zalo-full")       # the Start Menu: a catalog id
+            self.assertIn("Zalo", self.labels(window))
+            self.assertIn("Install", self.buttons(window))
+            window.open_link("caramos-app://install/no-such-app")
+            self.assertIn("This link cannot be opened", self.labels(window))
             window.destroy()
 
 
