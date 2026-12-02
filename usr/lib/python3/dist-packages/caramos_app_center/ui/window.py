@@ -237,8 +237,8 @@ class MainWindow(Adw.ApplicationWindow):
         """Ask before removing an app; remove() runs when the user agrees."""
 
         dialog = Adw.AlertDialog(heading=_("Remove %s?") % app.name,
-                                 body=_("It is removed from this computer for every user. Your documents and other "
-                                        "files stay."))
+                                 body=app.remove_note_text() or _("It is removed from this computer for every user. "
+                                                                  "Your documents and other files stay."))
         dialog.add_response("cancel", _("Cancel"))
         dialog.add_response("remove", _("Remove"))
         dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)

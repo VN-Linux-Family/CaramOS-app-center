@@ -1,0 +1,20 @@
+#!/usr/bin/python3 -I
+"""Veyon 4.7 (bản cũ), Ubuntu's 4.7.5 held by an apt pin.
+
+Install: this computer moves to it. Remove: Veyon goes from this computer.
+
+See lib/veyon_versions.py, which the two Veyon recipes share.
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+
+import veyon_versions  # noqa: E402
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or sys.argv[1] not in ("install", "remove"):
+        print(f"usage: {sys.argv[0]} install|remove", file=sys.stderr)
+        raise SystemExit(2)
+    raise SystemExit(veyon_versions.main(sys.argv, veyon_versions.OLD_NAME))

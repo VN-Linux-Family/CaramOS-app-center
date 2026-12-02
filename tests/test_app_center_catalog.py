@@ -22,7 +22,7 @@ class ShippedCatalogTests(unittest.TestCase):
     def test_loads_with_every_recipe_present_and_executable(self) -> None:
         recipes = {app.recipe for app in self.catalog.apps.values() if app.method == "recipe"}
         self.assertEqual({"wps-office", "google-chrome", "coccoc", "microsoft-edge", "zalo-full", "zoom", "ms-fonts",
-                          "exelearning", "anydesk", "vgca-xeonline", "ky-so-da-nang"}, recipes)
+                          "exelearning", "anydesk", "vgca-xeonline", "ky-so-da-nang", "veyon-4-11", "veyon-4-7"}, recipes)
 
     def test_first_run_steps_offer_the_choices_from_issue_46(self) -> None:
         steps = {step.id: step for step in self.catalog.steps}
@@ -54,11 +54,13 @@ class ShippedCatalogTests(unittest.TestCase):
             self.assertEqual("education", step.web_category)
         self.assertEqual({"gcompris", "minimouse", "klickety", "tuxpaint", "kolourpaint", "thecolor", "tuxtype", "ktouch",
                           "klavaro", "polypad-tangram"}, set(education.apps))
-        self.assertEqual({"turbowarp", "kturtle", "thonny", "geogebra", "stellarium", "leocad", "exelearning"},
-                         set(teaching.apps))
+        # Veyon 4.11 and 4.7 (2/12/2026): a lab picks the new version or the one of CaramOS 1.4, computer by computer.
+        self.assertEqual({"turbowarp", "kturtle", "thonny", "geogebra", "stellarium", "leocad", "exelearning",
+                          "veyon-4-11", "veyon-4-7"}, set(teaching.apps))
         self.assertEqual(set(education.apps) | set(teaching.apps), {app.id for app in self.catalog.apps_in("education")})
         methods = {app_id: self.catalog.app(app_id).method for app_id in (*education.apps, *teaching.apps)}
         self.assertEqual({"turbowarp": "flatpak", "geogebra": "flatpak", "leocad": "flatpak", "exelearning": "recipe",
+                          "veyon-4-11": "recipe", "veyon-4-7": "recipe",
                           "minimouse": "web", "thecolor": "web", "polypad-tangram": "web"},
                          {app_id: method for app_id, method in methods.items() if method != "apt"})
         self.assertEqual(("org.turbowarp.TurboWarp",), self.catalog.app("turbowarp").targets)

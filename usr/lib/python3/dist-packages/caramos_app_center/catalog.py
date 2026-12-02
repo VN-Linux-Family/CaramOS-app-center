@@ -33,7 +33,10 @@ DEB_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
 METHODS = ("flatpak", "recipe", "apt", "preinstalled", "web")
 CHOICES = ("single", "multi")
 BADGES = ("recommended", "popular")
-DETECT_KEYS = ("deb", "zalo_flavour")
+# deb: the package is installed. zalo_flavour: Zalo's state file says this build. file / not_file: a file a recipe
+# writes is there / is not (Veyon 4.7's apt pin), for the two versions of one set of packages (Veyon 4.11 and 4.7).
+# Several of deb, file and not_file must all hold.
+DETECT_KEYS = ("deb", "zalo_flavour", "file", "not_file")
 WEB_KEYS = ("url", "hosts", "block_ads", "open")
 # Where a website opens: in a window of its own (webview.py), or in the user's web browser for sites whose terms do not
 # allow a window of ours (Polypad's).
@@ -136,6 +139,14 @@ class App:
     flathub_alias: str = ""
     # Asked before every install the user starts (ticking it in the picker, an Install button).
     warning: InstallWarning | None = None
+    # What removing it means, when that is not "it goes away" (Veyon 4.7: the computer goes back to the newer Veyon).
+    remove_note: Mapping[str, str] | None = None
+    # Where a recipe takes the app from, when that is not the developer: "ubuntu" (Veyon 4.7, from Ubuntu's archive) or
+    # "caramos-package" (Veyon 4.11, from the CaramOS PPA).
+    recipe_source: str = ""
+
+    def remove_note_text(self, environ: Mapping[str, str] | None = None) -> str:
+        return localized(self.remove_note, environ) if self.remove_note else ""
 
     @property
     def source(self) -> str:
@@ -143,7 +154,7 @@ class App:
         community or website."""
 
         if self.method == "recipe":
-            return "community" if self.community else "developer"
+            return self.recipe_source or ("community" if self.community else "developer")
         if self.method == "apt" and self.caramos:
             return "caramos-package"
         return {"flatpak": "flathub", "apt": "ubuntu", "preinstalled": "caramos", "web": "website"}[self.method]
@@ -311,8 +322,12 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
         targets = ()
     detect = raw.get("detect")
     if detect is not None:
-        _require(isinstance(detect, Mapping) and len(detect) == 1 and next(iter(detect)) in DETECT_KEYS,
-                 f"{where}: detect needs one of {', '.join(DETECT_KEYS)}")
+        _require(isinstance(detect, Mapping) and bool(detect) and set(detect) <= set(DETECT_KEYS)
+                 and ("zalo_flavour" not in detect or len(detect) == 1),
+                 f"{where}: detect needs {', '.join(DETECT_KEYS)} (zalo_flavour alone)")
+        for key in ("file", "not_file"):
+            _require(key not in detect or (isinstance(detect[key], str) and detect[key].startswith("/etc/")),
+                     f"{where}: detect {key} must be a path under /etc")
     _require(method in ("flatpak", "apt", "web") or detect is not None, f"{where}: needs detect to know when it is installed")
     _require(method != "web" or detect is None, f"{where}: a website is installed when its launcher is there")
     badge = str(raw.get("badge") or "")
@@ -334,6 +349,10 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
     _require(isinstance(alias, str) and (not alias or bool(FLATPAK_RE.fullmatch(alias))), f"{where}: invalid flathub id")
     _require(not alias or method != "flatpak", f"{where}: a Flathub app is found by its own id")
     warning = _parse_warning(raw["warning"], where) if "warning" in raw else None
+    remove_note = _bilingual(raw, "remove_note", where) if "remove_note" in raw else None
+    recipe_source = str(raw.get("source", ""))
+    _require(recipe_source in ("", "ubuntu", "caramos-package"), f"{where}: source is ubuntu or caramos-package")
+    _require(not recipe_source or method == "recipe", f"{where}: source only applies to a recipe")
     _require(warning is None or method != "preinstalled", f"{where}: an app CaramOS comes with is never installed")
     return App(
         id=app_id,
@@ -359,6 +378,8 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
         web_window=web.get("open", "window") == "window",
         flathub_alias=alias,
         warning=warning,
+        remove_note=remove_note,
+        recipe_source=recipe_source,
     )
 
 

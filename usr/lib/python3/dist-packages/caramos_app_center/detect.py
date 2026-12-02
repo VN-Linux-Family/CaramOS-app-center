@@ -1,5 +1,5 @@
-"""Find which catalog apps are already installed (flatpak list, dpkg, the Zalo state file and the launchers of the
-websites)."""
+"""Find which catalog apps are already installed (flatpak list, dpkg, the Zalo state file, a file a recipe writes and the
+launchers of the websites)."""
 
 from __future__ import annotations
 
@@ -79,10 +79,12 @@ def is_installed(app: App, flatpaks: set[str], debs: set[str], zalo: str,
     if app.method == "web":
         return webapp.is_launcher_of(webapp.launcher_path(app.id, web_dir), app.id)
     detect = app.detect or {}
-    if "deb" in detect:
-        return detect["deb"] in debs
     if "zalo_flavour" in detect:
         return zalo == detect["zalo_flavour"]
+    if detect:
+        return (("deb" not in detect or detect["deb"] in debs)
+                and ("file" not in detect or Path(detect["file"]).is_file())
+                and ("not_file" not in detect or not Path(detect["not_file"]).exists()))
     if app.method == "flatpak":
         return app.flatpak_id in flatpaks
     if app.method == "apt":
