@@ -1,3 +1,12 @@
+caramos-app-center (0.7.1) noble; urgency=medium
+
+  * CaramOS Doanh nghiệp has its own icon in the catalog
+    (icons/caramos-business.svg): a briefcase with the CaramOS starfruit on
+    CaramOS green, the icon caramos-business 0.4.0 installs, instead of the
+    theme's network-server.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 03 Dec 2026 16:03:33 +0700
+
 caramos-app-center (0.7.0) noble; urgency=medium
 
   * Install links also take the id of a catalog app
