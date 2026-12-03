@@ -1058,7 +1058,7 @@
       "name": "CaramOS Doanh nghiệp",
       "name_en": "CaramOS Business",
       "category": "business",
-      "icon_name": "network-server",
+      "icon": "caramos-business.svg",
       "summary": {"vi": "Quản lý máy nhân viên từ một máy, trong mạng của công ty", "en": "Manage staff computers from one computer on the office network"},
       "pros": {
         "vi": ["Đặt hình nền, trình duyệt, máy in, Wi-Fi và USB cho cả công ty hoặc từng phòng ban", "Tự kiểm kê máy và phần mềm; nhân viên bấm Nhờ IT hỗ trợ, IT giúp từ xa khi nhân viên đồng ý", "Chạy trong mạng LAN, không qua đám mây; không chụp màn hình, không ghi phím"],
