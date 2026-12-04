@@ -1,3 +1,20 @@
+caramos-app-center (0.7.2) noble; urgency=medium
+
+  * WPS Office installs and removes on a computer with Vietnamese folder
+    names (ticket H-1252). WPS's own scripts read each user's Desktop folder
+    with an unquoted command, and stopped at a name with spaces, such as
+    "Màn hình nền": installing left WPS half-configured, after which every
+    apt-get run failed on it (other apps in the App Center, the Update
+    Manager), and removing it failed.
+    - The helper repairs the scripts dpkg keeps for WPS before each install
+      or removal (package_scripts.py), which also mends a computer where WPS
+      is half-configured: the next install finishes it.
+    - The WPS recipe runs apt-get with caramos-app-center-dpkg, which repairs
+      them before every dpkg run, so a script WPS has just unpacked is
+      repaired before dpkg runs it.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 04 Dec 2026 16:09:59 +0700
+
 caramos-app-center (0.7.1) noble; urgency=medium
 
   * CaramOS Doanh nghiệp has its own icon in the catalog

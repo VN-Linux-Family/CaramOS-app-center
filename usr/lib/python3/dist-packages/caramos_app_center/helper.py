@@ -24,7 +24,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from . import detect, flatpak_ops, webapp
+from . import detect, flatpak_ops, package_scripts, webapp
 from .catalog import CATALOG_FILE, ID_RE, RECIPE_DIR, App, Catalog, CatalogError, flathub_app, load_catalog
 from .events import emit
 from .links import is_flathub_id
@@ -201,6 +201,8 @@ class Helper:
         self.dpkg_interrupted = dpkg_interrupted
         self.dpkg_finished = False
         self.removed_along = removed_along
+        self.repair_scripts = package_scripts.repair
+        self.scripts_repaired = False
 
     def emit(self, event: str, **fields) -> None:
         emit(event, self.stream, **fields)
@@ -329,6 +331,18 @@ class Helper:
                 raise InstallError("another program is installing software and keeps debconf locked", code="busy")
             time.sleep(DEBCONF_POLL)
 
+    def _repair_package_scripts(self, app: App) -> None:
+        """Once, the scripts of outside packages that stop apt-get (package_scripts.py): with WPS half-configured,
+        every install and removal failed."""
+
+        if self.scripts_repaired:
+            return
+        self.scripts_repaired = True
+        try:
+            package_scripts.report(self.repair_scripts(), log=lambda line: self._log(app, line))
+        except OSError as exc:
+            self._log(app, f"Could not repair package scripts: {exc}")
+
     def _finish_interrupted_dpkg(self, app: App) -> None:
         """dpkg --configure -a, once, when an earlier install stopped half-way: without it every install fails."""
 
@@ -353,6 +367,7 @@ class Helper:
                 raise RuntimeError(f"{app.name} comes with CaramOS")
             method = {"recipe": self._recipe, "apt": self._apt, "flatpak": self._flatpak, "web": self._web}[app.method]
             if app.method != "flatpak" or action == "install":
+                self._repair_package_scripts(app)
                 self._finish_interrupted_dpkg(app)
             try:
                 method(app, action)
