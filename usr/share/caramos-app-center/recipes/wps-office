@@ -2,11 +2,16 @@
 # WPS Office 12.1 Linux Personal (the build CaramOS ISOs up to 1.0.20 preinstalled through hook 0250).
 # The download URL is signed with a timestamp like the WPS website does. After installing, the zh_CN
 # interface pack and the wtool updater are removed, as before.
+#
+# The scripts of the WPS package stop at a Desktop folder name with spaces, such as the Vietnamese "Màn hình nền"
+# (ticket H-1252): WPS stayed half-configured after installing, and could not be removed. apt-get runs dpkg through
+# caramos-app-center-dpkg here, which repairs them before each dpkg run (caramos_app_center/package_scripts.py).
 . /usr/share/caramos-app-center/recipes/lib/common.sh
 require_action "${1:-}"
+REPAIRING_DPKG=(-o Dir::Bin::dpkg=/usr/lib/caramos-app-center/caramos-app-center-dpkg)
 
 if [ "$1" = remove ]; then
-    remove_packages wps-office
+    "${APT_GET[@]}" "${REPAIRING_DPKG[@]}" remove -y wps-office
     exit 0
 fi
 
@@ -27,5 +32,7 @@ if ! file "$WORK_DIR/wps-office.deb" | grep -qi "Debian binary package"; then
     echo "The WPS server did not return a package. Try again later." >&2
     exit 1
 fi
-install_deb "$WORK_DIR/wps-office.deb"
+progress 82
+"${APT_GET[@]}" "${REPAIRING_DPKG[@]}" install -y "$WORK_DIR/wps-office.deb"
+progress 100
 rm -rf /opt/kingsoft/wps-office/office6/mui/zh_CN /opt/kingsoft/wps-office/office6/wtool

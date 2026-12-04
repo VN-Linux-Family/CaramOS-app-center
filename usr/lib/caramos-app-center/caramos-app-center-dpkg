@@ -1,0 +1,12 @@
+#!/usr/bin/python3 -I
+"""dpkg for apt-get in App Center recipes: repairs known faults in package scripts first (package_scripts.py)."""
+
+import sys
+
+sys.path.insert(0, "/usr/lib/python3/dist-packages")
+
+from caramos_app_center.package_scripts import main  # noqa: E402
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
