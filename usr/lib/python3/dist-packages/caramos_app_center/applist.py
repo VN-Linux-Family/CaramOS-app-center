@@ -106,7 +106,7 @@ def parse_list(text: str) -> AppList:
         raise AppListError("file too big")
     try:
         data = json.loads(text)
-    except ValueError as error:
+    except (ValueError, RecursionError) as error:
         raise AppListError("not JSON") from error
     if not isinstance(data, dict) or set(data) != KEYS:
         raise AppListError("unexpected keys")
@@ -166,7 +166,8 @@ def simulate_install(packages: list[str], run: detect.Runner = _simulate_run) ->
         output = combined if len(packages) == 1 else run([*base, package])
         if _failed(output):
             result[package] = _reason(output)
-    return result
+    # The packages fail together but not alone (they conflict): none of them has a clean simulation.
+    return result or {package: "simulation-failed" for package in packages}
 
 
 def plan_import(app_list: AppList, entries: list[Entry], catalog: Catalog, *,

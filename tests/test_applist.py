@@ -91,6 +91,11 @@ class ParseTest(unittest.TestCase):
                 with self.assertRaises(applist.AppListError):
                     applist.parse_list(text)
 
+    def test_parse_deeply_nested_json(self):
+        for text in ("[" * 100000, "[" * 500000):
+            with self.assertRaises(applist.AppListError):
+                applist.parse_list(text)
+
     def test_parse_accepts_max_items(self):
         parsed = applist.parse_list(doc(catalog=[f"app{i}" for i in range(200)]))
         self.assertEqual(len(parsed.catalog), 200)
@@ -179,6 +184,11 @@ class SimulateTest(unittest.TestCase):
                 return "E: boom"
             return "E: Unmet dependencies" if pk == ["x"] else ""
         run, _ = self.fake(outputs)
+        self.assertEqual(applist.simulate_install(["x", "y"], run),
+                         {"x": "simulation-failed", "y": "simulation-failed"})
+
+    def test_combined_failure_with_clean_individual_runs_fails_all(self):
+        run, _ = self.fake(lambda pk: "E: Conflict" if len(pk) > 1 else "Inst x\n")
         self.assertEqual(applist.simulate_install(["x", "y"], run),
                          {"x": "simulation-failed", "y": "simulation-failed"})
 
