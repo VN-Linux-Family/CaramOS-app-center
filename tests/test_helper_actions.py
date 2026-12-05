@@ -1,0 +1,686 @@
+"""The helper's verbs for packages, Flathub apps, recipes, services and the apt lists.
+
+No root and no real commands: the Helper gets a fake _stream (what it would run), a fake query (the simulations and
+questions it asks), and fake readers for the package database and the system's Flatpak apps."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from datetime import datetime
+from pathlib import Path
+from unittest.mock import patch
+
+from caramos_app_center import fake_helper, flatpak_ops, helper, helper_actions, history, protected
+from caramos_app_center.catalog import load_catalog
+from caramos_app_center.helper_actions import Request, parse_request
+from caramos_app_center.pkgdb import Package
+
+ROOT = Path(__file__).parents[1]
+DATA = ROOT / "usr/share/caramos-app-center"
+POLICY = ROOT / "usr/share/polkit-1/actions/net.vietnamlinuxfamily.caramos-app-center.policy"
+CATALOG = load_catalog(DATA / "catalog.json", DATA / "recipes")
+KERNEL = "6.8.0-50-generic"
+LOCK = "DPkg::Lock::Timeout=600"
+SIM_OK = "Reading package lists...\nBuilding dependency tree...\nReading state information...\n"
+XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
+
+
+def pkg(key: str, version: str = "1.0-1") -> Package:
+    name, _, arch = key.partition(":")
+    return Package(name, name, version, arch or "amd64", 100, False, "optional", "misc", "")
+
+
+INSTALLED = {key: pkg(key) for key in (
+    "htop", "vim", "nginx", "nginx-common", "lightdm", "firefox", "wine32:i386", f"linux-image-{KERNEL}",
+    "nvidia-driver-535", "caramos-ota", "cinnamon", "xfce4-panel")}
+
+
+def sim(*args: str) -> tuple[str, ...]:
+    """An apt-get simulation as the helper asks it (protected.APT_SIM)."""
+
+    return ("apt-get", "-s", "-o", "Debug::NoLocking=1", *args)
+
+
+def load_state(unit: str) -> tuple[str, ...]:
+    return ("systemctl", "show", "-p", "LoadState", "--value", "--", unit)
+
+
+def unit_names(unit: str) -> tuple[str, ...]:
+    return ("systemctl", "show", "-p", "Names", "--value", "--", unit)
+
+
+class FakeQuery:
+    """The helper's simulations and questions, answered from a table; anything else fails ("", like detect._run)."""
+
+    def __init__(self) -> None:
+        self.answers: dict[tuple[str, ...], str] = {}
+        self.calls: list[list[str]] = []
+
+    def __call__(self, args: list[str]) -> str:
+        self.calls.append(list(args))
+        return self.answers.get(tuple(args), "")
+
+
+class HelperCase(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tmp = Path(folder.name)
+        self.history_file = self.tmp / "log" / "history.jsonl"
+        self.packages = dict(INSTALLED)
+        self.flatpaks: set[str] = set()
+        self.query = FakeQuery()
+        self.commands: list[list[str]] = []
+        self.on_command = lambda args: ([], 0)
+        patcher = patch.object(helper, "_stream", side_effect=self.fake_stream)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.stream = io.StringIO()
+
+    def fake_stream(self, args, on_line, *, env=None, timeout=helper.RECIPE_TIMEOUT) -> int:
+        self.assertEqual(helper.RECIPE_ENV, env)
+        self.commands.append(list(args))
+        lines, code = self.on_command(list(args))
+        for line in lines:
+            on_line(line)
+        return code
+
+    def make_helper(self) -> helper.Helper:
+        self.stream = io.StringIO()
+        run = helper.Helper(CATALOG, DATA / "recipes", self.stream)
+        run.query = self.query
+        run.read_packages = lambda: dict(self.packages)
+        run.load_protected = lambda: protected.load_protected(DATA / "protected.json")
+        run.kernel_release = lambda: KERNEL
+        run.flatpak_apps = lambda: set(self.flatpaks)
+        run.history_file = self.history_file
+        run.dpkg_interrupted = lambda: False
+        run.repair_scripts = lambda: []
+        run.installed_apps = lambda catalog: set()
+        run.flathub_state = lambda: flatpak_ops.READY
+        return run
+
+    def dispatch(self, *argv: str) -> int:
+        return self.make_helper().dispatch(parse_request(list(argv)))
+
+    def events(self) -> list[dict]:
+        return [json.loads(line) for line in self.stream.getvalue().splitlines()]
+
+    def done(self, item_id: str) -> dict:
+        return next(event for event in self.events() if event["event"] == "done" and event["id"] == item_id)
+
+    def logs(self, item_id: str) -> list[str]:
+        return [event["line"] for event in self.events() if event["event"] == "log" and event["id"] == item_id]
+
+    def records(self) -> list[dict]:
+        return [{key: value for key, value in record.items() if key != "time"}
+                for record in history.read_records(self.history_file)]
+
+
+class ParseTests(unittest.TestCase):
+    def test_parse_request_new_verbs(self) -> None:
+        accepted = {
+            ("pkg-upgrade", "firefox"): Request("pkg-upgrade", ("firefox",)),
+            ("flathub-update", "a.b.C", "d.e.F"): Request("flathub-update", ("a.b.C", "d.e.F")),
+            ("service", "stop", "nginx.service"): Request("service", ("stop", "nginx.service")),
+            ("service-log", "cups.service"): Request("service-log", ("cups.service",)),
+            ("apt-refresh",): Request("apt-refresh", ()),
+        }
+        for argv, request in accepted.items():
+            self.assertEqual(request, parse_request(list(argv)))
+        rejected = (["pkg-remove", "-rf"], ["pkg-upgrade"], ["pkg-upgrade", *(f"pkg{n}" for n in range(2001))],
+                    ["pkg-upgrade", "firefox", "firefox"], ["service", "stop", "../x.service"],
+                    ["service", "poke", "x.service"], ["apt-refresh", "x"], ["flathub-update", "not_an_id"])
+        for argv in rejected:
+            with self.assertRaises(helper.UsageError, msg=argv[:3]):
+                parse_request(argv)
+        self.assertEqual(2000, len(parse_request(["pkg-upgrade", *(f"pkg{n}" for n in range(2000))]).args))
+
+    def test_old_verbs_unchanged(self) -> None:
+        for argv in (["install", "vlc", "zoom"], ["remove", "vlc"], ["flathub-install", "org.gnome.Calculator"],
+                     ["flathub-remove", "org.gnome.Calculator"]):
+            action, ids = helper.parse_args(argv)
+            self.assertEqual(Request(action, tuple(ids)), parse_request(argv))
+        for argv in ([], ["purge", "vlc"], ["remove", "vlc", "zoom"], ["install", "../x"], ["install", "vlc", "vlc"],
+                     ["install", *(f"app{n}" for n in range(41))], ["flathub-install", "--user"],
+                     ["flathub-remove", "gimp"]):
+            with self.assertRaises(helper.UsageError, msg=argv[:3]):
+                parse_request(argv)
+        # Several Flathub ids at once go to the new verb.
+        self.assertEqual(Request("flathub-install", ("a.b.C", "d.e.F")),
+                         parse_request(["flathub-install", "a.b.C", "d.e.F"]))
+
+    def test_package_names_may_name_an_architecture(self) -> None:
+        self.assertEqual(("wine32:i386", "libc6:i386"), parse_request(["pkg-remove", "wine32:i386", "libc6:i386"]).args)
+        for name in ("wine32:", "wine32:i386:x", "wine32:I386", "-x", "a/b", "foo bar", "Foo", "a", "x\n"):
+            with self.assertRaises(helper.UsageError, msg=name):
+                parse_request(["pkg-remove", name])
+
+    def test_unit_names(self) -> None:
+        for unit in ("getty@tty1.service", "fstrim.timer", "a.service", "systemd-fsck@dev-disk-by\\x2duuid-1.service",
+                     "x" * 248 + ".service"):
+            self.assertEqual(Request("service-log", (unit,)), parse_request(["service-log", unit]))
+        for unit in ("x.socket", "-x.service", "a b.service", "a/b.service", ".service", "x" * 249 + ".service",
+                     "x.service\n", "*.service", "x.service.d"):
+            with self.assertRaises(helper.UsageError, msg=unit):
+                parse_request(["service", "stop", unit])
+
+    def test_recipe_reinstall_takes_one_catalog_id(self) -> None:
+        self.assertEqual(Request("recipe-reinstall", ("zalo-full",)), parse_request(["recipe-reinstall", "zalo-full"]))
+        for argv in (["recipe-reinstall"], ["recipe-reinstall", "zalo-full", "zoom"], ["recipe-reinstall", "../zoom"]):
+            with self.assertRaises(helper.UsageError, msg=argv):
+                parse_request(argv)
+
+    def test_batch_parses_the_import_grammar(self) -> None:
+        # An imported list may name more catalog apps than MAX_APPS (the catalog has 50); the limit is the batch's.
+        ids = sorted(CATALOG.apps)[:45]
+        argv = ["batch", *(f"install={i}" for i in ids), "flathub-install=org.gimp.GIMP", "pkg-install=htop",
+                "pkg-upgrade=htop"]
+        self.assertEqual(Request("batch", tuple(argv[1:])), parse_request(argv))
+        self.assertEqual([("install", ids), ("flathub-install", ["org.gimp.GIMP"]), ("pkg-install", ["htop"]),
+                          ("pkg-upgrade", ["htop"])], helper_actions.batch_groups(helper_actions.batch_items(argv[1:])))
+
+    def test_batch_rejects_unknown_verb_and_bad_values(self) -> None:
+        for argv in (["batch", "pkg-remove=htop"], ["batch", "pkg-upgrade=-x"], ["batch", "install"], ["batch"],
+                     ["batch", "=htop"], ["batch", "install=../x"], ["batch", "service=stop"],
+                     ["batch", "pkg-install=htop", "pkg-install=htop"], ["batch", "flathub-update=not_an_id"],
+                     ["batch", *(f"pkg-install=pkg{n}" for n in range(2001))]):
+            with self.assertRaises(helper.UsageError, msg=argv[:3]):
+                parse_request(argv)
+
+
+class CommandTests(unittest.TestCase):
+    def test_upgrade_has_only_upgrade_and_no_remove(self) -> None:
+        base = helper.APT_BASE
+        self.assertEqual([*base, "install", "--only-upgrade", "--no-remove", "--", "htop", "wine32:i386"],
+                         helper_actions.apt_command("pkg-upgrade", ["htop", "wine32:i386"]))
+        self.assertEqual([*base, "install", "--reinstall", "--no-remove", "--", "htop"],
+                         helper_actions.apt_command("pkg-reinstall", ["htop"]))
+        self.assertEqual([*base, "install", "--no-remove", "--", "htop"],
+                         helper_actions.apt_command("pkg-install", ["htop"]))
+        self.assertEqual([*base, "remove", "--", "htop"], helper_actions.apt_command("pkg-remove", ["htop"]))
+
+    def test_service_and_journal_commands(self) -> None:
+        self.assertEqual(["systemctl", "stop", "--", "nginx.service"],
+                         helper_actions.service_command("stop", "nginx.service"))
+        self.assertEqual(["journalctl", "-u", "cups.service", "-n", "200", "-o", "short-iso", "--no-pager"],
+                         helper_actions.journal_command("cups.service"))
+
+    def test_failure_code(self) -> None:
+        lines = ["Reading package lists...", "Reinstallation of htop is not possible, it cannot be downloaded."]
+        self.assertEqual("reinstall-unavailable", helper_actions.failure_code(lines))
+        self.assertEqual("", helper_actions.failure_code(["E: Unable to locate package htop"]))
+
+    def test_query_answers_in_english_and_fails_closed(self) -> None:
+        with patch.object(helper_actions.subprocess, "run",
+                          return_value=subprocess.CompletedProcess([], 0, stdout="out\n", stderr="")) as run:
+            self.assertEqual("out\n", helper_actions.query(["apt-cache", "policy", "--", "htop"]))
+        self.assertEqual(helper.RECIPE_ENV, run.call_args.kwargs["env"])
+        with patch.object(helper_actions.subprocess, "run",
+                          return_value=subprocess.CompletedProcess([], 100, stdout="Reading package lists...\n")):
+            self.assertEqual("", helper_actions.query(["apt-get", "-s", "install", "--", "x"]))
+        for error in (subprocess.TimeoutExpired(["apt-get"], 1), FileNotFoundError("apt-get")):
+            with patch.object(helper_actions.subprocess, "run", side_effect=error):
+                self.assertEqual("", helper_actions.query(["apt-get"]))
+
+    def test_split_no_remove(self) -> None:
+        def runner(clean: set[tuple[str, ...]]):
+            return lambda args: SIM_OK if tuple(args[args.index("--") + 1:]) in clean else ""
+
+        split = helper_actions.split_no_remove
+        self.assertEqual((["aa", "bb"], []), split("pkg-upgrade", ["aa", "bb"], runner({("aa", "bb")})))
+        self.assertEqual((["aa"], ["bb"]), split("pkg-upgrade", ["aa", "bb"], runner({("aa",)})))
+        # Clean alone but not together (they conflict): no set of them was clean, so none goes.
+        self.assertEqual(([], ["aa", "bb"]), split("pkg-install", ["aa", "bb"], runner({("aa",), ("bb",)})))
+        self.assertEqual(([], ["aa", "bb", "cc"]), split("pkg-install", ["aa", "bb", "cc"], runner({("aa",), ("cc",)})))
+        self.assertEqual((["aa", "cc"], ["bb"]),
+                         split("pkg-install", ["aa", "bb", "cc"], runner({("aa",), ("cc",), ("aa", "cc")})))
+        with self.assertRaises(ValueError):
+            split("pkg-remove", ["aa"], runner(set()))
+
+    def test_helper_lock_context_locks_every_desktop(self) -> None:
+        locks = protected.load_protected(DATA / "protected.json")
+        ctx = helper_actions.lock_context(INSTALLED, locks, KERNEL)
+        self.assertEqual((KERNEL, KERNEL), (ctx.running_kernel, ctx.newest_kernel))
+        self.assertLessEqual({"cinnamon", "mint-meta-cinnamon", "xfce4-panel", "mint-meta-xfce"},
+                             set(ctx.session_metas))
+        data = json.loads((DATA / "protected.json").read_text(encoding="utf-8"))
+        self.assertEqual(tuple(data["session"]), helper_actions.SESSION_DESKTOPS)
+        self.assertEqual(Path("/usr/share/caramos-app-center/protected.json"), protected.PROTECTED_FILE)
+
+    def test_every_recipe_has_a_reinstall_decision(self) -> None:
+        recipes = {path.name for path in (DATA / "recipes").iterdir() if path.is_file()}
+        self.assertEqual(recipes, set(helper_actions.REINSTALL_STEPS))
+        for steps in helper_actions.REINSTALL_STEPS.values():
+            self.assertIn(steps, (("install",), ("remove", "install")))
+
+
+class PackageVerbTests(HelperCase):
+    def test_every_apt_command_waits_for_the_lock(self) -> None:
+        for verb in helper_actions.PACKAGE_VERBS:
+            self.assertIn(LOCK, helper_actions.apt_command(verb, ["htop"]))
+        self.query.answers[sim("install", "--only-upgrade", "--no-remove", "--", "htop")] = SIM_OK
+        self.query.answers[sim("install", "--no-remove", "--", "htop")] = SIM_OK
+        self.query.answers[("apt-cache", "policy", "--", "htop")] = "htop:\n  Installed: 1\n  Candidate: 2\n"
+        self.query.answers[sim("remove", "--", "htop")] = SIM_OK + "Remv htop [1.0-1]\n"
+        for argv in (["pkg-upgrade", "htop"], ["pkg-reinstall", "htop"], ["pkg-install", "htop"],
+                     ["pkg-remove", "htop"], ["apt-refresh"]):
+            self.assertEqual(helper.EXIT_OK, self.dispatch(*argv), argv)
+        apt = [command for command in self.commands if command[0] == "apt-get"]
+        self.assertEqual(8, len(apt))  # an update and the action for the first three, the removal, the refresh
+        for command in apt:
+            self.assertIn(LOCK, command)
+
+    def test_upgrade_runs_the_command_and_reports_each_package(self) -> None:
+        self.query.answers[sim("install", "--only-upgrade", "--no-remove", "--", "htop", "wine32:i386")] = SIM_OK
+        self.assertEqual(helper.EXIT_OK, self.dispatch("pkg-upgrade", "htop", "wine32:i386"))
+        self.assertEqual([["apt-get", "-o", LOCK, "update"],
+                          helper_actions.apt_command("pkg-upgrade", ["htop", "wine32:i386"])], self.commands)
+        events = self.events()
+        self.assertEqual({"event": "start", "id": "packages", "index": 1, "total": 1, "action": "pkg-upgrade"},
+                         events[0])
+        self.assertEqual({"event": "done", "id": "htop", "ok": True}, self.done("htop"))
+        self.assertEqual({"event": "done", "id": "wine32:i386", "ok": True}, self.done("wine32:i386"))
+        self.assertEqual({"event": "finished", "ok": True, "failed": []}, events[-1])
+        self.assertEqual([{"action": "pkg-upgrade", "items": ["htop", "wine32:i386"], "ok": True}], self.records())
+
+    def test_upgrade_refuses_kernel(self) -> None:
+        kernel = f"linux-image-{KERNEL}"
+        self.query.answers[sim("install", "--only-upgrade", "--no-remove", "--", kernel)] = SIM_OK
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-upgrade", kernel))
+        self.assertEqual("no-upgrade", self.done(kernel)["code"])
+        self.assertFalse(self.done(kernel)["ok"])
+        self.assertFalse(any("--only-upgrade" in command for command in self.commands))
+
+    def test_upgrade_and_install_refuse_drivers_and_update_center_packages(self) -> None:
+        for argv in (["pkg-upgrade", "nvidia-driver-535"], ["pkg-upgrade", "caramos-ota"],
+                     ["pkg-install", "caramos-app-center"], ["pkg-install", "nvidia-driver-580"],
+                     ["batch", "pkg-install=linux-image-generic-hwe-24.04"]):
+            self.commands.clear()
+            self.assertEqual(helper.EXIT_FAILED, self.dispatch(*argv), argv)
+            name = argv[1].partition("=")[2] or argv[1]
+            self.assertEqual("no-upgrade", self.done(name)["code"], argv)
+            self.assertFalse(any("--no-remove" in command for command in self.commands), argv)
+
+    def test_upgrade_drops_packages_that_would_remove(self) -> None:
+        # Together they fail; alone, htop is clean and vim is not.
+        self.query.answers[sim("install", "--only-upgrade", "--no-remove", "--", "htop")] = SIM_OK
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-upgrade", "htop", "vim"))
+        self.assertIn(helper_actions.apt_command("pkg-upgrade", ["htop"]), self.commands)
+        self.assertNotIn("vim", self.commands[-1])
+        self.assertEqual({"event": "done", "id": "htop", "ok": True}, self.done("htop"))
+        self.assertEqual(("would-remove", False), (self.done("vim")["code"], self.done("vim")["ok"]))
+        self.assertEqual({"event": "finished", "ok": False, "failed": ["vim"]}, self.events()[-1])
+
+    def test_upgrade_of_a_package_that_is_gone_is_refused(self) -> None:
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-upgrade", "htop", "gone"))
+        self.assertEqual("not-installed", self.done("gone")["code"])
+        self.assertFalse(any("--only-upgrade" in command for command in self.commands))
+
+    def test_install_refuses_packages_without_a_candidate(self) -> None:
+        self.query.answers[sim("install", "--no-remove", "--", "htop", "virtual-mta", "nosuch")] = SIM_OK
+        self.query.answers[("apt-cache", "policy", "--", "htop", "virtual-mta", "nosuch")] = (
+            "htop:\n  Installed: (none)\n  Candidate: 3.3.0-4build1\n  Version table:\n"
+            "virtual-mta:\n  Installed: (none)\n  Candidate: (none)\n  Version table:\n")
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-install", "htop", "virtual-mta", "nosuch"))
+        self.assertEqual("not-available", self.done("nosuch")["code"])
+        self.assertFalse(any("--no-remove" in command for command in self.commands))
+        self.query.answers[("apt-cache", "policy", "--", "htop", "wine32:i386")] = (
+            "htop:\n  Installed: (none)\n  Candidate: 3.3.0-4build1\n"
+            "wine32:i386:\n  Installed: (none)\n  Candidate: 9.0~repack-4build3\n")
+        self.query.answers[sim("install", "--no-remove", "--", "htop", "wine32:i386")] = SIM_OK
+        self.assertEqual(helper.EXIT_OK, self.dispatch("pkg-install", "htop", "wine32:i386"))
+        self.assertEqual(helper_actions.apt_command("pkg-install", ["htop", "wine32:i386"]), self.commands[-1])
+
+    def test_reinstall_unavailable_maps_code(self) -> None:
+        def reinstall(args):
+            if "--reinstall" in args:  # apt-get says so and exits 0
+                return ["Reinstallation of htop is not possible, it cannot be downloaded."], 0
+            return [], 0
+
+        self.on_command = reinstall
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-reinstall", "htop", "vim"))
+        self.assertEqual(("reinstall-unavailable", False), (self.done("htop")["code"], self.done("htop")["ok"]))
+        self.assertEqual({"event": "done", "id": "vim", "ok": True}, self.done("vim"))
+
+    def test_reinstall_refuses_what_is_not_installed(self) -> None:
+        # apt-get install --reinstall would install it.
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-reinstall", "notinstalled"))
+        self.assertEqual("not-installed", self.done("notinstalled")["code"])
+        self.assertFalse(any("--reinstall" in command for command in self.commands))
+
+    def test_failed_run_counts_packages_apt_still_did(self) -> None:
+        # dpkg cannot finish an NVIDIA package (ticket H-1094): apt-get fails, but htop was upgraded.
+        self.query.answers[sim("install", "--only-upgrade", "--no-remove", "--", "htop", "vim")] = SIM_OK
+
+        def upgrade(args):
+            if "--only-upgrade" not in args:
+                return [], 0
+            self.packages["htop"] = pkg("htop", "2.0-1")
+            return ["Setting up htop (2.0-1) ...", "Errors were encountered while processing:", " nvidia-dkms-470",
+                    "E: Sub-process /usr/bin/dpkg returned an error code (1)"], 100
+
+        self.on_command = upgrade
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-upgrade", "htop", "vim"))
+        self.assertEqual({"event": "done", "id": "htop", "ok": True}, self.done("htop"))
+        vim = self.done("vim")
+        self.assertEqual(("broken-packages", ["nvidia-dkms-470"]), (vim["code"], vim["packages"]))
+        self.assertIn("dpkg could not finish other packages: nvidia-dkms-470", self.logs("packages"))
+
+    def test_reinstall_unavailable_on_a_failed_run_too(self) -> None:
+        def reinstall(args):
+            if "--reinstall" not in args:
+                return [], 0
+            return ["Reinstallation of htop is not possible, it cannot be downloaded.",
+                    "E: Failed to fetch http://archive.ubuntu.com/ubuntu/pool/main/v/vim/vim_1.0-1_amd64.deb"], 100
+
+        self.on_command = reinstall
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-reinstall", "htop", "vim"))
+        self.assertEqual("reinstall-unavailable", self.done("htop")["code"])
+        self.assertEqual({"event": "done", "id": "vim", "ok": False, "error": "apt-get reinstall failed"},
+                         self.done("vim"))
+
+    def test_a_failed_removal_counts_nothing_when_the_package_list_cannot_be_read(self) -> None:
+        self.query.answers[sim("remove", "--", "nginx")] = SIM_OK + "Remv nginx [1.0-1]\n"
+
+        def remove(args):
+            self.packages.clear()  # dpkg-query answers nothing
+            return ["E: Sub-process /usr/bin/dpkg returned an error code (1)"], 100
+
+        self.on_command = remove
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-remove", "nginx"))
+        self.assertFalse(self.done("nginx")["ok"])
+
+    def test_package_install_waits_for_debconf_and_tries_again(self) -> None:
+        self.query.answers[sim("install", "--no-remove", "--", "htop")] = SIM_OK
+        self.query.answers[("apt-cache", "policy", "--", "htop")] = "htop:\n  Installed: (none)\n  Candidate: 3\n"
+        tries = []
+
+        def install(args):
+            if "--no-remove" not in args:
+                return [], 0
+            tries.append(1)
+            if len(tries) == 1:
+                return ["debconf: DbDriver \"config\": /var/cache/debconf/config.dat is locked by another process"], 100
+            return [], 0
+
+        self.on_command = install
+        run = self.make_helper()
+        states = iter([True, False])
+        run.debconf_locked = lambda: next(states, False)
+        run.debconf_wait = 60
+        with patch.object(helper, "DEBCONF_POLL", 0.01):
+            self.assertEqual(helper.EXIT_OK, run.dispatch(parse_request(["pkg-install", "htop"])))
+        self.assertEqual(2, len(tries))
+        self.assertIn("debconf is free again; trying once more", self.logs("packages"))
+
+    def test_remove_refused_when_locked(self) -> None:
+        self.query.answers[sim("remove", "--", "nginx")] = SIM_OK + "Remv nginx [1.0-1]\nRemv lightdm [1.0-1]\n"
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-remove", "nginx"))
+        self.assertEqual(("locked", False), (self.done("nginx")["code"], self.done("nginx")["ok"]))
+        self.assertEqual([], self.commands)
+
+    def test_remove_refused_when_changed(self) -> None:
+        self.query.answers[sim("remove", "--", "nginx")] = SIM_OK + "Remv nginx [1.0-1]\nRemv nginx-common [1.0-1]\n"
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-remove", "nginx"))
+        self.assertEqual("changed", self.done("nginx")["code"])
+        self.assertEqual([], self.commands)
+
+    def test_remove_refused_when_simulation_fails(self) -> None:
+        # The simulation prints nothing (apt-get failed, or the lists are locked): never remove blind.
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-remove", "nginx", "nginx-common"))
+        for name in ("nginx", "nginx-common"):
+            self.assertEqual(("simulation-failed", False), (self.done(name)["code"], self.done(name)["ok"]))
+        self.assertEqual([], self.commands)
+        self.assertEqual([sim("remove", "--", "nginx", "nginx-common")], [tuple(call) for call in self.query.calls])
+        self.assertEqual([{"action": "pkg-remove", "items": ["nginx", "nginx-common"], "ok": False}], self.records())
+
+    def test_remove_refuses_the_other_desktop_too(self) -> None:
+        # The helper has no desktop session to ask: both desktops' session packages stay locked.
+        self.query.answers[sim("remove", "--", "xfce4-panel")] = SIM_OK + "Remv xfce4-panel [1.0-1]\n"
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-remove", "xfce4-panel"))
+        self.assertEqual("locked", self.done("xfce4-panel")["code"])
+
+    def test_remove_runs_exact_list(self) -> None:
+        self.query.answers[sim("remove", "--", "nginx", "nginx-common")] = (
+            SIM_OK + "Remv nginx [1.0-1]\nRemv nginx-common [1.0-1]\n")
+        self.assertEqual(helper.EXIT_OK, self.dispatch("pkg-remove", "nginx", "nginx-common"))
+        self.assertEqual([[*helper.APT_BASE, "remove", "--", "nginx", "nginx-common"]], self.commands)
+        self.assertEqual({"event": "done", "id": "nginx-common", "ok": True}, self.done("nginx-common"))
+
+
+class FlathubVerbTests(HelperCase):
+    def test_update_and_reinstall(self) -> None:
+        self.flatpaks = {"org.gnome.Calculator"}
+        self.assertEqual(helper.EXIT_OK, self.dispatch("flathub-update", "org.gnome.Calculator"))
+        self.assertEqual(helper.EXIT_OK, self.dispatch("flathub-reinstall", "org.gnome.Calculator"))
+        self.assertEqual([["/usr/bin/flatpak", "update", "--system", "--noninteractive", "-y", "--",
+                           "org.gnome.Calculator"],
+                          ["/usr/bin/flatpak", "install", "--system", "--reinstall", "--noninteractive", "-y", "--",
+                           "flathub", "org.gnome.Calculator"]], self.commands)
+        self.assertEqual({"event": "done", "id": "org.gnome.Calculator", "ok": True}, self.done("org.gnome.Calculator"))
+        self.assertEqual(["flathub-update", "flathub-reinstall"], [record["action"] for record in self.records()])
+
+    def test_update_of_an_app_that_is_not_installed_is_refused(self) -> None:
+        self.flatpaks = {"org.gnome.Calculator"}
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("flathub-update", "org.gnome.Calculator", "org.gimp.GIMP"))
+        self.assertEqual("not-installed", self.done("org.gimp.GIMP")["code"])
+        self.assertEqual(1, len(self.commands))
+
+    def test_several_installs_in_one_run(self) -> None:
+        installs = []
+        with patch.object(helper.flatpak_ops, "install", side_effect=lambda app_id, *_a: installs.append(app_id)):
+            self.assertEqual(helper.EXIT_OK, self.dispatch("flathub-install", "a.b.C", "d.e.F"))
+        self.assertEqual(["a.b.C", "d.e.F"], installs)
+        starts = [(e["id"], e["index"], e["total"]) for e in self.events() if e["event"] == "start"]
+        self.assertEqual([("a.b.C", 1, 2), ("d.e.F", 2, 2)], starts)
+        self.assertEqual([{"action": "flathub-install", "items": ["a.b.C", "d.e.F"], "ok": True}], self.records())
+
+
+class RecipeVerbTests(HelperCase):
+    def test_recipe_reinstall_runs_install_again(self) -> None:
+        self.assertEqual(helper.EXIT_OK, self.dispatch("recipe-reinstall", "zalo-full"))
+        self.assertEqual([[str(DATA / "recipes/zalo-full"), "install"]], self.commands)
+        self.assertEqual({"event": "start", "id": "zalo-full", "index": 1, "total": 1, "action": "recipe-reinstall"},
+                         self.events()[0])
+        self.assertEqual({"event": "done", "id": "zalo-full", "ok": True}, self.done("zalo-full"))
+        self.assertEqual([{"action": "recipe-reinstall", "items": ["zalo-full"], "ok": True}], self.records())
+
+    def test_a_recipe_that_cannot_install_twice_is_removed_first(self) -> None:
+        self.assertEqual(helper.EXIT_OK, self.dispatch("recipe-reinstall", "coccoc"))
+        self.assertEqual([[str(DATA / "recipes/coccoc"), "remove"], [str(DATA / "recipes/coccoc"), "install"]],
+                         self.commands)
+        self.assertEqual(1, sum(event["event"] == "done" for event in self.events()))
+
+    def test_a_failed_removal_stops_there(self) -> None:
+        self.on_command = lambda args: (["E: Could not get lock /var/lib/dpkg/lock-frontend"], 100)
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("recipe-reinstall", "coccoc"))
+        self.assertEqual([[str(DATA / "recipes/coccoc"), "remove"]], self.commands)
+        self.assertFalse(self.done("coccoc")["ok"])
+
+    def test_unknown_and_other_apps_are_refused(self) -> None:
+        for app_id in ("nosuchapp", "vlc", "gimp", "firefox"):
+            self.assertEqual(helper.EXIT_FAILED, self.dispatch("recipe-reinstall", app_id), app_id)
+            self.assertFalse(self.done(app_id)["ok"])
+        self.assertEqual([], self.commands)
+
+
+class ServiceVerbTests(HelperCase):
+    def answer_unit(self, unit: str, state: str = "loaded", names: str = "") -> None:
+        self.query.answers[load_state(unit)] = state + "\n"
+        self.query.answers[unit_names(unit)] = (names or unit) + "\n"
+
+    def test_service_runs_systemctl(self) -> None:
+        self.answer_unit("nginx.service")
+        self.assertEqual(helper.EXIT_OK, self.dispatch("service", "stop", "nginx.service"))
+        self.assertEqual([["systemctl", "stop", "--", "nginx.service"]], self.commands)
+        self.assertEqual({"event": "start", "id": "nginx.service", "index": 1, "total": 1, "action": "service-stop"},
+                         self.events()[0])
+        self.assertEqual({"event": "done", "id": "nginx.service", "ok": True}, self.done("nginx.service"))
+
+    def test_service_locked_only_start_allowed(self) -> None:
+        self.answer_unit("NetworkManager.service")
+        self.assertEqual(helper.EXIT_OK, self.dispatch("service", "start", "NetworkManager.service"))
+        self.assertEqual([["systemctl", "start", "--", "NetworkManager.service"]], self.commands)
+        self.answer_unit("lightdm.service", names="lightdm.service display-manager.service")
+        for verb, unit in (("stop", "NetworkManager.service"), ("restart", "NetworkManager.service"),
+                           ("disable", "NetworkManager.service"), ("enable", "NetworkManager.service"),
+                           ("restart", "lightdm.service")):
+            self.commands.clear()
+            self.assertEqual(helper.EXIT_FAILED, self.dispatch("service", verb, unit), verb)
+            self.assertEqual(("locked", False), (self.done(unit)["code"], self.done(unit)["ok"]), verb)
+            self.assertEqual([], self.commands, verb)
+
+    def test_service_lock_follows_other_names_of_the_unit(self) -> None:
+        self.answer_unit("dm.service", names="lightdm.service dm.service")
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("service", "stop", "dm.service"))
+        self.assertEqual("locked", self.done("dm.service")["code"])
+        self.assertEqual([], self.commands)
+
+    def test_service_unknown_unit_refused(self) -> None:
+        self.answer_unit("x.service", state="not-found")
+        self.answer_unit("masked.service", state="masked")
+        for unit in ("x.service", "masked.service", "unanswered.service"):
+            self.assertEqual(helper.EXIT_FAILED, self.dispatch("service", "stop", unit), unit)
+            self.assertEqual("unknown-unit", self.done(unit)["code"], unit)
+        self.assertEqual([], self.commands)
+        self.assertIn(list(load_state("x.service")), self.query.calls)
+
+    def test_service_log_emits_journal_lines(self) -> None:
+        self.answer_unit("cups.service")
+        lines = ["2026-12-05T10:00:00+07:00 may cupsd[812]: Started", "2026-12-05T10:01:00+07:00 may cupsd[812]: Job 1"]
+        self.on_command = lambda args: (lines, 0)
+        self.assertEqual(helper.EXIT_OK, self.dispatch("service-log", "cups.service"))
+        self.assertEqual([["journalctl", "-u", "cups.service", "-n", "200", "-o", "short-iso", "--no-pager"]],
+                         self.commands)
+        self.assertEqual(lines, self.logs("cups.service"))
+        self.assertEqual({"event": "done", "id": "cups.service", "ok": True}, self.done("cups.service"))
+        self.answer_unit("gone.service", state="not-found")
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("service-log", "gone.service"))
+        self.assertEqual("unknown-unit", self.done("gone.service")["code"])
+
+
+class RefreshAndBatchTests(HelperCase):
+    def test_apt_refresh(self) -> None:
+        self.assertEqual(helper.EXIT_OK, self.dispatch("apt-refresh"))
+        self.assertEqual([["apt-get", "-o", LOCK, "update"]], self.commands)
+        self.assertEqual({"event": "done", "id": "packages", "ok": True}, self.done("packages"))
+        error = "E: The repository 'cdrom://Linux Mint 22.3' does not have a Release file."
+        self.on_command = lambda args: ([error], 100)
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("apt-refresh"))
+        self.assertEqual("refresh-errors", self.done("packages")["code"])
+        self.assertEqual([{"action": "apt-refresh", "items": [], "ok": True},
+                          {"action": "apt-refresh", "items": [], "ok": False}], self.records())
+
+    def test_batch_runs_groups_in_order_with_one_helper_run(self) -> None:
+        self.query.answers[sim("install", "--only-upgrade", "--no-remove", "--", "htop")] = SIM_OK
+        self.flatpaks = {"x.y.Z"}
+        self.assertEqual(helper.EXIT_OK,
+                         self.dispatch("batch", "recipe-reinstall=zalo-full", "flathub-update=x.y.Z",
+                                       "pkg-upgrade=htop"))
+        apt = self.commands.index(helper_actions.apt_command("pkg-upgrade", ["htop"]))
+        flatpak = next(i for i, command in enumerate(self.commands) if command[0] == "/usr/bin/flatpak")
+        recipe = self.commands.index([str(DATA / "recipes/zalo-full"), "install"])
+        self.assertLess(apt, flatpak)
+        self.assertLess(flatpak, recipe)
+        finished = [event for event in self.events() if event["event"] == "finished"]
+        self.assertEqual([{"event": "finished", "ok": True, "failed": []}], finished)
+        self.assertEqual("finished", self.events()[-1]["event"])
+        # One history record per group, each as the verb alone writes it.
+        self.assertEqual([{"action": "pkg-upgrade", "items": ["htop"], "ok": True},
+                          {"action": "flathub-update", "items": ["x.y.Z"], "ok": True},
+                          {"action": "recipe-reinstall", "items": ["zalo-full"], "ok": True}], self.records())
+
+    def test_batch_reports_unknown_catalog_ids_when_it_runs(self) -> None:
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("batch", "install=nosuchapp", "recipe-reinstall=nosuchapp"))
+        self.assertEqual(2, sum(event["event"] == "done" and event.get("error") == "unknown app"
+                                for event in self.events()))
+        self.assertEqual({"event": "finished", "ok": False, "failed": ["nosuchapp", "nosuchapp"]}, self.events()[-1])
+        self.assertEqual([{"action": "install", "items": ["nosuchapp"], "ok": False},
+                          {"action": "recipe-reinstall", "items": ["nosuchapp"], "ok": False}], self.records())
+        self.assertEqual([], self.commands)
+
+    def test_run_methods_check_their_arguments_too(self) -> None:
+        run = self.make_helper()
+        for call in (lambda: run.run_packages("pkg-purge", ["htop"]), lambda: run.run_packages("pkg-remove", ["-rf"]),
+                     lambda: run.run_flathub_many("flathub-update", ["not_an_id"]),
+                     lambda: run.run_recipe_reinstall("../zoom"), lambda: run.run_service("poke", "x.service"),
+                     lambda: run.run_service("stop", "../x.service"), lambda: run.run_service_log("x.socket"),
+                     lambda: run.run_batch([("pkg-remove", "htop")]), lambda: run.run_batch([("install", "../x")])):
+            with self.assertRaises(helper.UsageError):
+                call()
+        self.assertEqual([], self.commands)
+        self.assertEqual("", self.stream.getvalue())
+
+
+class HistoryTests(HelperCase):
+    def test_history_record_written(self) -> None:
+        self.query.answers[load_state("cups.service")] = "loaded\n"
+        self.assertEqual(helper.EXIT_OK, self.dispatch("service", "start", "cups.service"))
+        (record,) = history.read_records(self.history_file)
+        self.assertEqual({"action": "service-start", "items": ["cups.service"], "ok": True},
+                         {key: value for key, value in record.items() if key != "time"})
+        self.assertIsNotNone(datetime.fromisoformat(record["time"]).tzinfo)
+
+    def test_old_verbs_are_recorded_after_they_run(self) -> None:
+        with patch.object(helper.Helper, "run", return_value=helper.EXIT_FAILED) as run, \
+                patch.object(helper.Helper, "run_flathub", return_value=helper.EXIT_OK) as run_flathub:
+            self.assertEqual(helper.EXIT_FAILED, self.dispatch("install", "vlc", "zoom"))
+            self.assertEqual(helper.EXIT_OK, self.dispatch("flathub-remove", "org.gnome.Calculator"))
+        run.assert_called_once_with("install", ["vlc", "zoom"])
+        run_flathub.assert_called_once_with("flathub-remove", "org.gnome.Calculator")
+        self.assertEqual([{"action": "install", "items": ["vlc", "zoom"], "ok": False},
+                          {"action": "flathub-remove", "items": ["org.gnome.Calculator"], "ok": True}], self.records())
+
+    def test_a_record_that_cannot_be_written_changes_nothing(self) -> None:
+        blocker = self.tmp / "not-a-directory"
+        blocker.write_text("", encoding="utf-8")
+        self.history_file = blocker / "history.jsonl"
+        self.query.answers[load_state("cups.service")] = "loaded\n"
+        self.assertEqual(helper.EXIT_OK, self.dispatch("service", "start", "cups.service"))
+        self.assertEqual({"event": "done", "id": "cups.service", "ok": True}, self.done("cups.service"))
+        self.assertEqual({"event": "finished", "ok": True, "failed": []}, self.events()[-1])
+        self.assertEqual(1, sum("Could not write" in line for line in self.logs("cups.service")))
+
+
+class FakeHelperTests(unittest.TestCase):
+    def run_fake(self, *argv: str) -> list[dict]:
+        out = io.StringIO()
+        with patch.dict(os.environ, {"CARAMOS_APP_CENTER_FAKE_DELAY": "0", "CARAMOS_APP_CENTER_FAKE_FAIL": ""}), \
+                contextlib.redirect_stdout(out):
+            fake_helper.main(list(argv))
+        return [json.loads(line) for line in out.getvalue().splitlines()]
+
+    def test_fake_helper_accepts_new_verbs(self) -> None:
+        events = self.run_fake("pkg-upgrade", "a", "b")
+        self.assertEqual(["a", "b"], [event["id"] for event in events if event["event"] == "done"])
+        self.assertEqual("packages", events[0]["id"])
+        for argv in (["service", "stop", "nginx.service"], ["service-log", "cups.service"], ["apt-refresh"],
+                     ["recipe-reinstall", "zalo-full"], ["flathub-update", "a.b.C", "d.e.F"],
+                     ["batch", "install=gimp", "pkg-install=htop", "pkg-upgrade=vim"]):
+            events = self.run_fake(*argv)
+            self.assertEqual(1, sum(event["event"] == "finished" for event in events), argv)
+            self.assertEqual("finished", events[-1]["event"], argv)
+        self.assertTrue(any(event["event"] == "log" for event in self.run_fake("service-log", "cups.service")))
+        batch = self.run_fake("batch", "pkg-upgrade=vim", "install=gimp")
+        self.assertEqual(["gimp", "vim"], [event["id"] for event in batch if event["event"] == "done"])
+
+
+class PolicyTests(unittest.TestCase):
+    def test_policy_message_mentions_services(self) -> None:
+        action = ET.parse(POLICY).getroot().find("action")
+        messages = {message.get(XML_LANG, ""): message.text for message in action.findall("message")}
+        self.assertEqual("Authentication is required to install, remove or update apps, or to control services",
+                         messages[""])
+        self.assertEqual("Cần mật khẩu để cài, gỡ, cập nhật ứng dụng hoặc điều khiển dịch vụ", messages["vi"])
+
+
+if __name__ == "__main__":
+    unittest.main()

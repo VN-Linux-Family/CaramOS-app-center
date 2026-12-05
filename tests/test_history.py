@@ -47,8 +47,8 @@ class RecordTests(unittest.TestCase):
         old = os.umask(0o077)
         self.addCleanup(os.umask, old)
         first = {"time": "2026-12-05T10:00:00+07:00", "action": "install", "items": ["zalo-full"], "ok": True}
-        second = {"time": "2026-12-05T11:00:00+07:00", "action": "update", "items": ["Tiếng Việt\nxuống dòng"],
-                  "ok": False}
+        second = {"time": "2026-12-05T11:00:00+07:00", "action": "recipe-reinstall",
+                  "items": ["Tiếng Việt\nxuống dòng"], "ok": False}
         history.append_record(first, self.path)
         history.append_record(second, self.path)
         self.assertEqual(history.read_records(self.path), [first, second])
@@ -117,10 +117,16 @@ class RecentUpdatesTests(unittest.TestCase):
                    FlatpakEvent(datetime(2026, 12, 5, 10, 2), "deploy update", "org.freedesktop.Platform", "25.08",
                                 "system"),
                    FlatpakEvent(datetime(2026, 12, 5, 10, 3), "deploy install", "org.new.App", "stable", "system")]
-        records = [{"time": "2026-12-04T09:00:00", "action": "update", "items": ["firefox"], "ok": True},
+        records = [{"time": "2026-12-04T09:00:00", "action": "recipe-reinstall", "items": ["firefox"], "ok": True},
                    {"time": "2026-12-04T09:05:00", "action": "install", "items": ["onlyoffice"], "ok": True},
-                   {"time": "2026-12-04T09:06:00", "action": "update", "items": ["onlyoffice"], "ok": False},
-                   {"time": "2026-12-03T09:06:00", "action": "reinstall", "items": ["catalog:onlyoffice"], "ok": True},
+                   {"time": "2026-12-04T09:06:00", "action": "recipe-reinstall", "items": ["onlyoffice"], "ok": False},
+                   {"time": "2026-12-03T09:06:00", "action": "recipe-reinstall", "items": ["catalog:onlyoffice"],
+                    "ok": True},
+                   # apt and Flatpak log these updates themselves: counted once, from their logs.
+                   {"time": "2026-12-02T09:00:00", "action": "pkg-upgrade", "items": ["firefox"], "ok": True},
+                   {"time": "2026-12-02T09:01:00", "action": "flathub-update",
+                    "items": ["org.onlyoffice.desktopeditors"], "ok": True},
+                   {"time": "2026-12-02T09:02:00", "action": "pkg-reinstall", "items": ["firefox"], "ok": True},
                    {"nonsense": True}]
         groups = history.recent_updates(ENTRIES, [], flatpak, records, NOW)
         self.assertEqual([(g.day, g.items, g.system_count) for g in groups],
@@ -128,7 +134,8 @@ class RecentUpdatesTests(unittest.TestCase):
                           (date(2026, 12, 3), ["ONLYOFFICE"], 0)])
 
     def test_aware_times_do_not_break_comparison(self):
-        records = [{"time": "2026-12-05T09:00:00+07:00", "action": "update", "items": ["firefox"], "ok": True}]
+        records = [{"time": "2026-12-05T09:00:00+07:00", "action": "recipe-reinstall", "items": ["firefox"],
+                    "ok": True}]
         aware_now = datetime.fromisoformat("2026-12-05T12:00:00+07:00")
         (group,) = history.recent_updates(ENTRIES, [], [], records, aware_now)
         self.assertEqual(group.items, ["Firefox"])
@@ -140,10 +147,13 @@ class RecentUpdatesTests(unittest.TestCase):
                   apt_event(datetime(2026, 12, 6, 9, 0), installed=[("firefox", "3", False)])]
         flatpak = [FlatpakEvent(datetime(2026, 12, 2, 10, 0), "deploy update", "org.onlyoffice.desktopeditors",
                                 "stable", "system")]
-        records = [{"time": "2026-12-03T09:00:00", "action": "update", "items": ["onlyoffice"], "ok": True}]
+        records = [{"time": "2026-12-03T09:00:00", "action": "recipe-reinstall", "items": ["onlyoffice"], "ok": True}]
         self.assertEqual(history.last_update_of(firefox, events, flatpak, records), datetime(2026, 12, 5, 9, 0))
         self.assertEqual(history.last_update_of(office, events, flatpak, records), datetime(2026, 12, 3, 9, 0))
         self.assertIsNone(history.last_update_of(ENTRIES[2], [], [], []))
+
+    def test_only_recipe_reinstalls_count_as_updates(self):
+        self.assertEqual(frozenset({"recipe-reinstall"}), history.UPDATE_ACTIONS)
 
     def test_day_group_json_round_trip(self):
         group = history.DayGroup(date(2026, 12, 5), ["Firefox 133.0"], 42)

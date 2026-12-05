@@ -6,8 +6,8 @@
   <action id="net.vietnamlinuxfamily.caramos-app-center.manage">
     <description>Install and remove apps with the CaramOS App Center</description>
     <description xml:lang="vi">Cài và gỡ ứng dụng bằng App Center CaramOS</description>
-    <message>Authentication is required to install or remove apps</message>
-    <message xml:lang="vi">Cần xác thực để cài hoặc gỡ ứng dụng</message>
+    <message>Authentication is required to install, remove or update apps, or to control services</message>
+    <message xml:lang="vi">Cần mật khẩu để cài, gỡ, cập nhật ứng dụng hoặc điều khiển dịch vụ</message>
     <icon_name>system-software-install</icon_name>
     <defaults>
       <allow_any>no</allow_any>

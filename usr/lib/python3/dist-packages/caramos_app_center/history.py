@@ -18,7 +18,10 @@ from .model import Entry, Tab
 from .pkgdb import AptEvent
 
 HISTORY_FILE = Path("/var/log/caramos-app-center/history.jsonl")
-UPDATE_ACTIONS = frozenset({"update", "reinstall"})
+# The helper's records that are updates. apt and Flatpak log their own (history.log's Upgrade: lines, flatpak
+# history), so the helper's pkg-upgrade or flathub-update records would list each update twice; a recipe's update is
+# in no other log. Installs are not updates.
+UPDATE_ACTIONS = frozenset({"recipe-reinstall"})
 _EPOCH = re.compile(r"^\d+:")
 
 
