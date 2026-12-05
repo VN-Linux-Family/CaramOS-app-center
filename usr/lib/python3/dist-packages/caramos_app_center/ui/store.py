@@ -5,12 +5,12 @@ It folds into one column on narrow windows: the categories become the first page
 
 from __future__ import annotations
 
-import unicodedata
 from collections.abc import Callable
 
 from gi.repository import Adw, Gio, Gtk
 
 from ..i18n import _
+from ..texts import fold
 
 from ..catalog import App, Catalog, localized, more_apps_url
 from .common import (MORE_APPS_SITE, boxed_list, clamp, label, link_label, open_more_apps, page_box, page_title,
@@ -19,14 +19,6 @@ from .detail import detail_content
 from .rows import StoreRow, installed_controls
 
 ALL = "all"
-
-
-def _fold(text: str) -> str:
-    """Lower case without Vietnamese accents, so a search typed without them still finds the app."""
-
-    # chr(0x111) is the Vietnamese d with a stroke, which has no decomposed form.
-    decomposed = unicodedata.normalize("NFD", text.casefold().replace(chr(0x111), "d"))
-    return "".join(char for char in decomposed if not unicodedata.combining(char))
 
 
 class StoreView(Adw.BreakpointBin):
@@ -115,9 +107,9 @@ class StoreView(Adw.BreakpointBin):
         """The apps of the selected category, or the apps that match the search in every category."""
 
         if self.query:
-            needle = _fold(self.query)
+            needle = fold(self.query)
             return [app for app in self.catalog.apps.values()
-                    if needle in _fold(app.name) or needle in _fold(app.summary_text())]
+                    if needle in fold(app.name) or needle in fold(app.summary_text())]
         if self.category == ALL:
             return list(self.catalog.apps.values())
         return self.catalog.apps_in(self.category)
