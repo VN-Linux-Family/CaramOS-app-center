@@ -16,7 +16,7 @@ from gi.repository import Adw, GLib, Gtk
 
 from ..i18n import _, ngettext
 
-from ..apps_api import ApiError, AppsApi, ResponseGate, SearchPage, SiteApp, SiteCategory, merge_with_catalog
+from ..apps_api import ApiError, AppsApi, ResponseGate, SearchPage, SiteApp, SiteCategory, catalog_matches
 from ..catalog import App, Catalog
 from ..flathub import fetch_app
 from .common import (background, boxed_list, clamp, generic_icon, label, open_uri, page_box, scrolled, secondary,
@@ -321,13 +321,24 @@ class SearchView(Adw.Bin):
             more = [app for app in page.apps if app.slug not in known]
             self._state = ("results", catalog_apps, site_apps + more, page)
         else:
-            if query and not category:
-                catalog_apps, site_apps = merge_with_catalog(page.apps, self.catalog, query)
-            else:
-                # A category of the site: its apps as they are, the catalog's own apps are not mixed in.
-                catalog_apps, site_apps = [], list(page.apps)
+            catalog_apps = catalog_matches(self.catalog, query) if query and not category else []
+            catalog_apps, site_apps = self._one_row_per_app(catalog_apps, page.apps)
             self._state = ("results", catalog_apps, site_apps, page)
         self._draw(keep_scroll=page.page > 1)
+
+    def _one_row_per_app(self, catalog_apps: list[App], site_apps: list[SiteApp]) -> tuple[list[App], list[SiteApp]]:
+        """A site app that is one of the catalog's apps (its Flatpak id is the catalog app's id or alias) shows once,
+        as the catalog app: its row goes, the catalog app takes its place when it is not listed already."""
+
+        catalog_apps = list(catalog_apps)
+        rest = []
+        for site in site_apps:
+            app = self.catalog.app_for_flathub_id(site.flatpak_id)
+            if app is None:
+                rest.append(site)
+            elif app not in catalog_apps:
+                catalog_apps.append(app)
+        return catalog_apps, rest
 
     def _load_counts(self, token: int, categories: list[SiteCategory]) -> None:
         """One question per category, one after the other, for the number of apps beside its name."""
@@ -410,6 +421,7 @@ class SearchView(Adw.Bin):
             listbox.append(row)
         listbox.connect("row-activated", lambda _list, row: self.open_category(row.category))
         box.append(section(_("Categories"), listbox))
+        featured = self._one_row_per_app([], featured)[1]   # the catalog's own apps are in the picker
         if featured:
             box.append(section(_("Featured apps"), self._site_list(featured)))
         return box

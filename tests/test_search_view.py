@@ -209,6 +209,26 @@ class SearchViewTests(GtkCase):
         self.assertNotIn("Telegram duplicate", self.labels(view))
         self.assertIn("Telegram", self.labels(view))   # the catalog's own row stays
 
+    def test_site_result_with_a_catalog_alias_shows_only_the_catalog_row(self) -> None:
+        api = FakeApi()
+        # com.google.Chrome is the Flathub alias of the catalog's Google Chrome (installed from Google's package).
+        api.apps["chrome"] = [site_app("chrome", "Chrome from the site", flatpak_id="com.google.Chrome"), FOTO]
+        api.apps["browserx"] = [site_app("chrome", "Chrome from the site", flatpak_id="com.google.Chrome")]
+        view = self.view(api)
+        view.search("chrome")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        self.assertNotIn("Chrome from the site", self.labels(view))
+        self.assertEqual(1, self.labels(view).count("Google Chrome"))
+        self.click(view, "Install")   # the catalog row's button
+        self.assertEqual([("google-chrome", "install")], self.catalog_actions[:1])
+        self.assertEqual([], self.flathub_actions)
+        # A query that only the site's text matches still shows the catalog app, once.
+        view.search("browserx")
+        wait_for(lambda: "Fotollection" not in self.labels(view))
+        self.assertEqual(1, self.labels(view).count("Google Chrome"))
+        self.assertNotIn("Chrome from the site", self.labels(view))
+        self.assertNotIn("On the VNLF apps site", self.labels(view))
+
     def test_older_response_is_ignored(self) -> None:
         api = FakeApi()
         api.apps["a"] = [site_app("old", "Old answer")]
@@ -648,6 +668,34 @@ class WindowSearchTests(GtkCase):
         with patch.object(self.window, "_store_action", lambda app, action: calls.append((app.id, action))):
             self.window._site_app_action(telegram, "install")
         self.assertEqual([("telegram", "install")], calls)
+
+    def test_open_never_launches_a_flathub_launcher_for_a_catalog_app(self) -> None:
+        chrome = site_app("chrome", "Chrome", flatpak_id="com.google.Chrome")
+        launched: list[str] = []
+        with patch.object(self.window, "_launch", launched.append):
+            self.window._site_app_action(chrome, "open")
+        self.assertEqual([], launched)
+
+    def test_search_header_has_one_back_button_only_when_the_window_is_folded(self) -> None:
+        # libadwaita puts the window's back-to-sidebar button on the root page of the section's own NavigationView.
+        self.window.show_section("search")
+        header = self.widgets(self.window.search_view.root_page, self.Adw.HeaderBar)[0]
+
+        def backs():
+            return [b for b in self.widgets(header, self.Gtk.Button)
+                    if b.get_icon_name() == "go-previous-symbolic" and b.get_mapped()]
+
+        self.window.set_default_size(1080, 760)
+        self.window.present()
+        settle(0.5)
+        self.assertFalse(self.window.split.get_collapsed())
+        self.assertEqual([], backs())
+        self.window.set_default_size(600, 720)
+        settle(0.8)
+        self.assertTrue(self.window.split.get_collapsed())
+        self.assertEqual(1, len(backs()))
+        backs()[0].emit("clicked")
+        self.assertFalse(self.window.split.get_show_content())
 
     def test_open_launches_the_flatpak(self) -> None:
         launched: list[str] = []

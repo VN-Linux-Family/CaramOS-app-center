@@ -509,12 +509,14 @@ class MainWindow(Adw.ApplicationWindow):
         """Install, Open or Remove of an app of the VNLF apps site that has a Flathub id (Find apps). The catalog's own
         app of that id goes through its own flow; any other installs from Flathub like an install link does."""
 
-        if action == "open":
-            self._launch(f"{site.flatpak_id}.desktop")
-            return
         app = self.catalog.app_for_flathub_id(site.flatpak_id)
         if app is not None:
-            self._store_action(app, action)
+            # The same app as one the catalog installs (maybe not from Flathub): never start its Flathub launcher.
+            if action != "open":
+                self._store_action(app, action)
+            return
+        if action == "open":
+            self._launch(f"{site.flatpak_id}.desktop")
             return
         flathub = flathub_app(site.flatpak_id, name=site.name, summary=site.short_desc, size_mb=1,
                               website=site.website_url)
