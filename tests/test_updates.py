@@ -236,6 +236,19 @@ class GroupTests(unittest.TestCase):
         self.assertEqual(rows["catalog:zalo-full"], zalo_info)
         self.assertNotIn("flatpak:org.x.App", rows)  # installed in the user installation, update is for system
 
+    def test_flatpak_update_with_an_empty_version_still_gives_a_row(self):
+        app = entry("flatpak:org.x.App", "X", flatpak_id="org.x.App", flatpak_installation="system", version="1.0")
+        grouped = updates.group_updates([app], self.apt(), {("system", "org.x.App"): ""}, None, checked_at="t",
+                                        apt_lists_age_hours=None)
+        self.assertEqual([(e.id, i) for e, i in grouped.apps], [("flatpak:org.x.App", UpdateInfo("1.0", "", 0, "flatpak"))])
+        self.assertEqual(updates.view_from_dict(json.loads(json.dumps(updates.view_to_dict(grouped)))), grouped)
+        self.assertEqual(updates.updates_count(grouped), 1)
+
+    def test_flatpak_same_nonempty_version_is_no_row(self):
+        app = entry("flatpak:org.x.App", "X", flatpak_id="org.x.App", flatpak_installation="system", version="1.0")
+        self.assertEqual(updates.group_updates([app], self.apt(), {("system", "org.x.App"): "1.0"}, None,
+                                               checked_at="t", apt_lists_age_hours=None).apps, [])
+
     def test_system_tab_entries_never_get_app_rows(self):
         found = self.apt(libfoo1=("1", "2", 1))
         lib = entry("deb:libs", "Libraries", ["libfoo1"], tab=Tab.SYSTEM)
