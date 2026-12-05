@@ -1,0 +1,131 @@
+"""What the Installed page lists: one entry per thing a person recognises (an app, a service, a CaramOS part, a
+library), with where it came from, what it is for, what belongs to it and whether it may be removed.
+
+No GTK here: the scan child process builds entries (classify.py) and hands them to the window as JSON, through
+`entry_to_dict` and `entry_from_dict`.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, fields
+from enum import StrEnum
+
+
+class Kind(StrEnum):
+    APP = "app"
+    SERVICE = "service"
+    COMMAND = "command"
+    WEB = "web"
+    SESSION = "session"
+    SETTINGS = "settings"
+    KERNEL = "kernel"
+    DRIVER = "driver"
+    COMPONENT = "component"
+    LIBRARY = "library"
+
+
+class Tab(StrEnum):
+    YOURS = "yours"
+    SYSTEM = "system"
+
+
+class Origin(StrEnum):
+    CATALOG = "catalog"
+    FLATHUB = "flathub"
+    DISTRO = "distro"
+    CARAMOS_REPO = "caramos-repo"
+    OTHER_REPO = "other-repo"
+    APPIMAGE = "appimage"
+    WEBSITE = "website"
+    PREINSTALLED = "preinstalled"
+    UPDATE_ADDED = "update-added"
+    UNKNOWN = "unknown"
+
+
+# The groups of each tab, in the order the page shows them.
+SECTIONS = {Tab.YOURS: ("windows", "background", "commands", "web"),
+            Tab.SYSTEM: ("caramos", "session", "services", "settings", "drivers", "libraries")}
+
+
+@dataclass(frozen=True)
+class UpdateInfo:
+    current: str
+    new: str
+    download_bytes: int
+    source: str  # "apt", "flatpak" or "zalo"
+
+
+@dataclass(frozen=True, kw_only=True)
+class Entry:
+    # identity and display
+    id: str
+    name: str
+    icon: str = ""
+    kind: Kind
+    tab: Tab
+    section: str
+    # where it came from; installed_on is an ISO date or ""
+    origin: Origin = Origin.UNKNOWN
+    user_installed: bool | None = None
+    installed_on: str = ""
+    repo_label: str = ""
+    # texts
+    explanation: str = ""
+    usage: str = ""
+    categories: tuple[str, ...] = ()
+    # what belongs to it: package names, the Flatpak, the AppImage file, the catalog app, launcher desktop ids,
+    # unit names and autostart file names
+    packages: tuple[str, ...] = ()
+    flatpak_id: str = ""
+    flatpak_installation: str = ""
+    appimage: str = ""
+    catalog_id: str = ""
+    launchers: tuple[str, ...] = ()
+    units: tuple[str, ...] = ()
+    autostart: tuple[str, ...] = ()
+    # numbers and state
+    disk_bytes: int = 0
+    ram_bytes: int | None = None
+    version: str = ""
+    update: UpdateInfo | None = None
+    # safety and tools: lock is a protected.Lock reason or ""; tool is "", "update-center" or "driver-check";
+    # warning is "", "firewall" or "veyon"
+    lock: str = ""
+    tool: str = ""
+    warning: str = ""
+
+
+_ENUMS = {"kind": Kind, "tab": Tab, "origin": Origin}
+_TUPLES = frozenset({"categories", "packages", "launchers", "units", "autostart"})
+
+
+def entry_to_dict(entry: Entry) -> dict:
+    """Plain JSON types: enums as their values, tuples as lists, `update` as a dict or None."""
+
+    data: dict = {}
+    for field in fields(Entry):
+        value = getattr(entry, field.name)
+        if isinstance(value, StrEnum):
+            value = value.value
+        elif isinstance(value, tuple):
+            value = list(value)
+        elif isinstance(value, UpdateInfo):
+            value = asdict(value)
+        data[field.name] = value
+    return data
+
+
+def entry_from_dict(data: dict) -> Entry:
+    values: dict = {}
+    for field in fields(Entry):
+        if field.name not in data:
+            continue  # a field the sender did not know keeps its default
+        value = data[field.name]
+        if field.name in _ENUMS:
+            value = _ENUMS[field.name](value)
+        elif field.name in _TUPLES:
+            value = tuple(value)
+        elif field.name == "update" and value is not None:
+            value = UpdateInfo(**value)
+        values[field.name] = value
+    return Entry(**values)
