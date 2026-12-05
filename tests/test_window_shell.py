@@ -290,12 +290,12 @@ class WindowShellTests(unittest.TestCase):
 
     def test_show_section_switches(self) -> None:
         window = self.window()
+        window.inventory.load = lambda **kwargs: None   # opening Installed scans; not in this test
         window.show_section("installed")
         self.assertEqual("installed", window.section)
         page = window.sections.get_visible_child()
         self.assertIs(window.section_pages["installed"], page)
-        status = self.find(page, self.Adw.StatusPage)
-        self.assertEqual("Installed", status.get_title())   # a placeholder until the list is built
+        self.assertIs(window.installed_view, page)
         self.assertIs(window.sidebar.rows["installed"], window.sidebar.listbox.get_selected_row())
         self.assertEqual("Installed", window.content.get_title())
         window.show_section("suggest")

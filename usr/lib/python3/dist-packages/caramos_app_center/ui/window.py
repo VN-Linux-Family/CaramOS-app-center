@@ -86,6 +86,8 @@ class MainWindow(Adw.ApplicationWindow):
         # Find apps, once opened, and the Flatpak apps on this computer (its rows say which are installed).
         self.search_view = None
         self.flatpaks: set[str] = set()
+        # Installed, once opened.
+        self.installed_view = None
 
         # Suggestions, one page at a time; the sections built so far, in the order they opened; the open one.
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=220)
@@ -145,6 +147,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.section = name
         if name == "search" and self.search_view is not None and not fresh:
             self._refresh_flatpaks()   # what was installed meanwhile
+        if name == "installed":
+            self.installed_view.refresh()   # every time the section opens: the memory in use is measured then
         self.sections.set_visible_child(page)
         self.content.set_title(section_title(name))
         self.sidebar.select(name)
@@ -194,7 +198,17 @@ class MainWindow(Adw.ApplicationWindow):
         threading.Thread(target=work, daemon=True).start()
 
     def _installed_page(self) -> Gtk.Widget:
-        return self._placeholder("installed")
+        from .installed import InstalledView   # with the section, not with the window
+
+        self.installed_view = InstalledView(self.inventory, self.jobs, on_open_entry=self._open_entry,
+                                            on_action=self._entry_action)
+        return self.installed_view
+
+    def _open_entry(self, entry) -> None:
+        """A click on a row of Installed. The entry page comes with the next task."""
+
+    def _entry_action(self, entry, action: str) -> None:
+        """A button of a row of Installed (update, reinstall, remove, open a tool). Its job comes with the next task."""
 
     def _updates_page(self) -> Gtk.Widget:
         return self._placeholder("updates")
@@ -911,6 +925,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.job_section = self.section
         self.job_running = state is not None
         self.sidebar.set_job(state)
+        if self.installed_view is not None:
+            self.installed_view.on_job_change()
         if state is None and self.hidden_job:
             # After the job's own end, which the controller runs next.
             GLib.idle_add(self._finish_hidden_job)

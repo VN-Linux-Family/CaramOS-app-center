@@ -72,7 +72,7 @@ class SourceTests(unittest.TestCase):
 
     def test_pill_buttons_only_on_status_pages(self) -> None:
         for path in sorted(UI.glob("*.py")):
-            if path.name not in ("window.py", "search.py"):   # both build status pages
+            if path.name not in ("window.py", "search.py", "installed.py"):   # these build status pages
                 self.assertNotIn('"pill"', path.read_text(encoding="utf-8"), path.name)
 
     def test_sizes_are_words_not_joined_with_dots(self) -> None:

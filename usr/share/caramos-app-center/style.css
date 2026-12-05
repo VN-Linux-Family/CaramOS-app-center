@@ -64,6 +64,9 @@ list.boxed-list > row.expander row.header,
 row.expander list.nested > row {
   border-color: @caramos_line_color;
 }
+scrolledwindow.card {
+  box-shadow: 0 0 0 1px @caramos_line_color;
+}
 row.app-row,
 row.text-row {
   padding: 12px 14px;
