@@ -14,7 +14,7 @@ from datetime import date, datetime
 
 from . import detect, links
 from .catalog import DEB_RE, ID_RE, Catalog
-from .model import Entry, Origin
+from .model import Entry, Kind, Origin
 
 FORMAT = "caramos-apps"
 VERSION = 1
@@ -72,14 +72,15 @@ def edition(environ: Mapping[str, str]) -> str:
 
 
 def export_list(entries: list[Entry], *, caramos: str, edition: str, now: datetime, automatic: set[str]) -> dict:
-    """What to set up elsewhere: catalog apps, Flathub apps and the packages somebody chose to install. Packages apt
-    pulled in, foreign-architecture copies and anything with another origin are left out."""
+    """What to set up elsewhere: catalog apps, Flathub apps and the packages somebody chose to install, on any tab of
+    the scan. Flatpak runtimes (they come with their apps), packages apt pulled in, foreign-architecture copies, packages
+    CaramOS updates added and anything with another origin are left out."""
 
     catalog, flathub, apt = set(), set(), set()
     for entry in entries:
         if entry.origin is Origin.CATALOG and entry.catalog_id:
             catalog.add(entry.catalog_id)
-        elif entry.origin is Origin.FLATHUB and entry.flatpak_id:
+        elif entry.origin is Origin.FLATHUB and entry.flatpak_id and entry.kind is not Kind.LIBRARY:
             flathub.add(entry.flatpak_id)
         elif entry.origin in (Origin.DISTRO, Origin.CARAMOS_REPO) and entry.user_installed:
             apt.update(p for p in entry.packages if p not in automatic and ":" not in p)

@@ -18,7 +18,7 @@ from . import applist, detect, pkgdb
 from .catalog import App, Catalog, flathub_app
 from .flathub import FlathubApp, fetch_app
 from .i18n import _, ngettext, prefers_vietnamese
-from .model import Entry, Tab
+from .model import Entry
 from .plan import format_size
 
 MB = 1000 * 1000
@@ -211,11 +211,10 @@ def read_automatic(path: Path = EXTENDED_STATES) -> set[str]:
 def export_document(entries: list[Entry], *, now: datetime, environ: Mapping[str, str],
                     run: detect.Runner = detect._run,
                     read_states: Callable[[], set[str]] = read_automatic) -> tuple[str, int]:
-    """The file's text (JSON, indent 2) and the number of apps in it. Only the entries of "Your apps" are listed: what
-    the system comes with (Flatpak runtimes, libraries) is not what a person installed. Reads files and runs
+    """The file's text (JSON, indent 2) and the number of apps in it. What is listed is applist.export_list's
+    rule, over every entry the scan has. Reads files and runs
     dpkg-query: a worker thread."""
 
-    entries = [entry for entry in entries if entry.tab is Tab.YOURS]
     data = applist.export_list(entries, caramos=applist.caramos_version(run), edition=applist.edition(environ),
                                now=now, automatic=read_states())
     count = sum(len(data[key]) for key in ("catalog", "flathub", "apt"))

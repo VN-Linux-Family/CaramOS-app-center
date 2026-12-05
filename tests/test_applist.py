@@ -46,6 +46,25 @@ class ExportTest(unittest.TestCase):
         self.assertNotIn("copyq", data["catalog"])
         self.assertNotIn("firefox", data["apt"])
 
+    def test_export_rules_of_what_is_listed(self):
+        from dataclasses import replace
+        runtime = replace(entry("flatpak:org.freedesktop.Platform", Origin.FLATHUB,
+                                flatpak_id="org.freedesktop.Platform", user_installed=True),
+                          tab=Tab.SYSTEM, kind=Kind.LIBRARY)
+        library = replace(entry("deb:libfoo", Origin.DISTRO, packages=("libfoo1",), user_installed=True),
+                          tab=Tab.SYSTEM, kind=Kind.LIBRARY)
+        added = entry("deb:added", Origin.UPDATE_ADDED, packages=("added-pkg",), user_installed=True)
+        other = entry("deb:other", Origin.OTHER_REPO, packages=("other-pkg",), user_installed=True)
+        other_with_app = entry("catalog:onlyoffice", Origin.CATALOG, catalog_id="onlyoffice", packages=("onlyoffice-x",),
+                               user_installed=True)
+        data = applist.export_list([runtime, library, added, other, other_with_app], caramos="1", edition="",
+                                   now=NOW, automatic=set())
+        self.assertEqual(data["flathub"], [])                # a runtime comes with its apps
+        self.assertEqual(data["apt"], ["libfoo1"])           # a library the person installed, System tab or not
+        self.assertEqual(data["catalog"], ["onlyoffice"])    # another archive only with a catalog app
+        self.assertNotIn("added-pkg", data["apt"])
+        self.assertNotIn("other-pkg", data["apt"])
+
     def test_export_skips_unknown_origin(self):
         self.assertNotIn("mystery", export()["apt"])
 

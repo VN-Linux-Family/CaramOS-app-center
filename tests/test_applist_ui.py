@@ -170,9 +170,11 @@ class ExportTests(unittest.TestCase):
                entry("flatpak:org.kde.krita", Origin.FLATHUB, flatpak_id="org.kde.krita", user_installed=True),
                entry("deb:nginx", Origin.DISTRO, packages=("nginx", "nginx-common"), user_installed=True),
                entry("deb:vim", Origin.DISTRO, packages=("vim",), user_installed=False),
-               # The system's own: a Flatpak runtime is not something the person installed.
+               # A Flatpak runtime comes with its apps; a library the person installed is kept, in the System tab too.
                replace(entry("flatpak:org.freedesktop.Platform", Origin.FLATHUB, flatpak_id="org.freedesktop.Platform",
-                             user_installed=True), tab=Tab.SYSTEM, kind=Kind.LIBRARY)]
+                             user_installed=True), tab=Tab.SYSTEM, kind=Kind.LIBRARY),
+               replace(entry("deb:libfoo", Origin.DISTRO, packages=("libfoo1",), user_installed=True),
+                       tab=Tab.SYSTEM, kind=Kind.LIBRARY)]
 
     def test_export_document_is_the_applist_json(self) -> None:
         seen = []
@@ -180,13 +182,13 @@ class ExportTests(unittest.TestCase):
             self.ENTRIES, now=datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc), environ={"XDG_CURRENT_DESKTOP": "XFCE"},
             run=lambda args: seen.append(args) or "1.5.4.4-0caramos2\n", read_states=lambda: {"nginx-common"})
         data = json.loads(text)
-        self.assertEqual((["onlyoffice"], ["org.kde.krita"], ["nginx"], "1.5.4.4", "xfce"),
+        self.assertEqual((["onlyoffice"], ["org.kde.krita"], ["libfoo1", "nginx"], "1.5.4.4", "xfce"),
                          (data["catalog"], data["flathub"], data["apt"], data["caramos"], data["edition"]))
         self.assertNotIn("org.freedesktop.Platform", text)
-        self.assertEqual(3, count)
+        self.assertEqual(4, count)
         self.assertIn('\n  "format": "caramos-apps"', text)   # indent 2
         self.assertTrue(text.endswith("}\n"))
-        self.assertEqual(data, applist.export_list(self.ENTRIES[:4], caramos="1.5.4.4", edition="xfce",
+        self.assertEqual(data, applist.export_list(self.ENTRIES, caramos="1.5.4.4", edition="xfce",
                                                    now=datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc),
                                                    automatic={"nginx-common"}))
         applist.parse_list(text)   # what is written can be read back
