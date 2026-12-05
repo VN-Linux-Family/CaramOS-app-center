@@ -131,6 +131,9 @@ class SearchView(Adw.Bin):
         self._state: tuple | None = None
         self._counts: dict[str, int] = {}
         self._rebuild: Callable[[], Adw.NavigationPage] | None = None
+        # Whether the open app is installed: the page is built again only when this changes.
+        self._installed_now: Callable[[], bool] | None = None
+        self._page_installed = False
         self._replacing = False
         self._silent = False
         self._timer = 0
@@ -318,7 +321,8 @@ class SearchView(Adw.Bin):
         if page.page > 1 and self._state is not None and self._state[0] == "results":
             _kind, catalog_apps, site_apps, _page = self._state
             known = {app.slug for app in site_apps}
-            more = [app for app in page.apps if app.slug not in known]
+            new = [app for app in page.apps if app.slug not in known]
+            catalog_apps, more = self._one_row_per_app(catalog_apps, new)
             self._state = ("results", catalog_apps, site_apps + more, page)
         else:
             catalog_apps = catalog_matches(self.catalog, query) if query and not category else []
@@ -382,7 +386,10 @@ class SearchView(Adw.Bin):
         if self._state is not None:
             self._draw(keep_scroll=True)
         if self._rebuild is not None and self.navigation.get_visible_page().get_tag() == "detail":
-            self._replace_detail(self._rebuild())
+            installed = self._installed_now()
+            if installed != self._page_installed:   # the same state needs the same page, not new downloads
+                self._page_installed = installed
+                self._replace_detail(self._rebuild())
 
     def _draw(self, keep_scroll: bool = False) -> None:
         old = self.stack.get_child_by_name("page")
@@ -520,6 +527,8 @@ class SearchView(Adw.Bin):
 
             self._replace_detail(build())
             self._rebuild = build
+            self._installed_now = lambda: self._site_installed(result.app)
+            self._page_installed = self._installed_now()
 
         background(lambda: self.api.detail(site.slug), arrived)
 
@@ -549,6 +558,8 @@ class SearchView(Adw.Bin):
         self.detail_gate.next_token()
         self._push_detail(build())
         self._rebuild = build
+        self._installed_now = lambda: app.preinstalled or app.id in self._installed()
+        self._page_installed = self._installed_now()
 
     def _catalog_action(self, app: App) -> Gtk.Widget:
         box = Gtk.Box(spacing=12, valign=Gtk.Align.CENTER)

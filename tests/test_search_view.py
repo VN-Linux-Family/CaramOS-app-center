@@ -47,6 +47,7 @@ class FakeApi:
         self.error: ApiError | None = None
         self.calls: list[tuple] = []
         self.pages = 1
+        self.page2 = [site_app("second", "Second page app")]
         self.detail_hold: threading.Event | None = None
         self.shots: dict[str, bytes | None] = {}
         self.icons: dict[str, Path | None] = {}
@@ -60,7 +61,7 @@ class FakeApi:
             raise self.error
         apps = self.apps.get(query, [])
         if page > 1:
-            apps = [site_app("second", "Second page app")]
+            apps = self.page2
         return SearchPage(apps, page, self.pages, len(apps))
 
     def featured(self):
@@ -336,6 +337,25 @@ class SearchViewTests(GtkCase):
         self.assertIn("Second page app", self.labels(view))
         self.assertIn("Krita", self.labels(view))
 
+    def test_see_more_shows_a_catalog_app_once_too(self) -> None:
+        api = FakeApi()
+        api.pages = 2
+        # Page 1 has the site's Chrome (alias of the catalog's); page 2 has the site's Telegram and Chrome again.
+        api.apps["chrome"] = [FOTO]
+        api.page2 = [site_app("tg", "Telegram from the site", flatpak_id="org.telegram.desktop"),
+                     site_app("chrome", "Chrome from the site", flatpak_id="com.google.Chrome"),
+                     site_app("other", "Other page 2 app")]
+        view = self.view(api)
+        view.search("chrome")
+        wait_for(lambda: "See more" in self.buttons(view))
+        self.assertEqual(1, self.labels(view).count("Google Chrome"))
+        self.click(view, "See more")
+        wait_for(lambda: "Other page 2 app" in self.labels(view))
+        self.assertNotIn("Telegram from the site", self.labels(view))
+        self.assertNotIn("Chrome from the site", self.labels(view))
+        self.assertEqual(1, self.labels(view).count("Google Chrome"))   # already shown on page 1: not again
+        self.assertEqual(1, self.labels(view).count("Telegram"))        # new catalog app from page 2: once
+
     def test_rows_buttons(self) -> None:
         view = self.view()
         view.search("krita")
@@ -444,6 +464,38 @@ class SearchViewTests(GtkCase):
         self.flatpaks = {"org.kde.krita"}
         view.refresh_installed()
         wait_for(lambda: "Remove" in self.buttons(view.navigation.get_visible_page()))
+
+    def test_refresh_without_a_change_keeps_the_open_page(self) -> None:
+        shots: list[str] = []
+        api = FakeApi()
+        api.screenshot = lambda url: shots.append(url)
+        view = self.view(api)
+        view.open_app(KRITA)
+        wait_for(lambda: "Install" in self.buttons(view.navigation.get_visible_page()))
+        wait_for(lambda: shots)
+        page = view.navigation.get_visible_page()
+        view.refresh_installed()
+        view.refresh_installed()
+        settle(0.3)
+        self.assertIs(page, view.navigation.get_visible_page())
+        self.assertEqual(1, len(shots))
+        # The installed state changes: the page is built again with the other buttons.
+        self.flatpaks = {"org.kde.krita"}
+        view.refresh_installed()
+        wait_for(lambda: "Remove" in self.buttons(view.navigation.get_visible_page()))
+        self.assertIsNot(page, view.navigation.get_visible_page())
+
+    def test_refresh_without_a_change_keeps_a_catalog_page(self) -> None:
+        view = self.view()
+        app = CATALOG.apps["telegram"]
+        view.open_catalog_app(app)
+        page = view.navigation.get_visible_page()
+        view.refresh_installed()
+        self.assertIs(page, view.navigation.get_visible_page())
+        self.installed_ids = {"telegram"}
+        view.refresh_installed()
+        self.assertIsNot(page, view.navigation.get_visible_page())
+        self.assertIn("Remove", self.buttons(view.navigation.get_visible_page()))
 
 
 @NEEDS_DISPLAY
