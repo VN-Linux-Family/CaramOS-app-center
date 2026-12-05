@@ -23,6 +23,8 @@ from .. import firstrun, flatpak_ops, links, problem, windows_files
 from ..catalog import App, Catalog, data_dir, flathub_app
 from ..detect import flatpak_app_installed, flatpak_runtime_installed, installed_apps
 from ..flathub import FlathubApp, FlathubError, fetch_app, fetch_icon
+from ..picker_memory import PickerMemory, memory_file
+from ..plan import suggested_ids
 from .common import MORE_APPS_SITE, app_icon, boxed_list, clamp, label, open_uri, secondary
 from .install import InstallView, Results
 from .linkpage import catalog_page, flathub_page, loading_page
@@ -67,6 +69,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.link_token = 0
         # The apps whose warning (ui/warning.py) the user answered with Install while this window is open.
         self.agreed: set[str] = set()
+        # The suggestions this account unticked or removed: the picker does not tick them again (picker_memory.py).
+        self.picker_memory = PickerMemory(memory_file())
         # A Windows file waiting like pending_link; the page it goes back to; the number of the newest look at one;
         # what its page shows (look, choices, asking), to show it again after an app's page.
         self.pending_windows_file = windows_file
@@ -149,7 +153,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.wizard = WizardView(self.catalog, self.installed, on_install=self._install_from_wizard,
                                  on_remove=self._remove_from_wizard, on_finish=self._finish_wizard,
                                  on_later=self.close if self.first_run else None, selection=selection,
-                                 agreed=self.agreed)
+                                 agreed=self.agreed, memory=self.picker_memory)
         self._set_page("wizard", self.wizard)
 
     def _show_offline(self) -> None:
@@ -262,8 +266,20 @@ class MainWindow(Adw.ApplicationWindow):
         dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
-        dialog.connect("response", lambda _dialog, response: remove() if response == "remove" else None)
+
+        def answered(_dialog, response: str) -> None:
+            if response == "remove":
+                self._remember_removed(app)
+                remove()
+
+        dialog.connect("response", answered)
         dialog.present(self)
+
+    def _remember_removed(self, app: App) -> None:
+        """A suggested app the user removes is not ticked again in the picker, like one they unticked (H-1253)."""
+
+        if app.id in suggested_ids(self.catalog):
+            self.picker_memory.untick(app.id)
 
     def _remove_from_wizard(self, app: App) -> None:
         def remove() -> None:
