@@ -1,8 +1,33 @@
 # App Center CaramOS
 
-App Center (`caramos-app-center`) là **trình chọn ứng dụng**: một trang chia nhóm văn phòng, trình duyệt, liên lạc, tiện ích và học tập; mỗi nhóm là một danh sách (chọn một hoặc chọn nhiều), bộ đề xuất được chọn sẵn, nút thông tin trên mỗi dòng mở điểm mạnh và điều cần biết của ứng dụng. Ứng dụng đề xuất nào người dùng bỏ chọn, hoặc gỡ trong App Center, thì lần mở sau không được chọn sẵn nữa; nút **Bỏ chọn tất cả** ở đầu trang bỏ hết một lần, cạnh đó là liên kết tìm thêm trên apps.vietnamlinuxfamily.net (ticket H-1253). Ứng dụng đã cài có nút **Gỡ** ngay trên dòng của nó (hỏi lại trước khi gỡ; ứng dụng có sẵn trong CaramOS như Firefox thì không có). Nó tự mở ở lần đầu (live session từ USB và lần đăng nhập đầu sau khi cài), và mở bằng biểu tượng trên Desktop hoặc menu (System > App Center CaramOS) bất cứ lúc nào.
+App Center (`caramos-app-center`) là nơi cài, cập nhật và gỡ ứng dụng trên CaramOS. Thanh bên trái có bốn mục:
+
+- **Gợi ý**: trình chọn ứng dụng, xem đoạn dưới. Mở App Center không kèm tùy chọn nào thì vào mục này.
+- **Tìm ứng dụng** (`ui/search.py`): tìm trong các ứng dụng của App Center trước, rồi tới ứng dụng trên apps.vietnamlinuxfamily.net, qua API chỉ đọc của trang. Khi ô tìm còn trống, mục này hiện danh mục và ứng dụng nổi bật của trang.
+- **Đã cài** (`ui/installed.py`): mọi thứ trên máy, gom thành từng mục người dùng nhận ra được chứ không liệt kê từng gói, chia hai thẻ "Ứng dụng của bạn" và "Hệ thống". Bấm vào một mục thì mở trang riêng của nó: nó là gì, cài từ đâu, chiếm bao nhiêu dung lượng và RAM, dịch vụ của nó (các nút Chạy, Dừng, Khởi động lại, Chạy cùng máy, Xem nhật ký), cùng các nút Cập nhật, Cài lại và Gỡ. Thứ hệ thống cần thì bị khóa, không có nút Gỡ (`protected.json`). Danh sách này do tiến trình quét máy đọc ra, xem [Tiến trình quét máy](#tiến-trình-quét-máy).
+- **Cập nhật** (`ui/updates.py`): ứng dụng có bản mới, nút "Cập nhật tất cả", trang "Thành phần hệ thống", dòng Cập nhật CaramOS (mở Trung tâm cập nhật) và lịch sử cập nhật gần đây. Máy vẫn tự cập nhật ngầm như trước; mục này để ai muốn thì cập nhật ngay.
+
+Menu của App Center còn có "Xuất danh sách ứng dụng…" và "Cài theo danh sách…", xem [Danh sách ứng dụng](#danh-sách-ứng-dụng-caramos-apps).
+
+**Gợi ý** là **trình chọn ứng dụng**: một trang chia nhóm văn phòng, trình duyệt, liên lạc, tiện ích và học tập; mỗi nhóm là một danh sách (chọn một hoặc chọn nhiều), bộ đề xuất được chọn sẵn, nút thông tin trên mỗi dòng mở điểm mạnh và điều cần biết của ứng dụng. Ứng dụng đề xuất nào người dùng bỏ chọn, hoặc gỡ trong App Center, thì lần mở sau không được chọn sẵn nữa; nút **Bỏ chọn tất cả** ở đầu trang bỏ hết một lần, cạnh đó là liên kết tìm thêm trên apps.vietnamlinuxfamily.net (ticket H-1253). Ứng dụng đã cài có nút **Gỡ** ngay trên dòng của nó (hỏi lại trước khi gỡ; ứng dụng có sẵn trong CaramOS như Firefox thì không có). Nó tự mở ở lần đầu (live session từ USB và lần đăng nhập đầu sau khi cài), và mở bằng biểu tượng trên Desktop hoặc menu (System > App Center CaramOS) bất cứ lúc nào.
 
 App Center chỉ gợi ý các ứng dụng cơ bản. Ứng dụng khác nằm trên [apps.vietnamlinuxfamily.net](https://apps.vietnamlinuxfamily.net/): liên kết "Xem thêm" trong lời mô tả của từng nhóm mở đúng danh mục trên trang đó, dòng cuối trang mở trang chính. Mọi liên kết tới trang đó có thêm `from=caramos` để trang biết người xem dùng CaramOS.
+
+## Dòng lệnh
+
+```
+caramos-app-center                       mở cửa sổ ở mục Gợi ý (trình chọn ứng dụng)
+caramos-app-center --page installed      mở ở một mục: suggest, search, installed hoặc updates
+caramos-app-center --app-list <tệp>      mở một danh sách ứng dụng (.caramos-apps)
+caramos-app-center --windows-file <tệp>  mở một file cài của Windows (.exe, .msi)
+caramos-app-center caramos-app://install/<id>
+                                         mở một liên kết cài của trang apps
+caramos-app-center --first-run           autostart: mở trình chọn lần đầu (xem Lần đầu đăng nhập)
+```
+
+- `--page`: menu chuột phải của biểu tượng App Center có "Ứng dụng đã cài" (`--page installed`) và "Cập nhật ứng dụng" (`--page updates`).
+- `--app-list`: `usr/share/applications/caramos-app-center-app-list.desktop` (`NoDisplay=true`) nhận kiểu tệp `application/x-caramos-apps` (`usr/share/mime/packages/caramos-app-center.xml`, đuôi `.caramos-apps`), nên bấm đúp tệp danh sách là mở lệnh này.
+- App Center đang mở thì nhận `--page`, `--app-list`, `--windows-file` và liên kết ngay trong cửa sổ đang có, không mở cửa sổ thứ hai.
 
 ## Bấm đúp file cài của Windows (.exe, .msi)
 
@@ -25,20 +50,44 @@ Nút "Cài trên CaramOS" của trang mở `caramos-app://install/<Flathub app i
 - Id khác: App Center hỏi API của Flathub (`/appstream/<id>`, `/summary/<id>`, `/verification/<id>/status`, `flathub.py`) rồi hiện tên, biểu tượng, nhà phát triển, giấy phép, dung lượng, câu "Ứng dụng từ Flathub" và hai nút Cài đặt, Để sau. Không có mạng, Flathub không trả lời, hay Flathub không có ứng dụng đó thì báo bằng lời thường. Cài và gỡ đi qua helper: `flathub-install <id>` / `flathub-remove <id>`, chỉ từ remote `flathub`, cho cả máy. Mở lại liên kết thì trang báo đã cài và có nút Gỡ.
 - Trước khi cài một ứng dụng Flatpak (từ liên kết hay từ catalog), helper cài Flatpak nếu máy không có (`flatpak`, `gir1.2-flatpak-1.0`) và thêm hoặc bật lại remote `flathub` của hệ thống từ `usr/share/caramos-app-center/flathub.flatpakrepo` (file của Flathub, chìa ký `6E5C05D979C76DAF93C081354184DD4D907A7CAE`). Trang liên kết báo trước cho người dùng việc đó.
 
-Trang danh sách ứng dụng có ô tìm kiếm (`ui/store.py`) đang tạm ẩn: sau này nó lấy danh sách từ API của apps.vietnamlinuxfamily.net. Lập trình viên vẫn mở được bằng `caramos-app-center --store`.
-
 Giao diện: Python + GTK4 + libadwaita, chạy trên CaramOS (Linux Mint 22.3 / Ubuntu 24.04). Kiểu dáng theo `DESIGN.md` của CaramOS: thanh tiêu đề và nền của libadwaita, chỉ đổi màu nhấn sang xanh rừng (`usr/share/caramos-app-center/style.css`, `style-dark.css`), danh sách khung thay cho thẻ. Bản C++/GTK3 cũ vẫn còn trong lịch sử git (tag `legacy-cpp`).
+
+## Tiến trình quét máy
+
+Cửa sổ không tự đọc máy trong tiến trình của nó: một lần quét đọc hàng nghìn tệp và chạy cả chục lệnh, trên máy chỉ có 2 GB RAM. Mục Đã cài và Cập nhật chạy một tiến trình con với mức ưu tiên thấp:
+
+```bash
+nice -n 10 python3 -m caramos_app_center.inventory [--ram] [--updates none|local|network]
+```
+
+- Tiến trình con (`inventory.py`) đọc dpkg, lịch sử của apt, Flatpak, AppImage của App Center, launcher, autostart và dịch vụ của systemd, gom chúng thành từng mục (`classify.py`), in đúng **một dòng JSON** rồi thoát. Cửa sổ đọc dòng đó (`ui/inventory_store.py`).
+- `--ram` đo RAM từng mục đang dùng; `--updates` thêm phần cập nhật: `local` chỉ dùng những gì có sẵn trên máy (bộ đệm của apt và câu trả lời đã lưu lần trước), `network` hỏi thêm các kho Flatpak và GitHub (bản Zalo mới).
+- Một nguồn đọc không được thì tên nó vào `errors` và phần đó để trống; tiến trình con vẫn thoát 0.
+- Tên, mục và lời giải thích của từng thứ nằm trong `usr/share/caramos-app-center/classify.json` và `explain.json`; thứ hệ thống cần (không cho gỡ) nằm trong `protected.json`. Mỗi chuỗi có `vi` và `en`.
+- `--timing` in thời gian từng bước ra stderr.
+
+## Danh sách ứng dụng (`.caramos-apps`)
+
+- "Xuất danh sách ứng dụng…" lưu một tệp JSON nhỏ (`applist.py`): ứng dụng App Center đã cài, ứng dụng Flathub và các gói người dùng tự cài, ở cả hai thẻ của mục Đã cài. Gói apt tự kéo về, runtime Flatpak và gói do bản cập nhật CaramOS thêm vào thì không ghi.
+- "Cài theo danh sách…", hay bấm đúp tệp đó trên máy khác, mở trang so danh sách với máy này (`ui/applist_page.py`): cái gì đã có, cái gì sẽ cài, cái gì không cài được và vì sao (apt chạy thử trước). Người dùng bỏ chọn được từng mục, rồi App Center cài cả lượt bằng một yêu cầu `batch` tới helper, nên chỉ hỏi mật khẩu một lần.
+- Tệp đến từ bên ngoài nên `applist.parse_list` không tin gì trong đó: tối đa 1 MiB và 200 mục, mỗi tên phải khớp luật của catalog, Flathub hay tên gói.
 
 ## Phát triển
 
 ```bash
-make test      # unit test (không cần GTK)
-make run       # chạy giao diện từ mã nguồn, helper giả lập (không cài gì thật)
-make build     # build dist/caramos-app-center_<version>_all.deb
-make pot       # cập nhật po/caramos-app-center/*.pot và gộp vào vi.po sau khi sửa chuỗi giao diện
+make test          # unit test; test GTK chỉ chạy khi có màn hình (DISPLAY hoặc WAYLAND_DISPLAY)
+make run           # chạy giao diện từ mã nguồn ở chế độ giả lập (không cài gì thật)
+make build         # build dist/caramos-app-center_<version>_all.deb
+make pot           # cập nhật po/caramos-app-center/*.pot và gộp vào vi.po sau khi sửa chuỗi giao diện
+make scan-fixture  # dựng lại tests/data/inventory/cinnamon/scan.json sau khi sửa classify.json hay explain.json
 ```
 
-Gói build cần `debhelper dpkg-dev gettext python3`; chạy giao diện cần `gir1.2-gtk-4.0 gir1.2-adw-1`.
+`make run` mở trình chọn từ mã nguồn, với bản dịch dựng từ `vi.po` và hai thứ giả:
+
+- `CARAMOS_APP_CENTER_FAKE_HELPER=1`: helper giả (`fake_helper.py`) gửi đúng các sự kiện như helper thật mà không cài, gỡ hay chạy gì bằng quyền root. Ứng dụng, gói hay dịch vụ ghi trong `CARAMOS_APP_CENTER_FAKE_FAIL` (cách nhau bằng dấu phẩy) thì báo lỗi, để xem trạng thái lỗi.
+- `CARAMOS_APP_CENTER_FAKE_INVENTORY=tests/data/inventory/cinnamon/scan.json`: tiến trình quét in tệp này (`--fixture`) thay vì đọc máy. Tệp là lần quét một máy CaramOS 1.5.4 Cinnamon mới cài thêm nginx, git, Zalo và ONLYOFFICE (`tests/data/inventory/README.md`), cộng vài bản cập nhật giả, nên mục Đã cài và Cập nhật trông như trên máy thật.
+
+Gói build cần `debhelper dpkg-dev gettext python3`; chạy giao diện cần `gir1.2-gtk-4.0 gir1.2-adw-1`, và tiến trình quét cần `python3-apt`.
 
 Chuỗi giao diện viết bằng tiếng Anh trong code (`_("...")`), bản tiếng Việt ở `po/caramos-app-center/vi.po`. Tên, mô tả, ưu/nhược điểm của ứng dụng nằm trong `catalog.json` dạng `{"vi": ..., "en": ...}`. Test chặn chữ tiếng Việt viết thẳng trong giao diện và chuỗi chưa dịch.
 
@@ -99,11 +148,14 @@ Flatpak được cài cho toàn hệ thống (mọi user), qua libflatpak để 
 
 ```
 caramos-app-center (user)  ──pkexec──>  /usr/lib/caramos-app-center/caramos-app-center-helper (root)
-        chỉ gửi ID ứng dụng                   tra cách cài trong /usr/share/caramos-app-center/catalog.json
-        đọc tiến độ dạng JSON lines           chạy flatpak / apt / recipe, in sự kiện ra stdout
+        gửi ID ứng dụng, tên gói              tra cách cài trong /usr/share/caramos-app-center/catalog.json,
+        hay tên dịch vụ                       kiểm tra trọn yêu cầu (helper_actions.py)
+        đọc tiến độ dạng JSON lines           chạy flatpak / apt / recipe / systemctl, in sự kiện ra stdout
 ```
 
-- Helper chỉ nhận ID khớp `^[a-z0-9][a-z0-9-]{0,40}$` và tra mọi thứ trong catalog của gói (thuộc root). Không có lệnh hay URL nào đi từ phía user sang root. Riêng `flathub-install`/`flathub-remove` nhận đúng một id ứng dụng Flatpak (luật của `links.py`) và chỉ cài `app/<id>/x86_64/stable` từ remote `flathub`.
+- Với ứng dụng của catalog, helper chỉ nhận ID khớp `^[a-z0-9][a-z0-9-]{0,40}$` và tra mọi thứ trong catalog của gói (thuộc root). Không có lệnh hay URL nào đi từ phía user sang root. Riêng `flathub-install`/`flathub-remove` nhận đúng một id ứng dụng Flatpak (luật của `links.py`) và chỉ cài `app/<id>/x86_64/stable` từ remote `flathub`.
+- Mục Đã cài, Cập nhật và danh sách ứng dụng gửi thêm tên gói, id Flathub và tên dịch vụ (`pkg-upgrade`, `pkg-reinstall`, `pkg-remove`, `pkg-install`, `flathub-update`, `flathub-reinstall`, `recipe-reinstall`, `service`, `service-log`, `apt-refresh`, `batch`). `helper_actions.py` kiểm tra trọn yêu cầu trước khi chạy lệnh nào: tên có thể bị đọc thành tùy chọn hay đường dẫn, tên có dấu cách, tên lặp hay quá nhiều tên đều bị từ chối. Lệnh là danh sách tham số (không qua shell), có `--` trước các tên.
+- Ngay trước khi gỡ gói, helper chạy thử `apt-get -s remove` lại và từ chối nếu kết quả khác lần chạy thử của giao diện (máy đổi giữa chừng) hoặc nếu việc gỡ chạm thứ hệ thống cần (`protected.json`, `check_helper_removal`).
 - Polkit action `net.vietnamlinuxfamily.caramos-app-center.manage` (`auth_admin_keep`): hỏi mật khẩu một lần cho cả lượt cài.
 - Công thức chỉ tải qua HTTPS; Zalo, eXeLearning và VGCA_XeOnline được đối chiếu sha256 GitHub công bố (eXeLearning và VGCA_XeOnline có thêm bản ghim sẵn sha256 cho khi API của GitHub hết lượt). Ký số đa năng (FlyGo) được đối chiếu kích thước và sha256 trong `release.json` của FlyGo; tệp này nằm cùng máy chủ với gói và FlyGo không ký gì, nên phép đối chiếu chỉ bắt được tệp tải hỏng. Công thức FlyGo còn ghi đè quy tắc udev của gói để bỏ `MODE="0666"` (mọi tài khoản trên máy mở được token), và khi gỡ thì xóa chứng thư gốc chương trình đã thêm vào kho tin cậy của máy và vào `~/.pki/nssdb` của từng người dùng. AnyDesk chỉ thêm kho của hãng khi chìa ký đúng fingerprint ghi trong công thức, và kho đó chỉ tin đúng chìa đó (`signed-by`). Tệp tải về nằm trong thư mục riêng chỉ root đọc được; công thức Python chạy bằng `python3 -I`. Test `test_app_center_packaging` chặn URL `http://`.
 - Biến `CARAMOS_APP_CENTER_DATA` và `CARAMOS_APP_CENTER_FAKE_HELPER` chỉ để chạy thử giao diện; helper root không đọc biến môi trường nào.
@@ -131,7 +183,7 @@ caramos-app-center (user)  ──pkexec──>  /usr/lib/caramos-app-center/cara
    - `detect` bắt buộc với `recipe` và `preinstalled`: `{"deb": "ten-goi"}` hoặc `{"zalo_flavour": "full"}`. App `web` không có `detect`: đã cài là khi có launcher của nó.
    - `size_mb`: dung lượng sau khi cài (ước lượng). Runtime Flathub dùng chung tính riêng (`FLATPAK_RUNTIME_MB` trong `plan.py`).
 2. Thêm icon PNG 128×128 vào `usr/share/caramos-app-center/icons/` (với app Flathub, lấy từ `https://flathub.org/api/v2/appstream/<id>` trường `icon`), hoặc đặt `icon_name` theo theme icon.
-3. Thêm ID vào `apps` của một bước trong `steps` (`default` là các mục được chọn sẵn). Một bước có thể có `link`: `{"url": {"vi": "https://...", "en": "https://..."}, "label": {"vi": "...", "en": "..."}}`, hiện sau dòng mô tả thay cho "Xem thêm" (bước Chữ ký số trỏ tới trang chữ ký số của CaramOS). Danh sách cửa hàng đang ẩn, nên app không nằm trong bước nào thì không cài được từ giao diện (test `test_every_app_can_be_reached_in_the_picker`).
+3. Thêm ID vào `apps` của một bước trong `steps` (`default` là các mục được chọn sẵn). Một bước có thể có `link`: `{"url": {"vi": "https://...", "en": "https://..."}, "label": {"vi": "...", "en": "..."}}`, hiện sau dòng mô tả thay cho "Xem thêm" (bước Chữ ký số trỏ tới trang chữ ký số của CaramOS). Mỗi app nằm trong đúng một bước (test `test_every_app_can_be_reached_in_the_picker`).
 4. Chạy `make test`, rồi `make run` để xem dòng mới trong trình chọn.
 
 ## Viết công thức cài (`recipe`)

@@ -1,3 +1,44 @@
+caramos-app-center (1.0.0) noble; urgency=medium
+
+  * The App Center has four sections in a sidebar: Suggestions (the app
+    picker), Find apps, Installed and Updates. The right-click menu of its
+    launcher opens Installed apps and App updates, and
+    caramos-app-center --page opens any section.
+  * Find apps searches the App Center's own apps first, then the VNLF app
+    site, and shows the site's categories and featured apps before anything
+    is typed.
+  * Installed shows everything on the computer as things a person
+    recognises instead of packages, in two tabs, Your apps and System: apps
+    with a window, background services, terminal commands, websites and the
+    parts of the system, with filters, sorts and a search box.
+    - A scan in a separate, low-priority process reads dpkg, apt's history,
+      Flatpak, the App Center's AppImage, launchers, autostart files and
+      systemd units, and groups them. classify.json names the groups and
+      explain.json says what each one does.
+    - Each entry has a page: what it is, where it came from and when, its
+      version, disk space and memory, and Update, Reinstall and Remove.
+    - Remove asks first, in plain words: what goes with it, which services
+      stop, and that configuration files and personal data stay. Just
+      before removing, the helper simulates the removal again and refuses
+      it if the computer changed or if it would remove something the
+      system needs. Entries the system needs have no Remove button.
+  * Services: the page of an entry with a service says whether it is
+    running and since when, starts, stops and restarts it, starts it with
+    the computer or not, and shows its logs, as administrator when the
+    account cannot read them.
+  * Updates lists the apps with a newer version, with Update all, a page
+    for the parts of the system, the CaramOS row that opens the Update
+    Center, Check again, and the history of recent updates. The computer
+    still updates itself in the background.
+  * App lists: Export app list saves the apps of this computer to a
+    .caramos-apps file. Install from a list, or opening that file on
+    another computer, shows what is already there, what will be installed
+    and what cannot be and why, then installs the ticked apps with one
+    password.
+  * python3-apt is a new dependency: the scan reads apt's cache with it.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 06 Dec 2026 01:17:14 +0700
+
 caramos-app-center (0.7.3) noble; urgency=medium
 
   * The app picker remembers the suggested apps a user does not want (ticket
