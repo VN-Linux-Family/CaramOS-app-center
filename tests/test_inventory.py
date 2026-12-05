@@ -12,10 +12,11 @@ from datetime import date, datetime
 from pathlib import Path
 from unittest import mock
 
-from caramos_app_center import aptview, history, inventory, updates
+from caramos_app_center import aptview, history, inventory, memory, scan_cache, updates
 from caramos_app_center.protected import load_protected
 from caramos_app_center.catalog import load_catalog
-from inventory_fixture import APP_DATA, DATA, FAKE_OFFERS, SCANNED_AT, fixture_runner, scan_fixture
+from inventory_fixture import (APP_DATA, DATA, FAKE_OFFERS, SCANNED_AT, build_root, fixture_apt_reader, fixture_runner,
+                               scan_fixture)
 
 
 class ScanTests(unittest.TestCase):
@@ -367,6 +368,248 @@ class UpdatesStepTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": "/x"}):
             self.assertEqual(updates.cache_dir(Path("/h"), os.environ) / updates.UPDATES_CACHE,
                              Path("/x/caramos-app-center/updates.json"))
+
+
+class ScanCacheTests(unittest.TestCase):
+    """The scan child keeps owners and apt views between scans, keyed on their inputs."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name) / "root"
+        self.root.mkdir()
+        build_root(DATA / "cinnamon", self.root)
+        self.cache = Path(self.tmp.name) / "cache"
+        self.base = fixture_runner(DATA / "cinnamon")
+        self.asked: list[list[str]] = []
+        self.reads: list[list[str]] = []
+        self.reader = fixture_apt_reader(DATA / "cinnamon")
+
+    def run_dpkg(self, args):
+        if args[:2] == ["dpkg-query", "-S"]:
+            self.asked.append(args[3:])
+        return self.base(args)
+
+    def read_apt(self, names):
+        self.reads.append(list(names))
+        return self.reader(names)
+
+    def scan(self, *, cache=True, **kwargs):
+        kwargs.setdefault("run", self.run_dpkg)
+        kwargs.setdefault("apt_reader", self.read_apt)
+        return scan_fixture(root=self.root, cache_dir=self.cache if cache else None, **kwargs)
+
+    def asked_paths(self):
+        return {path for chunk in self.asked for path in chunk}
+
+    def test_second_scan_asks_dpkg_for_nothing(self):
+        first = self.scan()
+        everything = self.asked_paths()
+        self.assertTrue(everything)
+        self.asked.clear()
+        second = self.scan()
+        self.assertEqual(self.asked, [])
+        self.assertEqual(second.sources.owners, first.sources.owners)
+
+    def test_first_scan_asks_every_path_as_without_the_cache(self):
+        self.scan(cache=False)
+        plain = self.asked_paths()
+        self.asked.clear()
+        self.scan()
+        # The same paths, except those under the home folder, which are never asked.
+        self.assertEqual(self.asked_paths(), {p for p in plain if not p.startswith("/home/")})
+        self.assertTrue([p for p in plain if p.startswith("/home/")])
+
+    def test_owners_equal_with_and_without_the_cache(self):
+        plain = self.scan(cache=False)
+        self.scan()
+        cached = self.scan()
+        self.assertEqual(cached.sources.owners, plain.sources.owners)
+        self.assertEqual(inventory.scan_output(cached, None, []), inventory.scan_output(plain, None, []))
+
+    def test_a_new_launcher_asks_only_for_its_spellings(self):
+        self.scan()
+        self.asked.clear()
+        launcher = self.root / "usr/share/applications/zzz-new.desktop"
+        launcher.write_text("[Desktop Entry]\nType=Application\nName=Zzz\nExec=/usr/bin/zzz\n")
+        inv = self.scan()
+        self.assertEqual(self.asked_paths(), {"/usr/share/applications/zzz-new.desktop"})
+        self.assertNotIn("/usr/share/applications/zzz-new.desktop", inv.sources.owners)
+
+    def test_changed_status_asks_for_every_path_again(self):
+        self.scan()
+        everything = self.asked_paths()
+        self.asked.clear()
+        (self.root / "var/lib/dpkg/status").write_text("changed")
+        self.scan()
+        self.assertEqual(self.asked_paths(), everything)
+
+    def test_unowned_answers_are_remembered(self):
+        # Something is owned, so dpkg answered; the unowned ones must not be asked again.
+        self.scan()
+        data = scan_cache.load(self.cache / "owners.json", scan_cache.dpkg_key(self.root))
+        self.assertIn("", data.values())
+        self.assertIn("systemd", data.values())
+
+    def test_a_silent_dpkg_is_not_remembered_as_no_owner(self):
+        self.scan(run=lambda args: "" if args[:2] == ["dpkg-query", "-S"] else self.base(args))
+        self.assertEqual(scan_cache.load(self.cache / "owners.json", scan_cache.dpkg_key(self.root)), {})
+
+    def test_home_paths_are_never_asked_nor_stored(self):
+        home = self.root / "home"
+        (home / ".local/share/applications").mkdir(parents=True, exist_ok=True)
+        (home / ".local/share/applications/mine.desktop").write_text(
+            "[Desktop Entry]\nType=Application\nName=Mine\nExec=/home/u/Mine.AppImage\n")
+        proc = memory.Proc(1, 0, 1000, "/home/me/Mine.AppImage", "", "", None)
+        with mock.patch.object(inventory.memory, "read_processes", return_value=[proc]):
+            self.scan(with_ram=True)
+        self.assertTrue(self.asked_paths())
+        self.assertFalse([p for p in self.asked_paths() if p.startswith("/home/")])
+        stored = scan_cache.load(self.cache / "owners.json", scan_cache.dpkg_key(self.root))
+        self.assertFalse([p for p in stored if p.startswith("/home/")])
+
+    def test_running_programs_share_the_cache(self):
+        procs = [memory.Proc(1, 0, 0, "/usr/bin/zzzprog", "", "", None)]
+        run = lambda args: "zzz: /usr/bin/zzzprog\n" if args[:2] == ["dpkg-query", "-S"] else self.run_dpkg(args)
+        with mock.patch.object(inventory.memory, "read_processes", return_value=procs):
+            self.scan(with_ram=True, run=lambda a: self.asked.append(a[3:]) or run(a) if a[:2] == ["dpkg-query", "-S"]
+                      else run(a))
+            self.assertIn("/usr/bin/zzzprog", self.asked_paths())
+            self.asked.clear()
+            self.scan(with_ram=True)
+        self.assertEqual(self.asked, [])
+
+    def test_ram_owners_without_cache_are_as_before(self):
+        procs = [memory.Proc(1, 0, 0, "/usr/bin/gedit", "", "", None)]
+        run = lambda args: "gedit: /usr/bin/gedit\n" if args[:2] == ["dpkg-query", "-S"] else self.base(args)
+        with mock.patch.object(inventory.memory, "read_processes", return_value=procs):
+            plain = inventory._collect(catalog=load_catalog(APP_DATA / "catalog.json", recipe_dir=None),
+                                       home=self.root / "home", environ={}, run=run, apt_reader=self.reader,
+                                       root=self.root, timings=None, with_ram=True, cache_dir=None)
+            cached = inventory._collect(catalog=load_catalog(APP_DATA / "catalog.json", recipe_dir=None),
+                                        home=self.root / "home", environ={}, run=run, apt_reader=self.reader,
+                                        root=self.root, timings=None, with_ram=True, cache_dir=self.cache)
+        self.assertEqual(plain[2][1], {"/usr/bin/gedit": "gedit"})
+        self.assertEqual(cached[2][1], plain[2][1])
+
+    def test_apt_reader_is_asked_once_then_never(self):
+        first = self.scan()
+        self.assertEqual(len(self.reads), 1)
+        second = self.scan()
+        self.assertEqual(len(self.reads), 1)
+        self.assertEqual(second.sources.apt_views, first.sources.apt_views)
+        self.assertEqual(inventory.scan_output(second, None, []), inventory.scan_output(first, None, []))
+
+    def test_apt_views_equal_with_and_without_the_cache(self):
+        plain = self.scan(cache=False)
+        self.scan()
+        cached = self.scan()
+        self.assertEqual(cached.sources.apt_views, plain.sources.apt_views)
+        self.assertEqual(cached.sources.apt_origins, plain.sources.apt_origins)
+
+    def test_a_changed_lists_folder_asks_apt_again(self):
+        self.scan()
+        (self.root / "var/lib/apt/lists").mkdir(parents=True, exist_ok=True)
+        (self.root / "var/lib/apt/lists/new_Packages").write_text("x")
+        self.scan()
+        self.assertEqual(len(self.reads), 2)
+
+    def test_a_name_without_a_view_is_not_asked_again(self):
+        def reader(names):
+            self.reads.append(list(names))
+            views = self.reader(names)
+            views.pop("bash", None)  # no candidate
+            return views
+
+        first = self.scan(apt_reader=reader)
+        self.assertNotIn("bash", first.sources.apt_views)
+        self.scan(apt_reader=reader)
+        self.assertEqual(len(self.reads), 1)
+        stored = scan_cache.load(self.cache / "apt-views.json", scan_cache.apt_key(self.root))
+        self.assertIsNone(stored["bash"])
+
+    def test_a_new_package_asks_apt_for_the_full_list_once(self):
+        self.scan()
+        run = lambda args: (self.base(args) + "zzznew\tzzznew\t1\tamd64\t1\t\toptional\tmisc\tinstalled\tx\n"
+                            if args[:2] == ["dpkg-query", "-W"] else self.run_dpkg(args))
+        self.scan(run=run)
+        self.assertEqual(len(self.reads), 2)
+        self.assertIn("zzznew", self.reads[1])
+        self.assertEqual(self.reads[1], sorted(self.reads[1]))
+        self.assertGreater(len(self.reads[1]), 100)
+
+    def test_apt_view_survives_the_round_trip_exactly(self):
+        self.scan()
+        stored = scan_cache.load(self.cache / "apt-views.json", scan_cache.apt_key(self.root))
+        original = self.reader(sorted(stored))
+        for name, data in stored.items():
+            self.assertEqual(aptview.AptView(**data), original[name])
+
+    def test_a_failing_apt_reader_saves_nothing_and_is_an_error(self):
+        def broken(names):
+            raise aptview.AptUnavailable("no cache")
+
+        inv = self.scan(apt_reader=broken)
+        self.assertIn("apt", inv.errors)
+        self.assertFalse((self.cache / "apt-views.json").exists())
+
+    def test_a_corrupt_cached_view_is_read_again(self):
+        self.scan()
+        path = self.cache / "apt-views.json"
+        data = json.loads(path.read_text())
+        data["data"]["bash"] = {"nonsense": 1}
+        path.write_text(json.dumps(data))
+        inv = self.scan()
+        self.assertEqual(len(self.reads), 2)
+        self.assertNotIn("apt", inv.errors)
+
+    def test_cached_steps_still_record_their_seconds(self):
+        self.scan()
+        timings = {}
+        self.scan(timings=timings)
+        self.assertIn("owners", timings)
+        self.assertIn("apt", timings)
+
+    def test_without_cache_dir_nothing_is_read_or_written(self):
+        with tempfile.TemporaryDirectory() as xdg:
+            with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": xdg}):
+                self.scan(cache=False)
+                self.scan(cache=False)
+                sources, _ = inventory.collect_sources(
+                    catalog=load_catalog(APP_DATA / "catalog.json", recipe_dir=None), home=self.root / "home",
+                    environ={}, run=self.run_dpkg, apt_reader=self.read_apt, root=self.root)
+            self.assertEqual(list(Path(xdg).iterdir()), [])
+        self.assertFalse(self.cache.exists())
+        self.assertEqual(len(self.reads), 3)  # every scan read apt
+
+    def test_the_cache_is_written_from_the_main_thread_only(self):
+        threads = []
+        real = scan_cache.save
+        with mock.patch.object(scan_cache, "save", side_effect=lambda *a: (threads.append(threading.current_thread()),
+                                                                           real(*a))):
+            self.scan()
+        self.assertEqual(len(threads), 2)
+        self.assertEqual({t for t in threads}, {threading.main_thread()})
+
+    def test_a_scan_with_nothing_new_writes_nothing(self):
+        self.scan()
+        with mock.patch.object(scan_cache, "save") as save:
+            self.scan()
+        save.assert_not_called()
+
+    def test_main_gives_the_real_scan_the_cache_folder(self):
+        env = {"CARAMOS_APP_CENTER_DATA": str(APP_DATA), "XDG_CACHE_HOME": self.tmp.name}
+        inv = scan_fixture()
+        with (mock.patch.dict(os.environ, env), mock.patch.object(inventory, "scan", return_value=inv) as scan,
+              mock.patch.object(inventory, "_lower_priority"), contextlib.redirect_stdout(io.StringIO())):
+            self.assertEqual(inventory.main([]), 0)
+        self.assertEqual(scan.call_args.kwargs["cache_dir"], Path(self.tmp.name) / "caramos-app-center")
+
+    def test_apt_sizes_mode_never_uses_the_cache(self):
+        with tempfile.TemporaryDirectory() as xdg, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": xdg}):
+            with (mock.patch.object(inventory, "_lower_priority"), contextlib.redirect_stdout(io.StringIO())):
+                inventory.main(["--apt-sizes", "bash"], apt_reader=lambda names: {})
+            self.assertEqual(list(Path(xdg).iterdir()), [])
 
 
 if __name__ == "__main__":

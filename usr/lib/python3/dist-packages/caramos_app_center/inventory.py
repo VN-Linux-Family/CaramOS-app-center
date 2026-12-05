@@ -20,8 +20,8 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
-from . import (aptview, desktop_files, detect, flatpak_info, history, i18n, memory, pkgdb, protected, units, updates,
-               webapp, zalo_release)
+from . import (aptview, desktop_files, detect, flatpak_info, history, i18n, memory, pkgdb, protected, scan_cache, units,
+               updates, webapp, zalo_release)
 from .catalog import Catalog, data_dir, load_catalog
 from .classify import ZALO_APPIMAGE, Rules, Sources, build_entries, load_rules
 from .desktop_files import AutostartItem, Launcher
@@ -68,6 +68,10 @@ def _unrooted(root: Path, path: str) -> str:
     return path[len(prefix):] if prefix and path.startswith(prefix + "/") else path
 
 
+def _is_under(path: str, folder: str) -> bool:
+    return bool(folder) and path.startswith(folder.rstrip("/") + "/")
+
+
 def _spellings(path: str) -> list[str]:
     found = [path]
     for usr, plain in ALIAS_DIRS:
@@ -78,9 +82,28 @@ def _spellings(path: str) -> list[str]:
     return found
 
 
-def _owners_of(paths: set[str], run: Runner) -> dict[str, str]:
-    wanted = sorted({spelling for path in paths if path for spelling in _spellings(path)})
-    return pkgdb.owners(wanted, run)
+OWNERS_CACHE = "owners.json"
+APT_VIEWS_CACHE = "apt-views.json"
+
+
+def _owners_of(paths: set[str], run: Runner, known: dict[str, str] | None = None, learned: dict[str, str] | None = None,
+               home: str = "") -> dict[str, str]:
+    """Owner of each spelling of `paths`. With `known` (the kept answers, "" for no owner) only the spellings missing
+    there are asked, and the new answers go into `learned`; paths under `home` are left out, dpkg never owns them and
+    the kept file must hold nothing of the person."""
+
+    if known is None or learned is None:
+        wanted = sorted({spelling for path in paths if path for spelling in _spellings(path)})
+        return pkgdb.owners(wanted, run)
+    wanted = sorted({spelling for path in paths if path and not _is_under(path, home) for spelling in _spellings(path)})
+    missing = [spelling for spelling in wanted if spelling not in known]
+    for start in range(0, len(missing), pkgdb.OWNER_CHUNK):
+        chunk = missing[start:start + pkgdb.OWNER_CHUNK]
+        found = pkgdb.owners(chunk, run)
+        if found:  # a command that failed prints nothing; that must not be kept as "no owner"
+            learned.update({spelling: found.get(spelling, "") for spelling in chunk})
+    answers = {**known, **learned}
+    return {spelling: answers[spelling] for spelling in wanted if answers.get(spelling)}
 
 
 def _read_zalo_state(path: Path) -> tuple[dict | None, float | None]:
@@ -106,27 +129,43 @@ def _timed(timings: dict[str, float] | None, name: str, read: Callable[[], objec
 
 def collect_sources(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: Runner,
                     apt_reader: Callable[[list[str]], dict[str, aptview.AptView]] = aptview.read_apt_views,
-                    root: Path = Path("/"), timings: dict[str, float] | None = None) -> tuple[Sources, list[str]]:
+                    root: Path = Path("/"), timings: dict[str, float] | None = None,
+                    cache_dir: Path | None = None) -> tuple[Sources, list[str]]:
     sources, errors, _ = _collect(catalog=catalog, home=home, environ=environ, run=run, apt_reader=apt_reader,
-                                  root=root, timings=timings, with_ram=False)
+                                  root=root, timings=timings, with_ram=False, cache_dir=cache_dir)
     return sources, errors
 
 
 def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: Runner,
              apt_reader: Callable[[list[str]], dict[str, aptview.AptView]], root: Path,
-             timings: dict[str, float] | None, with_ram: bool
+             timings: dict[str, float] | None, with_ram: bool, cache_dir: Path | None = None
              ) -> tuple[Sources, list[str], tuple[list[memory.Proc], dict[str, str]] | None]:
     """Fill a Sources bundle; with `with_ram`, also read the processes and the packages owning their programs (the
     third result), so that work overlaps with the rest. `root` is "/" except in tests, which build a root from fixtures.
 
     The steps that mostly wait (commands, apt's cache) run on a few threads. A step that needs another's result waits
     for it; steps are submitted so that what they wait for is already running. Results are stored, and errors listed,
-    in the fixed order of the steps, whatever order the threads finish in. `timings` gets each step's wall seconds."""
+    in the fixed order of the steps, whatever order the threads finish in. `timings` gets each step's wall seconds.
+
+    With `cache_dir` the owners and the apt views are kept there between scans (see scan_cache). The kept answers are
+    loaded before the pool starts; a step only hands back what it learned and the main thread saves, once, after the
+    pool is done."""
 
     lang = i18n.ui_language(environ)
     names = desktop_files.desktop_names(environ)
     baseline = pkgdb.read_baseline(_rooted(root, pkgdb.BASELINE))
     futures: dict[str, Future] = {}
+    home_path = _unrooted(root, str(home))
+    owners_key = apt_cache_key = None
+    known_owners: dict[str, str] | None = None
+    known_views: dict[str, dict | None] = {}
+    learned_owners: dict[str, str] = {}  # the owners step's new answers
+    learned_exe_owners: dict[str, str] = {}  # the ram-read step's
+    learned_views: dict[str, dict | None] = {}
+    if cache_dir is not None:
+        owners_key, apt_cache_key = scan_cache.dpkg_key(root), scan_cache.apt_key(root)
+        known_owners = scan_cache.load(cache_dir / OWNERS_CACHE, owners_key)
+        known_views = scan_cache.load(cache_dir / APT_VIEWS_CACHE, apt_cache_key)
 
     def dep(name: str, default):
         """Result of a step this one waits for; `default` when that step failed."""
@@ -154,7 +193,17 @@ def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: R
 
     def apt() -> dict[str, aptview.AptView]:
         wanted = sorted(dep("dpkg", {}))  # the keys of Sources.packages, `name:arch` for another architecture
-        return apt_reader(wanted) if wanted else {}
+        if not wanted:
+            return {}
+        if cache_dir is not None and all(name in known_views for name in wanted):
+            try:
+                return {name: aptview.AptView(**known_views[name]) for name in wanted if known_views[name] is not None}
+            except (TypeError, ValueError):
+                pass  # a broken kept file: ask apt
+        views = apt_reader(wanted)
+        if cache_dir is not None:
+            learned_views.update({name: asdict(views[name]) if name in views else None for name in wanted})
+        return views
 
     def owners() -> dict[str, str]:
         # Unit files come from listing the unit folders, not from systemctl: that is the slow call. A unit whose
@@ -162,11 +211,14 @@ def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: R
         found_launchers, found_autostart = dep("launchers", []), dep("autostart", [])
         paths = {l.path for l in found_launchers} | {f"{webapp.LAUNCHER_DIR}/{l.desktop_id}" for l in found_launchers}
         paths |= {i.system_path for i in found_autostart} | set(units.unit_file_paths(root))
-        return _owners_of(paths, run) if dep("dpkg", {}) else {}
+        if not dep("dpkg", {}):
+            return {}
+        return _owners_of(paths, run, known_owners, learned_owners if cache_dir is not None else None, home_path)
 
     def ram_read() -> tuple[list[memory.Proc], dict[str, str]]:
         procs = memory.read_processes(_rooted(root, "/proc"))
-        return procs, _exe_owners(procs, run)
+        return procs, _exe_owners(procs, run, known_owners, learned_exe_owners if cache_dir is not None else None,
+                                  home_path)
 
     def program_files() -> dict[str, list[str]]:
         found, automatic = dep("dpkg", {}), dep("apt-states", set())
@@ -230,6 +282,12 @@ def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: R
         for name, read in steps.items():
             futures[name] = pool.submit(_timed, timings, name, read)
         results = {name: future.result() for name, future in futures.items()}
+    if cache_dir is not None:
+        if learned_owners or learned_exe_owners:
+            scan_cache.save(cache_dir / OWNERS_CACHE, owners_key,
+                            {**known_owners, **learned_owners, **learned_exe_owners})
+        if learned_views:
+            scan_cache.save(cache_dir / APT_VIEWS_CACHE, apt_cache_key, learned_views)
 
     def value(name: str, default):
         ok, found = results[name]
@@ -263,22 +321,25 @@ def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: R
     return sources, errors, value("ram-read", None) if with_ram else None
 
 
-def _exe_owners(procs: list[memory.Proc], run: Runner) -> dict[str, str]:
+def _exe_owners(procs: list[memory.Proc], run: Runner, known: dict[str, str] | None = None,
+                learned: dict[str, str] | None = None, home: str = "") -> dict[str, str]:
     """Package owning each distinct program a process runs, by the path readlink gave."""
 
     exes = {p.exe for p in procs if p.exe.startswith("/")}
-    found = _owners_of(exes, run)
+    found = _owners_of(exes, run, known, learned, home)
     return {exe: owner for exe in exes if (owner := next((found[s] for s in _spellings(exe) if s in found), ""))}
 
 
 def scan(*, catalog: Catalog, rules: Rules, home: Path, environ: Mapping[str, str], run: Runner, with_ram: bool,
          apt_reader: Callable[[list[str]], dict[str, aptview.AptView]] = aptview.read_apt_views,
-         root: Path = Path("/"), scanned_at: str | None = None, timings: dict[str, float] | None = None) -> Inventory:
+         root: Path = Path("/"), scanned_at: str | None = None, timings: dict[str, float] | None = None,
+         cache_dir: Path | None = None) -> Inventory:
     """`rules` may carry a placeholder LockContext: the real one (running kernel, newest kernel, the session packages
-    of every desktop, as the helper locks them) is read here."""
+    of every desktop, as the helper locks them) is read here. Only the real child passes `cache_dir`."""
 
     sources, errors, ram_inputs = _collect(catalog=catalog, home=home, environ=environ, run=run,
-                                           apt_reader=apt_reader, root=root, timings=timings, with_ram=with_ram)
+                                           apt_reader=apt_reader, root=root, timings=timings, with_ram=with_ram,
+                                           cache_dir=cache_dir)
     started = time.monotonic()
     context = protected.lock_context(sources.packages, rules.protected, run(["uname", "-r"]).strip())
     entries = build_entries(sources, catalog, replace(rules, lock_context=context))
@@ -464,7 +525,7 @@ def main(argv: list[str] | None = None, *,
     timings: dict[str, float] = {}
     started = time.monotonic()
     inventory = scan(catalog=catalog, rules=rules, home=Path.home(), environ=environ, run=_run_any,
-                     with_ram=args.ram, timings=timings)
+                     with_ram=args.ram, timings=timings, cache_dir=updates.cache_dir(Path.home(), environ))
     step = time.monotonic()
     inventory, updates_view, recent = updates_and_history(
         inventory, rules.protected, mode=args.updates, now=datetime.now(),

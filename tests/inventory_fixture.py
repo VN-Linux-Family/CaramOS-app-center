@@ -127,20 +127,23 @@ def fixture_apt_reader(edition: Path, offers: dict[str, tuple[str, int]] | None 
 
 
 def scan_fixture(edition: Path = DATA / "cinnamon", *, run=None, with_ram: bool = False, apt_reader=None,
-                 timings=None, offers=None, desktop: str = "X-Cinnamon") -> inventory.Inventory:
+                 timings=None, offers=None, desktop: str = "X-Cinnamon", cache_dir: Path | None = None,
+                 root: Path | None = None) -> inventory.Inventory:
     """Scan one edition's captures as a session of `desktop`. Paths in the result are the real ones, not those of the
-    temporary root."""
+    temporary root. With `root` (already built by `build_root`) the scan reads that folder, so a second scan can see
+    the same files; `cache_dir` turns the scan caches on."""
 
     environ = {"XDG_CURRENT_DESKTOP": desktop, "LANG": "vi_VN.UTF-8"}
     catalog = load_catalog(APP_DATA / "catalog.json", recipe_dir=None)
     rules = inventory.load_rules(APP_DATA, protected.LockContext("", "", ()), "vi")
     with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        build_root(edition, root)
+        if root is None:
+            root = Path(tmp)
+            build_root(edition, root)
         return inventory.scan(catalog=catalog, rules=rules, home=root / "home", environ=environ,
                               run=run or fixture_runner(edition), with_ram=with_ram,
                               apt_reader=apt_reader or fixture_apt_reader(edition, offers), root=root,
-                              scanned_at=SCANNED_AT, timings=timings)
+                              scanned_at=SCANNED_AT, timings=timings, cache_dir=cache_dir)
 
 
 def main(argv: list[str]) -> int:
