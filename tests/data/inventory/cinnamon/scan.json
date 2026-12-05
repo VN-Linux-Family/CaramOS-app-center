@@ -3560,7 +3560,7 @@
     "ram_bytes": null,
     "version": "2.52.0-1build1",
     "update": null,
-    "lock": "",
+    "lock": "session",
     "tool": "",
     "warning": ""
    },
@@ -3828,7 +3828,7 @@
     "ram_bytes": null,
     "version": "0.40.0-4ubuntu0.1",
     "update": null,
-    "lock": "",
+    "lock": "session",
     "tool": "",
     "warning": ""
    },
@@ -4335,7 +4335,7 @@
     "ram_bytes": null,
     "version": "24.004.60-1ubuntu7.1",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },
@@ -4474,7 +4474,7 @@
     "ram_bytes": null,
     "version": "1.1.2-3",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },
@@ -4627,7 +4627,7 @@
     "ram_bytes": null,
     "version": "2.10.1-6ubuntu1.3",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },
@@ -4806,7 +4806,7 @@
     "ram_bytes": null,
     "version": "23.13.9-2ubuntu6",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },
@@ -44855,7 +44855,10 @@
      "current": "146.0.1",
      "new": "147.0",
      "download_bytes": 71000000,
-     "source": "apt"
+     "source": "apt",
+     "packages": [
+      "firefox"
+     ]
     }
    },
    {
@@ -44898,7 +44901,10 @@
      "current": "1.24.0",
      "new": "1.26.0",
      "download_bytes": 240000,
-     "source": "apt"
+     "source": "apt",
+     "packages": [
+      "nginx-common"
+     ]
     }
    }
   ],

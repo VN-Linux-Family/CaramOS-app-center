@@ -280,6 +280,22 @@ class GroupingTests(unittest.TestCase):
                          (systemd.tab, systemd.section, systemd.user_installed, systemd.lock))
         self.assertEqual((True, Origin.DISTRO, "2026-12-05"), (wine.user_installed, wine.origin, wine.installed_on))
 
+    def test_an_entry_with_a_unit_of_the_lock_list_is_locked(self) -> None:
+        # Ruling R64: an entry with a unit that protected.json locks, by the unit's own name as the scan lists it, is
+        # locked too, so neither its row nor its page offers Remove (spec 7.4, 7.7). Its packages' lock comes first.
+        # bluetooth.service is also dbus-org.bluez.service, a D-Bus alias the scan does not list: no lock.
+        units = {"accountsservice": ("accounts-daemon.service", "system"),
+                 "rust-zram-generator": ("systemd-zram-setup@zram0.service", "system"),
+                 "dconf-service": ("dconf.service", "user"), "bluez": ("bluetooth.service", "system"),
+                 "network-manager": ("NetworkManager.service", "system")}
+        srcs = sources(packages={name: pkg(name) for name in units}, baseline=set(units),
+                       units=[unit(name, scope) for name, scope in units.values()],
+                       owners={f"/usr/lib/systemd/{scope}/{name}": package for package, (name, scope) in units.items()})
+        found = entries(srcs)
+        self.assertEqual({"deb:accountsservice": "core", "deb:rust-zram-generator": "core",
+                          "deb:dconf-service": "session", "deb:bluez": "", "deb:network-manager": "core"},
+                         {f"deb:{package}": found[f"deb:{package}"].lock for package in units})
+
     def test_ssh_is_named_with_or_without_the_server(self) -> None:
         # Most machines only have the client, whose ssh-agent runs for each user; openssh-server joins the same entry.
         srcs = sources(packages={"openssh-client": pkg("openssh-client", "openssh")}, baseline={"openssh-client"},
@@ -681,7 +697,8 @@ class RoundTripTests(unittest.TestCase):
                      packages=("nginx", "nginx-common"), flatpak_id="", flatpak_installation="", appimage="",
                      catalog_id="", launchers=("nginx.desktop",), units=("nginx.service",), autostart=("a.desktop",),
                      disk_bytes=1_603_584, ram_bytes=12_582_912, version="1.24.0",
-                     update=UpdateInfo("1.24.0", "1.26.0", 600_000, "apt"), lock="", tool="", warning="")
+                     update=UpdateInfo("1.24.0", "1.26.0", 600_000, "apt", ("nginx-common",)), lock="", tool="",
+                     warning="")
         for entry in (full, dataclasses.replace(full, update=None, user_installed=None, ram_bytes=None)):
             data = entry_to_dict(entry)
             self.assertEqual(data, json.loads(json.dumps(data)))  # plain JSON types only
@@ -689,7 +706,11 @@ class RoundTripTests(unittest.TestCase):
         data = entry_to_dict(full)
         self.assertEqual(("service", "yours", "other-repo"), (data["kind"], data["tab"], data["origin"]))
         self.assertEqual(["nginx", "nginx-common"], data["packages"])
-        self.assertEqual({"current": "1.24.0", "new": "1.26.0", "download_bytes": 600_000, "source": "apt"}, data["update"])
+        self.assertEqual({"current": "1.24.0", "new": "1.26.0", "download_bytes": 600_000, "source": "apt",
+                          "packages": ["nginx-common"]}, data["update"])
+        # An update an older App Center wrote has no packages.
+        del data["update"]["packages"]
+        self.assertEqual((), entry_from_dict(data).update.packages)
         self.assertEqual("update-added", Origin.UPDATE_ADDED.value)
         self.assertEqual("caramos-repo", Origin.CARAMOS_REPO.value)
 
@@ -794,6 +815,7 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual("26.10.11", by_id["catalog:zalo-full"].version)
         self.assertEqual("update-center", by_id["deb:caramos-ota"].tool)
         self.assertEqual("kernel", by_id[f"kernel:{context.running_kernel}"].lock)
+        self.assertEqual("core", by_id["deb:accountsservice"].lock)   # R64: accounts-daemon.service is locked
         network_icon = by_id["deb:network-manager-applet"]  # spec 7.4: the network icon runs with the session
         self.assertEqual(("session", "autostart"), (network_icon.section, network_icon.lock))
         for e in found:

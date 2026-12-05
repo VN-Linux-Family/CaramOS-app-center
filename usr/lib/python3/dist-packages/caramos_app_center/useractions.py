@@ -221,6 +221,27 @@ def _inside(path: str, root: str) -> str | None:
     return real
 
 
+def _home_launchers(entry: Entry, root: str) -> list[str] | None:
+    """The entry's launchers in ~/.local/share/applications (one that is not there is a launcher of the system, not
+    ours to remove); None when a launcher id is not a plain desktop file name."""
+
+    apps = os.path.join(root, ".local", "share", "applications")
+    found = []
+    for desktop_id in entry.launchers:
+        if "/" in desktop_id or ".." in desktop_id or not desktop_id.endswith(".desktop"):
+            return None
+        path = os.path.join(apps, desktop_id)
+        if os.path.lexists(path):
+            found.append(path)
+    return found
+
+
+def appimage_launchers(entry: Entry, home: Path) -> list[str]:
+    """The launchers remove_user_appimage deletes with the file, for the removal dialog to name them."""
+
+    return _home_launchers(entry, os.path.realpath(home)) or []
+
+
 def remove_user_appimage(entry: Entry, home: Path) -> bool:
     """Delete an AppImage the person keeps in their own home, and its launchers in ~/.local/share/applications. All
     paths are checked first, and one that fails refuses the whole removal with nothing deleted: a name that does not
@@ -235,14 +256,11 @@ def remove_user_appimage(entry: Entry, home: Path) -> bool:
     image = _inside(entry.appimage, root)
     if image is None:
         return False
-    apps = os.path.join(root, ".local", "share", "applications")
+    launchers = _home_launchers(entry, root)
+    if launchers is None:
+        return False
     targets = [image]
-    for desktop_id in entry.launchers:
-        if "/" in desktop_id or ".." in desktop_id or not desktop_id.endswith(".desktop"):
-            return False
-        path = os.path.join(apps, desktop_id)
-        if not os.path.lexists(path):
-            continue  # a launcher of the system, not ours to remove
+    for path in launchers:
         real = _inside(path, root)
         if real is None:
             return False

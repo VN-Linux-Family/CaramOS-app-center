@@ -21,7 +21,8 @@ from . import zalo_release
 from .aptview import AptView
 from .classify import ZALO_APPIMAGE
 from .history import display_version
-from .model import Entry, Kind, Tab, UpdateInfo, entry_from_dict, entry_to_dict
+from .model import (Entry, Kind, Tab, UpdateInfo, entry_from_dict, entry_to_dict, update_info_from_dict,
+                    update_info_to_dict)
 from .protected import Protected
 
 if TYPE_CHECKING:
@@ -209,6 +210,18 @@ def packages_to_upgrade(entry: Entry, apt: dict[str, UpdateInfo]) -> list[str]:
     return [package for package in entry.packages if package in apt]
 
 
+def upgrade_packages(view: UpdatesView | None) -> dict[str, UpdateInfo]:
+    """What an Update button may hand the helper's pkg-upgrade (rowmodel.entry_steps): package -> the update of its
+    row, for the packages the apt rows carry (UpdateInfo.packages). apt_updates already left out the held packages
+    (apt-get -y would refuse the whole job), the kernels and graphics drivers and the packages of the Update Center
+    (the helper refuses them with no-upgrade); an entry's packages that are up to date are in no row. The system part
+    has no Update button, and a Flatpak or Zalo row has no package."""
+
+    if view is None:
+        return {}
+    return {package: info for _entry, info in view.apps if info.source == "apt" for package in info.packages}
+
+
 def refresh_needed(age_hours: float | None) -> bool:
     """apt's package lists are older than a day, or their age is unknown."""
 
@@ -258,7 +271,7 @@ def group_updates(entries: list[Entry], apt: AptUpdates, flatpak: Mapping[tuple[
         elif mine:
             first = apt.updates[mine[0]]
             size = sum(apt.updates[name].download_bytes for name in mine)
-            rows.append((entry, UpdateInfo(*_shown(first.current, first.new), size, "apt")))
+            rows.append((entry, UpdateInfo(*_shown(first.current, first.new), size, "apt", tuple(mine))))
         used.update(mine)
     rest = sorted(name for name in apt.updates if name not in used)
     system = [(name, *_shown(apt.updates[name].current, apt.updates[name].new)) for name in rest]
@@ -287,19 +300,15 @@ def with_updates(inventory: Inventory, view: UpdatesView | None) -> Inventory:
     return replace(inventory, entries=[updated(entry) for entry in inventory.entries])
 
 
-def _info_to_dict(info: UpdateInfo) -> dict:
-    return {"current": info.current, "new": info.new, "download_bytes": info.download_bytes, "source": info.source}
-
-
 def view_to_dict(view: UpdatesView) -> dict:
-    return {"apps": [{"entry": entry_to_dict(e), "update": _info_to_dict(i)} for e, i in view.apps],
+    return {"apps": [{"entry": entry_to_dict(e), "update": update_info_to_dict(i)} for e, i in view.apps],
             "system": [list(row) for row in view.system], "system_download_bytes": view.system_download_bytes,
             "excluded": view.excluded, "caramos_update": view.caramos_update, "checked_at": view.checked_at,
             "apt_lists_age_hours": view.apt_lists_age_hours}
 
 
 def view_from_dict(data: dict) -> UpdatesView:
-    return UpdatesView([(entry_from_dict(row["entry"]), UpdateInfo(**row["update"])) for row in data["apps"]],
+    return UpdatesView([(entry_from_dict(row["entry"]), update_info_from_dict(row["update"])) for row in data["apps"]],
                        [(str(a), str(b), str(c)) for a, b, c in data["system"]], int(data["system_download_bytes"]),
                        [str(n) for n in data["excluded"]], bool(data["caramos_update"]), str(data["checked_at"]),
                        data["apt_lists_age_hours"])

@@ -5,7 +5,7 @@ offline, app picker, install (or remove) progress and done page, the pages an in
 opens (caramos-app://install/<Flathub app id>, links.py and linkpage.py), and the page a Windows installer opens
 (windows_files.py and windowspage.py). Find apps, Installed and Updates are built the first time they open. One
 helper job runs at a time (jobs.py), and the scan of the computer starts in the background 2 s after the window
-shows (inventory_store.py).
+shows (inventory_store.py). What the buttons of Installed do is entry_actions.py's.
 """
 
 from __future__ import annotations
@@ -28,9 +28,10 @@ from ..flathub import FlathubApp, FlathubError, fetch_app, fetch_icon
 from ..picker_memory import PickerMemory, memory_file
 from ..plan import suggested_ids
 from .common import MORE_APPS_SITE, app_icon, boxed_list, clamp, label, open_uri, secondary
+from .entry_actions import EntryActions
 from .install import InstallView, Results
 from .inventory_store import InventoryStore
-from .jobs import JobController, JobResult, JobState, finished_text
+from .jobs import JobController, JobState, finished_text
 from .linkpage import catalog_page, flathub_page, loading_page
 from .shell import SECTIONS, Sidebar, about_dialog, section_title
 from .warning import ask_before_install
@@ -40,10 +41,6 @@ from .wizard import WizardView
 MB = 1000 * 1000
 # The Flathub apps a Windows file's page shows at most (each one is a question to Flathub).
 MAX_FLATHUB_CHOICES = 6
-# What an entry's buttons do besides opening it and its services (rowmodel.entry_steps).
-ENTRY_ACTIONS = ("update", "reinstall", "remove")
-# The end of a failed job's output that its dialog shows under Details when the helper named no failed item.
-FAILURE_LOG_LINES = 10
 
 
 class MainWindow(Adw.ApplicationWindow):
@@ -114,8 +111,8 @@ class MainWindow(Adw.ApplicationWindow):
         # Whether a job is running, and the section it was started from (the job bar opens it).
         self.job_running = False
         self.job_section = "suggest"
-        # The job an entry's button started: (entry id, action, unit); None for any other job.
-        self.entry_job: tuple[str, str, str] | None = None
+        # What the buttons of Installed do, and the job one of them started.
+        self.entries = EntryActions(self)
         self.inventory = InventoryStore()
         self.inventory.subscribe(self._on_inventory)
         self.scan_started = False
@@ -206,255 +203,12 @@ class MainWindow(Adw.ApplicationWindow):
     def _installed_page(self) -> Gtk.Widget:
         from .installed import InstalledView   # with the section, not with the window
 
-        self.installed_view = InstalledView(self.inventory, self.jobs, on_open_entry=self._open_entry,
-                                            on_action=self._entry_action)
-        self.installed_view.on_job_change(self._row_running(self.jobs.state))
+        self.installed_view = InstalledView(self.inventory, self.jobs, on_open_entry=self.entries.open_entry,
+                                            on_action=self.entries.action)
+        self.installed_view.on_job_change(self.entries.row_running(self.jobs.state))
         return self.installed_view
 
-    # Installed: the entry page and what its buttons do ---------------------------------------------
-
-    def _open_entry(self, entry) -> None:
-        """A click on a row of Installed, or on the job bar: the entry's page, pushed on the section's own navigation
-        (libadwaita gives it the back button)."""
-
-        from .entry_detail import EntryDetailPage
-
-        current = self._entry_page()
-        if current is not None and current.entry.id == entry.id:
-            return
-        page = EntryDetailPage(entry, inventory=self.inventory.inventory,
-                               on_action=lambda action: self._entry_action(page.entry, action),
-                               on_service=lambda verb, unit, scope: self._entry_service(page.entry, verb, unit, scope),
-                               on_autostart=self._entry_autostart,
-                               on_logs=lambda unit, scope: self._entry_logs(page.entry, unit, scope))
-        page.set_job(**self._page_job(entry))
-        navigation = self.installed_view.navigation
-        if current is not None:
-            navigation.replace([self.installed_view.root_page, page])
-        else:
-            navigation.push(page)
-
-    def _entry_page(self):
-        """The entry page Installed shows, if any."""
-
-        if self.installed_view is None:
-            return None
-        from .entry_detail import EntryDetailPage
-
-        page = self.installed_view.navigation.get_visible_page()
-        return page if isinstance(page, EntryDetailPage) else None
-
-    def _refresh_entry_page(self) -> None:
-        """After a scan, the open entry page shows its entry as it is now; an entry that is gone closes it."""
-
-        page = self._entry_page()
-        inventory = self.inventory.inventory
-        if page is None or inventory is None or page.inventory is inventory:
-            return
-        entry = next((e for e in inventory.entries if e.id == page.entry.id), None)
-        if entry is None:
-            self.installed_view.navigation.pop()
-        else:
-            page.update(entry, inventory)
-
-    def _entry_action(self, entry, action: str) -> None:
-        """A button of an entry, on its row or its page: open it or its tool, or update, reinstall or remove it.
-        Removing simulates first (spec 7.7)."""
-
-        from .. import rowmodel
-
-        if action == "open":
-            if entry.launchers:
-                self._launch(entry.launchers[0])
-            return
-        if action == "open-tool":
-            self._launch(rowmodel.tool_desktop_id(entry.tool))
-            return
-        if self._busy():
-            return
-        method = self._method(entry)
-        if action == "remove":
-            self._check_removal(entry, method)
-            return
-        self._run_entry(entry, action, rowmodel.entry_steps(entry, action, apt_updates=self._apt_updates(), plan=None,
-                                                            method=method))
-
-    def _entry_service(self, entry, verb: str, unit: str, scope: str) -> None:
-        """Start, stop, restart, enable or disable of a unit on the entry page: a quiet job (a spinner where it was
-        asked, spec 7.9) of the helper, or of the person's own account for a unit of theirs."""
-
-        from .. import rowmodel
-
-        if self._busy():
-            return
-        self._run_entry(entry, verb, rowmodel.entry_steps(entry, verb, apt_updates={}, plan=None, unit=unit,
-                                                          scope=scope), unit)
-
-    def _catalog_app(self, entry) -> App | None:
-        return self.catalog.apps.get(entry.catalog_id) if entry.catalog_id else None
-
-    def _method(self, entry) -> str:
-        """How the catalog installs the entry's app ("recipe", "apt", "flatpak", "web", "preinstalled"); "" for an
-        entry the catalog does not have."""
-
-        app = self._catalog_app(entry)
-        return app.method if app is not None else ""
-
-    def _apt_updates(self) -> dict:
-        """The packages with a newer version, from the last scan's Updates data: those of the system part, and every
-        package of an app row of apt."""
-
-        from ..model import UpdateInfo
-
-        view = self.inventory.updates
-        if view is None:
-            return {}
-        found = {name: UpdateInfo(current, new, 0, "apt") for name, current, new in view.system}
-        for entry, info in view.apps:
-            if info.source == "apt":
-                found.update(dict.fromkeys(entry.packages, info))
-        return found
-
-    def _check_removal(self, entry, method: str) -> None:
-        """Remove: what it takes with it is simulated in a thread (the job controller is held meanwhile, so nothing
-        else starts), then the person is asked in plain words, or told why it cannot be removed."""
-
-        from ..protected import RemovalPlan
-        from .common import background
-
-        self.jobs.attach_external(_("Checking before removing %s…") % entry.name, entry_ids=(entry.id,))
-
-        def done(plan, error: Exception | None) -> None:
-            self.jobs.release_external()
-            if error is not None or not isinstance(plan, RemovalPlan):
-                plan = RemovalPlan(tuple(entry.packages), (), (), (), "simulation-failed")   # never removed blind
-            if self.get_visible():
-                self._confirm_entry_removal(entry, method, plan)
-
-        background(lambda: self._removal_plan(entry, method), done)
-
-    def _removal_plan(self, entry, method: str):
-        """In a worker thread: what removing the entry takes with it (protected.plan_removal). An entry without
-        packages (a Flatpak, an AppImage, a website) has nothing to simulate. The catalog's own removal of a recipe,
-        Flatpak or website app leaves the orphans, so its plan names none; a lock still refuses it."""
-
-        from .. import pkgdb, rowmodel
-        from ..inventory import FAKE_ENV
-        from ..protected import RemovalPlan, load_protected, lock_context, plan_removal
-
-        if not entry.packages:
-            return RemovalPlan((), (), (), (), "")
-        if os.environ.get(FAKE_ENV):   # `make run`: the scan fixture's packages are not on this computer
-            return RemovalPlan(entry.packages, entry.packages, (), (), "")
-        packages = pkgdb.read_packages()
-        rules = load_protected(data_dir() / "protected.json")
-        # The helper's own rule (the session packages of every desktop), so a lock never shows only after the password.
-        plan = plan_removal(list(entry.packages), packages, rules, lock_context(packages, rules, os.uname().release))
-        return replace(plan, orphans=()) if method in rowmodel.CATALOG_REMOVALS else plan
-
-    def _confirm_entry_removal(self, entry, method: str, plan) -> None:
-        from .. import rowmodel
-        from . import dialogs
-
-        inventory = self.inventory.inventory
-        entries = list(inventory.entries) if inventory is not None else [entry]
-        # What a person knows the other software by: the dependents a removal would take are named so.
-        names = {package: other.name for other in entries if other.id != entry.id for package in other.packages}
-        states = {unit.name: unit.active for unit in inventory.units} if inventory is not None else {}
-        page = self._entry_page()
-        if page is not None and page.entry.id == entry.id:
-            states.update(page.unit_states())
-        text = rowmodel.removal_dialog(entry, plan, entries, names, unit_states=states)
-        app = self._catalog_app(entry)
-        note = app.remove_note_text() if app is not None else ""
-        if text.allowed and note:
-            text = replace(text, body=[*text.body, note])
-        dialogs.confirm_removal(self, text, lambda: self._remove_entry(entry, method, plan))
-
-    def _remove_entry(self, entry, method: str, plan) -> None:
-        from .. import rowmodel
-
-        if self._busy():
-            return
-        self._run_entry(entry, "remove", rowmodel.entry_steps(entry, "remove", apt_updates={}, plan=plan,
-                                                              method=method))
-        app = self._catalog_app(entry)
-        if app is not None and self.jobs.busy:
-            self._remember_removed(app)
-
-    def _run_entry(self, entry, action: str, steps, unit: str = "") -> None:
-        """An entry's action: its helper steps as one job, or an action of the person's own account."""
-
-        from .. import rowmodel
-
-        if isinstance(steps, str):
-            self._run_user_action(entry, action, steps, unit)
-            return
-        if not steps:
-            # Nothing left to do (the newer version came meanwhile, say): the next scan shows the entry as it is.
-            self.toasts.add_toast(Adw.Toast(title=_("Nothing to do for %s.") % entry.name, timeout=6))
-            self.inventory.load(ram=False, updates="local")
-            return
-        self.entry_job = (entry.id, action, unit)
-        if not self.jobs.start(steps, title=self._entry_job_title(entry, action), entry_ids=(entry.id,),
-                               on_done=lambda result: self._entry_done(entry, action, steps, result),
-                               quiet=action in rowmodel.SERVICE_VERBS):
-            self.entry_job = None
-
-    def _run_user_action(self, entry, action: str, kind: str, unit: str) -> None:
-        """An action of the person's own account, which needs no password and no helper (useractions.py): a Flatpak
-        installed for this account, an AppImage in the home folder, a unit of the account. It holds the job controller
-        like a helper job (one job at a time, spec 7.9), runs in a thread and ends like one."""
-
-        from .. import useractions
-        from .common import background
-
-        home = Path.home()
-        verb = {"update": "update", "reinstall": "reinstall", "remove": "uninstall"}.get(action, action)
-        target = {"user-flatpak": entry.flatpak_id, "user-appimage": entry.appimage}.get(kind, unit)
-
-        def work() -> bool:
-            if kind == "user-flatpak":
-                return useractions.flatpak_user(verb, entry.flatpak_id)
-            if kind == "user-appimage":
-                return useractions.remove_user_appimage(entry, home)
-            return useractions.systemctl_user(action, unit)
-
-        def done(ok, error: Exception | None) -> None:
-            ok = error is None and bool(ok)
-            logs = [] if ok else [f"{kind} {verb} {target}: {error or 'failed'}"]
-            result = JobResult(ok, False, [] if ok else [entry.id], {}, logs)
-            self.jobs.release_external(result)
-            self._entry_done(entry, action, [(kind, [target])], result)
-
-        self.entry_job = (entry.id, action, unit)
-        self.jobs.attach_external(self._entry_job_title(entry, action), entry_ids=(entry.id,),
-                                  quiet=kind == "user-service")
-        background(work, done)
-
-    @staticmethod
-    def _entry_job_title(entry, action: str) -> str:
-        """What the job bar says; a service's job is quiet (no bar), so its title is only the entry's name."""
-
-        titles = {"update": _("Updating %s"), "reinstall": _("Reinstalling %s"), "remove": _("Removing %s")}
-        return titles[action] % entry.name if action in titles else entry.name
-
-    def _entry_done(self, entry, action: str, steps, result: JobResult) -> None:
-        """An entry's job ended: a scan shows the computer as it is now, and a toast says it worked, or a dialog why it
-        did not. The page of a service reads its state again by itself (EntryDetailPage.set_job)."""
-
-        if not self.get_visible():
-            return   # closed meanwhile: _finish_hidden_job says how it went
-        self.inventory.load(ram=False, updates="local")
-        if action in ENTRY_ACTIONS:
-            self._refresh_installed()
-        if result.cancelled:
-            self.toasts.add_toast(Adw.Toast(title=_("Authentication was cancelled. Nothing was changed."), timeout=6))
-        elif not result.ok:
-            self._show_entry_failure(entry, action, steps, result, datetime.now())
-        elif action in ENTRY_ACTIONS:
-            done = {"update": _("Updated %s."), "reinstall": _("Reinstalled %s."), "remove": _("Removed %s.")}[action]
-            self.toasts.add_toast(Adw.Toast(title=done % entry.name, timeout=6))
+    # Installed: after a change made from it ---------------------------------------------------
 
     def _refresh_installed(self) -> None:
         """After a change made from Installed: which catalog apps are installed (the picker and Find apps show it), and
@@ -470,134 +224,6 @@ class MainWindow(Adw.ApplicationWindow):
 
         background(lambda: installed_apps(self.catalog), done)
         self._refresh_flatpaks()
-
-    def _show_entry_failure(self, entry, action: str, steps, result: JobResult, when: datetime) -> None:
-        """Why an entry's job did not work: the helper's codes in plain words (problem.explained_text), its own English
-        words under Details only, and Ask for help."""
-
-        from . import dialogs
-
-        headings = {"update": _("%s was not updated"), "reinstall": _("%s was not reinstalled"),
-                    "remove": _("%s was not removed"), "start": _("%s did not start"), "stop": _("%s did not stop"),
-                    "restart": _("%s did not restart"), "enable": _("%s does not start with the computer yet"),
-                    "disable": _("%s still starts with the computer"), "logs": _("The logs of %s could not be read")}
-        events = [result.events[item] for item in result.failed if item in result.events]
-        sentences: list[str] = []
-        for event in events:
-            sentence = problem.explained_text(event)
-            if sentence and sentence not in sentences:
-                sentences.append(sentence)
-        helped = problem.help_available()
-        if not sentences:
-            sentences.append(_("The App Center could not finish. Try again later. If it still fails, press Ask for "
-                               "help to send VNLF what happened.") if helped else
-                             _("The App Center could not finish. Try again later. If it still fails, send the details "
-                               "below from Feedback & Help."))
-        details = "\n".join(f"{event.get('id', '')}: {event.get('error') or event.get('code') or ''}"
-                            for event in events) or "\n".join(result.logs[-FAILURE_LOG_LINES:])
-        dialog = Adw.AlertDialog(heading=headings[action] % entry.name, body=" ".join(sentences))
-        if details:
-            dialog.set_extra_child(dialogs.details_list(details))
-        if helped:
-            dialog.add_response("help", _("Ask for help"))
-        dialog.add_response("close", _("Close"))
-        dialog.set_default_response("close")
-        dialog.set_close_response("close")
-        dialog.connect("response", lambda _dialog, response: self._ask_entry_help(entry, action, steps, result, when)
-                       if response == "help" else None)
-        dialog.present(self)
-
-    def _ask_entry_help(self, entry, action: str, steps, result: JobResult, when: datetime) -> None:
-        """Ask for help with an entry's failed job. problem.py speaks of apps: the entry stands in as one, with the
-        helper steps as its method and targets."""
-
-        app = App(id=entry.id, name=entry.name, category="", method=" ".join(verb for verb, _ids in steps),
-                  targets=tuple(item for _verb, ids in steps for item in ids), summary={"vi": "", "en": ""},
-                  pros={"vi": [], "en": []}, cons={"vi": [], "en": []}, size_mb=1)
-        reasons = "; ".join(f"{item}: {result.events.get(item, {}).get('error') or result.codes.get(item) or ''}"
-                            for item in result.failed) or "it did not finish"
-        self._ask_for_help(action, {entry.id: (False, reasons)}, apps=[app], logs={entry.id: list(result.logs)},
-                           when=when)
-
-    def _entry_autostart(self, item, enabled: bool) -> None:
-        """A start-at-login switch: this account's own file (no password), written in a thread; then a scan, so the
-        list and the page show it."""
-
-        from .. import useractions
-        from .common import background
-
-        home = Path.home()
-
-        def done(_nothing, error: Exception | None) -> None:
-            if error is not None:
-                self.toasts.add_toast(Adw.Toast(title=_("The setting could not be saved."), timeout=6))
-            if self.get_visible():
-                self.inventory.load(ram=False, updates="local")
-
-        background(lambda: useractions.toggle_autostart(item, enabled, home), done)
-
-    def _entry_logs(self, entry, unit: str, scope: str) -> None:
-        """View logs: the journal as this account can read it, in a thread; when it cannot, a system unit offers the
-        administrator's view (spec 7.4)."""
-
-        from .. import rowmodel, useractions
-        from . import dialogs
-        from .common import background
-
-        def done(found, error: Exception | None) -> None:
-            if not self.get_visible():
-                return
-            lines, readable = found if error is None else ([], False)
-            admin = (lambda: self._admin_logs(entry, unit)) if not readable and scope == "system" else None
-            dialogs.show_logs(self, rowmodel.logs_title(entry, unit), lines, on_as_admin=admin, readable=readable)
-
-        background(lambda: useractions.read_journal(unit, scope), done)
-
-    def _admin_logs(self, entry, unit: str) -> None:
-        """View as administrator: the helper reads the journal (its service-log verb) in a quiet job; its lines come
-        back as the job's logs."""
-
-        from .. import rowmodel
-
-        if self._busy():
-            return
-        self.jobs.start([("service-log", [unit])], title=rowmodel.logs_title(entry, unit), entry_ids=(entry.id,),
-                        quiet=True, on_done=lambda result: self._admin_logs_done(entry, unit, result))
-
-    def _admin_logs_done(self, entry, unit: str, result: JobResult) -> None:
-        from .. import rowmodel
-        from . import dialogs
-
-        if not self.get_visible():
-            return
-        if result.cancelled:
-            self.toasts.add_toast(Adw.Toast(title=_("Authentication was cancelled. Nothing was changed."), timeout=6))
-        elif not result.ok:
-            self._show_entry_failure(entry, "logs", [("service-log", [unit])], result, datetime.now())
-        else:
-            dialogs.show_logs(self, rowmodel.logs_title(entry, unit), list(result.logs), on_as_admin=None)
-
-    def _row_running(self, state: JobState | None):
-        """The entry a job updates, reinstalls or removes, the action and its percent (None when unknown), for its row
-        on Installed; None for any other job."""
-
-        job = self.entry_job
-        if state is None or job is None or job[1] not in ENTRY_ACTIONS:
-            return None
-        return job[0], job[1], state.percent if state.steps else None
-
-    def _page_job(self, entry) -> dict:
-        """The job as the entry page shows it (EntryDetailPage.set_job)."""
-
-        from .. import rowmodel
-
-        state, job = self.jobs.state, self.entry_job
-        mine = job if state is not None and job is not None and job[0] == entry.id else None
-        running = None
-        if mine is not None and mine[1] in ENTRY_ACTIONS:
-            running = (mine[1], state.percent if state.steps else None)
-        unit = mine[2] if mine is not None and mine[1] in rowmodel.SERVICE_VERBS else ""
-        return {"busy": self.jobs.busy, "running": running, "unit": unit}
 
     def _updates_page(self) -> Gtk.Widget:
         return self._placeholder("updates")
@@ -1324,14 +950,8 @@ class MainWindow(Adw.ApplicationWindow):
         if state is not None and not self.job_running:
             self.job_section = self.section
         self.job_running = state is not None
-        if state is None:
-            self.entry_job = None
         self.sidebar.set_job(state)
-        if self.installed_view is not None:
-            self.installed_view.on_job_change(self._row_running(state))
-            page = self._entry_page()
-            if page is not None:
-                page.set_job(**self._page_job(page.entry))
+        self.entries.on_job_change(state)
         if state is None and self.hidden_job:
             # After the job's own end, which the controller runs next.
             GLib.idle_add(self._finish_hidden_job)
@@ -1346,14 +966,14 @@ class MainWindow(Adw.ApplicationWindow):
             self.show_section(self.job_section)
             return
         self.show_section("installed")
-        self._open_entry(entry)
+        self.entries.open_entry(entry)
 
     def _on_inventory(self) -> None:
         if self.inventory.updates is not None:
             from .. import updates   # loaded by the scan, not with the window (spec 7.11)
 
             self.sidebar.set_update_count(updates.updates_count(self.inventory.updates))
-        self._refresh_entry_page()
+        self.entries.refresh_page()
 
     def _on_map(self, _window) -> None:
         if self.hidden_install or self.hidden_job:

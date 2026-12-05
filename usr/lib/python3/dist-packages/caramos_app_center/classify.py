@@ -523,6 +523,11 @@ class _Builder:
             for item in group.autostart:
                 if found := protected.autostart_lock(item.file_name):
                     return found.reason
+        # Ruling R64: a unit of the lock list locks its entry too, so the entry offers no Remove (spec 7.7). It is
+        # matched on the unit's own name as the scan lists it; D-Bus aliases (dbus-org.bluez.service) are not.
+        for name in sorted({unit.name for unit in group.units}):
+            if found := protected.service_lock(name):
+                return found.reason
         return ""
 
     def tool(self, group: _Group) -> str:

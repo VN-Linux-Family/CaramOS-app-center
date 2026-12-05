@@ -6,10 +6,10 @@ import urllib.error
 from dataclasses import replace
 from pathlib import Path
 
-from caramos_app_center import inventory, updates, zalo_release
+from caramos_app_center import inventory, rowmodel, updates, zalo_release
 from caramos_app_center.aptview import AptView
 from caramos_app_center.classify import ZALO_APPIMAGE
-from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo
+from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo, entry_from_dict, entry_to_dict
 from caramos_app_center.protected import load_protected
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -193,7 +193,7 @@ class GroupTests(unittest.TestCase):
                                         apt_lists_age_hours=2.0)
         (row, info), = grouped.apps
         self.assertEqual(row.id, "deb:nginx")
-        self.assertEqual(info, UpdateInfo("1.24.0", "1.26.0", 300, "apt"))
+        self.assertEqual(info, UpdateInfo("1.24.0", "1.26.0", 300, "apt", ("nginx-common",)))
         self.assertEqual(grouped.system, [])
         self.assertEqual(updates.packages_to_upgrade(nginx, found.updates), ["nginx-common"])
         self.assertEqual(grouped.checked_at, "2026-12-05T12:00:00+07:00")
@@ -205,6 +205,7 @@ class GroupTests(unittest.TestCase):
         (_, info), = updates.group_updates([nginx], found, {}, None, checked_at="t",
                                            apt_lists_age_hours=None).apps
         self.assertEqual(info.download_bytes, 150)
+        self.assertEqual(("nginx", "nginx-common"), info.packages)
 
     def test_system_rows_and_count(self):
         app = entry("deb:nginx", "nginx", ["nginx"])
@@ -277,6 +278,69 @@ class GroupTests(unittest.TestCase):
         self.assertEqual(updates.view_from_dict(data), grouped)
 
 
+class UpgradePackagesTests(unittest.TestCase):
+    """What an Update button hands the helper's pkg-upgrade (rowmodel.entry_steps over updates.upgrade_packages): only
+    the packages of the entry's row that have a newer version and that the helper takes. A held package makes
+    apt-get -y refuse the whole job, the helper refuses a kernel, a graphics driver or a package of the Update Center
+    (no-upgrade), and a package that is up to date has nothing to upgrade."""
+
+    def steps(self, packages, views, *, round_trip=False):
+        app = entry("deb:app", "App", packages, version="1.0")
+        view = updates.group_updates([app], updates.apt_updates(views, PROTECTED), {}, None, checked_at="t",
+                                     apt_lists_age_hours=None)
+        if round_trip:   # the scan's output, as the window reads it
+            view = updates.view_from_dict(json.loads(json.dumps(updates.view_to_dict(view))))
+        shown = replace(app, update=dict((e.id, info) for e, info in view.apps).get(app.id))
+        if round_trip:
+            shown = entry_from_dict(json.loads(json.dumps(entry_to_dict(shown))))
+        return rowmodel.entry_steps(shown, "update", apt_updates=updates.upgrade_packages(view), plan=None)
+
+    def test_only_the_rows_packages_that_the_helper_takes(self):
+        newer = view("1.0", "2.0")
+        for left_out, found in (("app-plugin", view("1.0", "2.0", held=True)),   # apt-get -y refuses held ones
+                                ("linux-image-generic", view("6.8.0.1", "6.8.0.2")),   # the Update Manager's
+                                ("nvidia-driver-580", view("580.1", "580.2")),   # Driver Check's
+                                ("caramos-app-center", view("0.7.2", "1.0.0")),   # the Update Center's
+                                ("app-doc", view("1.0", "1.0"))):   # up to date
+            for round_trip in (False, True):
+                with self.subTest(left_out=left_out, round_trip=round_trip):
+                    views = {"app": newer, left_out: found}
+                    self.assertEqual([("pkg-upgrade", ["app"])],
+                                     self.steps(("app", left_out), views, round_trip=round_trip))
+
+    def test_the_row_carries_its_packages(self):
+        views = {"app": view("1.0", "2.0"), "app-data": view("1.0", "2.0"), "app-plugin": view("1.0", "2.0", held=True),
+                 "nvidia-settings": view("580.1", "580.2"), "app-doc": view("1.0", "1.0")}
+        app = entry("deb:app", "App", ["app", "app-data", "app-doc", "app-plugin", "nvidia-settings"])
+        view_ = updates.group_updates([app], updates.apt_updates(views, PROTECTED), {}, None, checked_at="t",
+                                      apt_lists_age_hours=None)
+        (_row, info), = view_.apps
+        self.assertEqual(("app", "app-data"), info.packages)
+        self.assertEqual({"app": info, "app-data": info}, updates.upgrade_packages(view_))
+        self.assertEqual(view_, updates.view_from_dict(json.loads(json.dumps(updates.view_to_dict(view_)))))
+        shown = replace(app, update=info)
+        self.assertEqual(shown, entry_from_dict(json.loads(json.dumps(entry_to_dict(shown)))))
+
+    def test_flatpak_and_zalo_rows_send_no_package(self):
+        office = entry("catalog:onlyoffice", "ONLYOFFICE", flatpak_id="org.onlyoffice.desktopeditors",
+                       flatpak_installation="system", version="10.0.0")
+        zalo = entry("catalog:zalo-full", "Zalo", appimage=ZALO_APPIMAGE, catalog_id="zalo-full", version="26.10.11")
+        grouped = updates.group_updates([office, zalo], updates.apt_updates({}, PROTECTED),
+                                        {("system", "org.onlyoffice.desktopeditors"): "10.1.0"},
+                                        UpdateInfo("26.10.11", "26.11.20", 1, "zalo"), checked_at="t",
+                                        apt_lists_age_hours=None)
+        self.assertEqual([(), ()], [info.packages for _entry, info in grouped.apps])
+        self.assertEqual({}, updates.upgrade_packages(grouped))
+
+    def test_the_system_part_and_no_updates_step_send_nothing(self):
+        lib = entry("deb:libs", "Libraries", ["libfoo1"], tab=Tab.SYSTEM)
+        grouped = updates.group_updates([lib], updates.apt_updates({"libfoo1": view("1", "2")}, PROTECTED), {},
+                                        None, checked_at="t", apt_lists_age_hours=None)
+        self.assertEqual([("libfoo1", "1", "2")], grouped.system)
+        self.assertEqual({}, updates.upgrade_packages(grouped))   # no entry of the System tab has an Update button
+        self.assertEqual({}, updates.upgrade_packages(None))
+
+
 class WithUpdatesTests(unittest.TestCase):
     """Each entry carries the update the Updates page offers for it (ruling R59): the Update button of its row and of
     its page, and the "Có bản mới" filter, read entry.update."""
@@ -291,8 +355,9 @@ class WithUpdatesTests(unittest.TestCase):
     def test_the_entries_of_the_app_rows_get_their_update_and_the_others_none(self):
         found = updates.with_updates(self.scanned, self.view)
         # Firefox and nginx-common have a newer version in the fixture (FAKE_OFFERS in inventory_fixture.py).
-        self.assertEqual({"catalog:firefox": UpdateInfo("146.0.1", "147.0", 71_000_000, "apt"),
-                          "deb:nginx": UpdateInfo("1.24.0", "1.26.0", 240_000, "apt")}, self.offered(found))
+        self.assertEqual({"catalog:firefox": UpdateInfo("146.0.1", "147.0", 71_000_000, "apt", ("firefox",)),
+                          "deb:nginx": UpdateInfo("1.24.0", "1.26.0", 240_000, "apt", ("nginx-common",))},
+                         self.offered(found))
         self.assertEqual([e.id for e in self.scanned.entries], [e.id for e in found.entries])
         self.assertEqual((self.scanned.units, self.scanned.autostart, self.scanned.scanned_at),
                          (found.units, found.autostart, found.scanned_at))

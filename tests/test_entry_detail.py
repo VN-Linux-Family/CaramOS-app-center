@@ -1,5 +1,5 @@
 """The page of an installed entry (ui/entry_detail.py), its dialogs (ui/dialogs.py) and what the window does with its
-buttons (ui/window.py): service rows that offer only what the root helper allows, start-at-login switches, logs, and
+buttons (ui/entry_actions.py, which the window owns): service rows that offer only what the root helper allows, start-at-login switches, logs, and
 removal that simulates first. Over the Cinnamon scan fixture, with fake unit details, a fake helper run and no command
 on this computer. GTK tests skip without a display. Tests run without a .mo file, so they assert the English msgids."""
 
@@ -138,6 +138,16 @@ class EntryDetailPageTests(PageCase):
         self.assertIn("Needed by the system. The computer needs it to start and to work.", self.labels(page))
         self.assertNotIn("Remove", buttons)
 
+    def test_an_entry_with_a_locked_unit_offers_no_remove(self) -> None:
+        # Ruling R64: accounts-daemon.service is on protected.json's lock list, so the scan locks its entry: no Remove,
+        # "Needed by the system" in its place, and Reinstall stays.
+        self.units["accounts-daemon.service"] = details("active", "enabled", "accounts-daemon.service")
+        page = self.page("deb:accountsservice")
+        buttons = self.buttons(page)
+        self.assertNotIn("Remove", buttons)
+        self.assertIn("Reinstall", buttons)
+        self.assertIn("Needed by the system", self.labels(page))
+
     def test_a_unit_locked_by_another_of_its_names_is_locked_too(self) -> None:
         # bluetooth.service is also dbus-org.bluez.service, which protected.json locks (dbus-*); so does the helper.
         self.units.update({"bluetooth.service": details("active", "enabled", "bluetooth.service",
@@ -179,7 +189,14 @@ class EntryDetailPageTests(PageCase):
         for text in ("Stop", "Start", "Restart"):
             self.assertNotIn(text, buttons)
         self.assertIn("View logs", buttons)
-        self.assertIn("The computer starts it by itself when it is needed.", self.labels(page))
+        self.assertIn("The computer starts this service when it is needed.", self.labels(page))
+        self.assertIsNone(self.switch(page, "Start with the computer"))
+        # Ruling R63: a masked unit never starts, and its page says so (alsa-utils.service in the Cinnamon capture).
+        self.units["alsa-utils.service"] = details("inactive", "masked", "alsa-utils.service")
+        page = self.page("deb:alsa-utils")
+        for text in ("Stop", "Start", "Restart"):
+            self.assertNotIn(text, self.buttons(page))
+        self.assertIn("This service is switched off for good on this computer.", self.labels(page))
         self.assertIsNone(self.switch(page, "Start with the computer"))
         self.units["casper-md5check.service"] = details("failed", "enabled", result="exit-code")
         self.units["casper.service"] = details("inactive", "enabled")
@@ -359,10 +376,11 @@ class WindowEntryTests(PageCase):
 
     def setUp(self) -> None:
         super().setUp()
-        from caramos_app_center.ui import window as window_module
+        from caramos_app_center.ui import entry_actions, window as window_module
         from test_window_shell import Runs
 
         self.window_module = window_module
+        self.entry_actions = entry_actions
         for patcher in (patch.object(window_module.MainWindow, "_detect_installed", lambda self: None),
                         patch.object(window_module.MainWindow, "_online", lambda self: True),
                         patch.object(window_module.MainWindow, "_refresh_installed", lambda self: None)):
@@ -398,13 +416,13 @@ class WindowEntryTests(PageCase):
     def test_removal_simulates_asks_then_runs_exactly_the_plan(self) -> None:
         plans = []
 
-        def plan(window, entry, method):
+        def plan(actions, entry, method):
             plans.append((entry.id, method))
             return RemovalPlan(("nginx", "nginx-common"), ("nginx", "nginx-common"), ("libnginx-mod-http-geoip2",),
                                (), "")
 
-        with patch.object(self.window_module.MainWindow, "_removal_plan", plan):
-            self.window._entry_action(self.entry("deb:nginx"), "remove")
+        with patch.object(self.entry_actions.EntryActions, "removal_plan", plan):
+            self.window.entries.action(self.entry("deb:nginx"), "remove")
             self.assertTrue(self.window.jobs.busy)   # checking: no other job meanwhile
             dialog = self.dialog()
         self.assertEqual([("deb:nginx", "")], plans)
@@ -425,8 +443,8 @@ class WindowEntryTests(PageCase):
 
     def test_a_refused_removal_runs_nothing(self) -> None:
         refused = RemovalPlan(("ufw",), (), (), (), "simulation-failed")
-        with patch.object(self.window_module.MainWindow, "_removal_plan", lambda window, entry, method: refused):
-            self.window._entry_action(self.entry("deb:ufw"), "remove")
+        with patch.object(self.entry_actions.EntryActions, "removal_plan", lambda actions, entry, method: refused):
+            self.window.entries.action(self.entry("deb:ufw"), "remove")
             dialog = self.dialog()
         self.assertFalse(dialog.has_response("remove"))
         respond(dialog, "ok")
@@ -434,20 +452,36 @@ class WindowEntryTests(PageCase):
         self.assertFalse(self.window.jobs.busy)
 
     def test_a_failure_explains_the_code_and_offers_help(self) -> None:
-        self.window._entry_action(self.entry("deb:nginx"), "reinstall")
-        self.assertEqual([("pkg-reinstall", ["nginx", "nginx-common"])], [(r.action, r.ids) for r in self.runs])
-        self.assertEqual("Reinstalling nginx", self.window.sidebar.job_title.get_label())
+        from caramos_app_center import problem
+
+        asked = []
+        self.window._ask_for_help = lambda action, results, **kwargs: asked.append((action, results, kwargs))
         error = "the installed version can no longer be downloaded"
-        self.finish(self.runs[0], {"event": "start", "id": "packages", "index": 1, "total": 1},
-                    {"event": "done", "id": "nginx", "ok": False, "error": error, "code": "reinstall-unavailable"},
-                    {"event": "done", "id": "nginx-common", "ok": True}, code=1)
-        dialog = self.dialog()
-        self.assertEqual("nginx was not reinstalled", dialog.get_heading())
-        self.assertEqual("The installed version can no longer be downloaded, so it cannot be reinstalled.",
-                         dialog.get_body())
-        self.assertNotIn(error, dialog.get_body())
-        self.assertIn(error, "\n".join(self.labels(dialog)))   # under Details
+        old = None
+        for helped in (True, False):   # Ask for help only where Feedback & Help takes the log (problem.help_available)
+            with self.subTest(helped=helped), patch.object(problem, "help_available", lambda: helped):
+                self.runs.clear()
+                self.window.entries.action(self.entry("deb:nginx"), "reinstall")
+                self.assertEqual([("pkg-reinstall", ["nginx", "nginx-common"])],
+                                 [(r.action, r.ids) for r in self.runs])
+                self.assertEqual("Reinstalling nginx", self.window.sidebar.job_title.get_label())
+                self.finish(self.runs[0], {"event": "start", "id": "packages", "index": 1, "total": 1},
+                            {"event": "done", "id": "nginx", "ok": False, "error": error,
+                             "code": "reinstall-unavailable"},
+                            {"event": "done", "id": "nginx-common", "ok": True}, code=1)
+                dialog = old = self.dialog(old)
+                self.assertEqual("nginx was not reinstalled", dialog.get_heading())
+                self.assertEqual("The installed version can no longer be downloaded, so it cannot be reinstalled.",
+                                 dialog.get_body())
+                self.assertNotIn(error, dialog.get_body())
+                self.assertIn(error, "\n".join(self.labels(dialog)))   # under Details
+                self.assertEqual(helped, dialog.has_response("help"))
+                respond(dialog, "help" if helped else "close")
+                settle(0.2)
         self.assertEqual([], self.toasts)
+        (action, results, kwargs), = asked   # the one Ask for help: the entry stands in as the app that failed
+        self.assertEqual(("reinstall", {"deb:nginx": (False, f"nginx: {error}")}), (action, results))
+        self.assertEqual(["deb:nginx"], [app.id for app in kwargs["apps"]])
 
     def test_user_level_actions_run_outside_the_helper(self) -> None:
         krita = replace(self.entry("catalog:onlyoffice"), id="flatpak:org.kde.krita", name="Krita", catalog_id="",
@@ -460,7 +494,7 @@ class WindowEntryTests(PageCase):
             return True
 
         with patch.object(useractions, "flatpak_user", flatpak_user):
-            self.window._entry_action(krita, "update")
+            self.window.entries.action(krita, "update")
             wait_for(lambda: calls and not self.window.jobs.busy)
         self.assertEqual([("update", "org.kde.krita", True, "Updating Krita")], calls)
         self.assertEqual([], self.runs)
@@ -469,7 +503,7 @@ class WindowEntryTests(PageCase):
 
     def test_service_buttons_run_a_quiet_job_and_the_page_reads_again(self) -> None:
         self.units["nginx.service"] = details("active", "enabled", "nginx.service")
-        self.window._open_entry(self.entry("deb:nginx"))
+        self.window.entries.open_entry(self.entry("deb:nginx"))
         page = self.window.installed_view.navigation.get_visible_page()
         wait_for(lambda: page.units_read)
         self.click(page, "Stop")
@@ -483,7 +517,7 @@ class WindowEntryTests(PageCase):
         self.assertEqual([], self.toasts)
 
     def test_clicking_the_job_bar_opens_the_entry(self) -> None:
-        self.window._entry_action(self.entry("deb:nginx"), "reinstall")
+        self.window.entries.action(self.entry("deb:nginx"), "reinstall")
         self.window.show_section("suggest")
         self.window.sidebar.job_button.emit("clicked")
         self.assertEqual("installed", self.window.section)
@@ -495,7 +529,7 @@ class WindowEntryTests(PageCase):
 
     def test_logs_unreadable_offers_the_administrator_view(self) -> None:
         with patch.object(useractions, "read_journal", lambda unit, scope, run=None: ([], False)):
-            self.window._entry_logs(self.entry("deb:nginx"), "nginx.service", "system")
+            self.window.entries.logs(self.entry("deb:nginx"), "nginx.service", "system")
             dialog = self.dialog()
         self.assertEqual("Logs of nginx", dialog.get_title())   # ruling R60: the entry's name, not the unit's
         self.assertIn("View as administrator", self.buttons(dialog))
@@ -514,33 +548,30 @@ class WindowEntryTests(PageCase):
         settle(0.2)
         # A user service: no administrator view, whatever the answer.
         with patch.object(useractions, "read_journal", lambda unit, scope, run=None: ([], False)):
-            self.window._entry_logs(self.entry("deb:pipewire"), "pipewire.service", "user")
+            self.window.entries.logs(self.entry("deb:pipewire"), "pipewire.service", "user")
             user = self.dialog(shown)
         self.assertNotIn("View as administrator", self.buttons(user))
         self.assertEqual("Logs of Âm thanh: pipewire", user.get_title())   # one of its three units
 
-    def test_the_removal_plan_locks_the_session_of_every_desktop(self) -> None:
-        # Ruling R62: the window locks what the helper locks, the session packages of every desktop (pkexec gives the
-        # helper no desktop session), so a lock never shows only after the password. On Cinnamon, a removal that
-        # takes Xfce's panel with it is refused here.
-        from caramos_app_center import pkgdb, protected
+    def test_the_removal_plan_gets_the_helpers_lock_rule(self) -> None:
+        # Ruling R62 (tested without GTK in test_entry_actions.RemovalPlanTest): the window hands the plan this
+        # computer's kernel and the App Center's protected.json; `make run` (FAKE_ENV) asks for the fake plan.
+        from caramos_app_center import rowmodel
         from caramos_app_center.inventory import FAKE_ENV
-        from test_protected import fake_run, pkg, remv
 
-        packages = {name: pkg(name) for name in ("thunderbird", "xfce4-panel")}
-        run = fake_run({("remove", "--", "thunderbird"): remv("thunderbird", "xfce4-panel"), ("autoremove",): remv(),
-                        ("remove", "--autoremove", "--", "thunderbird"): remv("thunderbird", "xfce4-panel")})
-        simulate = protected.plan_removal
-        with patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "X-Cinnamon"}), \
-                patch.object(pkgdb, "read_packages", lambda: packages), \
-                patch.object(protected, "plan_removal", lambda *args: simulate(*args, run=run)):
-            os.environ.pop(FAKE_ENV, None)   # the real plan, not the one of `make run`
-            plan = self.window._removal_plan(replace(self.entry("deb:nginx"), packages=("thunderbird",)), "")
-        self.assertEqual("locked", plan.error)
-        self.assertIn(("xfce4-panel", "session"), plan.locked)
+        calls = []
+        with patch.object(rowmodel, "entry_removal_plan", lambda entry, method, **kwargs: calls.append(
+                (entry.id, method, kwargs)) or RemovalPlan((), (), (), (), "")):
+            for fake in ("", "1"):
+                with patch.dict(os.environ, {FAKE_ENV: fake}):
+                    self.window.entries.removal_plan(self.entry("deb:nginx"), "apt")
+        self.assertEqual([("deb:nginx", "apt", {"fake": False, "rules_file": DATA / "protected.json",
+                                                "running_kernel": os.uname().release}),
+                          ("deb:nginx", "apt", {"fake": True, "rules_file": DATA / "protected.json",
+                                                "running_kernel": os.uname().release})], calls)
 
     def test_a_new_scan_redraws_the_open_page_in_place_and_a_removed_entry_closes_it(self) -> None:
-        self.window._open_entry(self.entry("deb:nginx"))
+        self.window.entries.open_entry(self.entry("deb:nginx"))
         navigation = self.window.installed_view.navigation
         first = navigation.get_visible_page()
         store = self.window.inventory

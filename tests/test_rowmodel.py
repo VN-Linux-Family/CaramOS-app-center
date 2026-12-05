@@ -46,13 +46,18 @@ class ButtonTest(unittest.TestCase):
         self.assertEqual(["reinstall", "remove"], [b.action for b in buttons])
 
     def test_buttons_locked(self) -> None:
+        # Spec 7.4: a locked entry has no Remove, and "Needed by the system" stands in its place. Reinstall stays
+        # (ruling R64: an entry locked by its unit, accountsservice, keeps it like any other locked entry).
         buttons, status = rowmodel.row_buttons(entry("deb:nemo", "Files", lock="core"), busy=False)
-        self.assertEqual([], [b.action for b in buttons])
+        self.assertEqual(["reinstall"], [b.action for b in buttons])
         self.assertEqual("Needed by the system", status)
+        accounts = entry("deb:accountsservice", "User accounts", kind=Kind.SERVICE, section="services",
+                         tab=Tab.SYSTEM, units=("accounts-daemon.service",), lock="core")
+        self.assertEqual({"reinstall"}, rowmodel.possible_actions(accounts, home="/home/an"))
 
     def test_locked_entry_with_update_keeps_update(self) -> None:
         buttons, status = rowmodel.row_buttons(entry(lock="core", update=NEW), busy=False)
-        self.assertEqual(["update"], [b.action for b in buttons])
+        self.assertEqual(["update", "reinstall"], [b.action for b in buttons])
         self.assertEqual("Needed by the system", status)
 
     def test_buttons_tool(self) -> None:
@@ -402,6 +407,19 @@ class DialogTest(unittest.TestCase):
         self.assertIn("org.kde.krita", dialog.details)
         self.assertIn("home folder", "\n".join(dialog.body))
         self.assertNotIn("/etc", "\n".join(dialog.body))
+
+    def test_an_appimage_dialog_names_the_launchers_it_deletes(self) -> None:
+        # Review Minor 11: removing an AppImage of the home folder deletes its launchers in ~/.local/share/applications
+        # too (useractions.remove_user_appimage), so its dialog names them; the window passes the ones that are there.
+        image = entry("appimage:/home/an/Apps/Foo.AppImage", "Foo", packages=(), origin=Origin.APPIMAGE,
+                      appimage="/home/an/Apps/Foo.AppImage", launchers=("foo.desktop", "foo-tool.desktop"))
+        mine = "/home/an/.local/share/applications/foo.desktop"
+        other = "/home/an/.local/share/applications/foo-tool.desktop"
+        self.assertEqual(f"AppImage file: /home/an/Apps/Foo.AppImage\nMenu launcher: {mine}",
+                         self.dialog(image, plan((), ()), launchers=(mine,)).details)
+        self.assertEqual(f"AppImage file: /home/an/Apps/Foo.AppImage\nMenu launchers: {mine}, {other}",
+                         self.dialog(image, plan((), ()), launchers=(mine, other)).details)
+        self.assertEqual("AppImage file: /home/an/Apps/Foo.AppImage", self.dialog(image, plan((), ())).details)
 
 
 if __name__ == "__main__":

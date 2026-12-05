@@ -1,17 +1,21 @@
 """What the Installed page decides without GTK: which buttons a row gets, the section titles, filtering and sorting,
-the sentences, the facts of the detail page, the words of the removal dialog, the helper steps of an entry's action
-and what a service's rows offer. The pages only draw the answers."""
+the sentences, the facts of the detail page, what a removal takes with it and the words of its dialog, the helper
+steps of an entry's action and what a service's rows offer. The pages only draw the answers."""
 
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from datetime import date, datetime
+from pathlib import Path
 
-from . import history, texts
+from . import detect, history, pkgdb, texts
+from .detect import Runner
 from .i18n import _, ngettext
 from .model import Entry, Kind, Origin, Tab, UpdateInfo
-from .protected import RemovalPlan
+from .pkgdb import Package
+from .protected import RemovalPlan, load_protected, lock_context, plan_removal
 from .units import Unit, visible_by_default
 
 FILTERS = ("all", "user-installed", "preinstalled", "updates", "autostart", "running")
@@ -28,6 +32,13 @@ SERVICE_VERBS = ("start", "stop", "restart", "enable", "disable")
 SERVICE_FILE_STATES = frozenset({"enabled", "enabled-runtime", "disabled", "indirect"})
 # A unit of protected.json's lock list is only started, and only when it is meant to run and has stopped.
 LOCKED_START_FILE_STATES = frozenset({"enabled", "enabled-runtime", "indirect"})
+# The file states whose "Start with the computer" switch does what it says (ruling R63): `systemctl disable` changes
+# neither "indirect" (started through another unit) nor "enabled-runtime" (enabled until the next start), so their
+# switch would turn itself back on after the next read.
+SWITCH_FILE_STATES = frozenset({"enabled", "disabled"})
+# The file states of a unit the system starts when something needs it, and of one switched off for good (ruling R63).
+_STARTED_WHEN_NEEDED = frozenset({"static", "generated", "transient"})
+_MASKED = frozenset({"masked", "masked-runtime"})
 # The catalog's own removal (its recipe, its Flatpak, its website launcher); its apt and preinstalled apps are removed
 # as the simulation's list of packages, which the catalog verb would refuse (preinstalled) or leave orphans of.
 CATALOG_REMOVALS = ("recipe", "flatpak", "web")
@@ -83,8 +94,9 @@ def _can_remove(entry: Entry, home: str) -> bool:
 
 
 def possible_actions(entry: Entry, *, home: str = "") -> set[str]:
-    """Every action this entry may be offered, before the job state is taken into account. home: the person's home
-    folder, where this account may remove an AppImage; without it, none."""
+    """Every action this entry may be offered, before the job state is taken into account. A lock takes only Remove
+    away (spec 7.4, ruling R64): Reinstall puts back the version the computer has. home: the person's home folder,
+    where this account may remove an AppImage; without it, none."""
 
     if entry.tool:
         return {"open-tool"}
@@ -95,7 +107,7 @@ def possible_actions(entry: Entry, *, home: str = "") -> set[str]:
         actions.add("update")
     if entry.launchers and entry.kind is Kind.APP:
         actions.add("open")
-    if not entry.lock and _can_reinstall(entry):
+    if _can_reinstall(entry):
         actions.add("reinstall")
     if _can_remove(entry, home):
         actions.add("remove")
@@ -305,10 +317,20 @@ def service_controls(active: str, file_state: str, lock: str) -> ServiceControls
         note = f"{_sentence_end(_('Needed by the system'))} {lock_sentence(lock)}"
         return ServiceControls(("start",) if start else (), False, False, note, True)
     if file_state not in SERVICE_FILE_STATES:
-        return ServiceControls((), False, False, _("The computer starts it by itself when it is needed."), False)
-    # enabled, enabled-runtime and indirect units start with the computer (an indirect one through another unit).
-    return ServiceControls(("stop", "restart") if running else ("start",), True,
-                           file_state in LOCKED_START_FILE_STATES, "", False)
+        return ServiceControls((), False, False, _file_state_note(file_state), False)
+    return ServiceControls(("stop", "restart") if running else ("start",), file_state in SWITCH_FILE_STATES,
+                           file_state == "enabled", "", False)
+
+
+def _file_state_note(file_state: str) -> str:
+    """Why a unit outside SERVICE_FILE_STATES has nothing to press (ruling R63)."""
+
+    if file_state in _STARTED_WHEN_NEEDED:
+        return _("The computer starts this service when it is needed.")
+    if file_state in _MASKED:
+        return _("This service is switched off for good on this computer.")
+    # bad, empty, or a state the App Center does not know
+    return _("The computer cannot read this service's settings.")
 
 
 def unit_line(active: str, since: datetime | None, now: datetime) -> tuple[str, str]:
@@ -465,9 +487,12 @@ def _refusal(entry: Entry, plan: RemovalPlan, names: dict[str, str]) -> DialogTe
 
 
 def removal_dialog(entry: Entry, plan: RemovalPlan, entries: list[Entry], names: dict[str, str], *,
-                   unit_states: dict[str, str] | None = None) -> DialogText:
+                   unit_states: dict[str, str] | None = None,
+                   launchers: tuple[str, ...] | list[str] = ()) -> DialogText:
     """The confirmation, or the refusal. `names` maps a package to the name a person knows it by. Without
-    `unit_states`, a service that reports memory use counts as running."""
+    `unit_states`, a service that reports memory use counts as running. `launchers`: the launchers in
+    ~/.local/share/applications that removing an AppImage of the home folder deletes too
+    (useractions.appimage_launchers)."""
 
     if plan.locked or not plan.ok:
         return _refusal(entry, plan, names)
@@ -510,7 +535,31 @@ def removal_dialog(entry: Entry, plan: RemovalPlan, entries: list[Entry], names:
         details.append(_("Flatpak: %s") % entry.flatpak_id)
     if entry.appimage:
         details.append(_("AppImage file: %s") % entry.appimage)
+    if launchers:
+        details.append(ngettext("Menu launcher: %s", "Menu launchers: %s", len(launchers)) % ", ".join(launchers))
     return DialogText(_("Remove %s?") % entry.name, body, "\n".join(details), True)
+
+
+def entry_removal_plan(entry: Entry, method: str, *, fake: bool, rules_file: Path, running_kernel: str,
+                       read_packages: Callable[[], dict[str, Package]] = pkgdb.read_packages,
+                       run: Runner = detect._run) -> RemovalPlan:
+    """What removing the entry takes with it, for its dialog (spec 7.7). It reads the package database and runs
+    apt-get -s, so the window calls it in a worker thread. An entry without packages (a Flatpak, an AppImage, a
+    website) has nothing to simulate. fake (`make run`): the scan fixture's packages are not on this computer, so the
+    plan removes the entry's own packages and nothing else. The lock rule is the helper's own (protected.lock_context:
+    the running and the newest kernel, the session packages of every desktop), so a lock never shows only after the
+    password. The catalog's own removal of a recipe, Flatpak or website app (CATALOG_REMOVALS) leaves the orphans, so
+    its plan names none; a lock still refuses it. method: the catalog app's method, "" for an entry the catalog does
+    not have."""
+
+    if not entry.packages:
+        return RemovalPlan((), (), (), (), "")
+    if fake:
+        return RemovalPlan(entry.packages, entry.packages, (), (), "")
+    packages = read_packages()
+    rules = load_protected(rules_file)
+    plan = plan_removal(list(entry.packages), packages, rules, lock_context(packages, rules, running_kernel), run)
+    return replace(plan, orphans=()) if method in CATALOG_REMOVALS else plan
 
 
 def entry_steps(entry: Entry, action: str, *, apt_updates: dict[str, UpdateInfo], plan: RemovalPlan | None,
@@ -520,9 +569,9 @@ def entry_steps(entry: Entry, action: str, *, apt_updates: dict[str, UpdateInfo]
     "user-service". [] is nothing to do: no package of the entry has a newer version any more, or a removal that was
     not simulated or that the simulation refused (never removed blind).
 
-    apt_updates: package -> its newer version. plan: the removal's simulation. method: the catalog app's method
-    ("recipe", "apt", "flatpak", "web", "preinstalled"), "" for an entry the catalog does not have. unit and scope:
-    the unit a service verb is for."""
+    apt_updates: package -> the update of its row (updates.upgrade_packages: only what the helper upgrades). plan: the
+    removal's simulation (entry_removal_plan). method: the catalog app's method ("recipe", "apt", "flatpak", "web",
+    "preinstalled"), "" for an entry the catalog does not have. unit and scope: the unit a service verb is for."""
 
     if action in SERVICE_VERBS:
         return "user-service" if scope == "user" else [("service", [action, unit])]

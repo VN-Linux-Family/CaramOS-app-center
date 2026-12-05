@@ -1,16 +1,24 @@
 """What the entry page asks the helper for, without GTK: the job steps of an action (rowmodel.entry_steps), what a
 service's rows offer (rowmodel.service_controls, which must offer exactly what the root helper allows), the words of
-a unit's state and of the Details part, and the sentences of the helper's codes (problem.py). Tests run without a .mo
-file, so they assert the English msgids."""
+a unit's state and of the Details part, the sentences of the helper's codes and the dialog after a failed job
+(problem.py), and what a removal takes with it (rowmodel.entry_removal_plan). Tests run without a .mo file, so they
+assert the English msgids."""
 
 from __future__ import annotations
 
+import os
 import unittest
+from dataclasses import replace
 from datetime import datetime
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from caramos_app_center import problem, rowmodel
 from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo
 from caramos_app_center.protected import RemovalPlan
+
+PROTECTED_FILE = Path(__file__).resolve().parents[1] / "usr/share/caramos-app-center/protected.json"
 
 NOW = datetime(2026, 12, 5, 15, 0)
 APT = {"nginx-common": UpdateInfo("1.24.0-2ubuntu7", "1.26.0-1", 240_000, "apt"),
@@ -119,14 +127,34 @@ class ServiceControlsTest(unittest.TestCase):
         self.assertEqual((("start",), True, False), (stopped.buttons, stopped.switch, stopped.switch_on))
         failed = rowmodel.service_controls("failed", "enabled", "")
         self.assertEqual((("start",), True, True), (failed.buttons, failed.switch, failed.switch_on))
-        self.assertTrue(rowmodel.service_controls("inactive", "indirect", "").switch_on)
 
-    def test_a_unit_the_system_starts_has_only_its_state(self) -> None:
-        for file_state in ("static", "masked", "masked-runtime", "generated", "transient", "bad", "alias", ""):
+    def test_the_switch_only_where_disable_turns_it_off(self) -> None:
+        # Ruling R63: `systemctl disable` changes neither "indirect" (pcscd.service: [Install] only Also=pcscd.socket)
+        # nor "enabled-runtime", so a switch there would flip back on after the next read. Start, Stop and Restart stay.
+        for file_state in ("indirect", "enabled-runtime"):
+            for active, buttons in (("active", ("stop", "restart")), ("inactive", ("start",))):
+                with self.subTest(file_state=file_state, active=active):
+                    found = rowmodel.service_controls(active, file_state, "")
+                    self.assertEqual((buttons, False, "", False),
+                                     (found.buttons, found.switch, found.note, found.locked))
+        for file_state, on in (("enabled", True), ("disabled", False)):
             with self.subTest(file_state=file_state):
-                found = rowmodel.service_controls("active", file_state, "")
-                self.assertEqual(((), False), (found.buttons, found.switch))
-                self.assertEqual("The computer starts it by itself when it is needed.", found.note)
+                found = rowmodel.service_controls("inactive", file_state, "")
+                self.assertEqual((("start",), True, on), (found.buttons, found.switch, found.switch_on))
+
+    def test_a_unit_the_person_cannot_change_says_why(self) -> None:
+        # Ruling R63: status only, no buttons and no switch, and a sentence for each kind of file state.
+        sentences = {"The computer starts this service when it is needed.": ("static", "generated", "transient"),
+                     "This service is switched off for good on this computer.": ("masked", "masked-runtime"),
+                     "The computer cannot read this service's settings.": ("bad", "", "alias", "linked",
+                                                                            "something-new")}
+        for sentence, file_states in sentences.items():
+            for file_state in file_states:
+                for active in ("active", "inactive", "failed"):
+                    with self.subTest(file_state=file_state, active=active):
+                        found = rowmodel.service_controls(active, file_state, "")
+                        self.assertEqual(((), False, sentence, False),
+                                         (found.buttons, found.switch, found.note, found.locked))
 
     def test_a_locked_unit_only_starts_when_it_is_meant_to_run(self) -> None:
         running = rowmodel.service_controls("active", "enabled", "core")
@@ -154,11 +182,14 @@ class ServiceControlsTest(unittest.TestCase):
                     allowed = {verb for verb in helper_actions.SERVICE_VERBS
                                if helper_actions.service_allowed(verb, file_state, bool(lock))}
                     with self.subTest(active=active, file_state=file_state, lock=lock):
-                        # Nothing the helper refuses, and everything it allows that fits the state.
+                        # Nothing the helper refuses, and everything it allows that fits the state, except the
+                        # switch of a unit that `systemctl disable` leaves as it is (ruling R63).
                         self.assertLessEqual(offered, allowed)
                         fitting = {verb for verb in allowed if verb in {"enable", "disable"}
-                                   or (verb == "start") != running}
+                                   and file_state in {"enabled", "disabled"}
+                                   or verb in {"start", "stop", "restart"} and (verb == "start") != running}
                         self.assertEqual(fitting, offered)
+                        self.assertEqual(found.switch, not lock and file_state in {"enabled", "disabled"})
 
 
 class UnitWordsTest(unittest.TestCase):
@@ -227,6 +258,122 @@ class FailureTextTest(unittest.TestCase):
         self.assertEqual("", problem.explained_text({"code": "something-new", "error": "x"}))
         # The older codes keep their sentences.
         self.assertIn("Another program is installing software", problem.explained_text({"code": "busy"}))
+
+
+class FailureDialogTextTest(unittest.TestCase):
+    """The dialog after an entry's job failed (problem.failure_dialog_text): the heading of its action, the helper's
+    codes in plain words once each, its own English words only under Details, and how to get help."""
+
+    @staticmethod
+    def result(*events: dict, failed=None, logs=()) -> SimpleNamespace:
+        """What the dialog reads of a JobResult (ui/jobs.py)."""
+
+        found = {event["id"]: event for event in events}
+        return SimpleNamespace(events=found, failed=list(found) if failed is None else list(failed), logs=list(logs))
+
+    def test_the_heading_names_the_action(self) -> None:
+        headings = {"update": "nginx was not updated", "reinstall": "nginx was not reinstalled",
+                    "remove": "nginx was not removed", "start": "nginx did not start", "stop": "nginx did not stop",
+                    "restart": "nginx did not restart", "enable": "nginx does not start with the computer yet",
+                    "disable": "nginx still starts with the computer", "logs": "The logs of nginx could not be read"}
+        for action, heading in headings.items():
+            with self.subTest(action=action):
+                self.assertEqual(heading, problem.failure_dialog_text(action, "nginx", self.result(), True).heading)
+
+    def test_known_codes_in_plain_words_once_each(self) -> None:
+        result = self.result({"id": "nginx", "code": "not-installed", "error": "nginx is not installed"},
+                             {"id": "nginx-common", "code": "not-installed", "error": "nginx-common is not installed"},
+                             {"id": "libnginx-mod-x", "code": "no-upgrade", "error": "refused"},
+                             failed=["nginx", "nginx-common", "libnginx-mod-x", "packages"], logs=["E: x"])
+        text = problem.failure_dialog_text("update", "nginx", result, True)
+        self.assertEqual("It is not on this computer any more. The App Center does not update it: the Update "
+                         "Manager, Driver Check or the Update Center does.", text.body)
+        self.assertNotIn("not installed", text.body)
+        # Under Details, each failed item with the helper's own words (its code when it gave none).
+        self.assertEqual("nginx: nginx is not installed\nnginx-common: nginx-common is not installed\n"
+                         "libnginx-mod-x: refused", text.details)
+        coded = self.result({"id": "nginx.service", "code": "unknown-unit"})
+        self.assertEqual("nginx.service: unknown-unit", problem.failure_dialog_text("stop", "nginx", coded,
+                                                                                    True).details)
+
+    def test_without_a_known_code_it_says_how_to_get_help(self) -> None:
+        result = self.result({"id": "nginx.service", "error": "systemctl stop nginx.service failed"})
+        helped = problem.failure_dialog_text("stop", "nginx", result, True)
+        self.assertEqual("The App Center could not finish. Try again later. If it still fails, press Ask for help to "
+                         "send VNLF what happened.", helped.body)
+        self.assertEqual("nginx.service: systemctl stop nginx.service failed", helped.details)
+        alone = problem.failure_dialog_text("stop", "nginx", result, False)
+        self.assertEqual("The App Center could not finish. Try again later. If it still fails, send the details "
+                         "below from Feedback & Help.", alone.body)
+
+    def test_without_a_failed_item_the_end_of_the_log_is_the_details(self) -> None:
+        logs = [f"line {number}" for number in range(1, 16)]
+        text = problem.failure_dialog_text("reinstall", "nginx", self.result(failed=["nginx"], logs=logs), True)
+        self.assertEqual(10, problem.FAILURE_LOG_LINES)
+        self.assertEqual("\n".join(logs[-10:]), text.details)
+        self.assertEqual("", problem.failure_dialog_text("reinstall", "nginx", self.result(), True).details)
+
+
+class RemovalPlanTest(unittest.TestCase):
+    """What removing an entry takes with it (rowmodel.entry_removal_plan, in the window's worker thread), before its
+    dialog asks: the helper's own simulation and lock rule."""
+
+    def plan(self, target: Entry, method: str = "", *, fake: bool = False, removes=("nginx", "nginx-common"),
+             orphans=("libnginx-mod-x",), packages=None) -> RemovalPlan:
+        from test_protected import fake_run, pkg, remv
+
+        self.read = 0
+
+        def read() -> dict:
+            self.read += 1
+            names = packages or (*removes, *orphans)
+            return {name: pkg(name) for name in names}
+
+        wanted = tuple(target.packages)
+        run = fake_run({("remove", "--", *wanted): remv(*removes), ("autoremove",): remv(),
+                        ("remove", "--autoremove", "--", *wanted): remv(*removes, *orphans)})
+        return rowmodel.entry_removal_plan(target, method, fake=fake, rules_file=PROTECTED_FILE,
+                                           running_kernel="6.14.0-37-generic", read_packages=read, run=run)
+
+    def test_an_entry_without_packages_has_nothing_to_simulate(self) -> None:
+        for target in (KRITA, APPIMAGE, MINIMOUSE, OFFICE):
+            with self.subTest(entry=target.id):
+                self.assertEqual(RemovalPlan((), (), (), (), ""), self.plan(target, "flatpak"))
+                self.assertEqual(0, self.read)
+
+    def test_make_run_removes_the_entrys_own_packages_only(self) -> None:
+        self.assertEqual(RemovalPlan(("nginx", "nginx-common"), ("nginx", "nginx-common"), (), (), ""),
+                         self.plan(NGINX, fake=True))
+        self.assertEqual(0, self.read)   # the scan fixture's packages are not on this computer
+
+    def test_the_simulation_names_what_goes_with_it(self) -> None:
+        for method in ("", "apt", "preinstalled"):
+            with self.subTest(method=method):
+                found = self.plan(NGINX, method)
+                self.assertEqual((("nginx", "nginx-common"), ("libnginx-mod-x",), ""),
+                                 (found.removed, found.orphans, found.error))
+                self.assertEqual(1, self.read)
+
+    def test_the_catalogs_own_removal_leaves_the_orphans(self) -> None:
+        for method in rowmodel.CATALOG_REMOVALS:
+            with self.subTest(method=method):
+                found = self.plan(NGINX, method)
+                self.assertEqual((("nginx", "nginx-common"), (), ""), (found.removed, found.orphans, found.error))
+
+    def test_a_lock_still_refuses_it(self) -> None:
+        # The catalog's removal leaves the orphans, but a locked package it would take refuses it all the same.
+        found = self.plan(NGINX, "recipe", removes=("nginx", "nginx-common", "network-manager"))
+        self.assertEqual("locked", found.error)
+        self.assertIn(("network-manager", "core"), found.locked)
+
+    def test_the_session_of_every_desktop_is_locked(self) -> None:
+        # Ruling R62: the helper (pkexec gives it no desktop session) locks the session packages of every desktop, so
+        # the plan does too: on Cinnamon, a removal that takes Xfce's panel with it is refused before the password.
+        thunderbird = replace(NGINX, packages=("thunderbird",))
+        with patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "X-Cinnamon"}):
+            found = self.plan(thunderbird, removes=("thunderbird", "xfce4-panel"), orphans=())
+        self.assertEqual("locked", found.error)
+        self.assertIn(("xfce4-panel", "session"), found.locked)
 
 
 if __name__ == "__main__":

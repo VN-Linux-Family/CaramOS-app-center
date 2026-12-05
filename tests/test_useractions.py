@@ -297,6 +297,16 @@ class AppImageTests(unittest.TestCase):
         self.assertFalse(self.image.exists())
         self.assertFalse(self.launcher.exists())
 
+    def test_the_launchers_it_deletes_are_those_in_the_home_folder(self):
+        # What the removal dialog names (review Minor 11): the launchers remove_user_appimage deletes with the file.
+        e = entry(appimage=str(self.image), launchers=("foo.desktop", "org.gnome.Foo.desktop"))
+        self.assertEqual([str(self.launcher)], useractions.appimage_launchers(e, self.home))
+        self.assertEqual([], useractions.appimage_launchers(entry(appimage=str(self.image)), self.home))
+        self.assertEqual([], useractions.appimage_launchers(entry(appimage=str(self.image),
+                                                                  launchers=("../foo.desktop",)), self.home))
+        self.assertTrue(useractions.remove_user_appimage(e, self.home))
+        self.assertFalse(self.launcher.exists())
+
     def test_appimage_outside_home_refused(self):
         outside = self.out / "Foo.AppImage"
         outside.write_bytes(b"elf")

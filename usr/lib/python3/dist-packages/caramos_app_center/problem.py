@@ -1,4 +1,5 @@
-"""After a failed install or removal: ask VNLF for help with what the helper logged.
+"""After a failed install or removal: ask VNLF for help with what the helper logged, and the words of the dialog that
+says why a job failed (the helper's codes in plain words).
 
 The install view keeps each app's helper output while it runs. "Ask for help" saves the output of the apps
 that failed to ~/.cache/caramos-app-center/install-failure.log and opens Feedback & Help (caramos-help, part
@@ -11,6 +12,7 @@ import functools
 import os
 import subprocess
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -19,6 +21,8 @@ from .i18n import _
 
 HELP_COMMAND = "/usr/bin/caramos-help"
 MAX_LINES = 400   # the end of each app's output
+# The end of a failed job's output that its dialog shows under Details when the helper named no failed item.
+FAILURE_LOG_LINES = 10
 
 
 @functools.cache
@@ -135,3 +139,40 @@ def explained_text(event: dict) -> str:
         return _("Another program is installing software (the CaramOS installer or the Update Manager). "
                  "Wait until it is done, then try again.")
     return _code_sentences().get(str(code or ""), "")
+
+
+@dataclass(frozen=True)
+class FailureText:
+    heading: str
+    body: str
+    details: str  # the helper's own words, under Details; "" when it gave none
+
+
+def _failure_headings() -> dict[str, str]:
+    return {"update": _("%s was not updated"), "reinstall": _("%s was not reinstalled"),
+            "remove": _("%s was not removed"), "start": _("%s did not start"), "stop": _("%s did not stop"),
+            "restart": _("%s did not restart"), "enable": _("%s does not start with the computer yet"),
+            "disable": _("%s still starts with the computer"), "logs": _("The logs of %s could not be read")}
+
+
+def failure_dialog_text(action: str, name: str, result, helped: bool) -> FailureText:
+    """The dialog after an entry's job failed (ui/entry_actions.py): the heading of the action, the helper's codes in
+    plain words, once each (explained_text), and its own words only under Details: each failed item with its error,
+    or its code when it gave none, else the end of the job's output. Without a code the App Center explains, the body
+    says how to get help: the Ask for help button when Feedback & Help takes the log (helped, help_available), else
+    Feedback & Help with the details. result: a ui.jobs.JobResult (its events, failed and logs); name: the entry's."""
+
+    events = [result.events[item] for item in result.failed if item in result.events]
+    sentences: list[str] = []
+    for event in events:
+        sentence = explained_text(event)
+        if sentence and sentence not in sentences:
+            sentences.append(sentence)
+    if not sentences:
+        sentences.append(_("The App Center could not finish. Try again later. If it still fails, press Ask for help "
+                           "to send VNLF what happened.") if helped else
+                         _("The App Center could not finish. Try again later. If it still fails, send the details "
+                           "below from Feedback & Help."))
+    details = "\n".join(f"{event.get('id', '')}: {event.get('error') or event.get('code') or ''}" for event in events)
+    return FailureText(_failure_headings()[action] % name, " ".join(sentences),
+                       details or "\n".join(result.logs[-FAILURE_LOG_LINES:]))

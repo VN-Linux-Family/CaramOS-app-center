@@ -53,6 +53,21 @@ class UpdateInfo:
     new: str
     download_bytes: int
     source: str  # "apt", "flatpak" or "zalo"
+    # An apt row's packages that have a newer version and that the helper upgrades (not held, not a kernel or a graphics
+    # driver, not a package of the Update Center): what its Update button sends (updates.upgrade_packages).
+    packages: tuple[str, ...] = ()
+
+
+def update_info_to_dict(info: UpdateInfo) -> dict:
+    """Plain JSON types: the packages as a list."""
+
+    return {**asdict(info), "packages": list(info.packages)}
+
+
+def update_info_from_dict(data: dict) -> UpdateInfo:
+    """An UpdateInfo from its JSON form: its packages as a tuple, none when an older App Center wrote it."""
+
+    return UpdateInfo(**{**data, "packages": tuple(data.get("packages") or ())})
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -110,7 +125,7 @@ def entry_to_dict(entry: Entry) -> dict:
         elif isinstance(value, tuple):
             value = list(value)
         elif isinstance(value, UpdateInfo):
-            value = asdict(value)
+            value = update_info_to_dict(value)
         data[field.name] = value
     return data
 
@@ -126,6 +141,6 @@ def entry_from_dict(data: dict) -> Entry:
         elif field.name in _TUPLES:
             value = tuple(value)
         elif field.name == "update" and value is not None:
-            value = UpdateInfo(**value)
+            value = update_info_from_dict(value)
         values[field.name] = value
     return Entry(**values)
