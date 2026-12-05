@@ -23,6 +23,7 @@ import re
 import subprocess
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 # helper.py imports this module too: its names are only looked up when a function here runs, never at import.
 from . import helper
@@ -30,7 +31,7 @@ from .catalog import DEB_RE, ID_RE, App
 from .detect import Runner, parse_flatpak_list
 from .flatpak_ops import FLATPAK, REMOTE
 from .links import is_flathub_id
-from .pkgdb import NATIVE_ARCHES, Package
+from .pkgdb import NATIVE_ARCHES, Package, parse_extended_states
 from .protected import APT_SIM, LockContext, Protected, check_helper_removal, newest_kernel
 
 PACKAGE_VERBS = ("pkg-upgrade", "pkg-reinstall", "pkg-remove", "pkg-install")
@@ -41,6 +42,12 @@ BATCH_VERBS = ("install", "flathub-install", "pkg-install", "pkg-upgrade", "flat
 MAX_PACKAGES = 2000
 # Simulated with --no-remove first: a package that would need another one removed is left out (would-remove).
 NO_REMOVE_VERBS = ("pkg-upgrade", "pkg-install")
+# They keep apt's automatic marks of their packages. apt-get install can clear one (its auto-install pass when an
+# upgrade pulls new dependencies), and the inventory would then show a library as installed by the user and stop
+# offering it as an orphan. pkg-install's packages were asked for by name.
+KEEP_AUTO_VERBS = ("pkg-upgrade", "pkg-reinstall")
+# apt's automatic marks (apt-mark showauto), read before and after a run of KEEP_AUTO_VERBS.
+EXTENDED_STATES = Path("/var/lib/apt/extended_states")
 _APT_ARGS = {
     "pkg-upgrade": ["install", "--only-upgrade", "--no-remove"],
     "pkg-reinstall": ["install", "--reinstall", "--no-remove"],
@@ -362,6 +369,29 @@ def action_done(verb: str, name: str, before: dict[str, Package], after: dict[st
     if verb == "pkg-install":
         return True
     return bool(broken) and name not in {_bare(other) for other in broken}  # pkg-reinstall: dpkg names what failed
+
+
+def read_auto_marks(path: Path) -> set[str]:
+    """The packages apt marks as automatically installed, keyed as pkgdb keys them (name:arch for another
+    architecture's copy). Empty when the file cannot be read: before a run nothing is then set back, after it every
+    package that had the mark gets it again (apt-mark auto changes nothing for a package that still has it)."""
+
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return set()
+    return parse_extended_states(text)
+
+
+def lost_auto_marks(pkgs: Sequence[str], before: set[str], after: set[str]) -> list[str]:
+    """The packages of the run that had apt's automatic mark before it and no longer have it, in request order. A
+    package that was manual stays manual."""
+
+    return [name for name in pkgs if name in before and name not in after]
+
+
+def apt_mark_auto_command(names: Sequence[str]) -> list[str]:
+    return ["apt-mark", "auto", "--", *names]
 
 
 def lock_context(packages: dict[str, Package], protected: Protected, running_kernel: str) -> LockContext:

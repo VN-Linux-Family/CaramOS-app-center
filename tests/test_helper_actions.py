@@ -74,6 +74,7 @@ class HelperCase(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.tmp = Path(folder.name)
         self.history_file = self.tmp / "log" / "history.jsonl"
+        self.extended_states = self.tmp / "extended_states"  # missing: apt marks nothing automatic
         self.packages = dict(INSTALLED)
         self.flatpaks: set[str] = set()
         self.query = FakeQuery()
@@ -101,6 +102,7 @@ class HelperCase(unittest.TestCase):
         run.kernel_release = lambda: KERNEL
         run.flatpak_apps = lambda: set(self.flatpaks)
         run.history_file = self.history_file
+        run.extended_states = self.extended_states
         run.dpkg_interrupted = lambda: False
         run.repair_scripts = lambda: []
         run.installed_apps = lambda catalog: set()
@@ -454,6 +456,99 @@ class PackageVerbTests(HelperCase):
         self.assertEqual(helper.EXIT_OK, self.dispatch("pkg-remove", "nginx", "nginx-common"))
         self.assertEqual([[*helper.APT_BASE, "remove", "--", "nginx", "nginx-common"]], self.commands)
         self.assertEqual({"event": "done", "id": "nginx-common", "ok": True}, self.done("nginx-common"))
+
+
+class AutoMarkTests(HelperCase):
+    """pkg-upgrade and pkg-reinstall keep apt's automatic marks (ruling R46): apt-get install can clear them, and the
+    inventory would then show libraries as installed by the user."""
+
+    def auto(self, *keys: str) -> None:
+        """apt's extended_states with these packages marked automatic (name:arch for another architecture)."""
+
+        stanzas = []
+        for key in keys:
+            name, _, arch = key.partition(":")
+            stanzas.append(f"Package: {name}\nArchitecture: {arch or 'amd64'}\nAuto-Installed: 1\n")
+        self.extended_states.write_text("\n".join(stanzas), encoding="utf-8")
+
+    def apt_clears(self, *keys_left: str, code: int = 0, mark=([], 0)):
+        """The fake commands: the apt-get run leaves only keys_left automatic; apt-mark answers mark."""
+
+        def on_command(args):
+            if args[0] == "apt-mark":
+                return mark
+            if "--only-upgrade" in args or "--reinstall" in args or "--no-remove" in args:
+                self.auto(*keys_left)
+                return [], code
+            return [], 0
+
+        return on_command
+
+    def marks(self) -> list[list[str]]:
+        return [command for command in self.commands if command[0] == "apt-mark"]
+
+    def test_a_lost_mark_is_set_back(self) -> None:
+        self.auto("htop", "wine32:i386", "libfoo")
+        self.query.answers[sim("install", "--only-upgrade", "--no-remove", "--", "htop", "wine32:i386")] = SIM_OK
+        self.on_command = self.apt_clears("libfoo")
+        self.assertEqual(helper.EXIT_OK, self.dispatch("pkg-upgrade", "htop", "wine32:i386"))
+        self.assertEqual([["apt-mark", "auto", "--", "htop", "wine32:i386"]], self.marks())
+        self.assertEqual(self.commands[-1], self.marks()[0])  # after the apt-get run
+        self.assertEqual({"event": "done", "id": "htop", "ok": True}, self.done("htop"))
+
+    def test_no_lost_mark_runs_no_apt_mark(self) -> None:
+        self.auto("htop")
+        self.query.answers[sim("install", "--only-upgrade", "--no-remove", "--", "htop")] = SIM_OK
+        self.on_command = self.apt_clears("htop")
+        self.assertEqual(helper.EXIT_OK, self.dispatch("pkg-upgrade", "htop"))
+        self.assertEqual([], self.marks())
+
+    def test_a_manual_package_is_never_marked_auto(self) -> None:
+        self.auto("htop")  # vim is manual
+        self.query.answers[sim("install", "--only-upgrade", "--no-remove", "--", "htop", "vim")] = SIM_OK
+        self.on_command = self.apt_clears()
+        self.assertEqual(helper.EXIT_OK, self.dispatch("pkg-upgrade", "htop", "vim"))
+        self.assertEqual([["apt-mark", "auto", "--", "htop"]], self.marks())
+        self.commands.clear()
+        self.extended_states.unlink()  # nothing automatic before the run
+        self.assertEqual(helper.EXIT_OK, self.dispatch("pkg-reinstall", "vim"))
+        self.assertEqual([], self.marks())
+
+    def test_an_apt_mark_failure_changes_nothing(self) -> None:
+        self.auto("htop")
+        self.on_command = self.apt_clears(mark=(["E: Could not get lock /var/lib/dpkg/lock-frontend"], 100))
+        self.assertEqual(helper.EXIT_OK, self.dispatch("pkg-reinstall", "htop"))
+        self.assertEqual([["apt-mark", "auto", "--", "htop"]], self.marks())
+        self.assertEqual({"event": "done", "id": "htop", "ok": True}, self.done("htop"))
+        self.assertEqual({"event": "finished", "ok": True, "failed": []}, self.events()[-1])
+        self.assertEqual(1, sum("apt-mark" in line for line in self.logs("packages")))
+        self.assertEqual([{"action": "pkg-reinstall", "items": ["htop"], "ok": True}], self.records())
+
+    def test_marks_are_kept_after_a_failed_run_and_in_a_batch(self) -> None:
+        self.auto("htop")
+        self.query.answers[sim("install", "--only-upgrade", "--no-remove", "--", "htop")] = SIM_OK
+        self.on_command = self.apt_clears(code=100)
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("batch", "pkg-upgrade=htop"))
+        self.assertEqual([["apt-mark", "auto", "--", "htop"]], self.marks())
+
+    def test_install_keeps_what_apt_marks(self) -> None:
+        # pkg-install: the person asked for these packages by name.
+        self.auto("htop")
+        self.query.answers[sim("install", "--no-remove", "--", "htop")] = SIM_OK
+        self.query.answers[("apt-cache", "policy", "--", "htop")] = "htop:\n  Installed: 1\n  Candidate: 2\n"
+        self.on_command = self.apt_clears()
+        self.assertEqual(helper.EXIT_OK, self.dispatch("pkg-install", "htop"))
+        self.assertEqual([], self.marks())
+
+    def test_reading_and_command(self) -> None:
+        self.assertEqual(Path("/var/lib/apt/extended_states"), helper_actions.EXTENDED_STATES)
+        self.assertEqual(set(), helper_actions.read_auto_marks(self.tmp / "missing"))
+        self.auto("htop", "wine32:i386")
+        self.assertEqual({"htop", "wine32:i386"}, helper_actions.read_auto_marks(self.extended_states))
+        self.assertEqual(["vim", "htop"], helper_actions.lost_auto_marks(["vim", "nginx", "htop"],
+                                                                          {"htop", "vim", "nginx"}, {"nginx"}))
+        self.assertEqual(["apt-mark", "auto", "--", "htop", "wine32:i386"],
+                         helper_actions.apt_mark_auto_command(["htop", "wine32:i386"]))
 
 
 class FlathubVerbTests(HelperCase):

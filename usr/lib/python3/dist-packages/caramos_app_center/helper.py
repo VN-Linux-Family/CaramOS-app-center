@@ -216,6 +216,7 @@ class Helper:
         self.kernel_release = lambda: os.uname().release
         self.flatpak_apps = lambda: helper_actions.installed_flatpaks(self.query)
         self.history_file = history.HISTORY_FILE
+        self.extended_states = helper_actions.EXTENDED_STATES
 
     def emit(self, event: str, **fields) -> None:
         emit(event, self.stream, **fields)
@@ -561,7 +562,12 @@ class Helper:
                              if verb in helper_actions.NO_REMOVE_VERBS else (list(pkgs), []))
             results = {name: helper_actions.refusal("would-remove") for name in refused}
             if kept:
-                results.update(self._apt_run(job, verb, kept, packages))
+                before = (helper_actions.read_auto_marks(self.extended_states)
+                          if verb in helper_actions.KEEP_AUTO_VERBS else set())
+                try:
+                    results.update(self._apt_run(job, verb, kept, packages))
+                finally:  # also after a failed run: part of it may have gone through
+                    self._restore_auto_marks(job, kept, before)
             return results
         except Exception as exc:  # noqa: BLE001 - every package of the run fails with the reason
             fields = self._failure_fields(exc)
@@ -620,6 +626,27 @@ class Helper:
         if broken and any(result["ok"] for result in results.values()):
             self._log(job, f"dpkg could not finish other packages: {', '.join(broken)}")
         return results
+
+    def _restore_auto_marks(self, job: App, pkgs: list[str], before: set[str]) -> None:
+        """apt-mark auto for the packages that lost apt's automatic mark in the run (helper_actions.KEEP_AUTO_VERBS).
+        No command when none did. A failure is one log line: the packages' results stay as they are."""
+
+        if not before:
+            return
+        lost = helper_actions.lost_auto_marks(pkgs, before, helper_actions.read_auto_marks(self.extended_states))
+        if not lost:
+            return
+        output: list[str] = []
+        try:
+            code = _stream(helper_actions.apt_mark_auto_command(lost), output.append, env=dict(RECIPE_ENV))
+        except OSError as exc:
+            code, output = -1, [str(exc)]
+        if code == 0:
+            for line in output:
+                self._log(job, line)
+            return
+        reason = next((line.strip() for line in reversed(output) if line.strip()), f"exit code {code}")
+        self._log(job, f"apt-mark could not mark {', '.join(lost)} as automatically installed again: {reason}")
 
     # flathub-install, flathub-remove, flathub-update, flathub-reinstall of several apps
 
