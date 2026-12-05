@@ -1461,7 +1461,7 @@
     "user_installed": false,
     "installed_on": "2026-12-03",
     "repo_label": "",
-    "explanation": "Cho bộ gõ chạy trong ứng dụng Qt như ONLYOFFICE.",
+    "explanation": "Cho bộ gõ chạy trong ứng dụng Qt như CopyQ và Flameshot.",
     "usage": "",
     "categories": [],
     "packages": [
@@ -2301,7 +2301,7 @@
     "user_installed": false,
     "installed_on": "",
     "repo_label": "",
-    "explanation": "Bộ lọc mạng mà tường lửa dùng để chặn hay cho qua kết nối.",
+    "explanation": "Lệnh nft để đặt luật lọc kết nối mạng.",
     "usage": "",
     "categories": [],
     "packages": [

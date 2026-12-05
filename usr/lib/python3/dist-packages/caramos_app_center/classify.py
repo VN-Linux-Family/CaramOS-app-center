@@ -82,8 +82,9 @@ class Sources:
     apt_events: list[AptEvent] = field(default_factory=list)
     owners: dict[str, str] = field(default_factory=dict)  # file path -> package; launchers, autostart and unit files
     program_files: dict[str, list[str]] = field(default_factory=dict)  # package -> its files in /usr/bin and the like
+    # apt's cache has one view per name, so these two are keyed by Package.name, without the architecture
     apt_origins: dict[str, str] = field(default_factory=dict)  # "distro", "caramos-repo", "other:<label>" or "local"
-    apt_summaries: dict[str, str] = field(default_factory=dict)  # package -> translated short description
+    apt_summaries: dict[str, str] = field(default_factory=dict)  # package name -> translated short description
     # desktop
     launchers: list[Launcher] = field(default_factory=list)
     autostart: list[AutostartItem] = field(default_factory=list)
@@ -331,7 +332,7 @@ class _Builder:
         return False, origin, label, when
 
     def apt_origin(self, name: str) -> tuple[Origin, str]:
-        value = self.s.apt_origins.get(name, "")
+        value = self.s.apt_origins.get(self.s.packages[name].name if name in self.s.packages else name, "")
         if value == "distro":
             return Origin.DISTRO, ""
         if value == "caramos-repo":
@@ -499,7 +500,8 @@ class _Builder:
             return comment, usage
         main = self.display_package(group)
         if main:
-            text = (self.s.apt_summaries.get(main, "") if self.lang == "vi" else "") or self.s.packages[main].summary
+            package = self.s.packages[main]
+            text = (self.s.apt_summaries.get(package.name, "") if self.lang == "vi" else "") or package.summary
             if text:
                 return text, usage
         return next((a.comment for a in group.autostart if a.comment), ""), usage

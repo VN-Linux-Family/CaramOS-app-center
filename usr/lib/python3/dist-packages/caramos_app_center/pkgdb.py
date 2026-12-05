@@ -73,10 +73,18 @@ def _stanzas(text: str) -> list[dict[str, str]]:
     return stanzas
 
 
-def parse_extended_states(text: str) -> set[str]:
-    """Names apt marked as automatically installed."""
+def _stanza_key(stanza: dict[str, str]) -> str:
+    """The package key of a stanza, as parse_packages makes it: `name:arch` for another architecture's copy. A stanza
+    without an Architecture line keeps the bare name."""
 
-    return {s["Package"] for s in _stanzas(text) if "Package" in s and s.get("Auto-Installed") == "1"}
+    arch = stanza.get("Architecture", "")
+    return stanza["Package"] if not arch or arch in NATIVE_ARCHES else f"{stanza['Package']}:{arch}"
+
+
+def parse_extended_states(text: str) -> set[str]:
+    """Packages apt marked as automatically installed, keyed as parse_packages keys them."""
+
+    return {_stanza_key(s) for s in _stanzas(text) if "Package" in s and s.get("Auto-Installed") == "1"}
 
 
 def _read_text(path: Path) -> str:
@@ -92,7 +100,8 @@ def _read_text(path: Path) -> str:
 
 
 def read_baseline(path: Path = BASELINE) -> set[str] | None:
-    """Packages installed when the system was installed; None when the file is missing or unreadable."""
+    """Packages installed when the system was installed, keyed as parse_packages keys them; None when the file is
+    missing or unreadable."""
 
     try:
         text = _read_text(path)
@@ -102,7 +111,7 @@ def read_baseline(path: Path = BASELINE) -> set[str] | None:
     for stanza in _stanzas(text):
         status = stanza.get("Status", "").split()
         if "Package" in stanza and len(status) >= 3 and status[2] == "installed":
-            names.add(stanza["Package"])
+            names.add(_stanza_key(stanza))
     return names
 
 

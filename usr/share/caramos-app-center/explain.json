@@ -26,8 +26,8 @@
       "en": "Lets the input method work in GTK apps such as Firefox and Files."
     },
     "fcitx5-qt": {
-      "vi": "Cho bộ gõ chạy trong ứng dụng Qt như ONLYOFFICE.",
-      "en": "Lets the input method work in Qt apps such as ONLYOFFICE."
+      "vi": "Cho bộ gõ chạy trong ứng dụng Qt như CopyQ và Flameshot.",
+      "en": "Lets the input method work in Qt apps such as CopyQ and Flameshot."
     },
     "xfce4-caramos-plugin": {
       "vi": "Nút Trung tâm điều khiển và dải Hiện màn hình nền trên thanh tác vụ Xfce.",
@@ -312,8 +312,8 @@
       "en": "Runs prepared actions when the network connection changes."
     },
     "nftables": {
-      "vi": "Bộ lọc mạng mà tường lửa dùng để chặn hay cho qua kết nối.",
-      "en": "The network filter the firewall uses to block or allow connections."
+      "vi": "Lệnh nft để đặt luật lọc kết nối mạng.",
+      "en": "The nft command for setting rules that filter network connections."
     },
     "openvpn": {
       "vi": "Kết nối vào mạng riêng ảo OpenVPN của công ty hay trường học.",

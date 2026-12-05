@@ -81,6 +81,15 @@ class StatesAndBaselineTests(unittest.TestCase):
                 "Package: git\nArchitecture: amd64\nAuto-Installed: 0\n")
         self.assertEqual({"nginx-common"}, pkgdb.parse_extended_states(text))
 
+    def test_extended_states_key_another_architecture_with_it(self) -> None:
+        # As parse_packages keys it, so an i386 copy wine32 pulled in is not mistaken for one chosen by hand.
+        text = ("Package: libcups2t64\nArchitecture: i386\nAuto-Installed: 1\n\n"
+                "Package: libcups2t64\nArchitecture: amd64\nAuto-Installed: 1\n\n"
+                "Package: fonts-wine\nArchitecture: all\nAuto-Installed: 1\n\n"
+                "Package: no-arch-line\nAuto-Installed: 1\n")
+        self.assertEqual({"libcups2t64:i386", "libcups2t64", "fonts-wine", "no-arch-line"},
+                         pkgdb.parse_extended_states(text))
+
     def test_extended_states_fixture(self) -> None:
         self.assertGreater(len(pkgdb.parse_extended_states((FIX / "cinnamon/extended_states").read_text())), 90)
 
@@ -96,6 +105,15 @@ class StatesAndBaselineTests(unittest.TestCase):
             self.assertEqual({"a", "b"}, pkgdb.read_baseline(root / "plain-named.gz"))
             self.assertIsNone(pkgdb.read_baseline(root / "bad.gz"))
             self.assertIsNone(pkgdb.read_baseline(root / "nope.gz"))
+
+    def test_baseline_keys_another_architecture_with_it(self) -> None:
+        text = ("Package: libc6\nStatus: install ok installed\nArchitecture: i386\n\n"
+                "Package: libc6\nStatus: install ok installed\nArchitecture: amd64\n\n"
+                "Package: tzdata\nStatus: install ok installed\nArchitecture: all\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "initial-status.gz"
+            path.write_bytes(gzip.compress(text.encode()))
+            self.assertEqual({"libc6:i386", "libc6", "tzdata"}, pkgdb.read_baseline(path))
 
     def test_baseline_damaged_deflate_body(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

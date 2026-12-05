@@ -246,6 +246,40 @@ class GroupingTests(unittest.TestCase):
         php = entries(sources(apt_events=[update], **base))["deb:php8.3"]
         self.assertEqual((Tab.SYSTEM, "services", False), (php.tab, php.section, php.user_installed))
 
+    def test_i386_copies_wine32_pulled_in_leave_system_entries_alone(self) -> None:
+        # dpkg --add-architecture i386, then apt install wine32: wine32:i386 chosen by hand brings i386 copies of
+        # system libraries as automatic. Read through the real parsers, which key another architecture's copy name:arch.
+        rows = [("cups", "cups", "amd64", "optional"), ("cups-daemon", "cups", "amd64", "optional"),
+                ("libcups2t64", "cups", "amd64", "optional"), ("libcups2t64", "cups", "i386", "optional"),
+                ("systemd", "systemd", "amd64", "important"), ("libsystemd0", "systemd", "amd64", "required"),
+                ("libsystemd0", "systemd", "i386", "required"), ("wine32", "wine", "i386", "optional")]
+        dpkg = "".join(f"{n}\t{s}\t1.0\t{a}\t100\tno\t{p}\tmisc\tinstalled\t{n}\n" for n, s, a, p in rows)
+        status = "".join(f"Package: {n}\nStatus: install ok installed\nArchitecture: {a}\n\n"
+                         for n, _, a, _ in rows if a == "amd64")
+        states = "".join(f"Package: {n}\nArchitecture: {a}\nAuto-Installed: 1\n\n"
+                         for n, a in (("cups-daemon", "amd64"), ("libcups2t64", "amd64"), ("libcups2t64", "i386"),
+                                      ("libsystemd0", "amd64"), ("libsystemd0", "i386")))
+        history = ("Start-Date: 2026-12-05  09:00:00\nCommandline: apt install wine32\nRequested-By: user (1000)\n"
+                   "Install: wine32:i386 (9.0), libcups2t64:i386 (1.0, automatic), libsystemd0:i386 (1.0, automatic)\n"
+                   "End-Date: 2026-12-05  09:01:00\n")
+        owners = ("cups-daemon: /usr/lib/systemd/system/cups.service\n"
+                  "systemd: /usr/lib/systemd/system/systemd-logind.service\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "initial-status").write_text(status, encoding="utf-8")
+            baseline = pkgdb.read_baseline(Path(tmp, "initial-status"))
+        srcs = sources(packages=pkgdb.parse_packages(dpkg), automatic=pkgdb.parse_extended_states(states),
+                       baseline=baseline, apt_events=pkgdb.parse_apt_history(history),
+                       owners=pkgdb.parse_owners(owners), units=[unit("cups.service"), unit("systemd-logind.service")],
+                       apt_origins={n: "distro" for n, _, _, _ in rows})  # one per name, as apt's cache gives them
+        found = entries(srcs)
+        cups, systemd, wine = found["deb:cups"], found["deb:systemd"], found["deb:wine"]
+        self.assertIn("libcups2t64:i386", cups.packages)
+        self.assertEqual((Tab.SYSTEM, "services", False, "", "In ấn"),
+                         (cups.tab, cups.section, cups.user_installed, cups.lock, cups.name))
+        self.assertEqual((Tab.SYSTEM, "services", False, "essential"),
+                         (systemd.tab, systemd.section, systemd.user_installed, systemd.lock))
+        self.assertEqual((True, Origin.DISTRO, "2026-12-05"), (wine.user_installed, wine.origin, wine.installed_on))
+
     def test_ssh_is_named_with_or_without_the_server(self) -> None:
         # Most machines only have the client, whose ssh-agent runs for each user; openssh-server joins the same entry.
         srcs = sources(packages={"openssh-client": pkg("openssh-client", "openssh")}, baseline={"openssh-client"},
@@ -723,7 +757,7 @@ def fixture_sources(edition: str, root: Path) -> tuple[Sources, LockContext, str
         packages=packages, automatic=pkgdb.parse_extended_states(text["extended_states"]),
         baseline=pkgdb.read_baseline(folder / "initial-status.txt"), apt_events=pkgdb.parse_apt_history(text["history.log"]),
         owners=owners, program_files=program_files,
-        apt_origins={n: "caramos-repo" if "caramos" in p.version else "distro" for n, p in packages.items()},
+        apt_origins={p.name: "caramos-repo" if "caramos" in p.version else "distro" for p in packages.values()},
         apt_summaries={}, launchers=launchers, autostart=autostart, units=found_units, flatpaks=flatpaks,
         flatpak_events=flatpak_info.parse_history(text["flatpak-history.txt"], datetime(2026, 12, 5, 18, 0)),
         catalog_installed=catalog_installed,
