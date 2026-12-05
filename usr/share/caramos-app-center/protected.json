@@ -28,7 +28,8 @@
     "fcitx5-frontend-qt5": "caramos",
     "fcitx5-frontend-qt6": "caramos",
     "fcitx5-lotus": "caramos",
-    "fcitx5-modules": "caramos"
+    "fcitx5-modules": "caramos",
+    "xfce4-caramos-plugin": "caramos"
   },
   "package_patterns": {
     "grub*": "core",

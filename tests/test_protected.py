@@ -34,7 +34,7 @@ def fake_run(table: dict[tuple[str, ...], str]):
 
 
 def remv(*names: str) -> str:
-    return "".join(f"Remv {n} [1.0]\n" for n in names)
+    return "Reading package lists...\n" + "".join(f"Remv {n} [1.0]\n" for n in names)
 
 
 class LockTest(unittest.TestCase):
@@ -82,6 +82,7 @@ class LockTest(unittest.TestCase):
     def test_caramos_packages_locked_by_name(self) -> None:
         self.assertEqual(self.p.package_lock(pkg("caramos-ota"), ctx()).reason, "caramos")
         self.assertEqual(self.p.package_lock(pkg("fcitx5-lotus"), ctx()).reason, "caramos")
+        self.assertEqual(self.p.package_lock(pkg("xfce4-caramos-plugin"), ctx()).reason, "caramos")
 
     def test_catalog_caramos_app_not_locked(self) -> None:
         self.assertIsNone(self.p.package_lock(pkg("caramos-business"), ctx()))
@@ -170,7 +171,8 @@ class LoadTest(unittest.TestCase):
 class PlanTest(unittest.TestCase):
     def setUp(self) -> None:
         self.p = load_protected(SHIPPED)
-        self.packages = {n: pkg(n) for n in ("nginx", "nginx-common", "thunderbird", "cinnamon", "oldorphan")}
+        self.packages = {n: pkg(n) for n in ("nginx", "nginx-common", "thunderbird", "cinnamon", "oldorphan",
+                                             "libfoo", "linux-image-6.14.0-37-generic")}
 
     def table(self, plain: str, auto: str, both: str, pkgs=("nginx",)):
         return fake_run({("remove", "--", *pkgs): plain, ("autoremove",): auto,
@@ -185,7 +187,7 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(plan.all_packages, ("nginx", "nginx-common"))
 
     def test_plan_removal_refuses_when_locked_pulled(self) -> None:
-        run = self.table(remv("thunderbird", "cinnamon"), "", remv("thunderbird", "cinnamon"),
+        run = self.table(remv("thunderbird", "cinnamon"), remv(), remv("thunderbird", "cinnamon"),
                          pkgs=("thunderbird",))
         plan = protected.plan_removal(["thunderbird"], self.packages, self.p,
                                       ctx(metas=("mint-meta-cinnamon", "cinnamon")), run)
@@ -194,7 +196,7 @@ class PlanTest(unittest.TestCase):
         self.assertIn(("cinnamon", "session"), plan.locked)
 
     def test_plan_removal_refuses_when_orphan_is_locked(self) -> None:
-        run = self.table(remv("nginx"), "", remv("nginx", "linux-image-6.14.0-37-generic"))
+        run = self.table(remv("nginx"), remv(), remv("nginx", "linux-image-6.14.0-37-generic"))
         plan = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), run)
         self.assertEqual(plan.error, "locked")
         self.assertIn(("linux-image-6.14.0-37-generic", "kernel"), plan.locked)
@@ -205,24 +207,69 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(plan.error, "simulation-failed")
 
     def test_plan_removal_fails_on_apt_error_line(self) -> None:
-        run = self.table(remv("nginx") + "E: Unable to resolve\n", "", remv("nginx"))
+        run = self.table(remv("nginx") + "E: Unable to resolve\n", remv(), remv("nginx"))
         plan = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), run)
         self.assertEqual(plan.error, "simulation-failed")
+
+    def test_failed_autoremove_is_a_failed_plan_not_extra_orphans(self) -> None:
+        # The real runner returns "" for a nonzero exit: oldorphan existed before and must not be swept up.
+        run = self.table(remv("nginx"), "", remv("nginx", "nginx-common", "oldorphan"))
+        plan = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), run)
+        self.assertEqual(plan.error, "simulation-failed")
+        self.assertEqual(plan.all_packages, ())
+
+    def test_failed_remove_autoremove_is_a_failed_plan(self) -> None:
+        run = self.table(remv("nginx"), remv("oldorphan"), "")
+        self.assertEqual(protected.plan_removal(["nginx"], self.packages, self.p, ctx(), run).error,
+                         "simulation-failed")
+
+    def test_removed_must_be_subset_of_remove_autoremove(self) -> None:
+        run = self.table(remv("nginx", "libfoo"), remv(), remv("nginx"))
+        self.assertEqual(protected.plan_removal(["nginx"], self.packages, self.p, ctx(), run).error,
+                         "simulation-failed")
+
+    def test_unknown_name_in_plan_means_stale_inventory(self) -> None:
+        run = self.table(remv("nginx"), remv(), remv("nginx", "mystery"))
+        plan = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), run)
+        self.assertEqual(plan.error, "changed")
+        self.assertFalse(plan.ok)
+        run = self.table(remv("nginx", "mystery"), remv(), remv("nginx", "mystery"))
+        self.assertEqual(protected.plan_removal(["nginx"], self.packages, self.p, ctx(), run).error, "changed")
+
+    def test_empty_inventory_cannot_hide_essential_packages(self) -> None:
+        run = self.table(remv("nginx"), remv(), remv("nginx", "coreutils"))
+        plan = protected.plan_removal(["nginx"], {}, self.p, ctx(), run)
+        self.assertEqual(plan.error, "changed")
+
+    def test_helper_unknown_name_is_changed(self) -> None:
+        run = self.table(remv("nginx", "mystery"), "", "", pkgs=("nginx",))
+        self.assertEqual(protected.check_helper_removal(["nginx"], self.packages, self.p, ctx(), run), "changed")
+
+    def test_helper_empty_stdout_is_failed(self) -> None:
+        run = self.table("", "", "", pkgs=("nginx",))
+        self.assertEqual(protected.check_helper_removal(["nginx"], self.packages, self.p, ctx(), run),
+                         "simulation-failed")
+
+    def test_default_runner_is_stdout_only_on_success(self) -> None:
+        from caramos_app_center import detect
+        import inspect
+        for fn in (protected.plan_removal, protected.check_helper_removal):
+            self.assertIs(inspect.signature(fn).parameters["run"].default, detect._run)
 
     def test_arch_suffix_dropped_other_arch_kept(self) -> None:
         sim = "Remv nginx:amd64 [1.0]\nRemv libc6:i386 [1.0]\n"
         self.assertEqual(protected.parse_removals(sim), {"nginx", "libc6:i386"})
 
     def test_helper_check_detects_change(self) -> None:
-        run = self.table(remv("nginx", "nginx-common", "libfoo"), "", "", pkgs=("nginx", "nginx-common"))
+        run = self.table(remv("nginx", "nginx-common", "libfoo"), remv(), remv(), pkgs=("nginx", "nginx-common"))
         self.assertEqual(protected.check_helper_removal(["nginx", "nginx-common"], self.packages, self.p,
                                                         ctx(), run), "changed")
 
     def test_helper_check_ok_locked_and_failed(self) -> None:
         args = ["nginx", "nginx-common"]
-        ok = self.table(remv("nginx", "nginx-common"), "", "", pkgs=tuple(args))
+        ok = self.table(remv("nginx", "nginx-common"), remv(), remv(), pkgs=tuple(args))
         self.assertEqual(protected.check_helper_removal(args, self.packages, self.p, ctx(), ok), "")
-        locked = self.table(remv("nginx", "nginx-common", "cinnamon"), "", "", pkgs=tuple(args))
+        locked = self.table(remv("nginx", "nginx-common", "cinnamon"), remv(), remv(), pkgs=tuple(args))
         self.assertEqual(protected.check_helper_removal(args, self.packages, self.p, ctx(), locked), "locked")
         self.assertEqual(protected.check_helper_removal(args, self.packages, self.p, ctx(), fake_run({})),
                          "simulation-failed")

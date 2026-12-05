@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path
 
-from . import pkgdb
+from . import detect, pkgdb
 from .catalog import DATA_DIR
 from .detect import Runner
 from .pkgdb import Package
@@ -178,45 +178,54 @@ def _has_error(output: str) -> bool:
 def _locks(names, packages: dict[str, Package], protected: Protected, ctx: LockContext) -> tuple[tuple[str, str], ...]:
     found = []
     for name in sorted(names):
-        pkg = packages.get(name) or Package(name, name, "", "", 0, False, "", "", "")
-        lock = protected.package_lock(pkg, ctx)
+        lock = protected.package_lock(packages[name], ctx)
         if lock:
             found.append((name, lock.reason))
     return tuple(found)
 
 
+def _failed(output: str) -> bool:
+    """Empty stdout can only be a failed apt-get (a good run prints "Reading package lists...")."""
+
+    return not output.strip() or _has_error(output)
+
+
 def plan_removal(requested: list[str], packages: dict[str, Package], protected: Protected, ctx: LockContext,
-                 run: Runner = pkgdb.run_any) -> RemovalPlan:
+                 run: Runner = detect._run) -> RemovalPlan:
     wanted = tuple(requested)
 
-    def failed() -> RemovalPlan:
-        return RemovalPlan(wanted, (), (), (), "simulation-failed")
+    def refuse(error: str) -> RemovalPlan:
+        return RemovalPlan(wanted, (), (), (), error)
 
     if not wanted:
-        return failed()
+        return refuse("simulation-failed")
     plain = run([*APT_SIM, "remove", "--", *wanted])
     auto = run([*APT_SIM, "autoremove"])
     both = run([*APT_SIM, "remove", "--autoremove", "--", *wanted])
-    if any(_has_error(out) for out in (plain, auto, both)):
-        return failed()
+    if any(_failed(out) for out in (plain, auto, both)):
+        return refuse("simulation-failed")
     removed, existing, with_orphans = parse_removals(plain), parse_removals(auto), parse_removals(both)
-    if not set(wanted) <= removed:
-        return failed()
+    if not set(wanted) <= removed or not removed <= with_orphans:
+        return refuse("simulation-failed")
     orphans = with_orphans - removed - existing
+    if any(name not in packages for name in removed | orphans):
+        return refuse("changed")
     locked = _locks(removed | orphans, packages, protected, ctx)
     return RemovalPlan(wanted, tuple(sorted(removed)), tuple(sorted(orphans)), locked, "locked" if locked else "")
 
 
 def check_helper_removal(args: list[str], packages: dict[str, Package], protected: Protected, ctx: LockContext,
-                         run: Runner = pkgdb.run_any) -> str:
+                         run: Runner = detect._run) -> str:
     """The helper's last check before it removes exactly `args`: "", "locked", "changed" or "simulation-failed"."""
 
     if not args:
         return "simulation-failed"
     output = run([*APT_SIM, "remove", "--", *args])
     removed = parse_removals(output)
-    if _has_error(output) or not set(args) <= removed:
+    if _failed(output) or not set(args) <= removed:
         return "simulation-failed"
+    if any(name not in packages for name in removed):
+        return "changed"
     if _locks(removed, packages, protected, ctx):
         return "locked"
     return "" if removed == set(args) else "changed"
