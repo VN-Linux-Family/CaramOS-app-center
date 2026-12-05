@@ -28,19 +28,19 @@ class KeyTests(unittest.TestCase):
 
     def test_keys_stay_equal_when_nothing_changes(self):
         self.assertEqual(scan_cache.dpkg_key(self.root), scan_cache.dpkg_key(self.root))
-        self.assertEqual(scan_cache.apt_key(self.root), scan_cache.apt_key(self.root))
+        self.assertEqual(scan_cache.apt_key(self.root, {}), scan_cache.apt_key(self.root, {}))
 
     def test_keys_are_plain_json(self):
-        key = scan_cache.apt_key(self.root)
+        key = scan_cache.apt_key(self.root, {})
         self.assertEqual(json.loads(json.dumps(key)), key)
 
     def test_status_rewritten_changes_both_keys(self):
-        before, apt_before = scan_cache.dpkg_key(self.root), scan_cache.apt_key(self.root)
+        before, apt_before = scan_cache.dpkg_key(self.root), scan_cache.apt_key(self.root, {})
         status = self.root / "var/lib/dpkg/status"
         new = touch(self.root / "var/lib/dpkg/status-new", "a")  # same size, new inode
         os.replace(new, status)
         self.assertNotEqual(scan_cache.dpkg_key(self.root), before)
-        self.assertNotEqual(scan_cache.apt_key(self.root), apt_before)
+        self.assertNotEqual(scan_cache.apt_key(self.root, {}), apt_before)
 
     def test_status_content_of_other_size_changes_key(self):
         before = scan_cache.dpkg_key(self.root)
@@ -61,36 +61,43 @@ class KeyTests(unittest.TestCase):
         self.assertNotEqual(scan_cache.dpkg_key(self.root), after)
 
     def test_list_renamed_into_lists_changes_apt_key_only(self):
-        before, dpkg_before = scan_cache.apt_key(self.root), scan_cache.dpkg_key(self.root)
+        before, dpkg_before = scan_cache.apt_key(self.root, {}), scan_cache.dpkg_key(self.root)
         new = touch(self.root / "var/lib/apt/lists-partial", "l")
         os.replace(new, self.root / "var/lib/apt/lists/x_Packages")
-        self.assertNotEqual(scan_cache.apt_key(self.root), before)
+        self.assertNotEqual(scan_cache.apt_key(self.root, {}), before)
         self.assertEqual(scan_cache.dpkg_key(self.root), dpkg_before)
 
     def test_apt_config_changes_change_apt_key(self):
         for relative in ("etc/apt/sources.list.d/b.sources", "etc/apt/preferences.d/p", "etc/apt/apt.conf.d/10x",
-                         "etc/apt/sources.list", "etc/apt/preferences", "var/lib/dpkg/arch"):
-            before = scan_cache.apt_key(self.root)
+                         "etc/apt/sources.list", "etc/apt/preferences", "etc/apt/apt.conf", "var/lib/dpkg/arch"):
+            before = scan_cache.apt_key(self.root, {})
             touch(self.root / relative, "1")
-            self.assertNotEqual(scan_cache.apt_key(self.root), before, relative)
+            self.assertNotEqual(scan_cache.apt_key(self.root, {}), before, relative)
 
     def test_sources_list_d_file_edit_changes_apt_key(self):
-        before = scan_cache.apt_key(self.root)
+        before = scan_cache.apt_key(self.root, {})
         (self.root / "etc/apt/sources.list.d/a.sources").write_text("longer text")
-        self.assertNotEqual(scan_cache.apt_key(self.root), before)
+        self.assertNotEqual(scan_cache.apt_key(self.root, {}), before)
+
+    def test_language_and_apt_config_environment_change_apt_key_only(self):
+        before = scan_cache.apt_key(self.root, {})
+        for name in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG", "APT_CONFIG"):
+            self.assertNotEqual(scan_cache.apt_key(self.root, {name: "vi_VN.UTF-8"}), before, name)
+        self.assertEqual(scan_cache.apt_key(self.root, {"HOME": "/x", "PATH": "/bin"}), before)
+        self.assertEqual(scan_cache.dpkg_key(self.root), before[:4])
 
     def test_missing_paths_give_none_without_error(self):
         empty = self.root / "empty"
         empty.mkdir()
-        key = scan_cache.apt_key(empty)
+        key = scan_cache.apt_key(empty, {})
         self.assertIn(None, key)
         self.assertEqual(scan_cache.dpkg_key(empty), [None, None, None, None])
-        self.assertEqual(key[4:], [None, None, None, None, None, None, None])
+        self.assertEqual(key[4:], [None, None, None, None, None, None, None, None, [""] * 5])
 
     def test_missing_preferences_is_none(self):
-        # arch, lists, sources.list, preferences, sources.list.d, preferences.d, apt.conf.d
-        key = scan_cache.apt_key(self.root)
-        self.assertEqual(key[4:], [None, mock.ANY, None, None, mock.ANY, None, None])
+        # arch, lists, sources.list, preferences, sources.list.d, preferences.d, apt.conf.d, apt.conf, environment
+        key = scan_cache.apt_key(self.root, {})
+        self.assertEqual(key[4:], [None, mock.ANY, None, None, mock.ANY, None, None, None, [""] * 5])
         self.assertIsInstance(key[5], int)
         self.assertEqual(key[8][0][0], "a.sources")
 

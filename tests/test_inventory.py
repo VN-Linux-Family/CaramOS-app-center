@@ -370,6 +370,10 @@ class UpdatesStepTests(unittest.TestCase):
                              Path("/x/caramos-app-center/updates.json"))
 
 
+SENTINEL = "/usr/bin/dpkg-query"
+ENVIRON = {"XDG_CURRENT_DESKTOP": "X-Cinnamon", "LANG": "vi_VN.UTF-8"}  # what scan_fixture scans with
+
+
 class ScanCacheTests(unittest.TestCase):
     """The scan child keeps owners and apt views between scans, keyed on their inputs."""
 
@@ -399,8 +403,10 @@ class ScanCacheTests(unittest.TestCase):
         kwargs.setdefault("apt_reader", self.read_apt)
         return scan_fixture(root=self.root, cache_dir=self.cache if cache else None, **kwargs)
 
-    def asked_paths(self):
-        return {path for chunk in self.asked for path in chunk}
+    def asked_paths(self, sentinel: bool = False):
+        """Every path dpkg-query -S was asked about; the sentinel the cached scan adds to each query is left out."""
+
+        return {path for chunk in self.asked for path in chunk if sentinel or path != SENTINEL}
 
     def test_second_scan_asks_dpkg_for_nothing(self):
         first = self.scan()
@@ -416,9 +422,8 @@ class ScanCacheTests(unittest.TestCase):
         plain = self.asked_paths()
         self.asked.clear()
         self.scan()
-        # The same paths, except those under the home folder, which are never asked.
-        self.assertEqual(self.asked_paths(), {p for p in plain if not p.startswith("/home/")})
-        self.assertTrue([p for p in plain if p.startswith("/home/")])
+        self.assertEqual(self.asked_paths(), plain)
+        self.assertFalse([p for p in plain if p.startswith("/home/")])  # home is left out in both modes
 
     def test_owners_equal_with_and_without_the_cache(self):
         plain = self.scan(cache=False)
@@ -455,6 +460,40 @@ class ScanCacheTests(unittest.TestCase):
         self.scan(run=lambda args: "" if args[:2] == ["dpkg-query", "-S"] else self.base(args))
         self.assertEqual(scan_cache.load(self.cache / "owners.json", scan_cache.dpkg_key(self.root)), {})
 
+    def test_a_lone_new_unowned_path_is_stored_after_one_scan(self):
+        self.scan()
+        self.asked.clear()
+        launcher = self.root / "usr/share/applications/zzz-lone.desktop"
+        launcher.write_text("[Desktop Entry]\nType=Application\nName=Zzz\nExec=/opt/zzz/zzz\n")
+        self.scan()
+        self.assertIn("/usr/share/applications/zzz-lone.desktop", self.asked_paths())
+        self.assertTrue(all("zzz-lone.desktop" in path for path in self.asked_paths()))
+        self.assertTrue(all(SENTINEL in chunk for chunk in self.asked))
+        stored = scan_cache.load(self.cache / "owners.json", scan_cache.dpkg_key(self.root))
+        self.assertEqual(stored["/usr/share/applications/zzz-lone.desktop"], "")
+        self.asked.clear()
+        self.scan()
+        self.assertEqual(self.asked, [])
+
+    def test_the_sentinel_is_never_stored_nor_returned_unless_asked(self):
+        inv = self.scan()
+        stored = scan_cache.load(self.cache / "owners.json", scan_cache.dpkg_key(self.root))
+        self.assertNotIn(SENTINEL, stored)
+        self.assertNotIn(SENTINEL, inv.sources.owners)
+        self.assertTrue(all(chunk.count(SENTINEL) == 1 for chunk in self.asked))
+
+    def test_a_sentinel_asked_for_its_own_sake_is_stored(self):
+        owners, learned = {}, {}
+        run = lambda args: "dpkg: /usr/bin/dpkg-query\n"
+        found = inventory._owners_of({SENTINEL}, run, owners, learned)
+        self.assertEqual(found, {SENTINEL: "dpkg"})
+        self.assertEqual(learned[SENTINEL], "dpkg")
+
+    def test_the_uncached_scan_adds_no_sentinel(self):
+        self.scan(cache=False)
+        self.assertTrue(self.asked)
+        self.assertEqual(self.asked_paths(sentinel=True), self.asked_paths())
+
     def test_home_paths_are_never_asked_nor_stored(self):
         home = self.root / "home"
         (home / ".local/share/applications").mkdir(parents=True, exist_ok=True)
@@ -470,7 +509,7 @@ class ScanCacheTests(unittest.TestCase):
 
     def test_running_programs_share_the_cache(self):
         procs = [memory.Proc(1, 0, 0, "/usr/bin/zzzprog", "", "", None)]
-        run = lambda args: "zzz: /usr/bin/zzzprog\n" if args[:2] == ["dpkg-query", "-S"] else self.run_dpkg(args)
+        run = lambda args: "zzz: /usr/bin/zzzprog\ndpkg: /usr/bin/dpkg-query\n" if args[:2] == ["dpkg-query", "-S"] else self.run_dpkg(args)
         with mock.patch.object(inventory.memory, "read_processes", return_value=procs):
             self.scan(with_ram=True, run=lambda a: self.asked.append(a[3:]) or run(a) if a[:2] == ["dpkg-query", "-S"]
                       else run(a))
@@ -481,7 +520,8 @@ class ScanCacheTests(unittest.TestCase):
 
     def test_ram_owners_without_cache_are_as_before(self):
         procs = [memory.Proc(1, 0, 0, "/usr/bin/gedit", "", "", None)]
-        run = lambda args: "gedit: /usr/bin/gedit\n" if args[:2] == ["dpkg-query", "-S"] else self.base(args)
+        run = lambda args: ("gedit: /usr/bin/gedit\ndpkg: /usr/bin/dpkg-query\n" if args[:2] == ["dpkg-query", "-S"]
+                            else self.base(args))
         with mock.patch.object(inventory.memory, "read_processes", return_value=procs):
             plain = inventory._collect(catalog=load_catalog(APP_DATA / "catalog.json", recipe_dir=None),
                                        home=self.root / "home", environ={}, run=run, apt_reader=self.reader,
@@ -525,7 +565,7 @@ class ScanCacheTests(unittest.TestCase):
         self.assertNotIn("bash", first.sources.apt_views)
         self.scan(apt_reader=reader)
         self.assertEqual(len(self.reads), 1)
-        stored = scan_cache.load(self.cache / "apt-views.json", scan_cache.apt_key(self.root))
+        stored = scan_cache.load(self.cache / "apt-views.json", scan_cache.apt_key(self.root, ENVIRON))
         self.assertIsNone(stored["bash"])
 
     def test_a_new_package_asks_apt_for_the_full_list_once(self):
@@ -540,7 +580,7 @@ class ScanCacheTests(unittest.TestCase):
 
     def test_apt_view_survives_the_round_trip_exactly(self):
         self.scan()
-        stored = scan_cache.load(self.cache / "apt-views.json", scan_cache.apt_key(self.root))
+        stored = scan_cache.load(self.cache / "apt-views.json", scan_cache.apt_key(self.root, ENVIRON))
         original = self.reader(sorted(stored))
         for name, data in stored.items():
             self.assertEqual(aptview.AptView(**data), original[name])

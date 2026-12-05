@@ -92,7 +92,10 @@ def fixture_runner(edition: Path):
             return read("dpkg-query.txt")
         if args[:2] == ["dpkg-query", "-S"]:
             wanted = set(args[3:])
-            return "\n".join(line for line in owners if line.partition(": ")[2] in wanted) + "\n"
+            answers = [line for line in owners if line.partition(": ")[2] in wanted]
+            if "/usr/bin/dpkg-query" in wanted:  # the scan asks it with the cache on, to know dpkg answered
+                answers.append("dpkg: /usr/bin/dpkg-query")
+            return "\n".join(answers) + "\n"
         if args == ["uname", "-r"]:
             return kernel + "\n"
         return ""

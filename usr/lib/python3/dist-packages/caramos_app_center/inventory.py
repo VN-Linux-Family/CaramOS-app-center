@@ -86,21 +86,25 @@ OWNERS_CACHE = "owners.json"
 APT_VIEWS_CACHE = "apt-views.json"
 
 
+OWNER_SENTINEL = "/usr/bin/dpkg-query"  # owned by dpkg: its presence in an answer shows dpkg really answered
+
+
 def _owners_of(paths: set[str], run: Runner, known: dict[str, str] | None = None, learned: dict[str, str] | None = None,
                home: str = "") -> dict[str, str]:
-    """Owner of each spelling of `paths`. With `known` (the kept answers, "" for no owner) only the spellings missing
-    there are asked, and the new answers go into `learned`; paths under `home` are left out, dpkg never owns them and
-    the kept file must hold nothing of the person."""
+    """Owner of each spelling of `paths`; paths under `home` are left out (dpkg never owns them, and the kept file must
+    hold nothing of the person). With `known` (the kept answers, "" for no owner) only the spellings missing there are
+    asked and the new answers go into `learned`. Every query then also asks for OWNER_SENTINEL: an answer without it
+    came from a failed command and is not kept; one with it is definitive, so "no owner" is kept too."""
 
-    if known is None or learned is None:
-        wanted = sorted({spelling for path in paths if path for spelling in _spellings(path)})
-        return pkgdb.owners(wanted, run)
     wanted = sorted({spelling for path in paths if path and not _is_under(path, home) for spelling in _spellings(path)})
+    if known is None or learned is None:
+        return pkgdb.owners(wanted, run)
     missing = [spelling for spelling in wanted if spelling not in known]
-    for start in range(0, len(missing), pkgdb.OWNER_CHUNK):
-        chunk = missing[start:start + pkgdb.OWNER_CHUNK]
-        found = pkgdb.owners(chunk, run)
-        if found:  # a command that failed prints nothing; that must not be kept as "no owner"
+    size = pkgdb.OWNER_CHUNK - 1  # room for the sentinel: pkgdb.owners must not split a query in two
+    for start in range(0, len(missing), size):
+        chunk = missing[start:start + size]
+        found = pkgdb.owners(chunk if OWNER_SENTINEL in chunk else [*chunk, OWNER_SENTINEL], run)
+        if OWNER_SENTINEL in found:
             learned.update({spelling: found.get(spelling, "") for spelling in chunk})
     answers = {**known, **learned}
     return {spelling: answers[spelling] for spelling in wanted if answers.get(spelling)}
@@ -163,7 +167,7 @@ def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: R
     learned_exe_owners: dict[str, str] = {}  # the ram-read step's
     learned_views: dict[str, dict | None] = {}
     if cache_dir is not None:
-        owners_key, apt_cache_key = scan_cache.dpkg_key(root), scan_cache.apt_key(root)
+        owners_key, apt_cache_key = scan_cache.dpkg_key(root), scan_cache.apt_key(root, environ)
         known_owners = scan_cache.load(cache_dir / OWNERS_CACHE, owners_key)
         known_views = scan_cache.load(cache_dir / APT_VIEWS_CACHE, apt_cache_key)
 

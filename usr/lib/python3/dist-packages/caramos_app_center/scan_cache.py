@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 
 VERSION = 1
@@ -53,15 +54,19 @@ def dpkg_key(root: Path) -> list:
             _mtime(dpkg / "updates"), _stat(dpkg / "diversions", "st_mtime_ns", "st_size")]
 
 
-def apt_key(root: Path) -> list:
+APT_ENVIRONMENT = ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG", "APT_CONFIG")
+
+
+def apt_key(root: Path, environ: Mapping[str, str]) -> list:
     """The inputs of apt's view of the packages: dpkg's, the architectures, the lists folder (apt renames new lists into
-    it) and the apt configuration."""
+    it), the apt configuration, and the environment that picks the language of the summaries and apt's configuration."""
 
     apt = root / "etc/apt"
     both = ("st_mtime_ns", "st_size")
     return [*dpkg_key(root), _stat(root / "var/lib/dpkg/arch", *both), _mtime(root / "var/lib/apt/lists"),
             _stat(apt / "sources.list", *both), _stat(apt / "preferences", *both), _entries(apt / "sources.list.d"),
-            _entries(apt / "preferences.d"), _entries(apt / "apt.conf.d")]
+            _entries(apt / "preferences.d"), _entries(apt / "apt.conf.d"), _stat(apt / "apt.conf", *both),
+            [environ.get(name, "") for name in APT_ENVIRONMENT]]
 
 
 def load(path: Path, key: list) -> dict:
