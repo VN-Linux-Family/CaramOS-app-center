@@ -1,0 +1,366 @@
+"""The community apps site (apps.vietnamlinuxfamily.net) through its public read-only API, for the Find apps page.
+
+GET only, https only, a plain User-Agent and nothing else about the person. Answers and icons are kept on disk for a
+while, so a slow or missing connection costs little. Every network failure becomes an ApiError of one of three kinds.
+The site's `install_command` is never read: what installs an app is the App Center's own flow, from the Flatpak id.
+Without GTK, so the tests can use it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import itertools
+import json
+import os
+import tempfile
+import threading
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+from .catalog import FLATPAK_RE, App, Catalog
+
+API_BASE = "https://apps-api.vietnamlinuxfamily.net"
+SITE_APP_URL = "https://apps.vietnamlinuxfamily.net/app/{slug}"
+ICON_HOSTS = ("apps-media.vietnamlinuxfamily.net", "dl.flathub.org", "flathub.org")
+API_TTL = 3600
+ICON_TTL = 30 * 86400
+CACHE_MAX_BYTES = 50 * 1024 * 1024
+TIMEOUT = 20
+PAGE_SIZE = 50
+MAX_JSON_BYTES = 4 * 1024 * 1024
+MAX_ICON_BYTES = 1024 * 1024
+
+
+class ApiError(Exception):
+    """kind: "offline" (no answer), "server" (an HTTP error) or "bad-answer" (an answer that is not what the site sends)."""
+
+    def __init__(self, kind: str, message: str = "") -> None:
+        super().__init__(message or kind)
+        self.kind = kind
+
+
+@dataclass(frozen=True)
+class SiteApp:
+    slug: str
+    name: str
+    short_desc: str
+    description: str
+    icon_url: str
+    flatpak_id: str
+    download_url: str
+    website_url: str
+    source_code_url: str
+    license: str
+    developer: str
+    rating: float | None
+    review_count: int
+    category_slug: str
+    category_name: str
+    featured: bool
+    verified: bool
+
+
+@dataclass(frozen=True)
+class SiteAppDetail:
+    app: SiteApp
+    screenshots: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class SiteCategory:
+    slug: str
+    name: str
+
+
+@dataclass(frozen=True)
+class SearchPage:
+    apps: list[SiteApp]
+    page: int
+    total_pages: int
+    total: int
+
+
+class ResponseGate:
+    """Hands out a token per request; only the newest request's answer is accepted, an older one arriving late is not."""
+
+    def __init__(self) -> None:
+        self._counter = itertools.count(1)
+        self._newest = 0
+        self._lock = threading.Lock()
+
+    def next_token(self) -> int:
+        with self._lock:
+            self._newest = next(self._counter)
+            return self._newest
+
+    def accept(self, token: int) -> bool:
+        with self._lock:
+            return token == self._newest
+
+
+class ApiCache:
+    """Files named by the sha256 of the key; a file's age is its modification time."""
+
+    def __init__(self, directory: Path, clock=time.time) -> None:
+        self.directory = Path(directory)
+        self.clock = clock
+
+    def path(self, key: str) -> Path:
+        return self.directory / hashlib.sha256(key.encode()).hexdigest()
+
+    def get(self, key: str, ttl: int) -> bytes | None:
+        path = self.path(key)
+        try:
+            age = self.clock() - path.stat().st_mtime
+            if age > ttl:
+                return None
+            return path.read_bytes()
+        except OSError:
+            return None
+
+    def put(self, key: str, data: bytes) -> None:
+        try:
+            self.directory.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=self.directory, prefix=".tmp-")
+            try:
+                with os.fdopen(fd, "wb") as handle:
+                    handle.write(data)
+                now = self.clock()
+                os.utime(tmp, (now, now))
+                os.replace(tmp, self.path(key))
+            except BaseException:
+                Path(tmp).unlink(missing_ok=True)
+                raise
+        except OSError:
+            pass   # a cache that cannot be written is only slower
+
+    def evict(self, max_bytes: int = CACHE_MAX_BYTES) -> None:
+        try:
+            entries = []
+            for path in self.directory.iterdir():
+                stat = path.stat()
+                entries.append((stat.st_mtime, stat.st_size, path))
+        except OSError:
+            return
+        total = sum(size for _, size, _ in entries)
+        for _, size, path in sorted(entries):
+            if total <= max_bytes:
+                break
+            try:
+                path.unlink()
+            except OSError:
+                continue
+            total -= size
+
+
+def _text(value: object) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _count(value: object) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+
+def _https(value: object) -> str:
+    text = _text(value)
+    return text if text.startswith("https://") else ""
+
+
+def icon_url_ok(url: object) -> bool:
+    """Only https from the site's own media server or Flathub's."""
+
+    if not isinstance(url, str):
+        return False
+    try:
+        parts = urllib.parse.urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return False
+    return parts.scheme == "https" and parts.hostname in ICON_HOSTS and not parts.username and port is None
+
+
+def _parse_app(raw: object, lang: str) -> SiteApp:
+    if not isinstance(raw, Mapping):
+        raise ApiError("bad-answer", "an app is not an object")
+
+    def pick(name: str) -> str:
+        vi, en = _text(raw.get(name)), _text(raw.get(f"{name}_en"))
+        return (en or vi) if lang == "en" else (vi or en)
+
+    flatpak_id = _text(raw.get("flatpak_id"))
+    rating = raw.get("avg_rating")
+    count = _count(raw.get("review_count"))
+    has_rating = isinstance(rating, (int, float)) and not isinstance(rating, bool) and count > 0
+    category_vi, category_en = _text(raw.get("category_name_vi")), _text(raw.get("category_name_en"))
+    icon = _text(raw.get("icon_url"))
+    return SiteApp(
+        slug=_text(raw.get("slug")) or _text(raw.get("id")),
+        name=_text(raw.get("name")),
+        short_desc=pick("short_desc"),
+        description=pick("description"),
+        icon_url=icon if icon_url_ok(icon) else "",
+        flatpak_id=flatpak_id if FLATPAK_RE.fullmatch(flatpak_id) else "",
+        download_url=_https(raw.get("download_url")),
+        website_url=_https(raw.get("website_url")),
+        source_code_url=_https(raw.get("source_code_url")),
+        license=_text(raw.get("license")),
+        developer=_text(raw.get("developer_name")),
+        rating=float(rating) if has_rating else None,
+        review_count=count,
+        category_slug=_text(raw.get("category_slug")),
+        category_name=(category_en or category_vi) if lang == "en" else (category_vi or category_en),
+        featured=bool(raw.get("is_featured")),
+        verified=bool(raw.get("is_verified")),
+    )
+
+
+def _screenshots(raw: object) -> tuple[str, ...]:
+    media = raw.get("media") if isinstance(raw, Mapping) else None
+    if not isinstance(media, list):
+        return ()
+    shots = [m for m in media if isinstance(m, Mapping) and m.get("type") == "screenshot" and icon_url_ok(m.get("image_url"))]
+    shots.sort(key=lambda m: m.get("sort_order") if isinstance(m.get("sort_order"), int) else 0)
+    return tuple(m["image_url"] for m in shots)
+
+
+class AppsApi:
+    def __init__(self, cache: ApiCache, *, lang: str, opener=urllib.request.urlopen, version: str) -> None:
+        self.cache = cache
+        self.lang = "en" if lang == "en" else "vi"
+        self.opener = opener
+        self.version = version
+
+    def _fetch(self, url: str, limit: int) -> bytes:
+        request = urllib.request.Request(
+            url, headers={"Accept": "application/json", "User-Agent": f"CaramOS-App-Center/{self.version}"}, method="GET")
+        try:
+            with self.opener(request, timeout=TIMEOUT) as response:
+                data = response.read(limit + 1)
+        except urllib.error.HTTPError as exc:
+            raise ApiError("server", f"{url}: HTTP {exc.code}") from exc
+        except (urllib.error.URLError, OSError) as exc:
+            raise ApiError("offline", str(exc)) from exc
+        if len(data) > limit:
+            raise ApiError("bad-answer", f"{url}: answer too large")
+        return data
+
+    def _get_json(self, path: str, params: Mapping[str, object] | None = None) -> object:
+        url = API_BASE + path
+        if params:
+            url += "?" + urllib.parse.urlencode(params)
+        cached = self.cache.get(url, API_TTL)
+        if cached is not None:
+            try:
+                return json.loads(cached)
+            except ValueError:
+                pass
+        data = self._fetch(url, MAX_JSON_BYTES)
+        try:
+            answer = json.loads(data)
+        except ValueError as exc:
+            raise ApiError("bad-answer", f"{url}: not JSON") from exc
+        self.cache.put(url, data)
+        self.cache.evict()
+        return answer
+
+    def _apps_answer(self, params: Mapping[str, object]) -> tuple[list[SiteApp], Mapping[str, object]]:
+        answer = self._get_json("/api/apps", params)
+        if not isinstance(answer, Mapping) or not isinstance(answer.get("apps"), list):
+            raise ApiError("bad-answer", "no list of apps")
+        pagination = answer.get("pagination")
+        return [_parse_app(raw, self.lang) for raw in answer["apps"]], pagination if isinstance(pagination, Mapping) else {}
+
+    def search(self, query: str, category: str = "", page: int = 1) -> SearchPage:
+        params: dict[str, object] = {"limit": PAGE_SIZE, "page": page}
+        if query:
+            params["search"] = query
+        if category:
+            params["category"] = category
+        apps, pagination = self._apps_answer(params)
+        total = _count(pagination.get("total")) if "total" in pagination else len(apps)
+        return SearchPage(apps, _count(pagination.get("page")) or page, _count(pagination.get("totalPages")) or 1, total)
+
+    def featured(self) -> list[SiteApp]:
+        apps, _ = self._apps_answer({"featured": 1, "limit": PAGE_SIZE})
+        if apps:
+            return apps
+        # The site features nothing today: the editors' picks and the popular apps of its home page stand in.
+        home = self._get_json("/api/apps/homepage")
+        if not isinstance(home, Mapping):
+            raise ApiError("bad-answer", "no home page")
+        for key in ("editors_picks", "popular"):
+            picks = home.get(key)
+            if isinstance(picks, list) and picks:
+                return [_parse_app(raw, self.lang) for raw in picks]
+        return []
+
+    def detail(self, slug: str) -> SiteAppDetail:
+        raw = self._get_json("/api/apps/" + urllib.parse.quote(slug, safe=""))
+        return SiteAppDetail(_parse_app(raw, self.lang), _screenshots(raw))
+
+    def categories(self) -> list[SiteCategory]:
+        raw = self._get_json("/api/categories")
+        if not isinstance(raw, list):
+            raise ApiError("bad-answer", "no list of categories")
+        result = []
+        for item in raw:
+            if not isinstance(item, Mapping):
+                raise ApiError("bad-answer", "a category is not an object")
+            vi, en = _text(item.get("name_vi")), _text(item.get("name_en"))
+            slug = _text(item.get("slug"))
+            if slug:
+                result.append(SiteCategory(slug, (en or vi) if self.lang == "en" else (vi or en)))
+        return result
+
+    def category_count(self, slug: str) -> int:
+        apps, pagination = self._apps_answer({"category": slug, "limit": 1})
+        return _count(pagination.get("total")) if "total" in pagination else len(apps)
+
+    def icon_file(self, url: str) -> Path | None:
+        """The icon as a file in the cache, fetched when it is not there; None when the address is not allowed or the
+        icon does not come."""
+
+        if not icon_url_ok(url):
+            return None
+        path = self.cache.path(url)
+        if self.cache.get(url, ICON_TTL) is not None:
+            return path
+        try:
+            data = self._fetch(url, MAX_ICON_BYTES)
+        except ApiError:
+            return None
+        self.cache.put(url, data)
+        self.cache.evict()
+        return path if path.exists() else None
+
+
+def _fold(text: str) -> str:
+    text = unicodedata.normalize("NFD", text.casefold().replace("đ", "d"))
+    return "".join(ch for ch in text if not unicodedata.combining(ch))
+
+
+def catalog_matches(catalog: Catalog, query: str) -> list[App]:
+    """The catalog's apps whose name, id or summary holds the query, ignoring case and accents."""
+
+    needle = _fold(query.strip())
+    if not needle:
+        return []
+    found = []
+    for app in catalog.apps.values():
+        haystack = " ".join([app.name, app.id, *(str(v) for v in app.summary.values())])
+        if needle in _fold(haystack):
+            found.append(app)
+    return found
+
+
+def merge_with_catalog(apps: list[SiteApp], catalog: Catalog, query: str) -> tuple[list[App], list[SiteApp]]:
+    """The catalog's own matches first, then the site's apps without the ones the catalog already has."""
+
+    rest = [app for app in apps if not catalog.app_for_flathub_id(app.flatpak_id)]
+    return catalog_matches(catalog, query), rest
