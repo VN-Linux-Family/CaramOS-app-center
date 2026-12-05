@@ -1,0 +1,373 @@
+"""Row buttons, filters, sentences and the removal dialog, without GTK. Tests run without a .mo file, so they
+assert the English msgids."""
+
+from __future__ import annotations
+
+import unittest
+from datetime import datetime
+
+from caramos_app_center import protected, rowmodel
+from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo
+from caramos_app_center.protected import RemovalPlan
+from caramos_app_center.units import Unit
+
+MB = 1024**2
+NOW = datetime(2026, 12, 5, 15, 0)
+
+
+def entry(id: str = "deb:thing", name: str = "Thing", **kw) -> Entry:
+    values = dict(kind=Kind.APP, tab=Tab.YOURS, section="windows", origin=Origin.DISTRO, packages=(id[4:],))
+    values.update(kw)
+    return Entry(id=id, name=name, **values)
+
+
+def unit(name: str, active: str = "inactive", file_state: str = "disabled", result: str = "success") -> Unit:
+    return Unit(name, "system", "", "loaded", active, "dead", file_state, "", result, None)
+
+
+def plan(requested=("nginx",), removed=("nginx", "nginx-common"), orphans=(), locked=(), error="") -> RemovalPlan:
+    return RemovalPlan(tuple(requested), tuple(removed), tuple(orphans), tuple(locked), error)
+
+
+NEW = UpdateInfo("1.0", "2.0", 1000, "apt")
+
+
+class ButtonTest(unittest.TestCase):
+    def test_buttons_normal_with_update(self) -> None:
+        buttons, status = rowmodel.row_buttons(entry(update=NEW), busy=False)
+        self.assertEqual(["update", "reinstall", "remove"], [b.action for b in buttons])
+        self.assertEqual(["Update", "Reinstall", "Remove"], [b.label for b in buttons])
+        self.assertEqual("tinted", buttons[0].style)
+        self.assertTrue(all(b.sensitive and b.tooltip == "" for b in buttons))
+        self.assertEqual("", status)
+
+    def test_no_update_button_without_a_new_version(self) -> None:
+        buttons, _ = rowmodel.row_buttons(entry(), busy=False)
+        self.assertEqual(["reinstall", "remove"], [b.action for b in buttons])
+
+    def test_buttons_locked(self) -> None:
+        buttons, status = rowmodel.row_buttons(entry("deb:nemo", "Files", lock="core"), busy=False)
+        self.assertEqual([], [b.action for b in buttons])
+        self.assertEqual("Needed by the system", status)
+
+    def test_locked_entry_with_update_keeps_update(self) -> None:
+        buttons, status = rowmodel.row_buttons(entry(lock="core", update=NEW), busy=False)
+        self.assertEqual(["update"], [b.action for b in buttons])
+        self.assertEqual("Needed by the system", status)
+
+    def test_buttons_tool(self) -> None:
+        buttons, status = rowmodel.row_buttons(
+            entry("deb:caramos-ota", "CaramOS Update", tool="update-center", lock="caramos"), busy=False)
+        self.assertEqual([("open-tool", "Open the Update Center")], [(b.action, b.label) for b in buttons])
+        self.assertEqual("", status)
+        driver, _ = rowmodel.row_buttons(entry(kind=Kind.DRIVER, tool="driver-check", lock="driver"), busy=False)
+        self.assertEqual("Open Driver Check", driver[0].label)
+
+    def test_tool_button_stays_usable_while_busy(self) -> None:
+        buttons, _ = rowmodel.row_buttons(entry(tool="update-center"), busy=True)
+        self.assertTrue(buttons[0].sensitive)
+
+    def test_buttons_library_none(self) -> None:
+        lib = entry("deb:libgtk-3-0", "libgtk", kind=Kind.LIBRARY, tab=Tab.SYSTEM, section="libraries")
+        self.assertEqual(([], ""), rowmodel.row_buttons(lib, busy=False))
+        self.assertEqual(set(), rowmodel.possible_actions(lib))
+
+    def test_old_kernel_can_only_be_removed(self) -> None:
+        kernel = entry("kernel:6.8.0-1", "Linux 6.8", kind=Kind.KERNEL, tab=Tab.SYSTEM, section="drivers")
+        buttons, _ = rowmodel.row_buttons(kernel, busy=False)
+        self.assertEqual(["remove"], [b.action for b in buttons])
+
+    def test_busy_disables_with_tooltip(self) -> None:
+        buttons, _ = rowmodel.row_buttons(entry(update=NEW), busy=True)
+        self.assertEqual(3, len(buttons))
+        for button in buttons:
+            self.assertFalse(button.sensitive)
+            self.assertEqual("Wait until the current job is done", button.tooltip)
+
+    def test_running_entry_shows_progress(self) -> None:
+        self.assertEqual(([], "Updating… 45%"), rowmodel.row_buttons(entry(update=NEW), busy=True, running=("update", 45)))
+        self.assertEqual("Reinstalling…", rowmodel.row_buttons(entry(), busy=True, running=("reinstall", None))[1])
+        self.assertEqual("Removing… 0%", rowmodel.row_buttons(entry(), busy=True, running=("remove", 0))[1])
+
+    def test_appimage_outside_catalog_has_no_reinstall(self) -> None:
+        image = entry("appimage:/home/a/Tool.AppImage", "Tool", origin=Origin.APPIMAGE, packages=(),
+                      appimage="/home/a/Tool.AppImage")
+        self.assertEqual({"remove"}, rowmodel.possible_actions(image))
+        catalog = entry("catalog:zalo-full", "Zalo", origin=Origin.CATALOG, packages=(), appimage="/x", catalog_id="zalo-full")
+        self.assertEqual({"reinstall", "remove"}, rowmodel.possible_actions(catalog))
+
+    def test_open_belongs_to_the_detail_page(self) -> None:
+        app = entry(launchers=("thing.desktop",))
+        self.assertIn("open", rowmodel.possible_actions(app))
+        self.assertNotIn("open", [b.action for b in rowmodel.row_buttons(app, busy=False)[0]])
+        detail, _ = rowmodel.row_buttons(app, busy=False, detail=True)
+        self.assertEqual(["open", "reinstall", "remove"], [b.action for b in detail])
+        self.assertEqual("suggested-action", detail[0].style)
+        self.assertEqual("Open", detail[0].label)
+
+    def test_tool_desktop_id(self) -> None:
+        self.assertEqual("caramos-update-center.desktop", rowmodel.tool_desktop_id("update-center"))
+        self.assertEqual("caramos-driver-check.desktop", rowmodel.tool_desktop_id("driver-check"))
+        self.assertEqual("", rowmodel.tool_desktop_id("nothing"))
+
+
+class ListTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.firefox = entry("deb:firefox", "Firefox", explanation="Trình duyệt web", packages=("firefox",),
+                             user_installed=False, origin=Origin.PREINSTALLED, categories=("WebBrowser",))
+        self.nginx = entry("deb:nginx", "nginx", explanation="Máy chủ web", packages=("nginx", "nginx-common"),
+                           kind=Kind.SERVICE, section="background", units=("nginx.service",), disk_bytes=3 * MB)
+        self.copyq = entry("deb:copyq", "CopyQ", origin=Origin.UPDATE_ADDED, tab=Tab.SYSTEM, section="session",
+                           autostart=("copyq.desktop",))
+        self.mystery = entry("deb:mystery", "Mystery", origin=Origin.UNKNOWN)
+        self.all = [self.firefox, self.nginx, self.copyq, self.mystery]
+
+    def ids(self, **kw) -> list[str]:
+        args = dict(tab=Tab.YOURS, filter_key="all", query="", autostart_on=set(), running=set(), hidden=set())
+        args.update(kw)
+        return [e.id for e in rowmodel.filter_entries(self.all, **args)]
+
+    def test_filters_and_query_fold(self) -> None:
+        self.assertEqual(["deb:firefox"], self.ids(query="trinh duyet"))
+        self.assertEqual(["deb:nginx"], self.ids(query="nginx-common"))
+        self.assertEqual(["deb:nginx"], self.ids(query="  MAY CHU "))
+        self.assertEqual(["deb:copyq"], self.ids(tab=Tab.SYSTEM))
+        self.assertEqual(["deb:firefox", "deb:nginx", "deb:mystery"], self.ids())
+
+    def test_preinstalled_filter_includes_update_added_and_not_unknown(self) -> None:
+        both = dict(tab=Tab.YOURS)
+        self.assertEqual(["deb:firefox"], self.ids(filter_key="preinstalled", **both))
+        self.assertEqual(["deb:copyq"], self.ids(filter_key="preinstalled", tab=Tab.SYSTEM))
+        self.assertEqual(["deb:nginx"], self.ids(filter_key="user-installed"))
+        self.assertNotIn("deb:mystery", self.ids(filter_key="user-installed"))
+        self.assertNotIn("deb:mystery", self.ids(filter_key="preinstalled"))
+
+    def test_updates_autostart_running_and_hidden(self) -> None:
+        self.nginx = self.all[1] = entry("deb:nginx", "nginx", update=NEW)
+        self.assertEqual(["deb:nginx"], self.ids(filter_key="updates"))
+        self.assertEqual(["deb:firefox"], self.ids(filter_key="autostart", autostart_on={"deb:firefox"}))
+        self.assertEqual(["deb:mystery"], self.ids(filter_key="running", running={"deb:mystery"}))
+        self.assertEqual(["deb:firefox", "deb:mystery"], self.ids(hidden={"deb:nginx"}))
+
+    def test_quiet_services_hidden(self) -> None:
+        def service(id: str, units: tuple[str, ...]) -> Entry:
+            return entry(id, id, kind=Kind.SERVICE, tab=Tab.SYSTEM, section="services", units=units)
+        idle, broken, enabled = service("deb:a", ("a.service",)), service("deb:b", ("b.service",)), service("deb:c", ("c.service",))
+        mixed, unknown = service("deb:d", ("d1.service", "d2.service")), service("deb:e", ("e.service",))
+        units = [unit("a.service"), unit("b.service", active="failed"), unit("c.service", file_state="enabled"),
+                 unit("d1.service"), unit("d2.service", active="active")]
+        quiet = rowmodel.quiet_service_ids([idle, broken, enabled, mixed, unknown, self.firefox, self.nginx], units)
+        self.assertEqual({"deb:a"}, quiet)
+
+    def test_sorts_and_hints(self) -> None:
+        small = entry("deb:small", "Small", disk_bytes=MB, ram_bytes=None)
+        big = entry("deb:big", "big", disk_bytes=210 * MB, ram_bytes=420 * MB)
+        mid = entry("deb:mid", "Mid", disk_bytes=50 * MB, ram_bytes=10 * MB)
+        items = [small, big, mid]
+        self.assertEqual(["deb:big", "deb:mid", "deb:small"], [e.id for e in rowmodel.sort_entries(items, "name")])
+        self.assertEqual(["deb:big", "deb:mid", "deb:small"], [e.id for e in rowmodel.sort_entries(items, "disk")])
+        self.assertEqual(["deb:big", "deb:mid", "deb:small"], [e.id for e in rowmodel.sort_entries(items, "ram")])
+        self.assertEqual("210 MB", rowmodel.sort_hint(big, "disk"))
+        self.assertEqual("420 MB RAM", rowmodel.sort_hint(big, "ram"))
+        self.assertEqual("", rowmodel.sort_hint(big, "name"))
+        self.assertEqual("", rowmodel.sort_hint(small, "ram"))
+        self.assertEqual("under 1 MB", rowmodel.sort_hint(entry(disk_bytes=10), "disk"))
+
+    def test_name_sort_ignores_case_and_accents(self) -> None:
+        names = [entry(f"deb:{n}", n) for n in ("zalo", "Ảnh", "banh")]
+        self.assertEqual(["Ảnh", "banh", "zalo"], [e.name for e in rowmodel.sort_entries(names, "name")])
+
+    def test_section_titles(self) -> None:
+        self.assertEqual("With a window", rowmodel.section_title("windows"))
+        self.assertEqual("Libraries and shared parts", rowmodel.section_title("libraries"))
+        self.assertEqual("Websites", rowmodel.section_title("web"))
+        self.assertEqual("odd", rowmodel.section_title("odd"))
+
+    def test_row_sentence_adds_the_running_state(self) -> None:
+        states = {"nginx.service": "active"}
+        self.assertEqual("Máy chủ web. Running.", rowmodel.row_sentence(self.nginx, states))
+        self.assertEqual("Máy chủ web. Failed.", rowmodel.row_sentence(self.nginx, {"nginx.service": "failed"}))
+        self.assertEqual("Máy chủ web", rowmodel.row_sentence(self.nginx, {"nginx.service": "inactive"}))
+        self.assertEqual("Trình duyệt web", rowmodel.row_sentence(self.firefox, {}))
+        self.assertEqual("Running.", rowmodel.row_sentence(entry(units=("x.service",)), {"x.service": "active"}))
+
+    def test_kind_sentences(self) -> None:
+        self.assertTrue(rowmodel.kind_sentence(self.nginx).startswith("This service runs in the background"))
+        self.assertIn("Terminal", rowmodel.kind_sentence(entry(kind=Kind.COMMAND)))
+        self.assertTrue(rowmodel.kind_sentence(entry(kind=Kind.SESSION)))
+        self.assertEqual("", rowmodel.kind_sentence(self.firefox))
+
+
+class SentenceTest(unittest.TestCase):
+    def test_unit_status(self) -> None:
+        self.assertEqual(("Running", "success"), rowmodel.unit_status("active"))
+        self.assertEqual(("Running", "success"), rowmodel.unit_status("reloading"))
+        self.assertEqual(("Stopped", "dim-label"), rowmodel.unit_status("inactive"))
+        self.assertEqual(("Stopped", "dim-label"), rowmodel.unit_status(""))
+        self.assertEqual(("Failed", "error"), rowmodel.unit_status("failed"))
+
+    def test_failure_and_lock_sentences(self) -> None:
+        self.assertIn("memory", rowmodel.failure_sentence("oom-kill"))
+        for result in ("exit-code", "signal", "core-dump", "timeout", "start-limit-hit", "watchdog", "resources"):
+            self.assertNotEqual("See the logs for the reason.", rowmodel.failure_sentence(result), result)
+        self.assertEqual("See the logs for the reason.", rowmodel.failure_sentence("success"))
+        self.assertEqual("See the logs for the reason.", rowmodel.failure_sentence(""))
+        for reason in sorted(protected.REASONS):
+            self.assertTrue(rowmodel.lock_sentence(reason), reason)
+        self.assertTrue(rowmodel.lock_sentence("something-new"))
+
+    def test_service_warning_for_firewall_and_veyon(self) -> None:
+        ufw = entry("deb:ufw", "Firewall", warning="firewall")
+        veyon = entry("deb:veyon", "Veyon", warning="veyon")
+        self.assertEqual("This computer would have no firewall.", rowmodel.service_warning(ufw, "stop"))
+        self.assertEqual("This computer would have no firewall.", rowmodel.service_warning(ufw, "disable"))
+        self.assertEqual("", rowmodel.service_warning(ufw, "start"))
+        self.assertEqual("The teacher's computer would no longer see this computer.",
+                         rowmodel.service_warning(veyon, "stop"))
+        self.assertEqual("", rowmodel.service_warning(entry(), "stop"))
+
+
+class FactsTest(unittest.TestCase):
+    def facts(self, e: Entry, last_update=None) -> dict[str, str]:
+        return dict(rowmodel.detail_facts(e, last_update=last_update, now=NOW))
+
+    def test_facts_sources(self) -> None:
+        distro = entry(installed_on="2026-12-04", user_installed=True)
+        self.assertEqual("You installed it from the Ubuntu software archive on 4/12/2026.", self.facts(distro)["Source"])
+        self.assertEqual("On this computer.", self.facts(entry(origin=Origin.UNKNOWN))["Source"])
+        self.assertEqual("Added by a CaramOS update.",
+                         self.facts(entry(origin=Origin.UPDATE_ADDED, installed_on="2026-11-01"))["Source"])
+        self.assertEqual("Comes with CaramOS.",
+                         self.facts(entry(origin=Origin.PREINSTALLED, installed_on="2026-11-01"))["Source"])
+
+    def test_every_source_has_a_dated_and_an_undated_sentence(self) -> None:
+        for origin in (Origin.CATALOG, Origin.FLATHUB, Origin.DISTRO, Origin.CARAMOS_REPO, Origin.OTHER_REPO,
+                       Origin.APPIMAGE, Origin.WEBSITE):
+            dated = self.facts(entry(origin=origin, installed_on="2026-01-09", repo_label="Docker"))["Source"]
+            undated = self.facts(entry(origin=origin, repo_label="Docker"))["Source"]
+            self.assertIn("9/1/2026", dated, origin)
+            self.assertNotIn("2026", undated, origin)
+            self.assertTrue(undated.endswith("."), origin)
+        self.assertIn("Docker", self.facts(entry(origin=Origin.OTHER_REPO, repo_label="Docker"))["Source"])
+
+    def test_bad_date_is_dropped(self) -> None:
+        self.assertNotIn("20", self.facts(entry(installed_on="junk"))["Source"])
+
+    def test_version_size_ram_and_last_update(self) -> None:
+        e = entry(version="1:133.0+linuxmint1-1", disk_bytes=3 * MB, ram_bytes=12 * MB)
+        facts = self.facts(e)
+        self.assertEqual("133.0", facts["Version"])
+        self.assertEqual("About 3 MB.", facts["Disk space"])
+        self.assertEqual("Using about 12 MB RAM.", facts["RAM"])
+        self.assertEqual("Not updated yet.", facts["Last updated"])
+        self.assertEqual("Yesterday", self.facts(e, datetime(2026, 12, 4, 8, 0))["Last updated"])
+        bare = self.facts(entry())
+        self.assertNotIn("Version", bare)
+        self.assertNotIn("RAM", bare)
+        self.assertNotIn("Disk space", bare)
+
+    def test_flatpak_size_fact_mentions_shared_parts(self) -> None:
+        flat = entry("flatpak:org.kde.krita", "Krita", origin=Origin.FLATHUB, packages=(), flatpak_id="org.kde.krita",
+                     disk_bytes=210 * MB)
+        self.assertEqual("About 210 MB. Shared parts used by several apps are counted separately.",
+                         self.facts(flat)["Disk space"])
+        self.assertNotIn("Shared parts", self.facts(entry(disk_bytes=MB))["Disk space"])
+
+
+class DialogTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.nginx = entry("deb:nginx", "nginx", kind=Kind.SERVICE, section="background", ram_bytes=12 * MB,
+                           packages=("nginx", "nginx-common"), units=("nginx.service",))
+
+    def dialog(self, e=None, p=None, entries=(), names=None, **kw):
+        e = e or self.nginx
+        return rowmodel.removal_dialog(e, p or plan(), list(entries) or [e], names or {}, **kw)
+
+    def test_removal_dialog_normal(self) -> None:
+        dialog = self.dialog()
+        self.assertTrue(dialog.allowed)
+        self.assertEqual("Remove nginx?", dialog.heading)
+        body = "\n".join(dialog.body)
+        self.assertIn("nginx is running and will stop", body)
+        self.assertIn("nginx-common", body)
+        self.assertIn("Configuration files", body)
+        self.assertIn("nginx, nginx-common", dialog.details)
+
+    def test_running_comes_from_unit_states_when_given(self) -> None:
+        stopped = self.dialog(unit_states={"nginx.service": "inactive"})
+        self.assertNotIn("running", "\n".join(stopped.body))
+        running = self.dialog(unit_states={"nginx.service": "active"})
+        self.assertIn("is running and will stop", "\n".join(running.body))
+
+    def test_extras_use_friendly_names_and_split_orphans_from_dependents(self) -> None:
+        p = plan(removed=("nginx", "nginx-common", "nginx-tool"), orphans=("libfoo1",))
+        body = "\n".join(self.dialog(p=p, names={"nginx-tool": "Nginx Tool", "libfoo1": "Foo"}).body)
+        self.assertIn("Nginx Tool", body)
+        self.assertIn("Foo", body)
+        self.assertNotIn("nginx-tool", body)
+
+    def test_long_lists_are_cut(self) -> None:
+        many = tuple(f"office-{n}" for n in range(9))
+        suite = entry("deb:office", "Office", packages=("office",) + many)
+        body = "\n".join(self.dialog(suite, plan(("office",), ("office",) + many)).body)
+        self.assertIn("and 5 more", body)
+        self.assertNotIn("office-8", body)
+
+    def test_nothing_extra_means_no_extra_line(self) -> None:
+        solo = entry("deb:git", "git", packages=("git",))
+        body = "\n".join(self.dialog(solo, plan(("git",), ("git",))).body)
+        self.assertNotIn("Also removed", body)
+
+    def test_removal_dialog_update_added_note(self) -> None:
+        copyq = entry("deb:copyq", "CopyQ", origin=Origin.UPDATE_ADDED, packages=("copyq",))
+        body = self.dialog(copyq, plan(("copyq",), ("copyq",))).body
+        self.assertIn("CopyQ was added by a CaramOS update. A later update may install it again.", body)
+
+    def test_removal_dialog_last_browser(self) -> None:
+        firefox = entry("deb:firefox", "Firefox", packages=("firefox",), categories=("Network", "WebBrowser"))
+        chrome = entry("deb:chrome", "Chrome", packages=("chrome",), categories=("WebBrowser",))
+        p = plan(("firefox",), ("firefox",))
+        alone = self.dialog(firefox, p, [firefox, self.nginx]).body
+        self.assertIn("This computer would have no web browser left.", alone)
+        both = self.dialog(firefox, p, [firefox, chrome]).body
+        self.assertNotIn("This computer would have no web browser left.", both)
+        also_going = self.dialog(firefox, plan(("firefox",), ("firefox", "chrome")), [firefox, chrome]).body
+        self.assertIn("This computer would have no web browser left.", also_going)
+
+    def test_removal_dialog_last_office_suite(self) -> None:
+        writer = entry("deb:libreoffice", "LibreOffice", packages=("libreoffice",), categories=("WordProcessor",))
+        body = self.dialog(writer, plan(("libreoffice",), ("libreoffice",)), [writer]).body
+        self.assertIn("This computer would have no office suite left.", body)
+
+    def test_removal_dialog_locked_refusal(self) -> None:
+        mail = entry("deb:thunderbird", "Thunderbird", packages=("thunderbird",))
+        p = plan(("thunderbird",), ("thunderbird", "cinnamon"), locked=(("cinnamon", "session"),))
+        dialog = self.dialog(mail, p, names={"cinnamon": "Cinnamon"})
+        self.assertFalse(dialog.allowed)
+        self.assertEqual("Thunderbird cannot be removed", dialog.heading)
+        self.assertEqual(["Removing Thunderbird would also remove Cinnamon, which CaramOS needs to run. "
+                          "The App Center removes nothing, and the computer stays as it is."], dialog.body)
+        self.assertIn("cinnamon", dialog.details)
+        self.assertIn(rowmodel.lock_sentence("session"), dialog.details)
+
+    def test_removal_dialog_simulation_failed(self) -> None:
+        for error in ("simulation-failed", "changed", "locked"):
+            dialog = self.dialog(p=plan(removed=(), error=error))
+            self.assertFalse(dialog.allowed, error)
+            self.assertEqual(["The App Center cannot tell yet what removing nginx would take with it, so it removes "
+                              "nothing. Try again later."], dialog.body)
+
+    def test_firewall_entry_warns_in_the_dialog(self) -> None:
+        ufw = entry("deb:ufw", "Firewall", packages=("ufw",), warning="firewall")
+        self.assertIn("This computer would have no firewall.", self.dialog(ufw, plan(("ufw",), ("ufw",))).body)
+
+    def test_flatpak_and_appimage_details(self) -> None:
+        flat = entry("flatpak:org.kde.krita", "Krita", packages=(), flatpak_id="org.kde.krita")
+        dialog = self.dialog(flat, plan((), ()))
+        self.assertIn("org.kde.krita", dialog.details)
+        self.assertIn("home folder", "\n".join(dialog.body))
+        self.assertNotIn("/etc", "\n".join(dialog.body))
+
+
+if __name__ == "__main__":
+    unittest.main()

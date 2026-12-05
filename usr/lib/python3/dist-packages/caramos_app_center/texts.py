@@ -92,3 +92,13 @@ def clock_text(moment: datetime, now: datetime, *, vi: bool | None = None) -> st
     if moment.year != now.year:
         return f"{time} on {month} {moment.day}, {moment.year}"
     return f"{time} on {month} {moment.day}"
+
+
+def amount_text(n_bytes: int, *, vi: bool | None = None) -> str:
+    """The size without the "about": `210 MB`, `1,3 GB`; under 1 MB gives `under 1 MB`."""
+
+    vi = _is_vi(vi)
+    amount = _amount(n_bytes, vi)
+    if amount is not None:
+        return amount
+    return "dưới 1 MB" if vi else "under 1 MB"

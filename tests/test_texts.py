@@ -40,6 +40,12 @@ class TextsTests(unittest.TestCase):
         self.assertEqual("9:12 ngày 3/12", texts.clock_text(datetime(2026, 12, 3, 9, 12), now, vi=True))
         self.assertEqual("9:12 today", texts.clock_text(datetime(2026, 12, 5, 9, 12), now, vi=False))
 
+    def test_amount_has_no_about(self) -> None:
+        self.assertEqual("210 MB", texts.amount_text(210 * 1024**2, vi=True))
+        self.assertEqual("1,3 GB", texts.amount_text(int(1.3 * 1024**3), vi=True))
+        self.assertEqual("1.3 GB", texts.amount_text(int(1.3 * 1024**3), vi=False))
+        self.assertEqual("dưới 1 MB", texts.amount_text(10, vi=True))
+
 
 if __name__ == "__main__":
     unittest.main()

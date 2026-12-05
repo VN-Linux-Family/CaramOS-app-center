@@ -21,7 +21,8 @@ POT = ROOT / "po/caramos-app-center/caramos-app-center.pot"
 # The window, the problem module, which explains failed installs, and the window of the website apps; the Makefile
 # extracts the same files.
 UI_SOURCES = sorted((DIST / "caramos_app_center/ui").glob("*.py")) + [DIST / "caramos_app_center/problem.py",
-                                                                      DIST / "caramos_app_center/webview.py"]
+                                                                      DIST / "caramos_app_center/webview.py",
+                                                                      DIST / "caramos_app_center/rowmodel.py"]
 VIETNAMESE = re.compile(r"[À-ỹĐđ]")
 
 
