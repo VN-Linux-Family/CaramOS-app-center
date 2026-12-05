@@ -85,6 +85,11 @@ class DesktopFilesTest(unittest.TestCase):
         self.put(self.user, "files.desktop", "[Desktop Entry]\nType=Application\nName=Files\nHidden=true\n")
         self.assertEqual(self.scan(), [])
 
+    def test_hidden_user_file_without_name_deletes_launcher(self):
+        self.put(self.system, "files.desktop")
+        self.put(self.user, "files.desktop", "[Desktop Entry]\nHidden=true\n")
+        self.assertEqual(self.scan(), [])
+
     def test_broken_files_are_skipped(self):
         (self.system / "binary.desktop").write_bytes(b"\xff\xfe")
         self.put(self.system, "noname.desktop", "[Desktop Entry]\nType=Application\nExec=x\n")

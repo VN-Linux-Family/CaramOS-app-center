@@ -153,13 +153,14 @@ def scan_launchers(dirs: list[Path], names: list[str], lang: str) -> list[Launch
             if desktop_id in seen:
                 continue
             fields = _read(path)
-            if fields is None or not fields.get("Name"):
+            if fields is None or fields.get("Type", "Application") != "Application":
                 continue
-            if fields.get("Type", "Application") != "Application":
+            if _true(fields.get("Hidden", "")):
+                seen.add(desktop_id)  # a bare "Hidden=true" file deletes the launcher below it
+                continue
+            if not fields.get("Name"):
                 continue
             seen.add(desktop_id)
-            if _true(fields.get("Hidden", "")):
-                continue
             command = fields.get("Exec", "")
             visible = (
                 not _true(fields.get("NoDisplay", ""))
