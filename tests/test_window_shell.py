@@ -5,6 +5,7 @@ without a display; the scan store needs only GLib. Tests run without a .mo file,
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -44,8 +45,9 @@ def wait_for(condition, seconds: float = 20.0) -> None:
     while not condition():
         if time.monotonic() > deadline:
             raise AssertionError("timed out")
-        context.iteration(False)
-        time.sleep(0.01)
+        # Sleep only when nothing was waiting: reading a scan's output takes one main loop turn per chunk.
+        if not context.iteration(False):
+            time.sleep(0.01)
 
 
 def fixture_command(calls: list | None = None):
@@ -57,6 +59,33 @@ def fixture_command(calls: list | None = None):
         return [sys.executable, "-m", "caramos_app_center.inventory", "--fixture", str(FIXTURE)]
 
     return command
+
+
+def _pids(path: Path) -> list[int]:
+    try:
+        return [int(word) for word in path.read_text().split()]
+    except (OSError, ValueError):
+        return []
+
+
+def _alive(pid: int) -> bool:
+    """Running and not a zombie."""
+
+    try:
+        state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+    except (OSError, IndexError):
+        return False
+    return state != "Z"
+
+
+def _kill_sleep(pid: int) -> None:
+    """Kill the test's `sleep 600` if it still runs (and the pid was not given to another program meanwhile)."""
+
+    try:
+        if Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[:2] == [b"sleep", b"600"]:
+            os.kill(pid, 9)
+    except OSError:
+        pass
 
 
 class FakeRun:
@@ -133,6 +162,42 @@ class InventoryStoreTests(unittest.TestCase):
         store.load()
         wait_for(lambda: not store.loading)
         self.assertEqual("", store.error)
+
+    def test_a_scan_that_hangs_is_stopped(self) -> None:
+        from caramos_app_center.ui import inventory_store
+
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        # What the scan prints, ready: the runs around the hung one end at once, well inside the short timeout.
+        output = Path(folder.name) / "scan.json"
+        output.write_text(subprocess.run(fixture_command()(ram=False, updates="local"), capture_output=True,
+                                         text=True, check=True).stdout, encoding="utf-8")
+        quick = lambda *, ram, updates: ["cat", str(output)]  # noqa: E731
+        store = inventory_store.InventoryStore(quick)
+        store.load()
+        wait_for(lambda: not store.loading)
+        found = store.inventory
+        self.assertIsNotNone(found)
+        heard: list[tuple[float, str, bool]] = []
+        store.subscribe(lambda: heard.append((time.monotonic(), store.error, store.inventory is found)))
+        pids = Path(folder.name) / "pids"
+        self.addCleanup(lambda: [_kill_sleep(pid) for pid in _pids(pids)[1:]])
+        # The scan hangs, with a program it started that keeps the scan's output open after the scan is gone; the
+        # run after it is quick again.
+        hung = iter([["sh", "-c", f"sleep 600 & echo $$ $! > {pids}; wait"]])
+        store.command = lambda *, ram, updates: next(hung, None) or quick(ram=ram, updates=updates)
+        with patch.object(inventory_store, "SCAN_TIMEOUT", 1):
+            started = time.monotonic()
+            store.load()
+            store.load(updates="network")   # asked meanwhile: runs once the stopped scan is over
+            wait_for(lambda: not store.loading)
+        stopped = [(when, kept) for when, error, kept in heard if error == "the scan was stopped after 1 s"]
+        self.assertEqual(1, len(stopped), heard)
+        self.assertLess(stopped[0][0] - started, 5)
+        self.assertTrue(stopped[0][1])           # the last result stays meanwhile
+        self.assertEqual("", store.error)        # the run asked for meanwhile works
+        self.assertEqual(3, len(heard))          # started, stopped (the next run starts), done
+        wait_for(lambda: not _alive(_pids(pids)[0]))   # the scan itself was ended
 
 
 @unittest.skipUnless(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"), "needs a display")
@@ -407,6 +472,34 @@ class WindowShellTests(unittest.TestCase):
         self.assertEqual((1, 1), (application.holds, application.releases))
         # Closed now: nothing runs, so the window closes for good.
         self.assertFalse(window.emit("close-request"))
+
+    def test_a_job_started_when_the_hidden_one_ends_keeps_the_window_hidden(self) -> None:
+        window = self.window()
+        runs = Runs()
+        window.jobs.run_factory = runs
+        application = FakeApplication()
+        closed = []
+        window.get_application = lambda: application
+        window.close = lambda: closed.append(True)
+
+        def follow_up(_result) -> None:
+            window.jobs.start([("pkg-upgrade", ["nginx-common"])], title="Updating nginx-common", entry_ids=(),
+                              on_done=lambda _result: None)
+
+        window.jobs.start([("pkg-upgrade", ["nginx"])], title="Updating nginx", entry_ids=("deb:nginx",),
+                          on_done=follow_up)
+        self.assertTrue(window.emit("close-request"))
+        runs[0].on_exit(0, False)
+        context = self.GLib.MainContext.default()
+        for _ in range(50):
+            context.iteration(False)
+        # The window stays hidden and quiet while the job its first one started runs.
+        self.assertTrue(window.jobs.busy)
+        self.assertEqual(([], []), (closed, application.notifications))
+        runs[1].on_exit(0, False)
+        wait_for(lambda: closed)
+        self.assertEqual(1, len(application.notifications))
+        self.assertEqual((1, 1), (application.holds, application.releases))
 
     def test_the_scan_starts_two_seconds_after_the_window_shows(self) -> None:
         window = self.window()

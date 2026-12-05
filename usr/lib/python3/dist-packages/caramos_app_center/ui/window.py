@@ -927,6 +927,9 @@ class MainWindow(Adw.ApplicationWindow):
     def _finish_hidden_job(self) -> bool:
         if not self.hidden_job:   # shown again meanwhile
             return False
+        if self.jobs.busy:
+            # The job's end started another one: wait for that one; its end calls this again (_on_job_change).
+            return False
         self.hidden_job = False
         # The window is hidden: the first-run hint about opening the App Center again cannot show.
         self.reopen_hint_shown = True

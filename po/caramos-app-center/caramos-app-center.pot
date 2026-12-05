@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-05 19:26+0700\n"
+"POT-Creation-Date: 2026-12-05 19:37+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -22,7 +22,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:25
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:47
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:912
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:934
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:937
 msgid "CaramOS App Center"
 msgstr ""
 
@@ -162,7 +162,7 @@ msgid "Removed"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/install.py:106
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:947
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:950
 msgid "unknown error"
 msgstr ""
 
@@ -581,22 +581,22 @@ msgstr[1] ""
 msgid "Your apps are installed and ready in the menu."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:946
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:949
 #, python-format
 msgid "%s is installed"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:946
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:949
 #, python-format
 msgid "%s was removed"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:949
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:952
 #, python-format
 msgid "Could not install %(app)s: %(error)s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:950
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:953
 #, python-format
 msgid "Could not remove %(app)s: %(error)s"
 msgstr ""
