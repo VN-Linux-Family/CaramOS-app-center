@@ -1,0 +1,19 @@
+[Desktop Entry]
+Name=Text Editor
+Name[vi]=Bộ soạn thảo văn bản
+Comment=Edit text files
+Comment[vi]=Chỉnh sửa tập tin văn bản
+Exec=xed %U
+Terminal=false
+Type=Application
+StartupNotify=true
+MimeType=text/plain;application/x-zerosize;
+Icon=accessories-text-editor
+Categories=GTK;Utility;TextEditor;
+Keywords=xed;text;editor;tabs;highlighting;code;multiple;files;pluggable;notepad;
+X-MATE-DocPath=xed/xed.xml
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=xed --new-window %U

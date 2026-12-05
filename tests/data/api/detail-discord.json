@@ -1,0 +1,67 @@
+{
+ "id": "com.discordapp.Discord",
+ "slug": "com.discordapp.Discord",
+ "name": "Discord",
+ "short_desc": "Trò chuyện, chơi game, giao lưu",
+ "short_desc_en": "Talk, play, hang out",
+ "description": "<p>Discord là ứng dụng nhắn tin, gọi thoại và video miễn phí, hoạt động trên cả máy tính và điện thoại.</p><p>Dù bạn là thành viên của câu lạc bộ, nhóm chơi game, cộng đồng nghệ thuật hay chỉ là một nhóm bạn muốn dành thời gian bên nhau — Discord giúp bạn kết nối và trò chuyện mỗi ngày.</p><ul><li>Nhắn tin, gọi thoại và video qua tin nhắn riêng (1 người), nhóm chat (tối đa 10 người), hoặc server đa kênh (không giới hạn thành viên).</li><li>Server được tổ chức thành các kênh theo chủ đề để cộng tác, chia sẻ mà không làm loạn nhóm chat.</li><li>Nhảy vào kênh thoại bất cứ lúc nào — bạn bè thấy bạn online có thể tham gia ngay, không cần gọi.</li><li>Công cụ kiểm duyệt và phân quyền cho cộng đồng mọi quy mô.</li><li>Gọi video, xem bạn stream game hoặc chia sẻ màn hình — tất cả với độ trễ cực thấp.</li><li>Có trên Linux, macOS, Windows, iOS, Android và trình duyệt.</li></ul><p>Phiên bản Flatpak chạy trong sandbox nên một số tính năng như Game Activity, Rich Presence có thể không hoạt động ngay. Xem README trên GitHub để biết thêm.</p>",
+ "description_en": "<p>Discord is a free all in one messaging, voice, and video client thats available on your computer and phone.</p>\n      <p>Whether you’re part of a school club, gaming group, worldwide art community, or just a handful of friends that want to spend time together, Discord makes it easy to talk every day and hang out more often.</p>\n      <ul>\n        <li>Talk to your friends with messaging, voice, and video in a \"Direct Message\" (1 other person), group chat (up to 10 people), or a multi-channel server (practically infinite maximum members).</li>\n        <li>Discord servers are organized into topic-based channels where you can collaborate, share, and just talk about your day without clogging up a group chat.</li>\n        <li>Grab a seat in a voice channel when you’re free. Friends in your server can see you’re around and instantly pop in to talk without having to call.</li>\n        <li>Get a community of any size running with moderation tools and custom member access. Give members special powers, set up private channels, and more.</li>\n        <li>Low-latency voice and video feels like you’re in the same room. Wave hello over video, watch friends stream their games, or gather up and have a drawing session with screen share.</li>\n        <li>Available on Linux, macOS, Windows, iOS, Android, and your web browser.</li>\n      </ul>\n      <p>Discord is written in Javascript, React, Elixir, and Rust. The desktop application uses the electron framework.</p>\n      <p>The flatpak version runs in a sandbox to provide better safety and privacy for users. However, this sandboxing prevents the following features from working out of the box: Game Activity, Unrestricted File Access, Rich Presence. Check the README in the Github repo for details.</p>\n    ",
+ "developer_name": "Discord Inc.",
+ "category_id": 1,
+ "website_url": "https://discord.com",
+ "download_url": "https://flathub.org/apps/com.discordapp.Discord",
+ "source_code_url": "https://support.discord.com/hc/categories/115000168371",
+ "install_command": "flatpak install flathub com.discordapp.Discord",
+ "license": "LicenseRef-proprietary",
+ "is_verified": 1,
+ "is_featured": 0,
+ "avg_rating": 0,
+ "review_count": 0,
+ "user_id": 1,
+ "created_at": "2026-02-22 09:28:55",
+ "updated_at": "2026-02-22 09:28:55",
+ "flatpak_id": "com.discordapp.Discord",
+ "category_slug": "network",
+ "category_name_vi": "Mạng & Internet",
+ "category_name_en": "Network",
+ "category_color": "#2563eb",
+ "user_display_name": "Người đóng góp",
+ "user_id_ref": 1,
+ "tags": [
+  "InstantMessaging",
+  "Network"
+ ],
+ "package_types": [
+  "flatpak"
+ ],
+ "media": [
+  {
+   "id": "3d79421d449bc9dc033ccbf47815cb22",
+   "app_id": "com.discordapp.Discord",
+   "type": "icon",
+   "image_url": "https://dl.flathub.org/media/com/discordapp/Discord/ea5d57c5a8e95bd3c875ecaf614f1b51/icons/128x128/com.discordapp.Discord.png",
+   "caption": "App Icon",
+   "sort_order": 0,
+   "created_at": "2026-02-22 09:28:55"
+  },
+  {
+   "id": "02217a539c1742eb12934b0dfbf6473b",
+   "app_id": "com.discordapp.Discord",
+   "type": "screenshot",
+   "image_url": "https://dl.flathub.org/media/com/discordapp/Discord/ea5d57c5a8e95bd3c875ecaf614f1b51/screenshots/image-1_orig.png",
+   "caption": "Dark Mode Window",
+   "sort_order": 0,
+   "created_at": "2026-02-22 09:28:55"
+  },
+  {
+   "id": "93db3b93a7432977b0580baa4fe509ea",
+   "app_id": "com.discordapp.Discord",
+   "type": "screenshot",
+   "image_url": "https://dl.flathub.org/media/com/discordapp/Discord/ea5d57c5a8e95bd3c875ecaf614f1b51/screenshots/image-2_orig.png",
+   "caption": "Light Mode Window",
+   "sort_order": 1,
+   "created_at": "2026-02-22 09:28:55"
+  }
+ ],
+ "reviews": []
+}

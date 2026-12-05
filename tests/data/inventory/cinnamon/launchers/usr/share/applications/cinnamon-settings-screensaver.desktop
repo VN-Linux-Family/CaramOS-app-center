@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-screensaver
+Exec=cinnamon-settings screensaver
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Screensaver
+Name[vi]=Trình bảo vệ màn hình
+Comment=Manage screen lock settings
+Comment[vi]=Quản lý cài đặt khóa màn hình
+Keywords=screensaver;lock;away;message;
+Keywords[vi]=tắt màn hình;khóa màn hình;không gần màn hình;tin nhắn;

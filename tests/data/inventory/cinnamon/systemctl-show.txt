@@ -1,0 +1,829 @@
+Result=success
+Id=blk-availability.service
+Description=Availability of block devices
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/blk-availability.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:54 +07
+
+Result=success
+Id=systemd-tmpfiles-clean.timer
+Description=Daily Cleanup of Temporary Directories
+LoadState=loaded
+ActiveState=active
+SubState=waiting
+FragmentPath=/usr/lib/systemd/system/systemd-tmpfiles-clean.timer
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:07 +07
+
+Result=success
+Id=packagekit.service
+Description=PackageKit Daemon
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/packagekit.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:12:54 +07
+
+Result=success
+Id=apt-daily-upgrade.timer
+Description=Daily apt upgrade and clean activities
+LoadState=loaded
+ActiveState=active
+SubState=waiting
+FragmentPath=/usr/lib/systemd/system/apt-daily-upgrade.timer
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:07 +07
+
+Result=success
+Id=systemd-random-seed.service
+Description=Load/Save OS Random Seed
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-random-seed.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:55 +07
+
+Result=success
+Id=wpa_supplicant.service
+Description=WPA supplicant
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/wpa_supplicant.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:15 +07
+
+Result=success
+Id=user-runtime-dir@1000.service
+Description=User Runtime Directory /run/user/1000
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/user-runtime-dir@.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:35 +07
+
+Result=success
+Id=systemd-tmpfiles-setup-dev.service
+Description=Create Static Device Nodes in /dev
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-tmpfiles-setup-dev.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:56 +07
+
+Result=success
+Id=systemd-udev-trigger.service
+Description=Coldplug All udev Devices
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-udev-trigger.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:55 +07
+
+Result=success
+Id=systemd-resolved.service
+Description=Network Name Resolution
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/systemd-resolved.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:03 +07
+
+Result=success
+Id=systemd-binfmt.service
+Description=Set Up Additional Binary Formats
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-binfmt.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:01 +07
+
+Result=success
+Id=systemd-sysctl.service
+Description=Apply Kernel Variables
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-sysctl.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:56 +07
+
+Result=success
+Id=systemd-journald.service
+Description=Journal Service
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/systemd-journald.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:55 +07
+
+Result=exit-code
+Id=casper-md5check.service
+Description=casper-md5check Verify Live ISO checksums
+LoadState=loaded
+ActiveState=failed
+SubState=failed
+FragmentPath=/usr/lib/systemd/system/casper-md5check.service
+UnitFileState=enabled
+ActiveEnterTimestamp=
+
+Result=success
+Id=anacron.timer
+Description=Trigger anacron every hour
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/anacron.timer
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:07 +07
+
+Result=success
+Id=finalrd.service
+Description=Create final runtime dir for shutdown pivot root
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/finalrd.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:01 +07
+
+Result=success
+Id=ufw.service
+Description=Uncomplicated firewall
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/ufw.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:01 +07
+
+Result=success
+Id=openvpn.service
+Description=OpenVPN service
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/openvpn.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:25 +07
+
+Result=success
+Id=systemd-fsck@dev-disk-by\x2duuid-FD02\x2d4AC8.service
+Description=File System Check on /dev/disk/by-uuid/FD02-4AC8
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-fsck@.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:00 +07
+
+Result=success
+Id=dpkg-db-backup.timer
+Description=Daily dpkg database backup timer
+LoadState=loaded
+ActiveState=active
+SubState=waiting
+FragmentPath=/usr/lib/systemd/system/dpkg-db-backup.timer
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:07 +07
+
+Result=success
+Id=systemd-update-done.service
+Description=Update is Completed
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-update-done.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:02 +07
+
+Result=success
+Id=alsa-restore.service
+Description=Save/Restore Sound Card State
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/alsa-restore.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:14 +07
+
+Result=success
+Id=nginx.service
+Description=A high performance web server and a reverse proxy server
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/nginx.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Sat 2026-12-05 15:00:35 +07
+
+Result=success
+Id=systemd-timesyncd.service
+Description=Network Time Synchronization
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/systemd-timesyncd.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:03 +07
+
+Result=success
+Id=ModemManager.service
+Description=Modem Manager
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/ModemManager.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:17 +07
+
+Result=success
+Id=systemd-user-sessions.service
+Description=Permit User Sessions
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-user-sessions.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:25 +07
+
+Result=success
+Id=rsyslog.service
+Description=System Logging Service
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/rsyslog.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:15 +07
+
+Result=success
+Id=anacron.service
+Description=Run anacron jobs
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/anacron.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Sat 2026-12-05 15:00:55 +07
+
+Result=success
+Id=man-db.timer
+Description=Daily man-db regeneration
+LoadState=loaded
+ActiveState=active
+SubState=waiting
+FragmentPath=/usr/lib/systemd/system/man-db.timer
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:07 +07
+
+Result=success
+Id=systemd-tmpfiles-setup.service
+Description=Create Volatile Files and Directories
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-tmpfiles-setup.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:02 +07
+
+Result=success
+Id=rtkit-daemon.service
+Description=RealtimeKit Scheduling Policy Service
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/rtkit-daemon.service
+UnitFileState=disabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:39 +07
+
+Result=success
+Id=fwupd.service
+Description=Firmware update daemon
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/fwupd.service
+UnitFileState=static
+ActiveEnterTimestamp=Sat 2026-12-05 15:00:17 +07
+
+Result=success
+Id=fstrim.timer
+Description=Discard unused filesystem blocks once a week
+LoadState=loaded
+ActiveState=active
+SubState=waiting
+FragmentPath=/usr/lib/systemd/system/fstrim.timer
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:07 +07
+
+Result=success
+Id=accounts-daemon.service
+Description=Accounts Service
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/accounts-daemon.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:16 +07
+
+Result=success
+Id=NetworkManager.service
+Description=Network Manager
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/NetworkManager.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:24 +07
+
+Result=success
+Id=switcheroo-control.service
+Description=Switcheroo Control Proxy service
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/switcheroo-control.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:13 +07
+
+Result=success
+Id=ldconfig.service
+Description=Rebuild Dynamic Linker Cache
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/ldconfig.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:02 +07
+
+Result=success
+Id=kmod-static-nodes.service
+Description=Create List of Static Device Nodes
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/kmod-static-nodes.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:54 +07
+
+Result=success
+Id=lm-sensors.service
+Description=Initialize hardware monitoring sensors
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/lm-sensors.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:10 +07
+
+Result=success
+Id=console-setup.service
+Description=Set console font and keymap
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/console-setup.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:00 +07
+
+Result=success
+Id=irqbalance.service
+Description=irqbalance daemon
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/irqbalance.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:08 +07
+
+Result=success
+Id=systemd-journal-flush.service
+Description=Flush Journal to Persistent Storage
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-journal-flush.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:56 +07
+
+Result=success
+Id=fcitx5-lotus-server@user.service
+Description=Fcitx5 Lotus Server for user
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/fcitx5-lotus-server@.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:25 +07
+
+Result=success
+Id=cups.service
+Description=CUPS Scheduler
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/cups.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:25 +07
+
+Result=success
+Id=upower.service
+Description=Daemon for power management
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/upower.service
+UnitFileState=disabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:47 +07
+
+Result=success
+Id=plymouth-read-write.service
+Description=Tell Plymouth To Write Out Runtime Data
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/plymouth-read-write.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:01 +07
+
+Result=success
+Id=systemd-zram-setup@zram0.service
+Description=Create swap on /dev/zram0
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-zram-setup@.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:58 +07
+
+Result=success
+Id=getty@tty1.service
+Description=Getty on tty1
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/getty@.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:27 +07
+
+Result=success
+Id=ubuntu-system-adjustments.service
+Description=Ubuntu system adjustments
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/ubuntu-system-adjustments.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:14 +07
+
+Result=success
+Id=apparmor.service
+Description=Load AppArmor profiles
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/apparmor.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:07 +07
+
+Result=success
+Id=systemd-update-utmp.service
+Description=Record System Boot/Shutdown in UTMP
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-update-utmp.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:02 +07
+
+Result=success
+Id=systemd-logind.service
+Description=User Login Management
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/systemd-logind.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:10 +07
+
+Result=success
+Id=udisks2.service
+Description=Disk Manager
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/udisks2.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:16 +07
+
+Result=success
+Id=NetworkManager-wait-online.service
+Description=Network Manager Wait Online
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/NetworkManager-wait-online.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:12:54 +07
+
+Result=success
+Id=lvm2-monitor.service
+Description=Monitoring of LVM2 mirrors, snapshots etc. using dmeventd or progress polling
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/lvm2-monitor.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:55 +07
+
+Result=success
+Id=systemd-remount-fs.service
+Description=Remount Root and Kernel File Systems
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-remount-fs.service
+UnitFileState=enabled-runtime
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:55 +07
+
+Result=success
+Id=plocate-updatedb.timer
+Description=Update the plocate database daily
+LoadState=loaded
+ActiveState=active
+SubState=waiting
+FragmentPath=/usr/lib/systemd/system/plocate-updatedb.timer
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:07 +07
+
+Result=success
+Id=touchegg.service
+Description=Touchégg Daemon
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/touchegg.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:09 +07
+
+Result=success
+Id=fwupd-refresh.timer
+Description=Refresh fwupd metadata regularly
+LoadState=loaded
+ActiveState=active
+SubState=waiting
+FragmentPath=/usr/lib/systemd/system/fwupd-refresh.timer
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:07 +07
+
+Result=success
+Id=earlyoom.service
+Description=Early OOM Daemon
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/earlyoom.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:08 +07
+
+Result=success
+Id=qemu-guest-agent.service
+Description=QEMU Guest Agent
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/qemu-guest-agent.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:14:42 +07
+
+Result=success
+Id=lightdm.service
+Description=Light Display Manager
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/lightdm.service
+UnitFileState=indirect
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:27 +07
+
+Result=success
+Id=systemd-journal-catalog-update.service
+Description=Rebuild Journal Catalog
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-journal-catalog-update.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:02 +07
+
+Result=success
+Id=avahi-daemon.service
+Description=Avahi mDNS/DNS-SD Stack
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/avahi-daemon.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:13 +07
+
+Result=success
+Id=systemd-tmpfiles-setup-dev-early.service
+Description=Create Static Device Nodes in /dev gracefully
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-tmpfiles-setup-dev-early.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:55 +07
+
+Result=success
+Id=logrotate.timer
+Description=Daily rotation of log files
+LoadState=loaded
+ActiveState=active
+SubState=waiting
+FragmentPath=/usr/lib/systemd/system/logrotate.timer
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:07 +07
+
+Result=success
+Id=dbus.service
+Description=D-Bus System Message Bus
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/dbus.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:13 +07
+
+Result=success
+Id=plymouth-quit-wait.service
+Description=Hold until boot process finishes up
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/plymouth-quit-wait.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:26 +07
+
+Result=success
+Id=keyboard-setup.service
+Description=Set the console keyboard layout
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/keyboard-setup.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:55 +07
+
+Result=success
+Id=ssh.service
+Description=OpenBSD Secure Shell server
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/ssh.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:14:03 +07
+
+Result=success
+Id=systemd-sysusers.service
+Description=Create System Users
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-sysusers.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:56 +07
+
+Result=success
+Id=plymouth-start.service
+Description=Show Plymouth Boot Screen
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/plymouth-start.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:57 +07
+
+Result=success
+Id=apt-daily.timer
+Description=Daily apt download activities
+LoadState=loaded
+ActiveState=active
+SubState=waiting
+FragmentPath=/usr/lib/systemd/system/apt-daily.timer
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:07 +07
+
+Result=success
+Id=systemd-modules-load.service
+Description=Load Kernel Modules
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/systemd-modules-load.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:55 +07
+
+Result=success
+Id=polkit.service
+Description=Authorization Manager
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/polkit.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:14 +07
+
+Result=success
+Id=colord.service
+Description=Manage, Install and Generate Color Profiles
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/colord.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:46 +07
+
+Result=success
+Id=setvtrgb.service
+Description=Set console scheme
+LoadState=loaded
+ActiveState=active
+SubState=exited
+FragmentPath=/usr/lib/systemd/system/setvtrgb.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:27 +07
+
+Result=success
+Id=systemd-udevd.service
+Description=Rule-based Manager for Device Events and Files
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/systemd-udevd.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:07:57 +07
+
+Result=success
+Id=e2scrub_all.timer
+Description=Periodic ext4 Online Metadata Check for All Filesystems
+LoadState=loaded
+ActiveState=active
+SubState=waiting
+FragmentPath=/usr/lib/systemd/system/e2scrub_all.timer
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:07 +07
+
+Result=success
+Id=user@1000.service
+Description=User Manager for UID 1000
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/user@.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:37 +07
+
+Result=success
+Id=cron.service
+Description=Regular background program processing daemon
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/cron.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:08 +07
+
+Result=success
+Id=power-profiles-daemon.service
+Description=Power Profiles daemon
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/system/power-profiles-daemon.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:14 +07
+
+Result=success
+Id=motd-news.timer
+Description=Message of the Day
+LoadState=loaded
+ActiveState=active
+SubState=waiting
+FragmentPath=/usr/lib/systemd/system/motd-news.timer
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:08:07 +07

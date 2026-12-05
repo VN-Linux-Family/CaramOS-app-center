@@ -1,0 +1,15 @@
+[Desktop Entry]
+Exec=cinnamon-settings wacom
+Icon=cs-tablet
+Terminal=false
+Type=Application
+StartupNotify=true
+Categories=GNOME;GTK;Settings;HardwareSettings;X-Cinnamon-Settings-Panel;
+X-Cinnamon-Settings-Panel=wacom
+OnlyShowIn=X-Cinnamon;
+Name=Graphics Tablet
+Name[vi]=Bàn vẽ Đồ hoạ
+Comment=Set button mappings and adjust stylus sensitivity for graphics tablets
+Comment[vi]=Ánh xạ nút và điều chỉnh độ nhạy bút bàn vẽ
+Keywords=Tablet;Wacom;Stylus;Eraser;Mouse;
+Keywords[vi]=Máy tính bảng;Wacom;bút stylus;tẩy;chuột;

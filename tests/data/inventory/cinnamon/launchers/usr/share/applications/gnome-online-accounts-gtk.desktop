@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name[vi]=Tài khoản trực tuyến
+Name=Online Accounts
+Comment[vi]=Kết nối với dữ liệu của bạn trên đám mây
+Comment=Connect to your data in the cloud
+Type=Application
+Categories=Settings;
+Icon=gnome-online-accounts-gtk
+Exec=gnome-online-accounts-gtk
+Keywords[vi]=google;facebook;twitter;yahoo;web;online;chat;calendar;mail;contact;owncloud;kerberos;imap;smtp;pocket;readitlater;account;
+Keywords=google;facebook;twitter;yahoo;web;online;chat;calendar;mail;contact;owncloud;kerberos;imap;smtp;pocket;readitlater;account;

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-power
+Exec=cinnamon-settings power
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Power Management
+Name[vi]=Quản lý Nguồn điện
+Comment=Manage power settings
+Comment[vi]=Quản lý cài đặt nguồn điện
+Keywords=power;suspend;hibernate;laptop;desktop;brightness;screensaver;
+Keywords[vi]=nguồn điện;tạm ngưng;ngủ đông;laptop;máy bàn;độ sáng;bảo vệ màn hình;

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Name=Web Apps
+Name[vi]=Những ứng dụng trình duyệt Web
+Comment=Run websites as if they were apps
+Comment[vi]=Chạy các trang web như thể chúng là ứng dụng
+GenericName=Web Apps
+GenericName[vi]=Những ứng dụng trình duyệt Web
+Exec=webapp-manager
+Icon=webapp-manager
+Terminal=false
+Type=Application
+Encoding=UTF-8
+Categories=Application;Network;
+X-KDE-StartupNotify=false
+OnlyShowIn=KDE;

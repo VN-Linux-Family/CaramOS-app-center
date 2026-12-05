@@ -1,0 +1,432 @@
+[
+ {
+  "tag_name": "26.11.20",
+  "name": "26.11.20",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-11-29T17:47:19Z",
+  "assets": [
+   {
+    "name": "Zalo-26.11.20+ZaDark-26.3-e5142d1-aarch64.AppImage",
+    "size": 178093543,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.11.20/Zalo-26.11.20%2BZaDark-26.3-e5142d1-aarch64.AppImage"
+   },
+   {
+    "name": "Zalo-26.11.20+ZaDark-26.3-e5142d1-aarch64.AppImage.zsync",
+    "size": 304593,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.11.20/Zalo-26.11.20%2BZaDark-26.3-e5142d1-aarch64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.11.20+ZaDark-26.3-e5142d1-x86_64.AppImage",
+    "size": 180084143,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.11.20/Zalo-26.11.20%2BZaDark-26.3-e5142d1-x86_64.AppImage"
+   },
+   {
+    "name": "Zalo-26.11.20+ZaDark-26.3-e5142d1-x86_64.AppImage.zsync",
+    "size": 307993,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.11.20/Zalo-26.11.20%2BZaDark-26.3-e5142d1-x86_64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.11.20-Original-e5142d1-aarch64.AppImage",
+    "size": 177934776,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.11.20/Zalo-26.11.20-Original-e5142d1-aarch64.AppImage"
+   },
+   {
+    "name": "Zalo-26.11.20-Original-e5142d1-aarch64.AppImage.zsync",
+    "size": 304321,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.11.20/Zalo-26.11.20-Original-e5142d1-aarch64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.11.20-Original-e5142d1-x86_64.AppImage",
+    "size": 179917248,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.11.20/Zalo-26.11.20-Original-e5142d1-x86_64.AppImage"
+   },
+   {
+    "name": "Zalo-26.11.20-Original-e5142d1-x86_64.AppImage.zsync",
+    "size": 307707,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.11.20/Zalo-26.11.20-Original-e5142d1-x86_64.AppImage.zsync"
+   }
+  ]
+ },
+ {
+  "tag_name": "26.11.10",
+  "name": "26.11.10",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-11-02T16:19:38Z",
+  "assets": [
+   {
+    "name": "Zalo-26.11.10+ZaDark-26.3-e59dae5-aarch64.AppImage",
+    "size": 155582640,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.11.10/Zalo-26.11.10%2BZaDark-26.3-e59dae5-aarch64.AppImage"
+   },
+   {
+    "name": "Zalo-26.11.10+ZaDark-26.3-e59dae5-aarch64.AppImage.zsync",
+    "size": 266128,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.11.10/Zalo-26.11.10%2BZaDark-26.3-e59dae5-aarch64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.11.10+ZaDark-26.3-e59dae5-x86_64.AppImage",
+    "size": 157321229,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.11.10/Zalo-26.11.10%2BZaDark-26.3-e59dae5-x86_64.AppImage"
+   },
+   {
+    "name": "Zalo-26.11.10+ZaDark-26.3-e59dae5-x86_64.AppImage.zsync",
+    "size": 269094,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.11.10/Zalo-26.11.10%2BZaDark-26.3-e59dae5-x86_64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.11.10-Original-e59dae5-aarch64.AppImage",
+    "size": 155454041,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.11.10/Zalo-26.11.10-Original-e59dae5-aarch64.AppImage"
+   },
+   {
+    "name": "Zalo-26.11.10-Original-e59dae5-aarch64.AppImage.zsync",
+    "size": 265898,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.11.10/Zalo-26.11.10-Original-e59dae5-aarch64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.11.10-Original-e59dae5-x86_64.AppImage",
+    "size": 157202996,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.11.10/Zalo-26.11.10-Original-e59dae5-x86_64.AppImage"
+   },
+   {
+    "name": "Zalo-26.11.10-Original-e59dae5-x86_64.AppImage.zsync",
+    "size": 268885,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.11.10/Zalo-26.11.10-Original-e59dae5-x86_64.AppImage.zsync"
+   }
+  ]
+ },
+ {
+  "tag_name": "26.10.20",
+  "name": "26.10.20",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-10-22T05:34:19Z",
+  "assets": [
+   {
+    "name": "Zalo-26.10.20+ZaDark-26.3-20a1fe7-aarch64.AppImage",
+    "size": 166061958,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.20/Zalo-26.10.20%2BZaDark-26.3-20a1fe7-aarch64.AppImage"
+   },
+   {
+    "name": "Zalo-26.10.20+ZaDark-26.3-20a1fe7-aarch64.AppImage.zsync",
+    "size": 284034,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.20/Zalo-26.10.20%2BZaDark-26.3-20a1fe7-aarch64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.10.20+ZaDark-26.3-20a1fe7-x86_64.AppImage",
+    "size": 168232041,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.20/Zalo-26.10.20%2BZaDark-26.3-20a1fe7-x86_64.AppImage"
+   },
+   {
+    "name": "Zalo-26.10.20+ZaDark-26.3-20a1fe7-x86_64.AppImage.zsync",
+    "size": 287742,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.20/Zalo-26.10.20%2BZaDark-26.3-20a1fe7-x86_64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.10.20-Original-20a1fe7-aarch64.AppImage",
+    "size": 165975520,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.20/Zalo-26.10.20-Original-20a1fe7-aarch64.AppImage"
+   },
+   {
+    "name": "Zalo-26.10.20-Original-20a1fe7-aarch64.AppImage.zsync",
+    "size": 283881,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.20/Zalo-26.10.20-Original-20a1fe7-aarch64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.10.20-Original-20a1fe7-x86_64.AppImage",
+    "size": 168147248,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.20/Zalo-26.10.20-Original-20a1fe7-x86_64.AppImage"
+   },
+   {
+    "name": "Zalo-26.10.20-Original-20a1fe7-x86_64.AppImage.zsync",
+    "size": 287589,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.20/Zalo-26.10.20-Original-20a1fe7-x86_64.AppImage.zsync"
+   }
+  ]
+ },
+ {
+  "tag_name": "26.10.11",
+  "name": "26.10.11",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-10-12T05:29:01Z",
+  "assets": [
+   {
+    "name": "Zalo-26.10.11+ZaDark-26.2.1-412e35f-aarch64.AppImage",
+    "size": 164906097,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.11/Zalo-26.10.11%2BZaDark-26.2.1-412e35f-aarch64.AppImage"
+   },
+   {
+    "name": "Zalo-26.10.11+ZaDark-26.2.1-412e35f-aarch64.AppImage.zsync",
+    "size": 282064,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.11/Zalo-26.10.11%2BZaDark-26.2.1-412e35f-aarch64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.10.11+ZaDark-26.2.1-412e35f-x86_64.AppImage",
+    "size": 167082703,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.11/Zalo-26.10.11%2BZaDark-26.2.1-412e35f-x86_64.AppImage"
+   },
+   {
+    "name": "Zalo-26.10.11+ZaDark-26.2.1-412e35f-x86_64.AppImage.zsync",
+    "size": 285779,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.11/Zalo-26.10.11%2BZaDark-26.2.1-412e35f-x86_64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.10.11+ZaDark-26.3-412e35f-aarch64.AppImage",
+    "size": 164890954,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.11/Zalo-26.10.11%2BZaDark-26.3-412e35f-aarch64.AppImage"
+   },
+   {
+    "name": "Zalo-26.10.11+ZaDark-26.3-412e35f-aarch64.AppImage.zsync",
+    "size": 282032,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.11/Zalo-26.10.11%2BZaDark-26.3-412e35f-aarch64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.10.11-Original-412e35f-aarch64.AppImage",
+    "size": 164745315,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.11/Zalo-26.10.11-Original-412e35f-aarch64.AppImage"
+   },
+   {
+    "name": "Zalo-26.10.11-Original-412e35f-aarch64.AppImage.zsync",
+    "size": 281781,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.11/Zalo-26.10.11-Original-412e35f-aarch64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.10.11-Original-412e35f-x86_64.AppImage",
+    "size": 166995979,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.11/Zalo-26.10.11-Original-412e35f-x86_64.AppImage"
+   },
+   {
+    "name": "Zalo-26.10.11-Original-412e35f-x86_64.AppImage.zsync",
+    "size": 285622,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.11/Zalo-26.10.11-Original-412e35f-x86_64.AppImage.zsync"
+   }
+  ]
+ },
+ {
+  "tag_name": "26.10.10",
+  "name": "26.10.10",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-10-02T04:55:09Z",
+  "assets": [
+   {
+    "name": "Zalo-26.10.10+ZaDark-26.2.1-e80931a-aarch64.AppImage",
+    "size": 162880358,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.10/Zalo-26.10.10%2BZaDark-26.2.1-e80931a-aarch64.AppImage"
+   },
+   {
+    "name": "Zalo-26.10.10+ZaDark-26.2.1-e80931a-aarch64.AppImage.zsync",
+    "size": 278599,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.10/Zalo-26.10.10%2BZaDark-26.2.1-e80931a-aarch64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.10.10+ZaDark-26.2.1-e80931a-Full-x86_64.AppImage",
+    "size": 280539122,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.10/Zalo-26.10.10%2BZaDark-26.2.1-e80931a-Full-x86_64.AppImage"
+   },
+   {
+    "name": "Zalo-26.10.10+ZaDark-26.2.1-e80931a-Full-x86_64.AppImage.zsync",
+    "size": 479682,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.10/Zalo-26.10.10%2BZaDark-26.2.1-e80931a-Full-x86_64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.10.10+ZaDark-26.2.1-e80931a-x86_64.AppImage",
+    "size": 180385905,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.10/Zalo-26.10.10%2BZaDark-26.2.1-e80931a-x86_64.AppImage"
+   },
+   {
+    "name": "Zalo-26.10.10+ZaDark-26.2.1-e80931a-x86_64.AppImage.zsync",
+    "size": 308515,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.10/Zalo-26.10.10%2BZaDark-26.2.1-e80931a-x86_64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.10.10-Original-e80931a-aarch64.AppImage",
+    "size": 162923552,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.10/Zalo-26.10.10-Original-e80931a-aarch64.AppImage"
+   },
+   {
+    "name": "Zalo-26.10.10-Original-e80931a-aarch64.AppImage.zsync",
+    "size": 278666,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.10/Zalo-26.10.10-Original-e80931a-aarch64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.10.10-Original-e80931a-Full-x86_64.AppImage",
+    "size": 280538219,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.10/Zalo-26.10.10-Original-e80931a-Full-x86_64.AppImage"
+   },
+   {
+    "name": "Zalo-26.10.10-Original-e80931a-Full-x86_64.AppImage.zsync",
+    "size": 479672,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.10/Zalo-26.10.10-Original-e80931a-Full-x86_64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.10.10-Original-e80931a-x86_64.AppImage",
+    "size": 180396397,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.10/Zalo-26.10.10-Original-e80931a-x86_64.AppImage"
+   },
+   {
+    "name": "Zalo-26.10.10-Original-e80931a-x86_64.AppImage.zsync",
+    "size": 308526,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.10/Zalo-26.10.10-Original-e80931a-x86_64.AppImage.zsync"
+   }
+  ]
+ },
+ {
+  "tag_name": "26.9.10",
+  "name": "26.9.10",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-09-22T04:06:55Z",
+  "assets": [
+   {
+    "name": "Zalo-26.9.10+ZaDark-26.2.1-8ec7c5b-aarch64.AppImage",
+    "size": 167759092,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.9.10/Zalo-26.9.10%2BZaDark-26.2.1-8ec7c5b-aarch64.AppImage"
+   },
+   {
+    "name": "Zalo-26.9.10+ZaDark-26.2.1-8ec7c5b-aarch64.AppImage.zsync",
+    "size": 286934,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.9.10/Zalo-26.9.10%2BZaDark-26.2.1-8ec7c5b-aarch64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.9.10+ZaDark-26.2.1-8ec7c5b-Full-x86_64.AppImage",
+    "size": 289258706,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.9.10/Zalo-26.9.10%2BZaDark-26.2.1-8ec7c5b-Full-x86_64.AppImage"
+   },
+   {
+    "name": "Zalo-26.9.10+ZaDark-26.2.1-8ec7c5b-Full-x86_64.AppImage.zsync",
+    "size": 494583,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.9.10/Zalo-26.9.10%2BZaDark-26.2.1-8ec7c5b-Full-x86_64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.9.10+ZaDark-26.2.1-8ec7c5b-x86_64.AppImage",
+    "size": 188294278,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.9.10/Zalo-26.9.10%2BZaDark-26.2.1-8ec7c5b-x86_64.AppImage"
+   },
+   {
+    "name": "Zalo-26.9.10+ZaDark-26.2.1-8ec7c5b-x86_64.AppImage.zsync",
+    "size": 322030,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.9.10/Zalo-26.9.10%2BZaDark-26.2.1-8ec7c5b-x86_64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.9.10-Original-8ec7c5b-aarch64.AppImage",
+    "size": 167727889,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.9.10/Zalo-26.9.10-Original-8ec7c5b-aarch64.AppImage"
+   },
+   {
+    "name": "Zalo-26.9.10-Original-8ec7c5b-aarch64.AppImage.zsync",
+    "size": 286875,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.9.10/Zalo-26.9.10-Original-8ec7c5b-aarch64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.9.10-Original-8ec7c5b-Full-x86_64.AppImage",
+    "size": 289272281,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.9.10/Zalo-26.9.10-Original-8ec7c5b-Full-x86_64.AppImage"
+   },
+   {
+    "name": "Zalo-26.9.10-Original-8ec7c5b-Full-x86_64.AppImage.zsync",
+    "size": 494601,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.9.10/Zalo-26.9.10-Original-8ec7c5b-Full-x86_64.AppImage.zsync"
+   },
+   {
+    "name": "Zalo-26.9.10-Original-8ec7c5b-x86_64.AppImage",
+    "size": 188343627,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.9.10/Zalo-26.9.10-Original-8ec7c5b-x86_64.AppImage"
+   },
+   {
+    "name": "Zalo-26.9.10-Original-8ec7c5b-x86_64.AppImage.zsync",
+    "size": 322104,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.9.10/Zalo-26.9.10-Original-8ec7c5b-x86_64.AppImage.zsync"
+   }
+  ]
+ },
+ {
+  "tag_name": "26.8.20",
+  "name": "26.8.20",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-09-01T15:32:17Z",
+  "assets": [
+   {
+    "name": "Zalo-26.8.20+ZaDark-26.2.1-ecfb96a-Full.AppImage",
+    "size": 486248563,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.8.20/Zalo-26.8.20%2BZaDark-26.2.1-ecfb96a-Full.AppImage"
+   },
+   {
+    "name": "Zalo-26.8.20+ZaDark-26.2.1-ecfb96a-ZaDark.AppImage",
+    "size": 276218010,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.8.20/Zalo-26.8.20%2BZaDark-26.2.1-ecfb96a-ZaDark.AppImage"
+   },
+   {
+    "name": "Zalo-26.8.20-ecfb96a-Full.AppImage",
+    "size": 486113243,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.8.20/Zalo-26.8.20-ecfb96a-Full.AppImage"
+   },
+   {
+    "name": "Zalo-26.8.20-ecfb96a.AppImage",
+    "size": 276082701,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.8.20/Zalo-26.8.20-ecfb96a.AppImage"
+   }
+  ]
+ },
+ {
+  "tag_name": "26.8.10",
+  "name": "26.8.10",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-08-12T04:58:34Z",
+  "assets": [
+   {
+    "name": "Zalo-26.8.10+ZaDark-26.2.1-66ebe8a.AppImage",
+    "size": 250130429,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.8.10/Zalo-26.8.10%2BZaDark-26.2.1-66ebe8a.AppImage"
+   },
+   {
+    "name": "Zalo-26.8.10-66ebe8a.AppImage",
+    "size": 249995090,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.8.10/Zalo-26.8.10-66ebe8a.AppImage"
+   }
+  ]
+ },
+ {
+  "tag_name": "26.7.10",
+  "name": "26.7.10",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-07-21T02:57:51Z",
+  "assets": [
+   {
+    "name": "Zalo-26.7.10+ZaDark-26.2.1-ba3cbcc.AppImage",
+    "size": 249839473,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.7.10/Zalo-26.7.10%2BZaDark-26.2.1-ba3cbcc.AppImage"
+   },
+   {
+    "name": "Zalo-26.7.10-ba3cbcc.AppImage",
+    "size": 249704142,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.7.10/Zalo-26.7.10-ba3cbcc.AppImage"
+   }
+  ]
+ },
+ {
+  "tag_name": "26.6.20",
+  "name": "26.6.20",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-07-06T03:58:00Z",
+  "assets": [
+   {
+    "name": "Zalo-26.6.20+ZaDark-26.2.1-aba3681.AppImage",
+    "size": 244525196,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.6.20/Zalo-26.6.20%2BZaDark-26.2.1-aba3681.AppImage"
+   },
+   {
+    "name": "Zalo-26.6.20-aba3681.AppImage",
+    "size": 244389871,
+    "browser_download_url": "https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.6.20/Zalo-26.6.20-aba3681.AppImage"
+   }
+  ]
+ }
+]

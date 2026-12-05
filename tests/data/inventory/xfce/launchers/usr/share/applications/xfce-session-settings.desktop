@@ -1,0 +1,15 @@
+[Desktop Entry]
+Name=Session and Startup
+Name[vi]=Phiên chạy và khởi động
+Comment=Customize desktop startup
+Exec=xfce4-session-settings
+Icon=org.xfce.session
+Terminal=false
+StartupNotify=true
+Type=Application
+Categories=XFCE;GTK;Settings;DesktopSettings;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;
+Keywords=session;settings;preferences;manager;startup;login;logout;shutdown;lock screen;application;autostart;launch;services;daemon;agent;
+OnlyShowIn=XFCE;
+X-XfcePluggable=true
+X-XfceHelpComponent=xfce4-session
+X-XfceHelpPage=preferences

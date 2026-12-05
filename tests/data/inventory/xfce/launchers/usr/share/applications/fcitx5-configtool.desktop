@@ -1,0 +1,15 @@
+[Desktop Entry]
+Name[vi]=Cấu hình Fcitx 5
+Name=Fcitx 5 Configuration
+GenericName[vi]=Cấu hình Kiểu Gõ
+GenericName=Input Method Configuration
+Comment[vi]=Thay đổi cấu hình Fctix 5
+Comment=Change Fcitx 5 Configuration
+Exec=/usr/bin/fcitx5-configtool
+Icon=fcitx
+Type=Application
+Categories=Settings;
+X-KDE-StartupNotify=false
+StartupNotify=false
+X-AppStream-Ignore=true
+NotShowIn=KDE

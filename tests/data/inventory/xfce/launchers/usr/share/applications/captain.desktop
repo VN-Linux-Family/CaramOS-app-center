@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name[vi]=Trình cài đặt gói
+Name=Package Installer
+Comment[vi]=Cài đặt gói phần mềm
+Comment=Install a software package
+Exec=captain %u
+Icon=package
+Terminal=false
+Type=Application
+Categories=System;
+MimeType=application/vnd.debian.binary-package;x-scheme-handler/apt;
+NoDisplay=true
+StartupNotify=false

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name[vi]=Warpinator
+Name=Warpinator
+Comment[vi]=Gửi và nhận tệp qua mạng
+Comment=Send and Receive Files across the Network
+Icon=org.x.Warpinator
+Exec=warpinator
+Categories=GNOME;GTK;Utility;
+Keywords=transfer;exchange;

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Exec=cinnamon-settings network
+Icon=cs-network
+Terminal=false
+Type=Application
+StartupNotify=true
+Categories=GTK;Settings;HardwareSettings;X-Cinnamon-Settings-Panel;
+OnlyShowIn=X-Cinnamon;
+X-Cinnamon-Settings-Panel=network
+Name=Network
+Name[vi]=Mạng
+Comment=Network settings
+Comment[vi]=Cài đặt mạng
+Keywords=Network;Wireless;IP;LAN;Proxy;Internet;WiFi;
+Keywords[vi]=Mạng;Không dây;IP;LAN;Proxy;Internet;WiFi;

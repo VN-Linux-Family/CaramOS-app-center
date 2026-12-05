@@ -1,0 +1,122 @@
+
+Start-Date: 2026-01-08  21:19:30
+Commandline: apt-get remove --purge -f -q -y ubuntu-pro-client ubuntu-pro-client-l10n ubuntu-pro-auto-attach
+Purge: ubuntu-pro-client-l10n:amd64 (37.1ubuntu0~24.04), ubuntu-minimal:amd64 (1.539.2), ubuntu-pro-client:amd64 (37.1ubuntu0~24.04)
+End-Date: 2026-01-08  21:19:33
+
+Start-Date: 2026-12-03  14:18:33
+Commandline: apt-get -o DPkg::Lock::Timeout=600 install -y flameshot copyq ddcutil fonts-crosextra-carlito pst-utils nemo nemo-fileroller cinnamon-l10n xcape
+Install: kwayland-integration:amd64 (4:5.27.11-0ubuntu3, automatic), nemo-data:amd64 (6.6.3+zena, automatic), id3:amd64 (1.1.2-3build1, automatic), cinnamon-l10n:amd64 (6.6.2), libx86-1:amd64 (1.1+ds1-12build1, automatic), libkf5notifications-data:amd64 (5.115.0-0ubuntu6, automatic), libdbusmenu-qt5-2:amd64 (0.9.3+16.04.20160218-2build3, automatic), exif:amd64 (0.6.22-3build1, automatic), catdoc:amd64 (1:0.95-5build1, automatic), libqt5qml5:amd64 (5.15.13+dfsg-1ubuntu0.1, automatic), libkf5config-bin:amd64 (5.115.0-0ubuntu5, automatic), libqt5x11extras5:amd64 (5.15.13-1, automatic), i2c-tools:amd64 (4.3-4build2, automatic), libpst4t64:amd64 (0.6.76-1.1build1, automatic), libi2c0:amd64 (4.3-4build2, automatic), nemo-fileroller:amd64 (6.6.0+zena), libkf5windowsystem5:amd64 (5.115.0-0ubuntu4, automatic), copyq:amd64 (7.1.0-1build2), libqt5quick5:amd64 (5.15.13+dfsg-1ubuntu0.1, automatic), qtwayland5:amd64 (5.15.13-1, automatic), libqt5waylandcompositor5:amd64 (5.15.13-1, automatic), libkf5configcore5:amd64 (5.115.0-0ubuntu5, automatic), grim:amd64 (1.4.0+ds-2build2, automatic), libkf5waylandclient5:amd64 (4:5.115.0-0ubuntu5, automatic), libkf5coreaddons-data:amd64 (5.115.0-0ubuntu5, automatic), libqt5texttospeech5:amd64 (5.15.13-1, automatic), ddcutil:amd64 (1.4.1-1build2), python3-xlrd:amd64 (2.0.1-2, automatic), html2text:amd64 (1.3.2a-28, automatic), libxcb-res0:amd64 (1.15-1ubuntu2, automatic), libkf5config-data:amd64 (5.115.0-0ubuntu5, automatic), libkf5notifications5:amd64 (5.115.0-0ubuntu6, automatic), qtspeech5-speechd-plugin:amd64 (5.15.13-1, automatic), libnemo-extension1:amd64 (6.6.3+zena, automatic), pst-utils:amd64 (0.6.76-1.1build1), nemo:amd64 (6.6.3+zena), xcape:amd64 (1.2-3build1), kwayland-data:amd64 (4:5.115.0-0ubuntu5, automatic), libkf5windowsystem-data:amd64 (5.115.0-0ubuntu4, automatic), untex:amd64 (1:1.2-7build1, automatic), libkf5coreaddons5:amd64 (5.115.0-0ubuntu5, automatic), libqt5qmlmodels5:amd64 (5.15.13+dfsg-1ubuntu0.1, automatic), copyq-plugins:amd64 (7.1.0-1build2, automatic), fonts-crosextra-carlito:amd64 (20230309-2), flameshot:amd64 (12.1.0-2build2), libqt5waylandclient5:amd64 (5.15.13-1, automatic), read-edid:amd64 (3.0.2-1.1, automatic)
+End-Date: 2026-12-03  14:18:37
+
+Start-Date: 2026-12-03  21:18:41
+Commandline: apt-get -o DPkg::Lock::Timeout=600 install -y --no-install-recommends unzip wget curl ca-certificates file xz-utils fontconfig cabextract
+Install: cabextract:amd64 (1.11-2), libmspack0t64:amd64 (0.11-1.1ubuntu0.24.04.1, automatic)
+Upgrade: liblzma5:amd64 (5.6.1+really5.4.5-1ubuntu0.2, 5.6.1+really5.4.5-1ubuntu0.4), xz-utils:amd64 (5.6.1+really5.4.5-1ubuntu0.2, 5.6.1+really5.4.5-1ubuntu0.4), wget:amd64 (1.21.4-1ubuntu4.1, 1.21.4-1ubuntu4.5), libcurl3t64-gnutls:amd64 (8.5.0-2ubuntu10.6, 8.5.0-2ubuntu10.16), libcurl4t64:amd64 (8.5.0-2ubuntu10.6, 8.5.0-2ubuntu10.16), ca-certificates:amd64 (20240203, 20261130ubuntu0.24.04.1), curl:amd64 (8.5.0-2ubuntu10.6, 8.5.0-2ubuntu10.16)
+End-Date: 2026-12-03  21:18:43
+
+Start-Date: 2026-12-03  21:19:45
+Commandline: apt-get -o DPkg::Lock::Timeout=600 remove -y libreoffice* thunderbird hexchat drawing hypnotix rhythmbox
+Remove: libreoffice-l10n-en-gb:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-l10n-en-za:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-calc:amd64 (4:24.2.7-0ubuntu0.24.04.4), hypnotix:amd64 (5.6), libreoffice-gnome:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-base-core:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-uiconfig-impress:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-core:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-common:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-uiconfig-writer:amd64 (4:24.2.7-0ubuntu0.24.04.4), rhythmbox-plugin-tray-icon:amd64 (2020.05.21), libreoffice-draw:amd64 (4:24.2.7-0ubuntu0.24.04.4), thunderbird:amd64 (1:140.6.0esr+linuxmint1+zena), rhythmbox-plugins:amd64 (3.4.7-2ubuntu6), libreoffice-uiconfig-calc:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-help-pt-br:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-impress:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-l10n-de:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-l10n-es:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-l10n-fr:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-l10n-it:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-l10n-nl:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-l10n-pt:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-l10n-ru:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-l10n-pt-br:amd64 (4:24.2.7-0ubuntu0.24.04.4), rhythmbox:amd64 (3.4.7-2ubuntu6), drawing:amd64 (1.0.2-1build1), libreoffice-style-colibre:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-writer:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-help-de:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-help-es:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-help-fr:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-help-it:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-help-nl:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-help-pt:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-help-ru:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-uiconfig-draw:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-help-common:amd64 (4:24.2.7-0ubuntu0.24.04.4), python3-uno:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-uiconfig-common:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-gtk3:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-help-en-gb:amd64 (4:24.2.7-0ubuntu0.24.04.4), libreoffice-help-en-us:amd64 (4:24.2.7-0ubuntu0.24.04.4)
+End-Date: 2026-12-03  21:19:48
+
+Start-Date: 2026-12-03  21:19:49
+Commandline: apt-get -o DPkg::Lock::Timeout=600 purge -y libreoffice*
+Purge: libreoffice-l10n-en-gb:amd64 (), libreoffice-l10n-en-za:amd64 (), libreoffice-calc:amd64 (), libreoffice-gnome:amd64 (), libreoffice-base-core:amd64 (), libreoffice-core:amd64 (), libreoffice-common:amd64 (), libreoffice-draw:amd64 (), libreoffice-help-pt-br:amd64 (), libreoffice-impress:amd64 (), libreoffice-l10n-de:amd64 (), libreoffice-l10n-es:amd64 (), libreoffice-l10n-fr:amd64 (), libreoffice-l10n-it:amd64 (), libreoffice-l10n-nl:amd64 (), libreoffice-l10n-pt:amd64 (), libreoffice-l10n-ru:amd64 (), libreoffice-l10n-pt-br:amd64 (), libreoffice-style-colibre:amd64 (), libreoffice-writer:amd64 (), libreoffice-help-de:amd64 (), libreoffice-help-es:amd64 (), libreoffice-help-fr:amd64 (), libreoffice-help-it:amd64 (), libreoffice-help-nl:amd64 (), libreoffice-help-pt:amd64 (), libreoffice-help-ru:amd64 (), libreoffice-help-common:amd64 (), libreoffice-gtk3:amd64 (), libreoffice-help-en-gb:amd64 (), libreoffice-help-en-us:amd64 ()
+End-Date: 2026-12-03  21:19:52
+
+Start-Date: 2026-12-03  21:19:57
+Commandline: apt-get -o DPkg::Lock::Timeout=600 install -y --no-install-recommends fcitx5-lotus fcitx5-config-qt fcitx5-frontend-gtk2 fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt5 fcitx5-frontend-qt6 im-config
+Install: libkf5widgetsaddons5:amd64 (5.115.0-0ubuntu4, automatic), libb2-1:amd64 (0.98.1-1.1build1, automatic), qml6-module-qtquick-window:amd64 (6.4.2+dfsg-4build3, automatic), libqt6widgets6t64:amd64 (6.4.2+dfsg-21.1build5, automatic), qml6-module-qtqml-workerscript:amd64 (6.4.2+dfsg-4build3, automatic), libxcb-xtest0:amd64 (1.15-1ubuntu2, automatic), libfcitx5-qt6-1:amd64 (5.1.4-1build5, automatic), libxcb-ewmh2:amd64 (0.4.1-1.1build3, automatic), qml6-module-qtqml-models:amd64 (6.4.2+dfsg-4build3, automatic), libqt6quicktemplates2-6:amd64 (6.4.2+dfsg-4build3, automatic), libkf5itemviews5:amd64 (5.115.0-0ubuntu5, automatic), libfcitx5core7:amd64 (5.1.7-1build3, automatic), libfcitx5utils2:amd64 (5.1.7-1build3, automatic), libts0t64:amd64 (1.22-1.1build1, automatic), libqt6quick6:amd64 (6.4.2+dfsg-4build3, automatic), libqt6quickcontrols2impl6:amd64 (6.4.2+dfsg-4build3, automatic), libxcb-imdkit1:amd64 (1.0.6-1, automatic), libqt6core6t64:amd64 (6.4.2+dfsg-21.1build5, automatic), fcitx5-lotus:amd64 (7.0.3-1), libqt6qml6:amd64 (6.4.2+dfsg-4build3, automatic), libqt6quickcontrols2-6:amd64 (6.4.2+dfsg-4build3, automatic), fcitx5-config-qt:amd64 (5.1.4-1), libfcitx5-qt1:amd64 (5.1.4-1build5, automatic), fcitx5-frontend-qt5:amd64 (5.1.4-1build5), fcitx5-frontend-qt6:amd64 (5.1.4-1build5), fcitx5-modules:amd64 (5.1.7-1build3, automatic), fcitx5:amd64 (5.1.7-1build3, automatic), qml6-module-qtquick-dialogs:amd64 (6.4.2+dfsg-4build3, automatic), libfcitx5-qt-data:amd64 (5.1.4-1build5, automatic), libkf5widgetsaddons-data:amd64 (5.115.0-0ubuntu4, automatic), qml6-module-qtquick-layouts:amd64 (6.4.2+dfsg-4build3, automatic), libqt6quickdialogs2quickimpl6:amd64 (6.4.2+dfsg-4build3, automatic), fcitx5-frontend-gtk2:amd64 (5.1.1-1build2), fcitx5-frontend-gtk3:amd64 (5.1.1-1build2), fcitx5-frontend-gtk4:amd64 (5.1.1-1build2), qml6-module-qtquick:amd64 (6.4.2+dfsg-4build3, automatic), libqt6quicklayouts6:amd64 (6.4.2+dfsg-4build3, automatic), qml6-module-qtqml:amd64 (6.4.2+dfsg-4build3, automatic), libqt6svg6:amd64 (6.4.2-4ubuntu3, automatic), libqt6qmlmodels6:amd64 (6.4.2+dfsg-4build3, automatic), libqt6dbus6t64:amd64 (6.4.2+dfsg-21.1build5, automatic), libfcitx5config6:amd64 (5.1.7-1build3, automatic), libfcitx5gclient2:amd64 (5.1.1-1build2, automatic), libqt6opengl6t64:amd64 (6.4.2+dfsg-21.1build5, automatic), fcitx5-data:amd64 (5.1.7-1build3, automatic), libqt6quickdialogs2-6:amd64 (6.4.2+dfsg-4build3, automatic), libqt6qmlworkerscript6:amd64 (6.4.2+dfsg-4build3, automatic), libqt6network6t64:amd64 (6.4.2+dfsg-21.1build5, automatic), qml6-module-qtquick-templates:amd64 (6.4.2+dfsg-4build3, automatic), qml6-module-qtquick-controls:amd64 (6.4.2+dfsg-4build3, automatic), libkf5itemviews-data:amd64 (5.115.0-0ubuntu5, automatic), libqt6quickdialogs2utils6:amd64 (6.4.2+dfsg-4build3, automatic), libqt6gui6t64:amd64 (6.4.2+dfsg-21.1build5, automatic)
+End-Date: 2026-12-03  21:20:00
+
+Start-Date: 2026-12-03  21:20:03
+Commandline: apt-get -o DPkg::Lock::Timeout=600 install -y --no-install-recommends unzip wget ca-certificates python3 git
+Install: git:amd64 (1:2.43.0-1ubuntu7.5), liberror-perl:amd64 (0.17029-2, automatic), git-man:amd64 (1:2.43.0-1ubuntu7.5, automatic)
+End-Date: 2026-12-03  21:20:04
+
+Start-Date: 2026-12-03  21:20:07
+Commandline: apt-get -o DPkg::Lock::Timeout=600 purge -y git git-man liberror-perl
+Purge: git:amd64 (1:2.43.0-1ubuntu7.5), liberror-perl:amd64 (0.17029-2), git-man:amd64 (1:2.43.0-1ubuntu7.5)
+End-Date: 2026-12-03  21:20:08
+
+Start-Date: 2026-12-03  21:21:03
+Commandline: apt-get -o DPkg::Lock::Timeout=600 install -y /tmp/caramos-ota-local.deb /tmp/caramos-app-center-local.deb
+Install: gir1.2-adw-1:amd64 (1.5.0-2mint3+zara, automatic), caramos-ota:amd64 (1.5.4-0caramos1), ffmpeg:amd64 (7:6.1.1-3ubuntu5, automatic), gir1.2-gtk-4.0:amd64 (4.14.5+ds-0ubuntu0.10, automatic), gir1.2-graphene-1.0:amd64 (1.10.8-3build2, automatic), earlyoom:amd64 (1.7-2, automatic), caramos-app-center:amd64 (0.7.1)
+Upgrade: libgtk-4-common:amd64 (4.14.5+ds-0ubuntu0.7, 4.14.5+ds-0ubuntu0.10), libgtk-4-1:amd64 (4.14.5+ds-0ubuntu0.7, 4.14.5+ds-0ubuntu0.10)
+End-Date: 2026-12-03  21:21:05
+
+Start-Date: 2026-12-03  21:21:10
+Commandline: apt-get -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o DPkg::Lock::Timeout=120 install --yes -- systemd-zram-generator
+Install: systemd-zram-generator:amd64 (1.1.2-3)
+End-Date: 2026-12-03  21:21:10
+
+Start-Date: 2026-12-03  21:21:13
+Commandline: apt-get -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o DPkg::Lock::Timeout=120 install --yes -- power-profiles-daemon tlp- tlp-rdw-
+Upgrade: power-profiles-daemon:amd64 (0.21-1ubuntu1, 0.21-1ubuntu3)
+End-Date: 2026-12-03  21:21:14
+
+Start-Date: 2026-12-03  21:21:20
+Commandline: apt-get -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o DPkg::Lock::Timeout=120 install --yes --no-install-recommends -- hw-probe
+Install: hw-probe:amd64 (1.6.5-1), acpica-tools:amd64 (20230628-1, automatic), hwinfo:amd64 (21.82-1.1build1, automatic), libx86emu3:amd64 (3.5-1, automatic), smartmontools:amd64 (7.4-2build1, automatic), libhd21t64:amd64 (21.82-1.1build1, automatic)
+End-Date: 2026-12-03  21:21:22
+
+Start-Date: 2026-12-03  21:21:23
+Commandline: apt-get -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o DPkg::Lock::Timeout=120 install --yes --no-install-recommends -- xclip
+Install: xclip:amd64 (0.13-3)
+End-Date: 2026-12-03  21:21:23
+
+Start-Date: 2026-12-03  21:21:25
+Commandline: apt-get -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o DPkg::Lock::Timeout=120 install --yes --no-install-recommends -- fastfetch
+Install: fastfetch:amd64 (2.71.0-0caramos1)
+End-Date: 2026-12-03  21:21:26
+
+Start-Date: 2026-12-03  21:21:29
+Commandline: apt-get -o DPkg::Lock::Timeout=600 install -y xfce4-docklike-plugin xfce4-caramos-plugin
+Install: xfce4-docklike-plugin:amd64 (0.4.2-0caramos1), xfce4-caramos-plugin:amd64 (1.1.0)
+End-Date: 2026-12-03  21:21:30
+
+Start-Date: 2026-12-04  11:08:51
+Requested-By: user (1000)
+Upgrade: language-pack-en-base:amd64 (1:24.04+20250724, 1:24.04+20260905), language-pack-en:amd64 (1:24.04+20250724, 1:24.04+20260905), language-pack-gnome-en-base:amd64 (1:24.04+20250724, 1:24.04+20260905), language-pack-gnome-en:amd64 (1:24.04+20250724, 1:24.04+20260905)
+End-Date: 2026-12-04  11:09:12
+
+Start-Date: 2026-12-04  11:11:43
+Requested-By: user (1000)
+Install: libsasl2-modules-gssapi-mit:amd64 (2.1.28+dfsg1-5ubuntu3.2, automatic), libcollection4t64:amd64 (0.6.2-2.1build1, automatic), adcli:amd64 (0.9.2-1ubuntu2), sssd-proxy:amd64 (2.9.4-1.1ubuntu6.9, automatic), sssd-ad-common:amd64 (2.9.4-1.1ubuntu6.9, automatic), sssd-ipa:amd64 (2.9.4-1.1ubuntu6.9, automatic), libpath-utils1t64:amd64 (0.6.2-2.1build1, automatic), ldap-utils:amd64 (2.6.10+dfsg-0ubuntu0.24.04.1, automatic), libini-config5t64:amd64 (0.6.2-2.1build1, automatic), sssd-krb5-common:amd64 (2.9.4-1.1ubuntu6.9, automatic), libsss-nss-idmap0:amd64 (2.9.4-1.1ubuntu6.9, automatic), libref-array1t64:amd64 (0.6.2-2.1build1, automatic), libdhash1t64:amd64 (0.6.2-2.1build1, automatic), python3-sss:amd64 (2.9.4-1.1ubuntu6.9, automatic), sssd:amd64 (2.9.4-1.1ubuntu6.9), libcares2:amd64 (1.27.0-1.0ubuntu1.1, automatic), libnss-sss:amd64 (2.9.4-1.1ubuntu6.9, automatic), sssd-krb5:amd64 (2.9.4-1.1ubuntu6.9, automatic), libipa-hbac0t64:amd64 (2.9.4-1.1ubuntu6.9, automatic), libsss-idmap0:amd64 (2.9.4-1.1ubuntu6.9, automatic), libpam-pwquality:amd64 (1.4.5-3build1, automatic), realmd:amd64 (0.17.1-3build2), sssd-ad:amd64 (2.9.4-1.1ubuntu6.9, automatic), libnfsidmap1:amd64 (1:2.6.4-3ubuntu5.1, automatic), sssd-common:amd64 (2.9.4-1.1ubuntu6.9, automatic), libpam-sss:amd64 (2.9.4-1.1ubuntu6.9, automatic), sssd-ldap:amd64 (2.9.4-1.1ubuntu6.9, automatic), libsss-certmap0:amd64 (2.9.4-1.1ubuntu6.9, automatic), libbasicobjects0t64:amd64 (0.6.2-2.1build1, automatic)
+Upgrade: udev:amd64 (255.4-1ubuntu8.12, 255.4-1ubuntu8.19), python3-samba:amd64 (2:4.19.5+dfsg-4ubuntu9.4, 2:4.19.5+dfsg-4ubuntu9.8), libldap2:amd64 (2.6.7+dfsg-1~exp1ubuntu8.2, 2.6.10+dfsg-0ubuntu0.24.04.1), libnss-myhostname:amd64 (255.4-1ubuntu8.12, 255.4-1ubuntu8.19), systemd-timesyncd:amd64 (255.4-1ubuntu8.12, 255.4-1ubuntu8.19), libldb2:amd64 (2:2.8.0+samba4.19.5+dfsg-4ubuntu9.4, 2:2.8.0+samba4.19.5+dfsg-4ubuntu9.8), libpam-systemd:amd64 (255.4-1ubuntu8.12, 255.4-1ubuntu8.19), libsasl2-modules:amd64 (2.1.28+dfsg1-5ubuntu3.1, 2.1.28+dfsg1-5ubuntu3.2), libsasl2-2:amd64 (2.1.28+dfsg1-5ubuntu3.1, 2.1.28+dfsg1-5ubuntu3.2), libsystemd0:amd64 (255.4-1ubuntu8.12, 255.4-1ubuntu8.19), libnss-systemd:amd64 (255.4-1ubuntu8.12, 255.4-1ubuntu8.19), libwbclient0:amd64 (2:4.19.5+dfsg-4ubuntu9.4, 2:4.19.5+dfsg-4ubuntu9.8), libsasl2-modules-db:amd64 (2.1.28+dfsg1-5ubuntu3.1, 2.1.28+dfsg1-5ubuntu3.2), systemd:amd64 (255.4-1ubuntu8.12, 255.4-1ubuntu8.19), libudev1:amd64 (255.4-1ubuntu8.12, 255.4-1ubuntu8.19), samba-common-bin:amd64 (2:4.19.5+dfsg-4ubuntu9.4, 2:4.19.5+dfsg-4ubuntu9.8), systemd-dev:amd64 (255.4-1ubuntu8.12, 255.4-1ubuntu8.19), eject:amd64 (2.39.3-9ubuntu6.4, 2.39.3-9ubuntu6.7), locales:amd64 (2.39-0ubuntu8.6, 2.39-0ubuntu8.12), libsmbclient0:amd64 (2:4.19.5+dfsg-4ubuntu9.4, 2:4.19.5+dfsg-4ubuntu9.8), systemd-resolved:amd64 (255.4-1ubuntu8.12, 255.4-1ubuntu8.19), systemd-coredump:amd64 (255.4-1ubuntu8.12, 255.4-1ubuntu8.19), python3-ldb:amd64 (2:2.8.0+samba4.19.5+dfsg-4ubuntu9.4, 2:2.8.0+samba4.19.5+dfsg-4ubuntu9.8), smbclient:amd64 (2:4.19.5+dfsg-4ubuntu9.4, 2:4.19.5+dfsg-4ubuntu9.8), samba-libs:amd64 (2:4.19.5+dfsg-4ubuntu9.4, 2:4.19.5+dfsg-4ubuntu9.8), libsystemd-shared:amd64 (255.4-1ubuntu8.12, 255.4-1ubuntu8.19), systemd-sysv:amd64 (255.4-1ubuntu8.12, 255.4-1ubuntu8.19), samba-common:amd64 (2:4.19.5+dfsg-4ubuntu9.4, 2:4.19.5+dfsg-4ubuntu9.8)
+End-Date: 2026-12-04  11:19:02
+
+Start-Date: 2026-12-04  11:20:08
+Requested-By: user (1000)
+Purge: firefox-locale-de:amd64 (146.0.1+linuxmint1+zena), firefox-locale-es:amd64 (146.0.1+linuxmint1+zena), firefox-locale-fr:amd64 (146.0.1+linuxmint1+zena), firefox-locale-it:amd64 (146.0.1+linuxmint1+zena), firefox-locale-nl:amd64 (146.0.1+linuxmint1+zena), firefox-locale-pt:amd64 (146.0.1+linuxmint1+zena), firefox-locale-ru:amd64 (146.0.1+linuxmint1+zena), mythes-en-au:amd64 (2.1-6), mythes-en-us:amd64 (1:24.2.1-1), pastebinit:amd64 (1.6.2-1), wspanish:amd64 (1.0.30), language-pack-de-base:amd64 (1:24.04+20250724), language-pack-gnome-ru-base:amd64 (1:24.04+20250724), language-pack-gnome-fr-base:amd64 (1:24.04+20250724), ubiquity-casper:amd64 (1.498), language-pack-gnome-nl-base:amd64 (1:24.04+20250724), wbrazilian:amd64 (3.0~beta4-25), language-pack-gnome-it-base:amd64 (1:24.04+20250724), hunspell-de-ch-frami:amd64 (1:24.2.1-1), boot-repair:amd64 (4ppa2075), hunspell-es:amd64 (1:24.2.1-1), hunspell-fr:amd64 (1:7.0-1), hunspell-it:amd64 (1:24.2.1-1), hunspell-nl:amd64 (2:2.20.19-2), hunspell-ru:amd64 (1:24.2.1-1), hyphen-en-ca:amd64 (0.10ubuntu2), hyphen-en-gb:amd64 (1:24.2.1-1), hyphen-en-us:amd64 (2.8.8-7build3), glade2script:amd64 (3.2.4~ppa23), wfrench:amd64 (1.2.7-2), language-pack-es-base:amd64 (1:24.04+20250724), mythes-de-ch:amd64 (20160424-4), language-pack-gnome-de-base:amd64 (1:24.04+20250724), libparted-fs-resize0t64:amd64 (3.6-4build1), language-pack-de:amd64 (1:24.04+20250724), language-pack-es:amd64 (1:24.04+20250724), language-pack-fr:amd64 (1:24.04+20250724), language-pack-it:amd64 (1:24.04+20250724), language-pack-nl:amd64 (1:24.04+20250724), language-pack-pt:amd64 (1:24.04+20250724), language-pack-ru:amd64 (1:24.04+20250724), wngerman:amd64 (20161207-12), hunspell-de-at-frami:amd64 (1:24.2.1-1), language-pack-pt-base:amd64 (1:24.04+20250724), witalian:amd64 (1.10), libdebian-installer4:amd64 (0.124ubuntu2), language-selector-common:amd64 (0.225), mythes-pt-pt:amd64 (1:24.2.1-1), thunderbird-locale-de:amd64 (1:140.6.0esr+linuxmint1+zena), thunderbird-locale-en:amd64 (1:140.6.0esr+linuxmint1+zena), thunderbird-locale-es:amd64 (1:140.6.0esr+linuxmint1+zena), thunderbird-locale-fr:amd64 (1:140.6.0esr+linuxmint1+zena), thunderbird-locale-it:amd64 (1:140.6.0esr+linuxmint1+zena), thunderbird-locale-nl:amd64 (1:140.6.0esr+linuxmint1+zena), thunderbird-locale-pt:amd64 (1:140.6.0esr+linuxmint1+zena), thunderbird-locale-ru:amd64 (1:140.6.0esr+linuxmint1+zena), gparted:amd64 (1.5.0-1build4), hunspell-en-au:amd64 (1:2020.12.07-2), hunspell-en-ca:amd64 (1:2020.12.07-2), hunspell-en-gb:amd64 (1:24.2.1-1), hunspell-en-za:amd64 (1:24.2.1-1), hunspell-de-de-frami:amd64 (1:24.2.1-1), mythes-de:amd64 (20160424-4), mythes-es:amd64 (1:24.2.1-1), mythes-fr:amd64 (1:24.2.1-1), wswiss:amd64 (20161207-12), mythes-it:amd64 (1:24.2.1-1), mythes-ru:amd64 (1:24.2.1-1), language-pack-gnome-es-base:amd64 (1:24.04+20250724), boot-sav-extra:amd64 (4ppa2075), hyphen-pt-br:amd64 (1:24.2.1-1), ubiquity-frontend-gtk:amd64 (24.04.3+mint19), hyphen-pt-pt:amd64 (1:24.2.1-1), language-pack-gnome-pt-base:amd64 (1:24.04+20250724), language-pack-gnome-de:amd64 (1:24.04+20250724), language-pack-gnome-es:amd64 (1:24.04+20250724), language-pack-gnome-fr:amd64 (1:24.04+20250724), language-pack-gnome-it:amd64 (1:24.04+20250724), language-pack-gnome-nl:amd64 (1:24.04+20250724), language-pack-gnome-pt:amd64 (1:24.04+20250724), language-pack-gnome-ru:amd64 (1:24.04+20250724), gparted-common:amd64 (1.5.0-1build4), hunspell-fr-classical:amd64 (1:7.0-1), ubiquity-ubuntu-artwork:amd64 (24.04.3+mint19), language-pack-ru-base:amd64 (1:24.04+20250724), wportuguese:amd64 (20220621-1), python3-debconf:amd64 (1.5.86ubuntu1), language-pack-fr-base:amd64 (1:24.04+20250724), mint-live-session:amd64 (1.0.4), language-pack-nl-base:amd64 (1:24.04+20250724), glade2script-python3:amd64 (3.2.4~ppa23), language-pack-it-base:amd64 (1:24.04+20250724), ubiquity:amd64 (24.04.3+mint19), wogerman:amd64 (1:2-39), boot-sav:amd64 (4ppa2075), ubiquity-slideshow-mint:amd64 (70mint65), hyphen-de:amd64 (1:24.2.1-1), hyphen-es:amd64 (1:24.2.1-1), hyphen-fr:amd64 (1:24.2.1-1), hyphen-it:amd64 (1:24.2.1-1), hyphen-nl:amd64 (1:24.2.1-1), hyphen-ru:amd64 (20030310-1ubuntu3), hunspell-pt-br:amd64 (1:24.2.1-1)
+End-Date: 2026-12-04  11:23:23
+
+Start-Date: 2026-12-04  11:23:55
+Requested-By: user (1000)
+Purge: libcollection4t64:amd64 (0.6.2-2.1build1), adcli:amd64 (0.9.2-1ubuntu2), sssd-proxy:amd64 (2.9.4-1.1ubuntu6.9), sssd-ad-common:amd64 (2.9.4-1.1ubuntu6.9), sssd-ipa:amd64 (2.9.4-1.1ubuntu6.9), libpath-utils1t64:amd64 (0.6.2-2.1build1), ldap-utils:amd64 (2.6.10+dfsg-0ubuntu0.24.04.1), libini-config5t64:amd64 (0.6.2-2.1build1), sssd-krb5-common:amd64 (2.9.4-1.1ubuntu6.9), libsss-nss-idmap0:amd64 (2.9.4-1.1ubuntu6.9), libref-array1t64:amd64 (0.6.2-2.1build1), libdhash1t64:amd64 (0.6.2-2.1build1), python3-sss:amd64 (2.9.4-1.1ubuntu6.9), sssd:amd64 (2.9.4-1.1ubuntu6.9), libcares2:amd64 (1.27.0-1.0ubuntu1.1), libnss-sss:amd64 (2.9.4-1.1ubuntu6.9), sssd-krb5:amd64 (2.9.4-1.1ubuntu6.9), libipa-hbac0t64:amd64 (2.9.4-1.1ubuntu6.9), libsss-idmap0:amd64 (2.9.4-1.1ubuntu6.9), libpam-pwquality:amd64 (1.4.5-3build1), realmd:amd64 (0.17.1-3build2), sssd-ad:amd64 (2.9.4-1.1ubuntu6.9), libnfsidmap1:amd64 (1:2.6.4-3ubuntu5.1), sssd-common:amd64 (2.9.4-1.1ubuntu6.9), libpam-sss:amd64 (2.9.4-1.1ubuntu6.9), sssd-ldap:amd64 (2.9.4-1.1ubuntu6.9), libsss-certmap0:amd64 (2.9.4-1.1ubuntu6.9), libbasicobjects0t64:amd64 (0.6.2-2.1build1)
+End-Date: 2026-12-04  11:25:06
+
+Start-Date: 2026-12-04  11:25:24
+Requested-By: user (1000)
+End-Date: 2026-12-04  11:25:25
+
+Start-Date: 2026-12-04  11:38:39
+Commandline: apt-get install -y openssh-server
+Requested-By: user (1000)
+Install: ssh-import-id:amd64 (5.11-0ubuntu2.24.04.1, automatic), openssh-server:amd64 (1:9.6p1-3ubuntu13.20), openssh-sftp-server:amd64 (1:9.6p1-3ubuntu13.20, automatic), ncurses-term:amd64 (6.4+20240113-1ubuntu2.2, automatic)
+Upgrade: openssh-client:amd64 (1:9.6p1-3ubuntu13.14, 1:9.6p1-3ubuntu13.20), libtinfo6:amd64 (6.4+20240113-1ubuntu2, 6.4+20240113-1ubuntu2.2), ncurses-base:amd64 (6.4+20240113-1ubuntu2, 6.4+20240113-1ubuntu2.2), libncursesw6:amd64 (6.4+20240113-1ubuntu2, 6.4+20240113-1ubuntu2.2), ncurses-bin:amd64 (6.4+20240113-1ubuntu2, 6.4+20240113-1ubuntu2.2), libncurses6:amd64 (6.4+20240113-1ubuntu2, 6.4+20240113-1ubuntu2.2)
+End-Date: 2026-12-04  11:39:17
+
+Start-Date: 2026-12-04  11:39:32
+Commandline: apt-get install -y -q -o Dpkg::Use-Pty=0 openssh-server qemu-guest-agent rsync
+Requested-By: user (1000)
+Install: qemu-guest-agent:amd64 (1:8.2.2+ds-0ubuntu1.20)
+Upgrade: rsync:amd64 (3.2.7-1ubuntu1.2, 3.2.8-0ubuntu0.24.04.1)
+End-Date: 2026-12-04  11:39:47
+
+Start-Date: 2026-12-05  14:56:39
+Commandline: apt-get install -y -q nginx git
+Requested-By: user (1000)
+Install: git:amd64 (1:2.43.0-1ubuntu7.5), nginx:amd64 (1.24.0-2ubuntu7.21), nginx-common:amd64 (1.24.0-2ubuntu7.21, automatic), liberror-perl:amd64 (0.17029-2, automatic), git-man:amd64 (1:2.43.0-1ubuntu7.5, automatic)
+End-Date: 2026-12-05  14:56:47

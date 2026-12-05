@@ -1,0 +1,15 @@
+[Desktop Entry]
+Exec=cinnamon-settings display
+Icon=cs-display
+Terminal=false
+Type=Application
+StartupNotify=true
+Categories=GTK;Settings;HardwareSettings;X-Cinnamon-Settings-Panel;
+OnlyShowIn=X-Cinnamon;
+X-Cinnamon-Settings-Panel=display
+Name=Display
+Name[vi]=Hiển thị
+Comment=Change resolution and position of monitors and projectors
+Comment[vi]=Đổi độ phân giải và vị trí màn hình/máy chiếu
+Keywords=Panel;Projector;xrandr;Screen;Resolution;Refresh;
+Keywords[vi]=Bảng panel;Máy chiếu;xrandr;Màn hình;Độ phân giải;Làm mới;

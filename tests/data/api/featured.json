@@ -1,0 +1,9 @@
+{
+ "apps": [],
+ "pagination": {
+  "page": 1,
+  "limit": 50,
+  "total": 0,
+  "totalPages": 0
+ }
+}

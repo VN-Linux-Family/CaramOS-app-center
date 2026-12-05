@@ -1,0 +1,5910 @@
+Package: 7zip
+Status: install ok installed
+
+Package: accountsservice
+Status: install ok installed
+
+Package: acl
+Status: install ok installed
+
+Package: acpica-tools
+Status: install ok installed
+
+Package: adduser
+Status: install ok installed
+
+Package: adwaita-icon-theme
+Status: install ok installed
+
+Package: alsa-base
+Status: install ok installed
+
+Package: alsa-topology-conf
+Status: install ok installed
+
+Package: alsa-ucm-conf
+Status: install ok installed
+
+Package: alsa-utils
+Status: install ok installed
+
+Package: amd64-microcode
+Status: install ok installed
+
+Package: anacron
+Status: install ok installed
+
+Package: apg
+Status: install ok installed
+
+Package: app-install-data
+Status: install ok installed
+
+Package: apparmor
+Status: install ok installed
+
+Package: appstream
+Status: install ok installed
+
+Package: apt
+Status: install ok installed
+
+Package: apt-utils
+Status: install ok installed
+
+Package: aptdaemon
+Status: install ok installed
+
+Package: aptdaemon-data
+Status: install ok installed
+
+Package: aptitude
+Status: install ok installed
+
+Package: aptitude-common
+Status: install ok installed
+
+Package: aptkit
+Status: install ok installed
+
+Package: aspell
+Status: install ok installed
+
+Package: aspell-en
+Status: install ok installed
+
+Package: at-spi2-common
+Status: install ok installed
+
+Package: at-spi2-core
+Status: install ok installed
+
+Package: attr
+Status: install ok installed
+
+Package: avahi-autoipd
+Status: install ok installed
+
+Package: avahi-daemon
+Status: install ok installed
+
+Package: avahi-utils
+Status: install ok installed
+
+Package: baobab
+Status: install ok installed
+
+Package: base-files
+Status: install ok installed
+
+Package: base-passwd
+Status: install ok installed
+
+Package: bash
+Status: install ok installed
+
+Package: bash-completion
+Status: install ok installed
+
+Package: bc
+Status: install ok installed
+
+Package: bind9-dnsutils
+Status: install ok installed
+
+Package: bind9-host
+Status: install ok installed
+
+Package: bind9-libs
+Status: install ok installed
+
+Package: binutils
+Status: install ok installed
+
+Package: binutils-common
+Status: install ok installed
+
+Package: binutils-x86-64-linux-gnu
+Status: install ok installed
+
+Package: blueman
+Status: install ok installed
+
+Package: bluetooth
+Status: install ok installed
+
+Package: bluez
+Status: install ok installed
+
+Package: bluez-cups
+Status: install ok installed
+
+Package: bluez-obexd
+Status: install ok installed
+
+Package: bolt
+Status: install ok installed
+
+Package: brasero-common
+Status: install ok installed
+
+Package: brltty
+Status: install ok installed
+
+Package: bsdextrautils
+Status: install ok installed
+
+Package: bsdutils
+Status: install ok installed
+
+Package: btrfs-progs
+Status: install ok installed
+
+Package: bubblewrap
+Status: install ok installed
+
+Package: build-essential
+Status: install ok installed
+
+Package: bulky
+Status: install ok installed
+
+Package: busybox-initramfs
+Status: install ok installed
+
+Package: busybox-static
+Status: install ok installed
+
+Package: bzip2
+Status: install ok installed
+
+Package: ca-certificates
+Status: install ok installed
+
+Package: cabextract
+Status: install ok installed
+
+Package: captain
+Status: install ok installed
+
+Package: caramos-app-center
+Status: install ok installed
+
+Package: caramos-ota
+Status: install ok installed
+
+Package: casper
+Status: install ok installed
+
+Package: catdoc
+Status: install ok installed
+
+Package: celluloid
+Status: install ok installed
+
+Package: cifs-utils
+Status: install ok installed
+
+Package: cinnamon
+Status: install ok installed
+
+Package: cinnamon-common
+Status: install ok installed
+
+Package: cinnamon-control-center
+Status: install ok installed
+
+Package: cinnamon-control-center-data
+Status: install ok installed
+
+Package: cinnamon-control-center-dbg
+Status: install ok installed
+
+Package: cinnamon-dbg
+Status: install ok installed
+
+Package: cinnamon-desktop-data
+Status: install ok installed
+
+Package: cinnamon-l10n
+Status: install ok installed
+
+Package: cinnamon-screensaver
+Status: install ok installed
+
+Package: cinnamon-session
+Status: install ok installed
+
+Package: cinnamon-session-common
+Status: install ok installed
+
+Package: cinnamon-settings-daemon
+Status: install ok installed
+
+Package: circle-flags-svg
+Status: install ok installed
+
+Package: cjs
+Status: install ok installed
+
+Package: colord
+Status: install ok installed
+
+Package: colord-data
+Status: install ok installed
+
+Package: command-not-found
+Status: install ok installed
+
+Package: console-setup
+Status: install ok installed
+
+Package: console-setup-linux
+Status: install ok installed
+
+Package: copyq
+Status: install ok installed
+
+Package: copyq-plugins
+Status: install ok installed
+
+Package: coreutils
+Status: install ok installed
+
+Package: cpdb-backend-cups
+Status: install ok installed
+
+Package: cpio
+Status: install ok installed
+
+Package: cpp
+Status: install ok installed
+
+Package: cpp-13
+Status: install ok installed
+
+Package: cpp-13-x86-64-linux-gnu
+Status: install ok installed
+
+Package: cpp-x86-64-linux-gnu
+Status: install ok installed
+
+Package: cracklib-runtime
+Status: install ok installed
+
+Package: cron
+Status: install ok installed
+
+Package: cron-daemon-common
+Status: install ok installed
+
+Package: cryptsetup
+Status: install ok installed
+
+Package: cryptsetup-bin
+Status: install ok installed
+
+Package: cryptsetup-initramfs
+Status: install ok installed
+
+Package: cups
+Status: install ok installed
+
+Package: cups-browsed
+Status: install ok installed
+
+Package: cups-bsd
+Status: install ok installed
+
+Package: cups-client
+Status: install ok installed
+
+Package: cups-common
+Status: install ok installed
+
+Package: cups-core-drivers
+Status: install ok installed
+
+Package: cups-daemon
+Status: install ok installed
+
+Package: cups-filters
+Status: install ok installed
+
+Package: cups-filters-core-drivers
+Status: install ok installed
+
+Package: cups-ipp-utils
+Status: install ok installed
+
+Package: cups-pk-helper
+Status: install ok installed
+
+Package: cups-ppdc
+Status: install ok installed
+
+Package: cups-server-common
+Status: install ok installed
+
+Package: curl
+Status: install ok installed
+
+Package: dash
+Status: install ok installed
+
+Package: dbus
+Status: install ok installed
+
+Package: dbus-bin
+Status: install ok installed
+
+Package: dbus-daemon
+Status: install ok installed
+
+Package: dbus-session-bus-common
+Status: install ok installed
+
+Package: dbus-system-bus-common
+Status: install ok installed
+
+Package: dbus-user-session
+Status: install ok installed
+
+Package: dbus-x11
+Status: install ok installed
+
+Package: dc
+Status: install ok installed
+
+Package: dconf-cli
+Status: install ok installed
+
+Package: dconf-gsettings-backend
+Status: install ok installed
+
+Package: dconf-service
+Status: install ok installed
+
+Package: dcraw
+Status: install ok installed
+
+Package: dctrl-tools
+Status: install ok installed
+
+Package: ddcutil
+Status: install ok installed
+
+Package: debconf
+Status: install ok installed
+
+Package: debconf-i18n
+Status: install ok installed
+
+Package: debianutils
+Status: install ok installed
+
+Package: desktop-file-utils
+Status: install ok installed
+
+Package: dhcpcd-base
+Status: install ok installed
+
+Package: dialog
+Status: install ok installed
+
+Package: dictionaries-common
+Status: install ok installed
+
+Package: diffutils
+Status: install ok installed
+
+Package: dirmngr
+Status: install ok installed
+
+Package: distro-info
+Status: install ok installed
+
+Package: distro-info-data
+Status: install ok installed
+
+Package: dkms
+Status: install ok installed
+
+Package: dmeventd
+Status: install ok installed
+
+Package: dmidecode
+Status: install ok installed
+
+Package: dmraid
+Status: install ok installed
+
+Package: dmsetup
+Status: install ok installed
+
+Package: dmz-cursor-theme
+Status: install ok installed
+
+Package: dns-root-data
+Status: install ok installed
+
+Package: dnsmasq-base
+Status: install ok installed
+
+Package: docbook-xml
+Status: install ok installed
+
+Package: dosfstools
+Status: install ok installed
+
+Package: dpkg
+Status: install ok installed
+
+Package: dpkg-dev
+Status: install ok installed
+
+Package: dpkg-repack
+Status: install ok installed
+
+Package: dracut-install
+Status: install ok installed
+
+Package: e2fsprogs
+Status: install ok installed
+
+Package: earlyoom
+Status: install ok installed
+
+Package: ecryptfs-utils
+Status: install ok installed
+
+Package: ed
+Status: install ok installed
+
+Package: efibootmgr
+Status: install ok installed
+
+Package: eject
+Status: install ok installed
+
+Package: emacsen-common
+Status: install ok installed
+
+Package: enchant-2
+Status: install ok installed
+
+Package: espeak-ng-data
+Status: install ok installed
+
+Package: ethtool
+Status: install ok installed
+
+Package: evolution-data-server
+Status: install ok installed
+
+Package: evolution-data-server-common
+Status: install ok installed
+
+Package: exfat-fuse
+Status: install ok installed
+
+Package: exfatprogs
+Status: install ok installed
+
+Package: exif
+Status: install ok installed
+
+Package: fakeroot
+Status: install ok installed
+
+Package: fastfetch
+Status: install ok installed
+
+Package: fcitx5
+Status: install ok installed
+
+Package: fcitx5-config-qt
+Status: install ok installed
+
+Package: fcitx5-data
+Status: install ok installed
+
+Package: fcitx5-frontend-gtk2
+Status: install ok installed
+
+Package: fcitx5-frontend-gtk3
+Status: install ok installed
+
+Package: fcitx5-frontend-gtk4
+Status: install ok installed
+
+Package: fcitx5-frontend-qt5
+Status: install ok installed
+
+Package: fcitx5-frontend-qt6
+Status: install ok installed
+
+Package: fcitx5-lotus
+Status: install ok installed
+
+Package: fcitx5-modules
+Status: install ok installed
+
+Package: fdisk
+Status: install ok installed
+
+Package: ffmpeg
+Status: install ok installed
+
+Package: ffmpegthumbnailer
+Status: install ok installed
+
+Package: file
+Status: install ok installed
+
+Package: file-roller
+Status: install ok installed
+
+Package: finalrd
+Status: install ok installed
+
+Package: findutils
+Status: install ok installed
+
+Package: fingwit
+Status: install ok installed
+
+Package: firefox
+Status: install ok installed
+
+Package: firefox-locale-en
+Status: install ok installed
+
+Package: firefox-locale-vi
+Status: install ok installed
+
+Package: firmware-sof-signed
+Status: install ok installed
+
+Package: flameshot
+Status: install ok installed
+
+Package: flatpak
+Status: install ok installed
+
+Package: folder-color-switcher
+Status: install ok installed
+
+Package: fontconfig
+Status: install ok installed
+
+Package: fontconfig-config
+Status: install ok installed
+
+Package: fonts-crosextra-carlito
+Status: install ok installed
+
+Package: fonts-dejavu-core
+Status: install ok installed
+
+Package: fonts-dejavu-mono
+Status: install ok installed
+
+Package: fonts-droid-fallback
+Status: install ok installed
+
+Package: fonts-liberation
+Status: install ok installed
+
+Package: fonts-mathjax
+Status: install ok installed
+
+Package: fonts-noto-cjk
+Status: install ok installed
+
+Package: fonts-noto-color-emoji
+Status: install ok installed
+
+Package: fonts-noto-core
+Status: install ok installed
+
+Package: fonts-noto-mono
+Status: install ok installed
+
+Package: fonts-opensymbol
+Status: install ok installed
+
+Package: fonts-ubuntu
+Status: install ok installed
+
+Package: fonts-urw-base35
+Status: install ok installed
+
+Package: foomatic-db-compressed-ppds
+Status: install ok installed
+
+Package: fprintd
+Status: install ok installed
+
+Package: friendly-recovery
+Status: install ok installed
+
+Package: ftp
+Status: install ok installed
+
+Package: fuse3
+Status: install ok installed
+
+Package: fwupd
+Status: install ok installed
+
+Package: fwupd-signed
+Status: install ok installed
+
+Package: g++
+Status: install ok installed
+
+Package: g++-13
+Status: install ok installed
+
+Package: g++-13-x86-64-linux-gnu
+Status: install ok installed
+
+Package: g++-x86-64-linux-gnu
+Status: install ok installed
+
+Package: gamemode
+Status: install ok installed
+
+Package: gamemode-daemon
+Status: install ok installed
+
+Package: gcc
+Status: install ok installed
+
+Package: gcc-13
+Status: install ok installed
+
+Package: gcc-13-base
+Status: install ok installed
+
+Package: gcc-13-x86-64-linux-gnu
+Status: install ok installed
+
+Package: gcc-14-base
+Status: install ok installed
+
+Package: gcc-x86-64-linux-gnu
+Status: install ok installed
+
+Package: gcr
+Status: install ok installed
+
+Package: gcr4
+Status: install ok installed
+
+Package: gdb
+Status: install ok installed
+
+Package: gdisk
+Status: install ok installed
+
+Package: genisoimage
+Status: install ok installed
+
+Package: geoclue-2.0
+Status: install ok installed
+
+Package: geocode-glib-common
+Status: install ok installed
+
+Package: geoip-database
+Status: install ok installed
+
+Package: gettext
+Status: install ok installed
+
+Package: gettext-base
+Status: install ok installed
+
+Package: ghostscript
+Status: install ok installed
+
+Package: gir1.2-accountsservice-1.0
+Status: install ok installed
+
+Package: gir1.2-adw-1
+Status: install ok installed
+
+Package: gir1.2-atk-1.0
+Status: install ok installed
+
+Package: gir1.2-atspi-2.0
+Status: install ok installed
+
+Package: gir1.2-ayatanaappindicator3-0.1
+Status: install ok installed
+
+Package: gir1.2-camel-1.2
+Status: install ok installed
+
+Package: gir1.2-caribou-1.0
+Status: install ok installed
+
+Package: gir1.2-cinnamondesktop-3.0
+Status: install ok installed
+
+Package: gir1.2-clutter-1.0
+Status: install ok installed
+
+Package: gir1.2-clutter-gst-3.0
+Status: install ok installed
+
+Package: gir1.2-cmenu-3.0
+Status: install ok installed
+
+Package: gir1.2-cogl-1.0
+Status: install ok installed
+
+Package: gir1.2-coglpango-1.0
+Status: install ok installed
+
+Package: gir1.2-cvc-1.0
+Status: install ok installed
+
+Package: gir1.2-dbusmenu-glib-0.4
+Status: install ok installed
+
+Package: gir1.2-dee-1.0
+Status: install ok installed
+
+Package: gir1.2-ecal-2.0
+Status: install ok installed
+
+Package: gir1.2-edataserver-1.2
+Status: install ok installed
+
+Package: gir1.2-flatpak-1.0
+Status: install ok installed
+
+Package: gir1.2-freedesktop
+Status: install ok installed
+
+Package: gir1.2-gck-1
+Status: install ok installed
+
+Package: gir1.2-gcr-3
+Status: install ok installed
+
+Package: gir1.2-gdesktopenums-3.0
+Status: install ok installed
+
+Package: gir1.2-gdkpixbuf-2.0
+Status: install ok installed
+
+Package: gir1.2-girepository-2.0
+Status: install ok installed
+
+Package: gir1.2-gkbd-3.0
+Status: install ok installed
+
+Package: gir1.2-glib-2.0
+Status: install ok installed
+
+Package: gir1.2-gnomedesktop-3.0
+Status: install ok installed
+
+Package: gir1.2-graphene-1.0
+Status: install ok installed
+
+Package: gir1.2-gsound-1.0
+Status: install ok installed
+
+Package: gir1.2-gspell-1
+Status: install ok installed
+
+Package: gir1.2-gst-plugins-base-1.0
+Status: install ok installed
+
+Package: gir1.2-gstreamer-1.0
+Status: install ok installed
+
+Package: gir1.2-gtk-3.0
+Status: install ok installed
+
+Package: gir1.2-gtk-4.0
+Status: install ok installed
+
+Package: gir1.2-gtkclutter-1.0
+Status: install ok installed
+
+Package: gir1.2-gtksource-3.0
+Status: install ok installed
+
+Package: gir1.2-gtksource-4
+Status: install ok installed
+
+Package: gir1.2-gtop-2.0
+Status: install ok installed
+
+Package: gir1.2-gudev-1.0
+Status: install ok installed
+
+Package: gir1.2-handy-1
+Status: install ok installed
+
+Package: gir1.2-harfbuzz-0.0
+Status: install ok installed
+
+Package: gir1.2-ibus-1.0
+Status: install ok installed
+
+Package: gir1.2-ical-3.0
+Status: install ok installed
+
+Package: gir1.2-javascriptcoregtk-4.1
+Status: install ok installed
+
+Package: gir1.2-json-1.0
+Status: install ok installed
+
+Package: gir1.2-keybinder-3.0
+Status: install ok installed
+
+Package: gir1.2-matedesktop-2.0
+Status: install ok installed
+
+Package: gir1.2-matemenu-2.0
+Status: install ok installed
+
+Package: gir1.2-matepanelapplet-4.0
+Status: install ok installed
+
+Package: gir1.2-meta-muffin-0.0
+Status: install ok installed
+
+Package: gir1.2-nemo-3.0
+Status: install ok installed
+
+Package: gir1.2-nm-1.0
+Status: install ok installed
+
+Package: gir1.2-nma-1.0
+Status: install ok installed
+
+Package: gir1.2-notify-0.7
+Status: install ok installed
+
+Package: gir1.2-packagekitglib-1.0
+Status: install ok installed
+
+Package: gir1.2-pango-1.0
+Status: install ok installed
+
+Package: gir1.2-peas-1.0
+Status: install ok installed
+
+Package: gir1.2-polkit-1.0
+Status: install ok installed
+
+Package: gir1.2-rb-3.0
+Status: install ok installed
+
+Package: gir1.2-secret-1
+Status: install ok installed
+
+Package: gir1.2-soup-2.4
+Status: install ok installed
+
+Package: gir1.2-soup-3.0
+Status: install ok installed
+
+Package: gir1.2-timezonemap-1.0
+Status: install ok installed
+
+Package: gir1.2-udisks-2.0
+Status: install ok installed
+
+Package: gir1.2-upowerglib-1.0
+Status: install ok installed
+
+Package: gir1.2-vte-2.91
+Status: install ok installed
+
+Package: gir1.2-webkit2-4.1
+Status: install ok installed
+
+Package: gir1.2-wnck-3.0
+Status: install ok installed
+
+Package: gir1.2-xapp-1.0
+Status: install ok installed
+
+Package: gir1.2-xkl-1.0
+Status: install ok installed
+
+Package: gir1.2-xmlb-2.0
+Status: install ok installed
+
+Package: gir1.2-xreader
+Status: install ok installed
+
+Package: gir1.2-xviewer-3.0
+Status: install ok installed
+
+Package: gkbd-capplet
+Status: install ok installed
+
+Package: glib-networking
+Status: install ok installed
+
+Package: glib-networking-common
+Status: install ok installed
+
+Package: glib-networking-services
+Status: install ok installed
+
+Package: gnome-accessibility-themes
+Status: install ok installed
+
+Package: gnome-calculator
+Status: install ok installed
+
+Package: gnome-calendar
+Status: install ok installed
+
+Package: gnome-desktop3-data
+Status: install ok installed
+
+Package: gnome-disk-utility
+Status: install ok installed
+
+Package: gnome-font-viewer
+Status: install ok installed
+
+Package: gnome-keyring
+Status: install ok installed
+
+Package: gnome-keyring-pkcs11
+Status: install ok installed
+
+Package: gnome-menus
+Status: install ok installed
+
+Package: gnome-online-accounts
+Status: install ok installed
+
+Package: gnome-online-accounts-gtk
+Status: install ok installed
+
+Package: gnome-power-manager
+Status: install ok installed
+
+Package: gnome-screenshot
+Status: install ok installed
+
+Package: gnome-session-canberra
+Status: install ok installed
+
+Package: gnome-settings-daemon-common
+Status: install ok installed
+
+Package: gnome-system-monitor
+Status: install ok installed
+
+Package: gnome-terminal
+Status: install ok installed
+
+Package: gnome-terminal-data
+Status: install ok installed
+
+Package: gnome-themes-extra
+Status: install ok installed
+
+Package: gnome-themes-extra-data
+Status: install ok installed
+
+Package: gnupg
+Status: install ok installed
+
+Package: gnupg-utils
+Status: install ok installed
+
+Package: gpg
+Status: install ok installed
+
+Package: gpg-agent
+Status: install ok installed
+
+Package: gpgconf
+Status: install ok installed
+
+Package: gpgsm
+Status: install ok installed
+
+Package: gpgv
+Status: install ok installed
+
+Package: grep
+Status: install ok installed
+
+Package: grim
+Status: install ok installed
+
+Package: groff-base
+Status: install ok installed
+
+Package: grub-common
+Status: install ok installed
+
+Package: grub-efi-amd64-bin
+Status: install ok installed
+
+Package: grub-efi-amd64-signed
+Status: install ok installed
+
+Package: grub-gfxpayload-lists
+Status: install ok installed
+
+Package: grub-pc
+Status: install ok installed
+
+Package: grub-pc-bin
+Status: install ok installed
+
+Package: grub2-common
+Status: install ok installed
+
+Package: gsettings-desktop-schemas
+Status: install ok installed
+
+Package: gstreamer1.0-alsa
+Status: install ok installed
+
+Package: gstreamer1.0-clutter-3.0
+Status: install ok installed
+
+Package: gstreamer1.0-gl
+Status: install ok installed
+
+Package: gstreamer1.0-gtk3
+Status: install ok installed
+
+Package: gstreamer1.0-packagekit
+Status: install ok installed
+
+Package: gstreamer1.0-pipewire
+Status: install ok installed
+
+Package: gstreamer1.0-plugins-base
+Status: install ok installed
+
+Package: gstreamer1.0-plugins-base-apps
+Status: install ok installed
+
+Package: gstreamer1.0-plugins-good
+Status: install ok installed
+
+Package: gstreamer1.0-tools
+Status: install ok installed
+
+Package: gstreamer1.0-x
+Status: install ok installed
+
+Package: gtk-update-icon-cache
+Status: install ok installed
+
+Package: gtk2-engines-murrine
+Status: install ok installed
+
+Package: gtk2-engines-pixbuf
+Status: install ok installed
+
+Package: gucharmap
+Status: install ok installed
+
+Package: gufw
+Status: install ok installed
+
+Package: gvfs
+Status: install ok installed
+
+Package: gvfs-backends
+Status: install ok installed
+
+Package: gvfs-common
+Status: install ok installed
+
+Package: gvfs-daemons
+Status: install ok installed
+
+Package: gvfs-fuse
+Status: install ok installed
+
+Package: gvfs-libs
+Status: install ok installed
+
+Package: gzip
+Status: install ok installed
+
+Package: hdparm
+Status: install ok installed
+
+Package: heif-gdk-pixbuf
+Status: install ok installed
+
+Package: hfsprogs
+Status: install ok installed
+
+Package: hicolor-icon-theme
+Status: install ok installed
+
+Package: hostname
+Status: install ok installed
+
+Package: hplip
+Status: install ok installed
+
+Package: hplip-data
+Status: install ok installed
+
+Package: html2text
+Status: install ok installed
+
+Package: humanity-icon-theme
+Status: install ok installed
+
+Package: hunspell-en-us
+Status: install ok installed
+
+Package: hunspell-vi
+Status: install ok installed
+
+Package: hw-probe
+Status: install ok installed
+
+Package: hwdata
+Status: install ok installed
+
+Package: hwinfo
+Status: install ok installed
+
+Package: i2c-tools
+Status: install ok installed
+
+Package: i965-va-driver
+Status: install ok installed
+
+Package: ibus
+Status: install ok installed
+
+Package: ibus-data
+Status: install ok installed
+
+Package: ibus-gtk
+Status: install ok installed
+
+Package: ibus-gtk3
+Status: install ok installed
+
+Package: ibus-gtk4
+Status: install ok installed
+
+Package: id3
+Status: install ok installed
+
+Package: ideviceinstaller
+Status: install ok installed
+
+Package: ieee-data
+Status: install ok installed
+
+Package: ifuse
+Status: install ok installed
+
+Package: iio-sensor-proxy
+Status: install ok installed
+
+Package: im-config
+Status: install ok installed
+
+Package: inetutils-telnet
+Status: install ok installed
+
+Package: info
+Status: install ok installed
+
+Package: init
+Status: install ok installed
+
+Package: init-system-helpers
+Status: install ok installed
+
+Package: initramfs-tools
+Status: install ok installed
+
+Package: initramfs-tools-bin
+Status: install ok installed
+
+Package: initramfs-tools-core
+Status: install ok installed
+
+Package: inputattach
+Status: install ok installed
+
+Package: install-info
+Status: install ok installed
+
+Package: intel-media-va-driver
+Status: install ok installed
+
+Package: intel-microcode
+Status: install ok installed
+
+Package: inxi
+Status: install ok installed
+
+Package: ipp-usb
+Status: install ok installed
+
+Package: iproute2
+Status: install ok installed
+
+Package: iptables
+Status: install ok installed
+
+Package: iputils-ping
+Status: install ok installed
+
+Package: iputils-tracepath
+Status: install ok installed
+
+Package: irqbalance
+Status: install ok installed
+
+Package: isc-dhcp-client
+Status: install ok installed
+
+Package: isc-dhcp-common
+Status: install ok installed
+
+Package: iso-codes
+Status: install ok installed
+
+Package: iso-flag-png
+Status: install ok installed
+
+Package: iucode-tool
+Status: install ok installed
+
+Package: jfsutils
+Status: install ok installed
+
+Package: kbd
+Status: install ok installed
+
+Package: kerneloops
+Status: install ok installed
+
+Package: keyboard-configuration
+Status: install ok installed
+
+Package: keyboxd
+Status: install ok installed
+
+Package: keyutils
+Status: install ok installed
+
+Package: klibc-utils
+Status: install ok installed
+
+Package: kmod
+Status: install ok installed
+
+Package: kpartx
+Status: install ok installed
+
+Package: kpartx-boot
+Status: install ok installed
+
+Package: krb5-locales
+Status: install ok installed
+
+Package: kwayland-data
+Status: install ok installed
+
+Package: kwayland-integration
+Status: install ok installed
+
+Package: language-pack-en
+Status: install ok installed
+
+Package: language-pack-en-base
+Status: install ok installed
+
+Package: language-pack-gnome-en
+Status: install ok installed
+
+Package: language-pack-gnome-en-base
+Status: install ok installed
+
+Package: language-pack-gnome-vi
+Status: install ok installed
+
+Package: language-pack-gnome-vi-base
+Status: install ok installed
+
+Package: language-pack-vi
+Status: install ok installed
+
+Package: language-pack-vi-base
+Status: install ok installed
+
+Package: laptop-detect
+Status: install ok installed
+
+Package: less
+Status: install ok installed
+
+Package: libaa1
+Status: install ok installed
+
+Package: libabsl20220623t64
+Status: install ok installed
+
+Package: libabw-0.1-1
+Status: install ok installed
+
+Package: libaccountsservice0
+Status: install ok installed
+
+Package: libacl1
+Status: install ok installed
+
+Package: libadwaita-1-0
+Status: install ok installed
+
+Package: libaio1t64
+Status: install ok installed
+
+Package: libao-common
+Status: install ok installed
+
+Package: libao4
+Status: install ok installed
+
+Package: libaom3
+Status: install ok installed
+
+Package: libapparmor1
+Status: install ok installed
+
+Package: libappstream5
+Status: install ok installed
+
+Package: libapt-pkg6.0t64
+Status: install ok installed
+
+Package: libarchive13t64
+Status: install ok installed
+
+Package: libargon2-1
+Status: install ok installed
+
+Package: libasan8
+Status: install ok installed
+
+Package: libasound2-data
+Status: install ok installed
+
+Package: libasound2t64
+Status: install ok installed
+
+Package: libaspell15
+Status: install ok installed
+
+Package: libass9
+Status: install ok installed
+
+Package: libassuan0
+Status: install ok installed
+
+Package: libasyncns0
+Status: install ok installed
+
+Package: libatasmart4
+Status: install ok installed
+
+Package: libatk-adaptor
+Status: install ok installed
+
+Package: libatk-bridge2.0-0t64
+Status: install ok installed
+
+Package: libatk1.0-0t64
+Status: install ok installed
+
+Package: libatkmm-1.6-1v5
+Status: install ok installed
+
+Package: libatm1t64
+Status: install ok installed
+
+Package: libatomic1
+Status: install ok installed
+
+Package: libatopology2t64
+Status: install ok installed
+
+Package: libatspi2.0-0t64
+Status: install ok installed
+
+Package: libattr1
+Status: install ok installed
+
+Package: libaudit-common
+Status: install ok installed
+
+Package: libaudit1
+Status: install ok installed
+
+Package: libauthen-sasl-perl
+Status: install ok installed
+
+Package: libavahi-client3
+Status: install ok installed
+
+Package: libavahi-common-data
+Status: install ok installed
+
+Package: libavahi-common3
+Status: install ok installed
+
+Package: libavahi-core7
+Status: install ok installed
+
+Package: libavahi-glib1
+Status: install ok installed
+
+Package: libavc1394-0
+Status: install ok installed
+
+Package: libavcodec60
+Status: install ok installed
+
+Package: libavdevice60
+Status: install ok installed
+
+Package: libavfilter9
+Status: install ok installed
+
+Package: libavformat60
+Status: install ok installed
+
+Package: libavutil58
+Status: install ok installed
+
+Package: libayatana-appindicator3-1
+Status: install ok installed
+
+Package: libayatana-ido3-0.4-0
+Status: install ok installed
+
+Package: libayatana-indicator3-7
+Status: install ok installed
+
+Package: libb2-1
+Status: install ok installed
+
+Package: libbabeltrace1
+Status: install ok installed
+
+Package: libbinutils
+Status: install ok installed
+
+Package: libblas3
+Status: install ok installed
+
+Package: libblkid1
+Status: install ok installed
+
+Package: libblockdev-crypto3
+Status: install ok installed
+
+Package: libblockdev-fs3
+Status: install ok installed
+
+Package: libblockdev-loop3
+Status: install ok installed
+
+Package: libblockdev-mdraid3
+Status: install ok installed
+
+Package: libblockdev-nvme3
+Status: install ok installed
+
+Package: libblockdev-part3
+Status: install ok installed
+
+Package: libblockdev-swap3
+Status: install ok installed
+
+Package: libblockdev-utils3
+Status: install ok installed
+
+Package: libblockdev3
+Status: install ok installed
+
+Package: libbluetooth3
+Status: install ok installed
+
+Package: libbluray2
+Status: install ok installed
+
+Package: libboost-iostreams1.83.0
+Status: install ok installed
+
+Package: libboost-locale1.83.0
+Status: install ok installed
+
+Package: libboost-thread1.83.0
+Status: install ok installed
+
+Package: libbpf1
+Status: install ok installed
+
+Package: libbrasero-media3-1
+Status: install ok installed
+
+Package: libbrlapi0.8
+Status: install ok installed
+
+Package: libbrotli1
+Status: install ok installed
+
+Package: libbs2b0
+Status: install ok installed
+
+Package: libbsd0
+Status: install ok installed
+
+Package: libburn4t64
+Status: install ok installed
+
+Package: libbytesize-common
+Status: install ok installed
+
+Package: libbytesize1
+Status: install ok installed
+
+Package: libbz2-1.0
+Status: install ok installed
+
+Package: libc-bin
+Status: install ok installed
+
+Package: libc-dev-bin
+Status: install ok installed
+
+Package: libc6
+Status: install ok installed
+
+Package: libc6-dbg
+Status: install ok installed
+
+Package: libc6-dev
+Status: install ok installed
+
+Package: libcaca0
+Status: install ok installed
+
+Package: libcairo-gobject-perl
+Status: install ok installed
+
+Package: libcairo-gobject2
+Status: install ok installed
+
+Package: libcairo-perl
+Status: install ok installed
+
+Package: libcairo-script-interpreter2
+Status: install ok installed
+
+Package: libcairo2
+Status: install ok installed
+
+Package: libcairomm-1.0-1v5
+Status: install ok installed
+
+Package: libcairomm-1.16-1
+Status: install ok installed
+
+Package: libcamel-1.2-64t64
+Status: install ok installed
+
+Package: libcanberra-gtk3-0t64
+Status: install ok installed
+
+Package: libcanberra-gtk3-module
+Status: install ok installed
+
+Package: libcanberra-pulse
+Status: install ok installed
+
+Package: libcanberra0t64
+Status: install ok installed
+
+Package: libcap-ng0
+Status: install ok installed
+
+Package: libcap2
+Status: install ok installed
+
+Package: libcap2-bin
+Status: install ok installed
+
+Package: libcaribou-common
+Status: install ok installed
+
+Package: libcaribou0
+Status: install ok installed
+
+Package: libcbor0.10
+Status: install ok installed
+
+Package: libcc1-0
+Status: install ok installed
+
+Package: libcdio-cdda2t64
+Status: install ok installed
+
+Package: libcdio-paranoia2t64
+Status: install ok installed
+
+Package: libcdio19t64
+Status: install ok installed
+
+Package: libcdparanoia0
+Status: install ok installed
+
+Package: libcdr-0.1-1
+Status: install ok installed
+
+Package: libcgi-fast-perl
+Status: install ok installed
+
+Package: libcgi-pm-perl
+Status: install ok installed
+
+Package: libchamplain-0.12-0
+Status: install ok installed
+
+Package: libchamplain-gtk-0.12-0
+Status: install ok installed
+
+Package: libchromaprint1
+Status: install ok installed
+
+Package: libcinnamon-control-center1
+Status: install ok installed
+
+Package: libcinnamon-desktop-dbg
+Status: install ok installed
+
+Package: libcinnamon-desktop4
+Status: install ok installed
+
+Package: libcinnamon-menu-3-0
+Status: install ok installed
+
+Package: libcinnamon-menu-3-0-dbg
+Status: install ok installed
+
+Package: libcjs-dbg
+Status: install ok installed
+
+Package: libcjs0
+Status: install ok installed
+
+Package: libcjson1
+Status: install ok installed
+
+Package: libclone-perl
+Status: install ok installed
+
+Package: libclucene-contribs1t64
+Status: install ok installed
+
+Package: libclucene-core1t64
+Status: install ok installed
+
+Package: libclutter-1.0-0
+Status: install ok installed
+
+Package: libclutter-1.0-common
+Status: install ok installed
+
+Package: libclutter-gst-3.0-0
+Status: install ok installed
+
+Package: libclutter-gtk-1.0-0
+Status: install ok installed
+
+Package: libcodec2-1.2
+Status: install ok installed
+
+Package: libcogl-common
+Status: install ok installed
+
+Package: libcogl-pango20
+Status: install ok installed
+
+Package: libcogl-path20
+Status: install ok installed
+
+Package: libcogl20
+Status: install ok installed
+
+Package: libcolamd3
+Status: install ok installed
+
+Package: libcolord2
+Status: install ok installed
+
+Package: libcolorhug2
+Status: install ok installed
+
+Package: libcom-err2
+Status: install ok installed
+
+Package: libcpdb2t64
+Status: install ok installed
+
+Package: libcrack2
+Status: install ok installed
+
+Package: libcrypt-dev
+Status: install ok installed
+
+Package: libcrypt1
+Status: install ok installed
+
+Package: libcryptsetup12
+Status: install ok installed
+
+Package: libctf-nobfd0
+Status: install ok installed
+
+Package: libctf0
+Status: install ok installed
+
+Package: libcups2t64
+Status: install ok installed
+
+Package: libcupsfilters2-common
+Status: install ok installed
+
+Package: libcupsfilters2t64
+Status: install ok installed
+
+Package: libcupsimage2t64
+Status: install ok installed
+
+Package: libcurl3t64-gnutls
+Status: install ok installed
+
+Package: libcurl4t64
+Status: install ok installed
+
+Package: libcvc-dbg
+Status: install ok installed
+
+Package: libcvc0
+Status: install ok installed
+
+Package: libcwidget4
+Status: install ok installed
+
+Package: libdaemon0
+Status: install ok installed
+
+Package: libdata-dump-perl
+Status: install ok installed
+
+Package: libdatrie1
+Status: install ok installed
+
+Package: libdav1d7
+Status: install ok installed
+
+Package: libdb5.3t64
+Status: install ok installed
+
+Package: libdbus-1-3
+Status: install ok installed
+
+Package: libdbus-glib-1-2
+Status: install ok installed
+
+Package: libdbusmenu-glib4
+Status: install ok installed
+
+Package: libdbusmenu-gtk3-4
+Status: install ok installed
+
+Package: libdbusmenu-qt5-2
+Status: install ok installed
+
+Package: libdc1394-25
+Status: install ok installed
+
+Package: libdconf1
+Status: install ok installed
+
+Package: libde265-0
+Status: install ok installed
+
+Package: libdebconfclient0
+Status: install ok installed
+
+Package: libdebuginfod-common
+Status: install ok installed
+
+Package: libdebuginfod1t64
+Status: install ok installed
+
+Package: libdecor-0-0
+Status: install ok installed
+
+Package: libdee-1.0-4
+Status: install ok installed
+
+Package: libdeflate0
+Status: install ok installed
+
+Package: libdevmapper-event1.02.1
+Status: install ok installed
+
+Package: libdevmapper1.02.1
+Status: install ok installed
+
+Package: libdjvulibre-text
+Status: install ok installed
+
+Package: libdjvulibre21
+Status: install ok installed
+
+Package: libdmapsharing-4.0-3t64
+Status: install ok installed
+
+Package: libdmraid1.0.0.rc16
+Status: install ok installed
+
+Package: libdotconf0
+Status: install ok installed
+
+Package: libdouble-conversion3
+Status: install ok installed
+
+Package: libdpkg-perl
+Status: install ok installed
+
+Package: libdrm-amdgpu1
+Status: install ok installed
+
+Package: libdrm-common
+Status: install ok installed
+
+Package: libdrm-intel1
+Status: install ok installed
+
+Package: libdrm-nouveau2
+Status: install ok installed
+
+Package: libdrm-radeon1
+Status: install ok installed
+
+Package: libdrm2
+Status: install ok installed
+
+Package: libduktape207
+Status: install ok installed
+
+Package: libdv4t64
+Status: install ok installed
+
+Package: libdvdnav4
+Status: install ok installed
+
+Package: libdvdread8t64
+Status: install ok installed
+
+Package: libdw1t64
+Status: install ok installed
+
+Package: libe-book-0.1-1
+Status: install ok installed
+
+Package: libebackend-1.2-11t64
+Status: install ok installed
+
+Package: libebook-1.2-21t64
+Status: install ok installed
+
+Package: libebook-contacts-1.2-4t64
+Status: install ok installed
+
+Package: libecal-2.0-3
+Status: install ok installed
+
+Package: libecryptfs1
+Status: install ok installed
+
+Package: libedata-book-1.2-27t64
+Status: install ok installed
+
+Package: libedata-cal-2.0-2t64
+Status: install ok installed
+
+Package: libedataserver-1.2-27t64
+Status: install ok installed
+
+Package: libedataserverui-1.2-4t64
+Status: install ok installed
+
+Package: libedataserverui4-1.0-0t64
+Status: install ok installed
+
+Package: libedit2
+Status: install ok installed
+
+Package: libefiboot1t64
+Status: install ok installed
+
+Package: libefivar1t64
+Status: install ok installed
+
+Package: libegl-mesa0
+Status: install ok installed
+
+Package: libegl1
+Status: install ok installed
+
+Package: libelf1t64
+Status: install ok installed
+
+Package: libenchant-2-2
+Status: install ok installed
+
+Package: libencode-locale-perl
+Status: install ok installed
+
+Package: libeot0
+Status: install ok installed
+
+Package: libepoxy0
+Status: install ok installed
+
+Package: libepubgen-0.1-1
+Status: install ok installed
+
+Package: libespeak-ng1
+Status: install ok installed
+
+Package: libestr0
+Status: install ok installed
+
+Package: libetonyek-0.1-1
+Status: install ok installed
+
+Package: libevdev2
+Status: install ok installed
+
+Package: libevent-2.1-7t64
+Status: install ok installed
+
+Package: libexempi8
+Status: install ok installed
+
+Package: libexif12
+Status: install ok installed
+
+Package: libexiv2-27
+Status: install ok installed
+
+Package: libexpat1
+Status: install ok installed
+
+Package: libext2fs2t64
+Status: install ok installed
+
+Package: libexttextcat-2.0-0
+Status: install ok installed
+
+Package: libexttextcat-data
+Status: install ok installed
+
+Package: libextutils-depends-perl
+Status: install ok installed
+
+Package: libfakeroot
+Status: install ok installed
+
+Package: libfastjson4
+Status: install ok installed
+
+Package: libfcgi-perl
+Status: install ok installed
+
+Package: libfcgi0t64
+Status: install ok installed
+
+Package: libfcitx5-qt-data
+Status: install ok installed
+
+Package: libfcitx5-qt1
+Status: install ok installed
+
+Package: libfcitx5-qt6-1
+Status: install ok installed
+
+Package: libfcitx5config6
+Status: install ok installed
+
+Package: libfcitx5core7
+Status: install ok installed
+
+Package: libfcitx5gclient2
+Status: install ok installed
+
+Package: libfcitx5utils2
+Status: install ok installed
+
+Package: libfdisk1
+Status: install ok installed
+
+Package: libffi8
+Status: install ok installed
+
+Package: libffmpegthumbnailer4v5
+Status: install ok installed
+
+Package: libfftw3-double3
+Status: install ok installed
+
+Package: libfftw3-single3
+Status: install ok installed
+
+Package: libfido2-1
+Status: install ok installed
+
+Package: libfile-basedir-perl
+Status: install ok installed
+
+Package: libfile-desktopentry-perl
+Status: install ok installed
+
+Package: libfile-fcntllock-perl
+Status: install ok installed
+
+Package: libfile-listing-perl
+Status: install ok installed
+
+Package: libfile-mimeinfo-perl
+Status: install ok installed
+
+Package: libflac12t64
+Status: install ok installed
+
+Package: libflashrom1
+Status: install ok installed
+
+Package: libflatpak0
+Status: install ok installed
+
+Package: libflite1
+Status: install ok installed
+
+Package: libfont-afm-perl
+Status: install ok installed
+
+Package: libfontconfig1
+Status: install ok installed
+
+Package: libfontenc1
+Status: install ok installed
+
+Package: libfprint-2-2
+Status: install ok installed
+
+Package: libfprint-2-tod1
+Status: install ok installed
+
+Package: libfreeaptx0
+Status: install ok installed
+
+Package: libfreehand-0.1-1
+Status: install ok installed
+
+Package: libfreetype6
+Status: install ok installed
+
+Package: libfribidi0
+Status: install ok installed
+
+Package: libftdi1-2
+Status: install ok installed
+
+Package: libfuse2t64
+Status: install ok installed
+
+Package: libfuse3-3
+Status: install ok installed
+
+Package: libfwupd2
+Status: install ok installed
+
+Package: libgail-3-0t64
+Status: install ok installed
+
+Package: libgail-common
+Status: install ok installed
+
+Package: libgail18t64
+Status: install ok installed
+
+Package: libgamemode0
+Status: install ok installed
+
+Package: libgamemodeauto0
+Status: install ok installed
+
+Package: libgbm1
+Status: install ok installed
+
+Package: libgcc-13-dev
+Status: install ok installed
+
+Package: libgcc-s1
+Status: install ok installed
+
+Package: libgck-1-0
+Status: install ok installed
+
+Package: libgck-2-2
+Status: install ok installed
+
+Package: libgcr-4-4
+Status: install ok installed
+
+Package: libgcr-base-3-1
+Status: install ok installed
+
+Package: libgcr-ui-3-1
+Status: install ok installed
+
+Package: libgcrypt20
+Status: install ok installed
+
+Package: libgd3
+Status: install ok installed
+
+Package: libgdata-common
+Status: install ok installed
+
+Package: libgdata22
+Status: install ok installed
+
+Package: libgdbm-compat4t64
+Status: install ok installed
+
+Package: libgdbm6t64
+Status: install ok installed
+
+Package: libgdk-pixbuf-2.0-0
+Status: install ok installed
+
+Package: libgdk-pixbuf2.0-bin
+Status: install ok installed
+
+Package: libgdk-pixbuf2.0-common
+Status: install ok installed
+
+Package: libgee-0.8-2
+Status: install ok installed
+
+Package: libgeoclue-2-0
+Status: install ok installed
+
+Package: libgeocode-glib-2-0
+Status: install ok installed
+
+Package: libgexiv2-2
+Status: install ok installed
+
+Package: libgfortran5
+Status: install ok installed
+
+Package: libgif7
+Status: install ok installed
+
+Package: libgirepository-1.0-1
+Status: install ok installed
+
+Package: libgl1
+Status: install ok installed
+
+Package: libgl1-mesa-dri
+Status: install ok installed
+
+Package: libglapi-mesa
+Status: install ok installed
+
+Package: libgles2
+Status: install ok installed
+
+Package: libglib-object-introspection-perl
+Status: install ok installed
+
+Package: libglib-perl
+Status: install ok installed
+
+Package: libglib2.0-0t64
+Status: install ok installed
+
+Package: libglib2.0-bin
+Status: install ok installed
+
+Package: libglib2.0-data
+Status: install ok installed
+
+Package: libglibmm-2.4-1t64
+Status: install ok installed
+
+Package: libglibmm-2.68-1t64
+Status: install ok installed
+
+Package: libglu1-mesa
+Status: install ok installed
+
+Package: libglvnd0
+Status: install ok installed
+
+Package: libglx-mesa0
+Status: install ok installed
+
+Package: libglx0
+Status: install ok installed
+
+Package: libgme0
+Status: install ok installed
+
+Package: libgmp10
+Status: install ok installed
+
+Package: libgnome-desktop-3-20t64
+Status: install ok installed
+
+Package: libgnomekbd-common
+Status: install ok installed
+
+Package: libgnomekbd8
+Status: install ok installed
+
+Package: libgnutls30t64
+Status: install ok installed
+
+Package: libgoa-1.0-0b
+Status: install ok installed
+
+Package: libgoa-1.0-common
+Status: install ok installed
+
+Package: libgoa-backend-1.0-2
+Status: install ok installed
+
+Package: libgomp1
+Status: install ok installed
+
+Package: libgpg-error0
+Status: install ok installed
+
+Package: libgpgme11t64
+Status: install ok installed
+
+Package: libgpgmepp6t64
+Status: install ok installed
+
+Package: libgphoto2-6t64
+Status: install ok installed
+
+Package: libgphoto2-l10n
+Status: install ok installed
+
+Package: libgphoto2-port12t64
+Status: install ok installed
+
+Package: libgpm2
+Status: install ok installed
+
+Package: libgpod-common
+Status: install ok installed
+
+Package: libgpod4t64
+Status: install ok installed
+
+Package: libgprofng0
+Status: install ok installed
+
+Package: libgraphene-1.0-0
+Status: install ok installed
+
+Package: libgraphite2-3
+Status: install ok installed
+
+Package: libgrilo-0.3-0
+Status: install ok installed
+
+Package: libgs-common
+Status: install ok installed
+
+Package: libgs10
+Status: install ok installed
+
+Package: libgs10-common
+Status: install ok installed
+
+Package: libgsf-1-114
+Status: install ok installed
+
+Package: libgsf-1-common
+Status: install ok installed
+
+Package: libgsf-bin
+Status: install ok installed
+
+Package: libgsm1
+Status: install ok installed
+
+Package: libgsound0t64
+Status: install ok installed
+
+Package: libgspell-1-2
+Status: install ok installed
+
+Package: libgspell-1-common
+Status: install ok installed
+
+Package: libgssapi-krb5-2
+Status: install ok installed
+
+Package: libgstreamer-gl1.0-0
+Status: install ok installed
+
+Package: libgstreamer-plugins-base1.0-0
+Status: install ok installed
+
+Package: libgstreamer-plugins-good1.0-0
+Status: install ok installed
+
+Package: libgstreamer1.0-0
+Status: install ok installed
+
+Package: libgtk-3-0t64
+Status: install ok installed
+
+Package: libgtk-3-bin
+Status: install ok installed
+
+Package: libgtk-3-common
+Status: install ok installed
+
+Package: libgtk-4-1
+Status: install ok installed
+
+Package: libgtk-4-common
+Status: install ok installed
+
+Package: libgtk-layer-shell0
+Status: install ok installed
+
+Package: libgtk2.0-0t64
+Status: install ok installed
+
+Package: libgtk2.0-bin
+Status: install ok installed
+
+Package: libgtk2.0-common
+Status: install ok installed
+
+Package: libgtk3-perl
+Status: install ok installed
+
+Package: libgtkmm-3.0-1t64
+Status: install ok installed
+
+Package: libgtkmm-4.0-0
+Status: install ok installed
+
+Package: libgtksourceview-3.0-1
+Status: install ok installed
+
+Package: libgtksourceview-3.0-common
+Status: install ok installed
+
+Package: libgtksourceview-4-0
+Status: install ok installed
+
+Package: libgtksourceview-4-common
+Status: install ok installed
+
+Package: libgtop-2.0-11
+Status: install ok installed
+
+Package: libgtop2-common
+Status: install ok installed
+
+Package: libgucharmap-2-90-7
+Status: install ok installed
+
+Package: libgudev-1.0-0
+Status: install ok installed
+
+Package: libgusb2
+Status: install ok installed
+
+Package: libgutenprint-common
+Status: install ok installed
+
+Package: libgutenprint9
+Status: install ok installed
+
+Package: libgweather-4-0t64
+Status: install ok installed
+
+Package: libgweather-4-common
+Status: install ok installed
+
+Package: libgxps2t64
+Status: install ok installed
+
+Package: libhandy-1-0
+Status: install ok installed
+
+Package: libharfbuzz-gobject0
+Status: install ok installed
+
+Package: libharfbuzz-icu0
+Status: install ok installed
+
+Package: libharfbuzz0b
+Status: install ok installed
+
+Package: libhd21t64
+Status: install ok installed
+
+Package: libheif-plugin-aomdec
+Status: install ok installed
+
+Package: libheif-plugin-libde265
+Status: install ok installed
+
+Package: libheif1
+Status: install ok installed
+
+Package: libhogweed6t64
+Status: install ok installed
+
+Package: libhpmud0
+Status: install ok installed
+
+Package: libhtml-form-perl
+Status: install ok installed
+
+Package: libhtml-format-perl
+Status: install ok installed
+
+Package: libhtml-parser-perl
+Status: install ok installed
+
+Package: libhtml-tagset-perl
+Status: install ok installed
+
+Package: libhtml-tree-perl
+Status: install ok installed
+
+Package: libhttp-cookies-perl
+Status: install ok installed
+
+Package: libhttp-daemon-perl
+Status: install ok installed
+
+Package: libhttp-date-perl
+Status: install ok installed
+
+Package: libhttp-message-perl
+Status: install ok installed
+
+Package: libhttp-negotiate-perl
+Status: install ok installed
+
+Package: libhunspell-1.7-0
+Status: install ok installed
+
+Package: libhwasan0
+Status: install ok installed
+
+Package: libhwy1t64
+Status: install ok installed
+
+Package: libhyphen0
+Status: install ok installed
+
+Package: libi2c0
+Status: install ok installed
+
+Package: libibus-1.0-5
+Status: install ok installed
+
+Package: libibverbs1
+Status: install ok installed
+
+Package: libical3t64
+Status: install ok installed
+
+Package: libice6
+Status: install ok installed
+
+Package: libicu74
+Status: install ok installed
+
+Package: libidn12
+Status: install ok installed
+
+Package: libidn2-0
+Status: install ok installed
+
+Package: libiec61883-0
+Status: install ok installed
+
+Package: libieee1284-3t64
+Status: install ok installed
+
+Package: libigdgmm12
+Status: install ok installed
+
+Package: libijs-0.35
+Status: install ok installed
+
+Package: libimagequant0
+Status: install ok installed
+
+Package: libimath-3-1-29t64
+Status: install ok installed
+
+Package: libimobiledevice-utils
+Status: install ok installed
+
+Package: libimobiledevice6
+Status: install ok installed
+
+Package: libinih1
+Status: install ok installed
+
+Package: libinput-bin
+Status: install ok installed
+
+Package: libinput10
+Status: install ok installed
+
+Package: libio-html-perl
+Status: install ok installed
+
+Package: libio-socket-ssl-perl
+Status: install ok installed
+
+Package: libip4tc2
+Status: install ok installed
+
+Package: libip6tc2
+Status: install ok installed
+
+Package: libipc-system-simple-perl
+Status: install ok installed
+
+Package: libipt2
+Status: install ok installed
+
+Package: libisl23
+Status: install ok installed
+
+Package: libisofs6t64
+Status: install ok installed
+
+Package: libitm1
+Status: install ok installed
+
+Package: libiw30t64
+Status: install ok installed
+
+Package: libjack-jackd2-0
+Status: install ok installed
+
+Package: libjansson4
+Status: install ok installed
+
+Package: libjavascriptcoregtk-4.1-0
+Status: install ok installed
+
+Package: libjavascriptcoregtk-6.0-1
+Status: install ok installed
+
+Package: libjbig0
+Status: install ok installed
+
+Package: libjbig2dec0
+Status: install ok installed
+
+Package: libjcat1
+Status: install ok installed
+
+Package: libjpeg-turbo8
+Status: install ok installed
+
+Package: libjpeg8
+Status: install ok installed
+
+Package: libjs-mathjax
+Status: install ok installed
+
+Package: libjson-c5
+Status: install ok installed
+
+Package: libjson-glib-1.0-0
+Status: install ok installed
+
+Package: libjson-glib-1.0-common
+Status: install ok installed
+
+Package: libjxl-tools
+Status: install ok installed
+
+Package: libjxl0.7
+Status: install ok installed
+
+Package: libk5crypto3
+Status: install ok installed
+
+Package: libkeybinder-3.0-0
+Status: install ok installed
+
+Package: libkeyutils1
+Status: install ok installed
+
+Package: libkf5config-bin
+Status: install ok installed
+
+Package: libkf5config-data
+Status: install ok installed
+
+Package: libkf5configcore5
+Status: install ok installed
+
+Package: libkf5coreaddons-data
+Status: install ok installed
+
+Package: libkf5coreaddons5
+Status: install ok installed
+
+Package: libkf5itemviews-data
+Status: install ok installed
+
+Package: libkf5itemviews5
+Status: install ok installed
+
+Package: libkf5notifications-data
+Status: install ok installed
+
+Package: libkf5notifications5
+Status: install ok installed
+
+Package: libkf5waylandclient5
+Status: install ok installed
+
+Package: libkf5widgetsaddons-data
+Status: install ok installed
+
+Package: libkf5widgetsaddons5
+Status: install ok installed
+
+Package: libkf5windowsystem-data
+Status: install ok installed
+
+Package: libkf5windowsystem5
+Status: install ok installed
+
+Package: libklibc
+Status: install ok installed
+
+Package: libkmod2
+Status: install ok installed
+
+Package: libkpathsea6
+Status: install ok installed
+
+Package: libkrb5-3
+Status: install ok installed
+
+Package: libkrb5support0
+Status: install ok installed
+
+Package: libksba8
+Status: install ok installed
+
+Package: liblangtag-common
+Status: install ok installed
+
+Package: liblangtag1
+Status: install ok installed
+
+Package: liblapack3
+Status: install ok installed
+
+Package: liblc3-1
+Status: install ok installed
+
+Package: liblcms2-2
+Status: install ok installed
+
+Package: liblcms2-utils
+Status: install ok installed
+
+Package: libldacbt-abr2
+Status: install ok installed
+
+Package: libldacbt-enc2
+Status: install ok installed
+
+Package: libldap2
+Status: install ok installed
+
+Package: libldb2
+Status: install ok installed
+
+Package: liblerc4
+Status: install ok installed
+
+Package: liblightdm-gobject-1-0
+Status: install ok installed
+
+Package: liblilv-0-0
+Status: install ok installed
+
+Package: liblirc-client0t64
+Status: install ok installed
+
+Package: libllvm20
+Status: install ok installed
+
+Package: liblmdb0
+Status: install ok installed
+
+Package: liblocale-gettext-perl
+Status: install ok installed
+
+Package: liblouis-data
+Status: install ok installed
+
+Package: liblouis20
+Status: install ok installed
+
+Package: liblouisutdml-bin
+Status: install ok installed
+
+Package: liblouisutdml-data
+Status: install ok installed
+
+Package: liblouisutdml9t64
+Status: install ok installed
+
+Package: liblsan0
+Status: install ok installed
+
+Package: libltdl7
+Status: install ok installed
+
+Package: liblua5.2-0
+Status: install ok installed
+
+Package: liblua5.4-0
+Status: install ok installed
+
+Package: liblvm2cmd2.03
+Status: install ok installed
+
+Package: liblwp-mediatypes-perl
+Status: install ok installed
+
+Package: liblwp-protocol-https-perl
+Status: install ok installed
+
+Package: liblz4-1
+Status: install ok installed
+
+Package: liblzma5
+Status: install ok installed
+
+Package: liblzo2-2
+Status: install ok installed
+
+Package: libmagic-mgc
+Status: install ok installed
+
+Package: libmagic1t64
+Status: install ok installed
+
+Package: libmalcontent-0-0
+Status: install ok installed
+
+Package: libmanette-0.2-0
+Status: install ok installed
+
+Package: libmate-desktop-2-17t64
+Status: install ok installed
+
+Package: libmate-menu2
+Status: install ok installed
+
+Package: libmate-panel-applet-4-1
+Status: install ok installed
+
+Package: libmateweather-common
+Status: install ok installed
+
+Package: libmateweather1t64
+Status: install ok installed
+
+Package: libmaxminddb0
+Status: install ok installed
+
+Package: libmbedcrypto7t64
+Status: install ok installed
+
+Package: libmbim-glib4
+Status: install ok installed
+
+Package: libmbim-proxy
+Status: install ok installed
+
+Package: libmd0
+Status: install ok installed
+
+Package: libmd4c0
+Status: install ok installed
+
+Package: libmetacity3
+Status: install ok installed
+
+Package: libmhash2
+Status: install ok installed
+
+Package: libminiupnpc17
+Status: install ok installed
+
+Package: libmm-glib0
+Status: install ok installed
+
+Package: libmnl0
+Status: install ok installed
+
+Package: libmount1
+Status: install ok installed
+
+Package: libmozjs-115-0t64
+Status: install ok installed
+
+Package: libmp3lame0
+Status: install ok installed
+
+Package: libmpc3
+Status: install ok installed
+
+Package: libmpfr6
+Status: install ok installed
+
+Package: libmpg123-0t64
+Status: install ok installed
+
+Package: libmpv2
+Status: install ok installed
+
+Package: libmsgraph-0-1
+Status: install ok installed
+
+Package: libmspack0t64
+Status: install ok installed
+
+Package: libmspub-0.1-1
+Status: install ok installed
+
+Package: libmtdev1t64
+Status: install ok installed
+
+Package: libmtp-common
+Status: install ok installed
+
+Package: libmtp-runtime
+Status: install ok installed
+
+Package: libmtp9t64
+Status: install ok installed
+
+Package: libmuffin0
+Status: install ok installed
+
+Package: libmujs3
+Status: install ok installed
+
+Package: libmusicbrainz5-2
+Status: install ok installed
+
+Package: libmusicbrainz5cc2v5
+Status: install ok installed
+
+Package: libmwaw-0.3-3
+Status: install ok installed
+
+Package: libmysofa1
+Status: install ok installed
+
+Package: libmythes-1.2-0
+Status: install ok installed
+
+Package: libnatpmp1t64
+Status: install ok installed
+
+Package: libnautilus-extension4
+Status: install ok installed
+
+Package: libncurses6
+Status: install ok installed
+
+Package: libncursesw6
+Status: install ok installed
+
+Package: libndp0
+Status: install ok installed
+
+Package: libnemo-extension1
+Status: install ok installed
+
+Package: libneon27t64-gnutls
+Status: install ok installed
+
+Package: libnet-dbus-perl
+Status: install ok installed
+
+Package: libnet-http-perl
+Status: install ok installed
+
+Package: libnet-libidn-perl
+Status: install ok installed
+
+Package: libnet-ssleay-perl
+Status: install ok installed
+
+Package: libnetfilter-conntrack3
+Status: install ok installed
+
+Package: libnetplan1
+Status: install ok installed
+
+Package: libnettle8t64
+Status: install ok installed
+
+Package: libnewt0.52
+Status: install ok installed
+
+Package: libnfnetlink0
+Status: install ok installed
+
+Package: libnfs14
+Status: install ok installed
+
+Package: libnftables1
+Status: install ok installed
+
+Package: libnftnl11
+Status: install ok installed
+
+Package: libnghttp2-14
+Status: install ok installed
+
+Package: libnl-3-200
+Status: install ok installed
+
+Package: libnl-genl-3-200
+Status: install ok installed
+
+Package: libnl-route-3-200
+Status: install ok installed
+
+Package: libnm0
+Status: install ok installed
+
+Package: libnma-common
+Status: install ok installed
+
+Package: libnma-gtk4-0
+Status: install ok installed
+
+Package: libnma0
+Status: install ok installed
+
+Package: libnorm1t64
+Status: install ok installed
+
+Package: libnotify-bin
+Status: install ok installed
+
+Package: libnotify4
+Status: install ok installed
+
+Package: libnpth0t64
+Status: install ok installed
+
+Package: libnspr4
+Status: install ok installed
+
+Package: libnss-mdns
+Status: install ok installed
+
+Package: libnss-myhostname
+Status: install ok installed
+
+Package: libnss-systemd
+Status: install ok installed
+
+Package: libnss3
+Status: install ok installed
+
+Package: libntfs-3g89t64
+Status: install ok installed
+
+Package: libnuma1
+Status: install ok installed
+
+Package: libnvme1t64
+Status: install ok installed
+
+Package: libodfgen-0.1-1
+Status: install ok installed
+
+Package: libogg0
+Status: install ok installed
+
+Package: libopenal-data
+Status: install ok installed
+
+Package: libopenal1
+Status: install ok installed
+
+Package: libopenexr-3-1-30
+Status: install ok installed
+
+Package: libopengl0
+Status: install ok installed
+
+Package: libopenjp2-7
+Status: install ok installed
+
+Package: libopenmpt0t64
+Status: install ok installed
+
+Package: libopus0
+Status: install ok installed
+
+Package: liborc-0.4-0t64
+Status: install ok installed
+
+Package: liborcus-0.18-0
+Status: install ok installed
+
+Package: liborcus-parser-0.18-0
+Status: install ok installed
+
+Package: libostree-1-1
+Status: install ok installed
+
+Package: libp11-kit0
+Status: install ok installed
+
+Package: libpackagekit-glib2-18
+Status: install ok installed
+
+Package: libpagemaker-0.0-0
+Status: install ok installed
+
+Package: libpam-cap
+Status: install ok installed
+
+Package: libpam-fingwit
+Status: install ok installed
+
+Package: libpam-fprintd
+Status: install ok installed
+
+Package: libpam-gnome-keyring
+Status: install ok installed
+
+Package: libpam-modules
+Status: install ok installed
+
+Package: libpam-modules-bin
+Status: install ok installed
+
+Package: libpam-runtime
+Status: install ok installed
+
+Package: libpam-systemd
+Status: install ok installed
+
+Package: libpam0g
+Status: install ok installed
+
+Package: libpango-1.0-0
+Status: install ok installed
+
+Package: libpangocairo-1.0-0
+Status: install ok installed
+
+Package: libpangoft2-1.0-0
+Status: install ok installed
+
+Package: libpangomm-1.4-1v5
+Status: install ok installed
+
+Package: libpangomm-2.48-1t64
+Status: install ok installed
+
+Package: libpangoxft-1.0-0
+Status: install ok installed
+
+Package: libpaper-utils
+Status: install ok installed
+
+Package: libpaper1
+Status: install ok installed
+
+Package: libparted2t64
+Status: install ok installed
+
+Package: libpcap0.8t64
+Status: install ok installed
+
+Package: libpcaudio0
+Status: install ok installed
+
+Package: libpci3
+Status: install ok installed
+
+Package: libpciaccess0
+Status: install ok installed
+
+Package: libpcre2-16-0
+Status: install ok installed
+
+Package: libpcre2-32-0
+Status: install ok installed
+
+Package: libpcre2-8-0
+Status: install ok installed
+
+Package: libpcsclite1
+Status: install ok installed
+
+Package: libpeas-1.0-0
+Status: install ok installed
+
+Package: libpeas-common
+Status: install ok installed
+
+Package: libperl5.38t64
+Status: install ok installed
+
+Package: libperlio-gzip-perl
+Status: install ok installed
+
+Package: libpgm-5.3-0t64
+Status: install ok installed
+
+Package: libphonenumber8
+Status: install ok installed
+
+Package: libpipeline1
+Status: install ok installed
+
+Package: libpipewire-0.3-0t64
+Status: install ok installed
+
+Package: libpipewire-0.3-modules
+Status: install ok installed
+
+Package: libpixman-1-0
+Status: install ok installed
+
+Package: libpkcs11-helper1t64
+Status: install ok installed
+
+Package: libpkgconf3
+Status: install ok installed
+
+Package: libplacebo338
+Status: install ok installed
+
+Package: libplist-2.0-4
+Status: install ok installed
+
+Package: libplymouth5
+Status: install ok installed
+
+Package: libpng16-16t64
+Status: install ok installed
+
+Package: libpocketsphinx3
+Status: install ok installed
+
+Package: libpolkit-agent-1-0
+Status: install ok installed
+
+Package: libpolkit-gobject-1-0
+Status: install ok installed
+
+Package: libpoppler-cpp0t64
+Status: install ok installed
+
+Package: libpoppler-glib8t64
+Status: install ok installed
+
+Package: libpoppler134
+Status: install ok installed
+
+Package: libpopt0
+Status: install ok installed
+
+Package: libportaudio2
+Status: install ok installed
+
+Package: libpostproc57
+Status: install ok installed
+
+Package: libppd2
+Status: install ok installed
+
+Package: libppd2-common
+Status: install ok installed
+
+Package: libproc2-0
+Status: install ok installed
+
+Package: libprotobuf-c1
+Status: install ok installed
+
+Package: libprotobuf32t64
+Status: install ok installed
+
+Package: libproxy1-plugin-gsettings
+Status: install ok installed
+
+Package: libproxy1-plugin-networkmanager
+Status: install ok installed
+
+Package: libproxy1v5
+Status: install ok installed
+
+Package: libpsl5t64
+Status: install ok installed
+
+Package: libpst4t64
+Status: install ok installed
+
+Package: libpugixml1v5
+Status: install ok installed
+
+Package: libpulse-mainloop-glib0
+Status: install ok installed
+
+Package: libpulse0
+Status: install ok installed
+
+Package: libpwquality-common
+Status: install ok installed
+
+Package: libpwquality1
+Status: install ok installed
+
+Package: libpython3-stdlib
+Status: install ok installed
+
+Package: libpython3.12-minimal
+Status: install ok installed
+
+Package: libpython3.12-stdlib
+Status: install ok installed
+
+Package: libpython3.12t64
+Status: install ok installed
+
+Package: libqmi-glib5
+Status: install ok installed
+
+Package: libqmi-proxy
+Status: install ok installed
+
+Package: libqpdf29t64
+Status: install ok installed
+
+Package: libqrtr-glib0
+Status: install ok installed
+
+Package: libqt5core5t64
+Status: install ok installed
+
+Package: libqt5dbus5t64
+Status: install ok installed
+
+Package: libqt5gui5t64
+Status: install ok installed
+
+Package: libqt5network5t64
+Status: install ok installed
+
+Package: libqt5qml5
+Status: install ok installed
+
+Package: libqt5qmlmodels5
+Status: install ok installed
+
+Package: libqt5quick5
+Status: install ok installed
+
+Package: libqt5svg5
+Status: install ok installed
+
+Package: libqt5texttospeech5
+Status: install ok installed
+
+Package: libqt5waylandclient5
+Status: install ok installed
+
+Package: libqt5waylandcompositor5
+Status: install ok installed
+
+Package: libqt5widgets5t64
+Status: install ok installed
+
+Package: libqt5x11extras5
+Status: install ok installed
+
+Package: libqt6core6t64
+Status: install ok installed
+
+Package: libqt6dbus6t64
+Status: install ok installed
+
+Package: libqt6gui6t64
+Status: install ok installed
+
+Package: libqt6network6t64
+Status: install ok installed
+
+Package: libqt6opengl6t64
+Status: install ok installed
+
+Package: libqt6qml6
+Status: install ok installed
+
+Package: libqt6qmlmodels6
+Status: install ok installed
+
+Package: libqt6qmlworkerscript6
+Status: install ok installed
+
+Package: libqt6quick6
+Status: install ok installed
+
+Package: libqt6quickcontrols2-6
+Status: install ok installed
+
+Package: libqt6quickcontrols2impl6
+Status: install ok installed
+
+Package: libqt6quickdialogs2-6
+Status: install ok installed
+
+Package: libqt6quickdialogs2quickimpl6
+Status: install ok installed
+
+Package: libqt6quickdialogs2utils6
+Status: install ok installed
+
+Package: libqt6quicklayouts6
+Status: install ok installed
+
+Package: libqt6quicktemplates2-6
+Status: install ok installed
+
+Package: libqt6svg6
+Status: install ok installed
+
+Package: libqt6widgets6t64
+Status: install ok installed
+
+Package: libquadmath0
+Status: install ok installed
+
+Package: librabbitmq4
+Status: install ok installed
+
+Package: libraptor2-0
+Status: install ok installed
+
+Package: libraqm0
+Status: install ok installed
+
+Package: librasqal3t64
+Status: install ok installed
+
+Package: librav1e0
+Status: install ok installed
+
+Package: libraw1394-11
+Status: install ok installed
+
+Package: libraw23t64
+Status: install ok installed
+
+Package: librda-common
+Status: install ok installed
+
+Package: librda0
+Status: install ok installed
+
+Package: librdf0t64
+Status: install ok installed
+
+Package: libreadline8t64
+Status: install ok installed
+
+Package: libreiserfscore0t64
+Status: install ok installed
+
+Package: librest-1.0-0
+Status: install ok installed
+
+Package: librevenge-0.0-0
+Status: install ok installed
+
+Package: librhythmbox-core10
+Status: install ok installed
+
+Package: librist4
+Status: install ok installed
+
+Package: libroc0.3
+Status: install ok installed
+
+Package: librsvg2-2
+Status: install ok installed
+
+Package: librsvg2-common
+Status: install ok installed
+
+Package: librtmp1
+Status: install ok installed
+
+Package: librubberband2
+Status: install ok installed
+
+Package: libsamplerate0
+Status: install ok installed
+
+Package: libsane-common
+Status: install ok installed
+
+Package: libsane-hpaio
+Status: install ok installed
+
+Package: libsane1
+Status: install ok installed
+
+Package: libsasl2-2
+Status: install ok installed
+
+Package: libsasl2-modules
+Status: install ok installed
+
+Package: libsasl2-modules-db
+Status: install ok installed
+
+Package: libsasl2-modules-gssapi-mit
+Status: install ok installed
+
+Package: libsbc1
+Status: install ok installed
+
+Package: libsdl2-2.0-0
+Status: install ok installed
+
+Package: libseccomp2
+Status: install ok installed
+
+Package: libsecret-1-0
+Status: install ok installed
+
+Package: libsecret-common
+Status: install ok installed
+
+Package: libselinux1
+Status: install ok installed
+
+Package: libsemanage-common
+Status: install ok installed
+
+Package: libsemanage2
+Status: install ok installed
+
+Package: libsensors-config
+Status: install ok installed
+
+Package: libsensors5
+Status: install ok installed
+
+Package: libsepol2
+Status: install ok installed
+
+Package: libserd-0-0
+Status: install ok installed
+
+Package: libsframe1
+Status: install ok installed
+
+Package: libsgutils2-1.46-2
+Status: install ok installed
+
+Package: libsharpyuv0
+Status: install ok installed
+
+Package: libshine3
+Status: install ok installed
+
+Package: libshout3
+Status: install ok installed
+
+Package: libsigc++-2.0-0v5
+Status: install ok installed
+
+Package: libsigc++-3.0-0
+Status: install ok installed
+
+Package: libsixel1
+Status: install ok installed
+
+Package: libslang2
+Status: install ok installed
+
+Package: libsm6
+Status: install ok installed
+
+Package: libsmartcols1
+Status: install ok installed
+
+Package: libsmbclient0
+Status: install ok installed
+
+Package: libsnapd-glib-2-1
+Status: install ok installed
+
+Package: libsnappy1v5
+Status: install ok installed
+
+Package: libsndfile1
+Status: install ok installed
+
+Package: libsndio7.0
+Status: install ok installed
+
+Package: libsnmp-base
+Status: install ok installed
+
+Package: libsnmp40t64
+Status: install ok installed
+
+Package: libsodium23
+Status: install ok installed
+
+Package: libsonic0
+Status: install ok installed
+
+Package: libsord-0-0
+Status: install ok installed
+
+Package: libsoup-2.4-1
+Status: install ok installed
+
+Package: libsoup-3.0-0
+Status: install ok installed
+
+Package: libsoup-3.0-common
+Status: install ok installed
+
+Package: libsoup-gnome-2.4-1
+Status: install ok installed
+
+Package: libsoup2.4-common
+Status: install ok installed
+
+Package: libsource-highlight-common
+Status: install ok installed
+
+Package: libsource-highlight4t64
+Status: install ok installed
+
+Package: libsoxr0
+Status: install ok installed
+
+Package: libspa-0.2-bluetooth
+Status: install ok installed
+
+Package: libspa-0.2-modules
+Status: install ok installed
+
+Package: libspectre1
+Status: install ok installed
+
+Package: libspeechd2
+Status: install ok installed
+
+Package: libspeex1
+Status: install ok installed
+
+Package: libspeexdsp1
+Status: install ok installed
+
+Package: libsphinxbase3t64
+Status: install ok installed
+
+Package: libsqlite3-0
+Status: install ok installed
+
+Package: libsratom-0-0
+Status: install ok installed
+
+Package: libsrt1.5-gnutls
+Status: install ok installed
+
+Package: libss2
+Status: install ok installed
+
+Package: libssh-4
+Status: install ok installed
+
+Package: libssh-gcrypt-4
+Status: install ok installed
+
+Package: libssl3t64
+Status: install ok installed
+
+Package: libstartup-notification0
+Status: install ok installed
+
+Package: libstdc++-13-dev
+Status: install ok installed
+
+Package: libstdc++6
+Status: install ok installed
+
+Package: libstemmer0d
+Status: install ok installed
+
+Package: libsuitesparseconfig7
+Status: install ok installed
+
+Package: libsvtav1enc1d1
+Status: install ok installed
+
+Package: libswresample4
+Status: install ok installed
+
+Package: libswscale7
+Status: install ok installed
+
+Package: libsystemd-shared
+Status: install ok installed
+
+Package: libsystemd0
+Status: install ok installed
+
+Package: libtag1v5
+Status: install ok installed
+
+Package: libtag1v5-vanilla
+Status: install ok installed
+
+Package: libtalloc2
+Status: install ok installed
+
+Package: libtasn1-6
+Status: install ok installed
+
+Package: libtcl8.6
+Status: install ok installed
+
+Package: libtcmalloc-minimal4t64
+Status: install ok installed
+
+Package: libtdb1
+Status: install ok installed
+
+Package: libteamdctl0
+Status: install ok installed
+
+Package: libtevent0t64
+Status: install ok installed
+
+Package: libtext-charwidth-perl
+Status: install ok installed
+
+Package: libtext-iconv-perl
+Status: install ok installed
+
+Package: libtext-wrapi18n-perl
+Status: install ok installed
+
+Package: libthai-data
+Status: install ok installed
+
+Package: libthai0
+Status: install ok installed
+
+Package: libtheora0
+Status: install ok installed
+
+Package: libtie-ixhash-perl
+Status: install ok installed
+
+Package: libtiff6
+Status: install ok installed
+
+Package: libtimedate-perl
+Status: install ok installed
+
+Package: libtimezonemap-data
+Status: install ok installed
+
+Package: libtimezonemap1
+Status: install ok installed
+
+Package: libtinfo6
+Status: install ok installed
+
+Package: libtirpc-common
+Status: install ok installed
+
+Package: libtirpc3t64
+Status: install ok installed
+
+Package: libtotem-plparser-common
+Status: install ok installed
+
+Package: libtotem-plparser18
+Status: install ok installed
+
+Package: libtry-tiny-perl
+Status: install ok installed
+
+Package: libts0t64
+Status: install ok installed
+
+Package: libtsan2
+Status: install ok installed
+
+Package: libtspi1
+Status: install ok installed
+
+Package: libtss2-esys-3.0.2-0t64
+Status: install ok installed
+
+Package: libtss2-mu-4.0.1-0t64
+Status: install ok installed
+
+Package: libtss2-sys1t64
+Status: install ok installed
+
+Package: libtss2-tcti-cmd0t64
+Status: install ok installed
+
+Package: libtss2-tcti-device0t64
+Status: install ok installed
+
+Package: libtss2-tcti-mssim0t64
+Status: install ok installed
+
+Package: libtss2-tcti-swtpm0t64
+Status: install ok installed
+
+Package: libtwolame0
+Status: install ok installed
+
+Package: libubsan1
+Status: install ok installed
+
+Package: libuchardet0
+Status: install ok installed
+
+Package: libudev1
+Status: install ok installed
+
+Package: libudfread0
+Status: install ok installed
+
+Package: libudisks2-0
+Status: install ok installed
+
+Package: libunibreak5
+Status: install ok installed
+
+Package: libunistring5
+Status: install ok installed
+
+Package: libuno-cppu3t64
+Status: install ok installed
+
+Package: libuno-cppuhelpergcc3-3t64
+Status: install ok installed
+
+Package: libuno-purpenvhelpergcc3-3t64
+Status: install ok installed
+
+Package: libuno-sal3t64
+Status: install ok installed
+
+Package: libuno-salhelpergcc3-3t64
+Status: install ok installed
+
+Package: libunwind8
+Status: install ok installed
+
+Package: libupower-glib3
+Status: install ok installed
+
+Package: liburcu8t64
+Status: install ok installed
+
+Package: liburi-perl
+Status: install ok installed
+
+Package: liburing2
+Status: install ok installed
+
+Package: libusb-1.0-0
+Status: install ok installed
+
+Package: libusbmuxd6
+Status: install ok installed
+
+Package: libuuid1
+Status: install ok installed
+
+Package: libuv1t64
+Status: install ok installed
+
+Package: libv4l-0t64
+Status: install ok installed
+
+Package: libv4lconvert0t64
+Status: install ok installed
+
+Package: libva-drm2
+Status: install ok installed
+
+Package: libva-wayland2
+Status: install ok installed
+
+Package: libva-x11-2
+Status: install ok installed
+
+Package: libva2
+Status: install ok installed
+
+Package: libvdpau1
+Status: install ok installed
+
+Package: libvidstab1.1
+Status: install ok installed
+
+Package: libvisio-0.1-1
+Status: install ok installed
+
+Package: libvisual-0.4-0
+Status: install ok installed
+
+Package: libvisual-0.4-plugins
+Status: install ok installed
+
+Package: libvolume-key1
+Status: install ok installed
+
+Package: libvorbis0a
+Status: install ok installed
+
+Package: libvorbisenc2
+Status: install ok installed
+
+Package: libvorbisfile3
+Status: install ok installed
+
+Package: libvpl2
+Status: install ok installed
+
+Package: libvpx9
+Status: install ok installed
+
+Package: libvte-2.91-0
+Status: install ok installed
+
+Package: libvte-2.91-common
+Status: install ok installed
+
+Package: libvulkan1
+Status: install ok installed
+
+Package: libwacom-bin
+Status: install ok installed
+
+Package: libwacom-common
+Status: install ok installed
+
+Package: libwacom9
+Status: install ok installed
+
+Package: libwavpack1
+Status: install ok installed
+
+Package: libwayland-client0
+Status: install ok installed
+
+Package: libwayland-cursor0
+Status: install ok installed
+
+Package: libwayland-egl1
+Status: install ok installed
+
+Package: libwayland-server0
+Status: install ok installed
+
+Package: libwbclient0
+Status: install ok installed
+
+Package: libwebkit2gtk-4.1-0
+Status: install ok installed
+
+Package: libwebkitgtk-6.0-4
+Status: install ok installed
+
+Package: libwebp7
+Status: install ok installed
+
+Package: libwebpdemux2
+Status: install ok installed
+
+Package: libwebpmux3
+Status: install ok installed
+
+Package: libwebrtc-audio-processing1
+Status: install ok installed
+
+Package: libwireplumber-0.4-0
+Status: install ok installed
+
+Package: libwmf-0.2-7
+Status: install ok installed
+
+Package: libwmf-0.2-7-gtk
+Status: install ok installed
+
+Package: libwmf0.2-7-gtk
+Status: install ok installed
+
+Package: libwmflite-0.2-7
+Status: install ok installed
+
+Package: libwnck-3-0
+Status: install ok installed
+
+Package: libwnck-3-common
+Status: install ok installed
+
+Package: libwoff1
+Status: install ok installed
+
+Package: libwpd-0.10-10
+Status: install ok installed
+
+Package: libwpg-0.3-3
+Status: install ok installed
+
+Package: libwps-0.4-4
+Status: install ok installed
+
+Package: libwrap0
+Status: install ok installed
+
+Package: libwww-perl
+Status: install ok installed
+
+Package: libwww-robotrules-perl
+Status: install ok installed
+
+Package: libx11-6
+Status: install ok installed
+
+Package: libx11-data
+Status: install ok installed
+
+Package: libx11-protocol-perl
+Status: install ok installed
+
+Package: libx11-xcb1
+Status: install ok installed
+
+Package: libx264-164
+Status: install ok installed
+
+Package: libx265-199
+Status: install ok installed
+
+Package: libx86-1
+Status: install ok installed
+
+Package: libx86emu3
+Status: install ok installed
+
+Package: libxapian30
+Status: install ok installed
+
+Package: libxapp1
+Status: install ok installed
+
+Package: libxatracker2
+Status: install ok installed
+
+Package: libxau6
+Status: install ok installed
+
+Package: libxaw7
+Status: install ok installed
+
+Package: libxcb-damage0
+Status: install ok installed
+
+Package: libxcb-dri2-0
+Status: install ok installed
+
+Package: libxcb-dri3-0
+Status: install ok installed
+
+Package: libxcb-ewmh2
+Status: install ok installed
+
+Package: libxcb-glx0
+Status: install ok installed
+
+Package: libxcb-icccm4
+Status: install ok installed
+
+Package: libxcb-image0
+Status: install ok installed
+
+Package: libxcb-imdkit1
+Status: install ok installed
+
+Package: libxcb-keysyms1
+Status: install ok installed
+
+Package: libxcb-present0
+Status: install ok installed
+
+Package: libxcb-randr0
+Status: install ok installed
+
+Package: libxcb-render-util0
+Status: install ok installed
+
+Package: libxcb-render0
+Status: install ok installed
+
+Package: libxcb-res0
+Status: install ok installed
+
+Package: libxcb-shape0
+Status: install ok installed
+
+Package: libxcb-shm0
+Status: install ok installed
+
+Package: libxcb-sync1
+Status: install ok installed
+
+Package: libxcb-util1
+Status: install ok installed
+
+Package: libxcb-xfixes0
+Status: install ok installed
+
+Package: libxcb-xinerama0
+Status: install ok installed
+
+Package: libxcb-xinput0
+Status: install ok installed
+
+Package: libxcb-xkb1
+Status: install ok installed
+
+Package: libxcb-xtest0
+Status: install ok installed
+
+Package: libxcb-xv0
+Status: install ok installed
+
+Package: libxcb1
+Status: install ok installed
+
+Package: libxcomposite1
+Status: install ok installed
+
+Package: libxcursor1
+Status: install ok installed
+
+Package: libxcvt0
+Status: install ok installed
+
+Package: libxdamage1
+Status: install ok installed
+
+Package: libxdmcp6
+Status: install ok installed
+
+Package: libxdo3
+Status: install ok installed
+
+Package: libxext6
+Status: install ok installed
+
+Package: libxfixes3
+Status: install ok installed
+
+Package: libxfont2
+Status: install ok installed
+
+Package: libxft2
+Status: install ok installed
+
+Package: libxi6
+Status: install ok installed
+
+Package: libxinerama1
+Status: install ok installed
+
+Package: libxkbcommon-x11-0
+Status: install ok installed
+
+Package: libxkbcommon0
+Status: install ok installed
+
+Package: libxkbfile1
+Status: install ok installed
+
+Package: libxkbregistry0
+Status: install ok installed
+
+Package: libxklavier16
+Status: install ok installed
+
+Package: libxml-namespacesupport-perl
+Status: install ok installed
+
+Package: libxml-parser-perl
+Status: install ok installed
+
+Package: libxml-sax-base-perl
+Status: install ok installed
+
+Package: libxml-sax-expat-perl
+Status: install ok installed
+
+Package: libxml-sax-perl
+Status: install ok installed
+
+Package: libxml-twig-perl
+Status: install ok installed
+
+Package: libxml-xpathengine-perl
+Status: install ok installed
+
+Package: libxml2
+Status: install ok installed
+
+Package: libxmlb2
+Status: install ok installed
+
+Package: libxmlsec1t64
+Status: install ok installed
+
+Package: libxmlsec1t64-nss
+Status: install ok installed
+
+Package: libxmu6
+Status: install ok installed
+
+Package: libxmuu1
+Status: install ok installed
+
+Package: libxpm4
+Status: install ok installed
+
+Package: libxpresent1
+Status: install ok installed
+
+Package: libxrandr2
+Status: install ok installed
+
+Package: libxreaderdocument3
+Status: install ok installed
+
+Package: libxreaderview3
+Status: install ok installed
+
+Package: libxrender1
+Status: install ok installed
+
+Package: libxres1
+Status: install ok installed
+
+Package: libxshmfence1
+Status: install ok installed
+
+Package: libxslt1.1
+Status: install ok installed
+
+Package: libxss1
+Status: install ok installed
+
+Package: libxt6t64
+Status: install ok installed
+
+Package: libxtables12
+Status: install ok installed
+
+Package: libxtst6
+Status: install ok installed
+
+Package: libxv1
+Status: install ok installed
+
+Package: libxvidcore4
+Status: install ok installed
+
+Package: libxvmc1
+Status: install ok installed
+
+Package: libxxf86dga1
+Status: install ok installed
+
+Package: libxxf86vm1
+Status: install ok installed
+
+Package: libxxhash0
+Status: install ok installed
+
+Package: libyajl2
+Status: install ok installed
+
+Package: libyaml-0-2
+Status: install ok installed
+
+Package: libyelp0
+Status: install ok installed
+
+Package: libzimg2
+Status: install ok installed
+
+Package: libzip4t64
+Status: install ok installed
+
+Package: libzix-0-0
+Status: install ok installed
+
+Package: libzmq5
+Status: install ok installed
+
+Package: libzstd1
+Status: install ok installed
+
+Package: libzvbi-common
+Status: install ok installed
+
+Package: libzvbi0t64
+Status: install ok installed
+
+Package: lightdm
+Status: install ok installed
+
+Package: lightdm-settings
+Status: install ok installed
+
+Package: linux-base
+Status: install ok installed
+
+Package: linux-firmware
+Status: install ok installed
+
+Package: linux-generic-hwe-24.04
+Status: install ok installed
+
+Package: linux-headers-6.14.0-37-generic
+Status: install ok installed
+
+Package: linux-headers-generic-hwe-24.04
+Status: install ok installed
+
+Package: linux-hwe-6.14-headers-6.14.0-37
+Status: install ok installed
+
+Package: linux-image-6.14.0-37-generic
+Status: install ok installed
+
+Package: linux-image-generic-hwe-24.04
+Status: install ok installed
+
+Package: linux-libc-dev
+Status: install ok installed
+
+Package: linux-modules-6.14.0-37-generic
+Status: install ok installed
+
+Package: linux-modules-extra-6.14.0-37-generic
+Status: install ok installed
+
+Package: linux-sound-base
+Status: install ok installed
+
+Package: linuxmint-keyring
+Status: install ok installed
+
+Package: lm-sensors
+Status: install ok installed
+
+Package: localechooser-data
+Status: install ok installed
+
+Package: locales
+Status: install ok installed
+
+Package: login
+Status: install ok installed
+
+Package: logrotate
+Status: install ok installed
+
+Package: logsave
+Status: install ok installed
+
+Package: lp-solve
+Status: install ok installed
+
+Package: lsb-release
+Status: install ok installed
+
+Package: lshw
+Status: install ok installed
+
+Package: lsof
+Status: install ok installed
+
+Package: lto-disabled-list
+Status: install ok installed
+
+Package: ltrace
+Status: install ok installed
+
+Package: lvm2
+Status: install ok installed
+
+Package: mailcap
+Status: install ok installed
+
+Package: make
+Status: install ok installed
+
+Package: man-db
+Status: install ok installed
+
+Package: manpages
+Status: install ok installed
+
+Package: mate-desktop
+Status: install ok installed
+
+Package: mate-desktop-common
+Status: install ok installed
+
+Package: mate-menus
+Status: install ok installed
+
+Package: mate-panel
+Status: install ok installed
+
+Package: mate-panel-common
+Status: install ok installed
+
+Package: mate-polkit
+Status: install ok installed
+
+Package: mate-polkit-common
+Status: install ok installed
+
+Package: mawk
+Status: install ok installed
+
+Package: mdadm
+Status: install ok installed
+
+Package: media-player-info
+Status: install ok installed
+
+Package: media-types
+Status: install ok installed
+
+Package: mesa-libgallium
+Status: install ok installed
+
+Package: mesa-utils
+Status: install ok installed
+
+Package: mesa-utils-bin
+Status: install ok installed
+
+Package: mesa-va-drivers
+Status: install ok installed
+
+Package: mesa-vdpau-drivers
+Status: install ok installed
+
+Package: mesa-vulkan-drivers
+Status: install ok installed
+
+Package: metacity
+Status: install ok installed
+
+Package: metacity-common
+Status: install ok installed
+
+Package: mint-artwork
+Status: install ok installed
+
+Package: mint-backgrounds-wallpapers
+Status: install ok installed
+
+Package: mint-common
+Status: install ok installed
+
+Package: mint-cursor-themes
+Status: install ok installed
+
+Package: mint-info-cinnamon
+Status: install ok installed
+
+Package: mint-l-icons
+Status: install ok installed
+
+Package: mint-l-theme
+Status: install ok installed
+
+Package: mint-meta-cinnamon
+Status: install ok installed
+
+Package: mint-meta-core
+Status: install ok installed
+
+Package: mint-mirrors
+Status: install ok installed
+
+Package: mint-themes
+Status: install ok installed
+
+Package: mint-translations
+Status: install ok installed
+
+Package: mint-upgrade-info
+Status: install ok installed
+
+Package: mint-x-icons
+Status: install ok installed
+
+Package: mint-y-icons
+Status: install ok installed
+
+Package: mintbackup
+Status: install ok installed
+
+Package: mintchat
+Status: install ok installed
+
+Package: mintdrivers
+Status: install ok installed
+
+Package: mintinstall
+Status: install ok installed
+
+Package: mintlocale
+Status: install ok installed
+
+Package: mintmenu
+Status: install ok installed
+
+Package: mintreport
+Status: install ok installed
+
+Package: mintsources
+Status: install ok installed
+
+Package: mintstick
+Status: install ok installed
+
+Package: mintsysadm
+Status: install ok installed
+
+Package: mintsystem
+Status: install ok installed
+
+Package: mintupdate
+Status: install ok installed
+
+Package: mintwelcome
+Status: install ok installed
+
+Package: mobile-broadband-provider-info
+Status: install ok installed
+
+Package: modemmanager
+Status: install ok installed
+
+Package: mokutil
+Status: install ok installed
+
+Package: mount
+Status: install ok installed
+
+Package: mousetweaks
+Status: install ok installed
+
+Package: mscompress
+Status: install ok installed
+
+Package: mtools
+Status: install ok installed
+
+Package: mtr-tiny
+Status: install ok installed
+
+Package: muffin
+Status: install ok installed
+
+Package: muffin-common
+Status: install ok installed
+
+Package: muffin-dbg
+Status: install ok installed
+
+Package: nano
+Status: install ok installed
+
+Package: nautilus-data
+Status: install ok installed
+
+Package: ncurses-base
+Status: install ok installed
+
+Package: ncurses-bin
+Status: install ok installed
+
+Package: nemo
+Status: install ok installed
+
+Package: nemo-data
+Status: install ok installed
+
+Package: nemo-dbg
+Status: install ok installed
+
+Package: nemo-emblems
+Status: install ok installed
+
+Package: nemo-fileroller
+Status: install ok installed
+
+Package: nemo-preview
+Status: install ok installed
+
+Package: nemo-share
+Status: install ok installed
+
+Package: neofetch
+Status: install ok installed
+
+Package: net-tools
+Status: install ok installed
+
+Package: netbase
+Status: install ok installed
+
+Package: netcat-openbsd
+Status: install ok installed
+
+Package: netplan-generator
+Status: install ok installed
+
+Package: netplan.io
+Status: install ok installed
+
+Package: network-manager
+Status: install ok installed
+
+Package: network-manager-config-connectivity-ubuntu
+Status: install ok installed
+
+Package: network-manager-gnome
+Status: install ok installed
+
+Package: network-manager-openvpn
+Status: install ok installed
+
+Package: network-manager-openvpn-gnome
+Status: install ok installed
+
+Package: network-manager-pptp
+Status: install ok installed
+
+Package: network-manager-pptp-gnome
+Status: install ok installed
+
+Package: networkd-dispatcher
+Status: install ok installed
+
+Package: nftables
+Status: install ok installed
+
+Package: ntfs-3g
+Status: install ok installed
+
+Package: nvidia-prime-applet
+Status: install ok installed
+
+Package: ocl-icd-libopencl1
+Status: install ok installed
+
+Package: onboard
+Status: install ok installed
+
+Package: onboard-common
+Status: install ok installed
+
+Package: openprinting-ppds
+Status: install ok installed
+
+Package: openssh-client
+Status: install ok installed
+
+Package: openssl
+Status: install ok installed
+
+Package: openvpn
+Status: install ok installed
+
+Package: orca
+Status: install ok installed
+
+Package: os-prober
+Status: install ok installed
+
+Package: p11-kit
+Status: install ok installed
+
+Package: p11-kit-modules
+Status: install ok installed
+
+Package: p7zip
+Status: install ok installed
+
+Package: p7zip-full
+Status: install ok installed
+
+Package: packagekit
+Status: install ok installed
+
+Package: packagekit-tools
+Status: install ok installed
+
+Package: papirus-icon-theme
+Status: install ok installed
+
+Package: parted
+Status: install ok installed
+
+Package: passwd
+Status: install ok installed
+
+Package: patch
+Status: install ok installed
+
+Package: patchutils
+Status: install ok installed
+
+Package: pci.ids
+Status: install ok installed
+
+Package: pciutils
+Status: install ok installed
+
+Package: pcmciautils
+Status: install ok installed
+
+Package: perl
+Status: install ok installed
+
+Package: perl-base
+Status: install ok installed
+
+Package: perl-modules-5.38
+Status: install ok installed
+
+Package: perl-openssl-defaults
+Status: install ok installed
+
+Package: pinentry-curses
+Status: install ok installed
+
+Package: pinentry-gnome3
+Status: install ok installed
+
+Package: pipewire
+Status: install ok installed
+
+Package: pipewire-alsa
+Status: install ok installed
+
+Package: pipewire-audio
+Status: install ok installed
+
+Package: pipewire-bin
+Status: install ok installed
+
+Package: pipewire-pulse
+Status: install ok installed
+
+Package: pix
+Status: install ok installed
+
+Package: pix-data
+Status: install ok installed
+
+Package: pix-dbg
+Status: install ok installed
+
+Package: pkexec
+Status: install ok installed
+
+Package: pkg-config
+Status: install ok installed
+
+Package: pkgconf
+Status: install ok installed
+
+Package: pkgconf-bin
+Status: install ok installed
+
+Package: plocate
+Status: install ok installed
+
+Package: plymouth
+Status: install ok installed
+
+Package: plymouth-label
+Status: install ok installed
+
+Package: plymouth-theme-spinner
+Status: install ok installed
+
+Package: plymouth-theme-ubuntu-text
+Status: install ok installed
+
+Package: pm-utils
+Status: install ok installed
+
+Package: policykit-1
+Status: install ok installed
+
+Package: policykit-1-gnome
+Status: install ok installed
+
+Package: policykit-desktop-privileges
+Status: install ok installed
+
+Package: polkitd
+Status: install ok installed
+
+Package: poppler-data
+Status: install ok installed
+
+Package: poppler-utils
+Status: install ok installed
+
+Package: power-profiles-daemon
+Status: install ok installed
+
+Package: powermgmt-base
+Status: install ok installed
+
+Package: ppp
+Status: install ok installed
+
+Package: pptp-linux
+Status: install ok installed
+
+Package: printer-driver-brlaser
+Status: install ok installed
+
+Package: printer-driver-c2esp
+Status: install ok installed
+
+Package: printer-driver-foo2zjs
+Status: install ok installed
+
+Package: printer-driver-foo2zjs-common
+Status: install ok installed
+
+Package: printer-driver-gutenprint
+Status: install ok installed
+
+Package: printer-driver-hpcups
+Status: install ok installed
+
+Package: printer-driver-m2300w
+Status: install ok installed
+
+Package: printer-driver-min12xxw
+Status: install ok installed
+
+Package: printer-driver-pnm2ppa
+Status: install ok installed
+
+Package: printer-driver-postscript-hp
+Status: install ok installed
+
+Package: printer-driver-ptouch
+Status: install ok installed
+
+Package: printer-driver-pxljr
+Status: install ok installed
+
+Package: printer-driver-sag-gdi
+Status: install ok installed
+
+Package: printer-driver-splix
+Status: install ok installed
+
+Package: procps
+Status: install ok installed
+
+Package: psmisc
+Status: install ok installed
+
+Package: pst-utils
+Status: install ok installed
+
+Package: publicsuffix
+Status: install ok installed
+
+Package: pulseaudio-utils
+Status: install ok installed
+
+Package: python-apt-common
+Status: install ok installed
+
+Package: python-babel-localedata
+Status: install ok installed
+
+Package: python-nemo
+Status: install ok installed
+
+Package: python-tinycss2-common
+Status: install ok installed
+
+Package: python3
+Status: install ok installed
+
+Package: python3-apport
+Status: install ok installed
+
+Package: python3-apt
+Status: install ok installed
+
+Package: python3-aptdaemon
+Status: install ok installed
+
+Package: python3-aptdaemon.gtk3widgets
+Status: install ok installed
+
+Package: python3-babel
+Status: install ok installed
+
+Package: python3-blinker
+Status: install ok installed
+
+Package: python3-brlapi
+Status: install ok installed
+
+Package: python3-brotli
+Status: install ok installed
+
+Package: python3-bs4
+Status: install ok installed
+
+Package: python3-cairo
+Status: install ok installed
+
+Package: python3-certifi
+Status: install ok installed
+
+Package: python3-cffi-backend
+Status: install ok installed
+
+Package: python3-chardet
+Status: install ok installed
+
+Package: python3-click
+Status: install ok installed
+
+Package: python3-colorama
+Status: install ok installed
+
+Package: python3-commandnotfound
+Status: install ok installed
+
+Package: python3-configobj
+Status: install ok installed
+
+Package: python3-cryptography
+Status: install ok installed
+
+Package: python3-cups
+Status: install ok installed
+
+Package: python3-cupshelpers
+Status: install ok installed
+
+Package: python3-dbus
+Status: install ok installed
+
+Package: python3-debian
+Status: install ok installed
+
+Package: python3-defer
+Status: install ok installed
+
+Package: python3-deprecation
+Status: install ok installed
+
+Package: python3-dill
+Status: install ok installed
+
+Package: python3-distro
+Status: install ok installed
+
+Package: python3-eyed3
+Status: install ok installed
+
+Package: python3-filelock
+Status: install ok installed
+
+Package: python3-filetype
+Status: install ok installed
+
+Package: python3-gdbm
+Status: install ok installed
+
+Package: python3-gi
+Status: install ok installed
+
+Package: python3-gi-cairo
+Status: install ok installed
+
+Package: python3-gnupg
+Status: install ok installed
+
+Package: python3-html2text
+Status: install ok installed
+
+Package: python3-httplib2
+Status: install ok installed
+
+Package: python3-ibus-1.0
+Status: install ok installed
+
+Package: python3-icu
+Status: install ok installed
+
+Package: python3-idna
+Status: install ok installed
+
+Package: python3-ifaddr
+Status: install ok installed
+
+Package: python3-jwt
+Status: install ok installed
+
+Package: python3-launchpadlib
+Status: install ok installed
+
+Package: python3-lazr.restfulclient
+Status: install ok installed
+
+Package: python3-lazr.uri
+Status: install ok installed
+
+Package: python3-ldb
+Status: install ok installed
+
+Package: python3-libevdev
+Status: install ok installed
+
+Package: python3-louis
+Status: install ok installed
+
+Package: python3-lxml
+Status: install ok installed
+
+Package: python3-mako
+Status: install ok installed
+
+Package: python3-markdown
+Status: install ok installed
+
+Package: python3-markdown-it
+Status: install ok installed
+
+Package: python3-markupsafe
+Status: install ok installed
+
+Package: python3-mdurl
+Status: install ok installed
+
+Package: python3-minimal
+Status: install ok installed
+
+Package: python3-multiprocess
+Status: install ok installed
+
+Package: python3-mutagen
+Status: install ok installed
+
+Package: python3-nacl
+Status: install ok installed
+
+Package: python3-netaddr
+Status: install ok installed
+
+Package: python3-netifaces
+Status: install ok installed
+
+Package: python3-netplan
+Status: install ok installed
+
+Package: python3-oauthlib
+Status: install ok installed
+
+Package: python3-packaging
+Status: install ok installed
+
+Package: python3-pam
+Status: install ok installed
+
+Package: python3-parted
+Status: install ok installed
+
+Package: python3-pexpect
+Status: install ok installed
+
+Package: python3-pil
+Status: install ok installed
+
+Package: python3-pkg-resources
+Status: install ok installed
+
+Package: python3-png
+Status: install ok installed
+
+Package: python3-problem-report
+Status: install ok installed
+
+Package: python3-psutil
+Status: install ok installed
+
+Package: python3-ptyprocess
+Status: install ok installed
+
+Package: python3-pyasyncore
+Status: install ok installed
+
+Package: python3-pyatspi
+Status: install ok installed
+
+Package: python3-pycryptodome
+Status: install ok installed
+
+Package: python3-pycurl
+Status: install ok installed
+
+Package: python3-pyelftools
+Status: install ok installed
+
+Package: python3-pygments
+Status: install ok installed
+
+Package: python3-pyinotify
+Status: install ok installed
+
+Package: python3-pyparsing
+Status: install ok installed
+
+Package: python3-pyudev
+Status: install ok installed
+
+Package: python3-qrcode
+Status: install ok installed
+
+Package: python3-repolib
+Status: install ok installed
+
+Package: python3-requests
+Status: install ok installed
+
+Package: python3-requests-file
+Status: install ok installed
+
+Package: python3-rich
+Status: install ok installed
+
+Package: python3-samba
+Status: install ok installed
+
+Package: python3-setproctitle
+Status: install ok installed
+
+Package: python3-six
+Status: install ok installed
+
+Package: python3-soupsieve
+Status: install ok installed
+
+Package: python3-speechd
+Status: install ok installed
+
+Package: python3-systemd
+Status: install ok installed
+
+Package: python3-talloc
+Status: install ok installed
+
+Package: python3-tdb
+Status: install ok installed
+
+Package: python3-tinycss2
+Status: install ok installed
+
+Package: python3-tldextract
+Status: install ok installed
+
+Package: python3-typing-extensions
+Status: install ok installed
+
+Package: python3-tz
+Status: install ok installed
+
+Package: python3-unidecode
+Status: install ok installed
+
+Package: python3-urllib3
+Status: install ok installed
+
+Package: python3-wadllib
+Status: install ok installed
+
+Package: python3-webencodings
+Status: install ok installed
+
+Package: python3-websockets
+Status: install ok installed
+
+Package: python3-xapp
+Status: install ok installed
+
+Package: python3-xdg
+Status: install ok installed
+
+Package: python3-xkit
+Status: install ok installed
+
+Package: python3-xlib
+Status: install ok installed
+
+Package: python3-xlrd
+Status: install ok installed
+
+Package: python3-yaml
+Status: install ok installed
+
+Package: python3.12
+Status: install ok installed
+
+Package: python3.12-minimal
+Status: install ok installed
+
+Package: qml6-module-qtqml
+Status: install ok installed
+
+Package: qml6-module-qtqml-models
+Status: install ok installed
+
+Package: qml6-module-qtqml-workerscript
+Status: install ok installed
+
+Package: qml6-module-qtquick
+Status: install ok installed
+
+Package: qml6-module-qtquick-controls
+Status: install ok installed
+
+Package: qml6-module-qtquick-dialogs
+Status: install ok installed
+
+Package: qml6-module-qtquick-layouts
+Status: install ok installed
+
+Package: qml6-module-qtquick-templates
+Status: install ok installed
+
+Package: qml6-module-qtquick-window
+Status: install ok installed
+
+Package: qt5-gtk-platformtheme
+Status: install ok installed
+
+Package: qt5-gtk2-platformtheme
+Status: install ok installed
+
+Package: qt5-style-plugin-cleanlooks
+Status: install ok installed
+
+Package: qt5-style-plugin-motif
+Status: install ok installed
+
+Package: qt5-style-plugin-plastique
+Status: install ok installed
+
+Package: qt5-style-plugins
+Status: install ok installed
+
+Package: qtspeech5-speechd-plugin
+Status: install ok installed
+
+Package: qttranslations5-l10n
+Status: install ok installed
+
+Package: qtwayland5
+Status: install ok installed
+
+Package: rdate
+Status: install ok installed
+
+Package: read-edid
+Status: install ok installed
+
+Package: readline-common
+Status: install ok installed
+
+Package: reiserfsprogs
+Status: install ok installed
+
+Package: rename
+Status: install ok installed
+
+Package: rfkill
+Status: install ok installed
+
+Package: rhythmbox-data
+Status: install ok installed
+
+Package: rpcsvc-proto
+Status: install ok installed
+
+Package: rsync
+Status: install ok installed
+
+Package: rsyslog
+Status: install ok installed
+
+Package: rtkit
+Status: install ok installed
+
+Package: samba-common
+Status: install ok installed
+
+Package: samba-common-bin
+Status: install ok installed
+
+Package: samba-libs
+Status: install ok installed
+
+Package: sane-airscan
+Status: install ok installed
+
+Package: sane-utils
+Status: install ok installed
+
+Package: sbsigntool
+Status: install ok installed
+
+Package: seahorse
+Status: install ok installed
+
+Package: secureboot-db
+Status: install ok installed
+
+Package: sed
+Status: install ok installed
+
+Package: sensible-utils
+Status: install ok installed
+
+Package: session-migration
+Status: install ok installed
+
+Package: sgml-base
+Status: install ok installed
+
+Package: sgml-data
+Status: install ok installed
+
+Package: shared-mime-info
+Status: install ok installed
+
+Package: shim-signed
+Status: install ok installed
+
+Package: simple-scan
+Status: install ok installed
+
+Package: slick-greeter
+Status: install ok installed
+
+Package: smartmontools
+Status: install ok installed
+
+Package: smbclient
+Status: install ok installed
+
+Package: sound-theme-freedesktop
+Status: install ok installed
+
+Package: speech-dispatcher
+Status: install ok installed
+
+Package: speech-dispatcher-audio-plugins
+Status: install ok installed
+
+Package: speech-dispatcher-espeak-ng
+Status: install ok installed
+
+Package: squashfs-tools
+Status: install ok installed
+
+Package: ssl-cert
+Status: install ok installed
+
+Package: sticky
+Status: install ok installed
+
+Package: strace
+Status: install ok installed
+
+Package: streamer
+Status: install ok installed
+
+Package: sudo
+Status: install ok installed
+
+Package: switcheroo-control
+Status: install ok installed
+
+Package: syslinux
+Status: install ok installed
+
+Package: syslinux-common
+Status: install ok installed
+
+Package: syslinux-utils
+Status: install ok installed
+
+Package: system-config-printer
+Status: install ok installed
+
+Package: system-config-printer-common
+Status: install ok installed
+
+Package: system-config-printer-udev
+Status: install ok installed
+
+Package: system-tools-backends
+Status: install ok installed
+
+Package: systemd
+Status: install ok installed
+
+Package: systemd-coredump
+Status: install ok installed
+
+Package: systemd-dev
+Status: install ok installed
+
+Package: systemd-hwe-hwdb
+Status: install ok installed
+
+Package: systemd-resolved
+Status: install ok installed
+
+Package: systemd-sysv
+Status: install ok installed
+
+Package: systemd-timesyncd
+Status: install ok installed
+
+Package: systemd-zram-generator
+Status: install ok installed
+
+Package: sysvinit-utils
+Status: install ok installed
+
+Package: t1utils
+Status: install ok installed
+
+Package: tar
+Status: install ok installed
+
+Package: tcl
+Status: install ok installed
+
+Package: tcl8.6
+Status: install ok installed
+
+Package: tcpdump
+Status: install ok installed
+
+Package: telnet
+Status: install ok installed
+
+Package: thermald
+Status: install ok installed
+
+Package: thingy
+Status: install ok installed
+
+Package: time
+Status: install ok installed
+
+Package: timeshift
+Status: install ok installed
+
+Package: tnftp
+Status: install ok installed
+
+Package: touchegg
+Status: install ok installed
+
+Package: tpm-udev
+Status: install ok installed
+
+Package: transmission-common
+Status: install ok installed
+
+Package: transmission-gtk
+Status: install ok installed
+
+Package: tzdata
+Status: install ok installed
+
+Package: tzdata-legacy
+Status: install ok installed
+
+Package: ubuntu-dbgsym-keyring
+Status: install ok installed
+
+Package: ubuntu-drivers-common
+Status: install ok installed
+
+Package: ubuntu-keyring
+Status: install ok installed
+
+Package: ubuntu-mono
+Status: install ok installed
+
+Package: ubuntu-system-adjustments
+Status: install ok installed
+
+Package: ucf
+Status: install ok installed
+
+Package: udev
+Status: install ok installed
+
+Package: udisks2
+Status: install ok installed
+
+Package: ufw
+Status: install ok installed
+
+Package: uno-libs-private
+Status: install ok installed
+
+Package: untex
+Status: install ok installed
+
+Package: unzip
+Status: install ok installed
+
+Package: update-inetd
+Status: install ok installed
+
+Package: upower
+Status: install ok installed
+
+Package: ure
+Status: install ok installed
+
+Package: usb-modeswitch
+Status: install ok installed
+
+Package: usb-modeswitch-data
+Status: install ok installed
+
+Package: usb.ids
+Status: install ok installed
+
+Package: usbmuxd
+Status: install ok installed
+
+Package: usbutils
+Status: install ok installed
+
+Package: user-setup
+Status: install ok installed
+
+Package: util-linux
+Status: install ok installed
+
+Package: uuid-runtime
+Status: install ok installed
+
+Package: va-driver-all
+Status: install ok installed
+
+Package: vim-common
+Status: install ok installed
+
+Package: vim-tiny
+Status: install ok installed
+
+Package: vulkan-tools
+Status: install ok installed
+
+Package: wamerican
+Status: install ok installed
+
+Package: warpinator
+Status: install ok installed
+
+Package: wbritish
+Status: install ok installed
+
+Package: webapp-manager
+Status: install ok installed
+
+Package: webp-pixbuf-loader
+Status: install ok installed
+
+Package: wget
+Status: install ok installed
+
+Package: whiptail
+Status: install ok installed
+
+Package: wireless-regdb
+Status: install ok installed
+
+Package: wireless-tools
+Status: install ok installed
+
+Package: wireplumber
+Status: install ok installed
+
+Package: wmctrl
+Status: install ok installed
+
+Package: wpasupplicant
+Status: install ok installed
+
+Package: x11-apps
+Status: install ok installed
+
+Package: x11-common
+Status: install ok installed
+
+Package: x11-session-utils
+Status: install ok installed
+
+Package: x11-utils
+Status: install ok installed
+
+Package: x11-xkb-utils
+Status: install ok installed
+
+Package: x11-xserver-utils
+Status: install ok installed
+
+Package: xapp-appimage-thumbnailer
+Status: install ok installed
+
+Package: xapp-epub-thumbnailer
+Status: install ok installed
+
+Package: xapp-jxl-thumbnailer
+Status: install ok installed
+
+Package: xapp-mp3-thumbnailer
+Status: install ok installed
+
+Package: xapp-ora-thumbnailer
+Status: install ok installed
+
+Package: xapp-raw-thumbnailer
+Status: install ok installed
+
+Package: xapp-symbolic-icons
+Status: install ok installed
+
+Package: xapp-thumbnailers-common
+Status: install ok installed
+
+Package: xapps-common
+Status: install ok installed
+
+Package: xauth
+Status: install ok installed
+
+Package: xawtv-plugins
+Status: install ok installed
+
+Package: xbitmaps
+Status: install ok installed
+
+Package: xbrlapi
+Status: install ok installed
+
+Package: xclip
+Status: install ok installed
+
+Package: xcvt
+Status: install ok installed
+
+Package: xdg-dbus-proxy
+Status: install ok installed
+
+Package: xdg-desktop-portal
+Status: install ok installed
+
+Package: xdg-desktop-portal-gtk
+Status: install ok installed
+
+Package: xdg-desktop-portal-xapp
+Status: install ok installed
+
+Package: xdg-user-dirs
+Status: install ok installed
+
+Package: xdg-user-dirs-gtk
+Status: install ok installed
+
+Package: xdg-utils
+Status: install ok installed
+
+Package: xed
+Status: install ok installed
+
+Package: xed-common
+Status: install ok installed
+
+Package: xed-dbg
+Status: install ok installed
+
+Package: xfonts-base
+Status: install ok installed
+
+Package: xfonts-encodings
+Status: install ok installed
+
+Package: xfonts-scalable
+Status: install ok installed
+
+Package: xfonts-utils
+Status: install ok installed
+
+Package: xfsprogs
+Status: install ok installed
+
+Package: xinit
+Status: install ok installed
+
+Package: xinput
+Status: install ok installed
+
+Package: xkb-data
+Status: install ok installed
+
+Package: xml-core
+Status: install ok installed
+
+Package: xorg
+Status: install ok installed
+
+Package: xorg-docs-core
+Status: install ok installed
+
+Package: xreader
+Status: install ok installed
+
+Package: xreader-common
+Status: install ok installed
+
+Package: xreader-dbg
+Status: install ok installed
+
+Package: xserver-common
+Status: install ok installed
+
+Package: xserver-xephyr
+Status: install ok installed
+
+Package: xserver-xorg
+Status: install ok installed
+
+Package: xserver-xorg-core
+Status: install ok installed
+
+Package: xserver-xorg-input-all
+Status: install ok installed
+
+Package: xserver-xorg-input-libinput
+Status: install ok installed
+
+Package: xserver-xorg-input-wacom
+Status: install ok installed
+
+Package: xserver-xorg-legacy
+Status: install ok installed
+
+Package: xserver-xorg-video-all
+Status: install ok installed
+
+Package: xserver-xorg-video-amdgpu
+Status: install ok installed
+
+Package: xserver-xorg-video-ati
+Status: install ok installed
+
+Package: xserver-xorg-video-fbdev
+Status: install ok installed
+
+Package: xserver-xorg-video-intel
+Status: install ok installed
+
+Package: xserver-xorg-video-nouveau
+Status: install ok installed
+
+Package: xserver-xorg-video-qxl
+Status: install ok installed
+
+Package: xserver-xorg-video-radeon
+Status: install ok installed
+
+Package: xserver-xorg-video-vesa
+Status: install ok installed
+
+Package: xserver-xorg-video-vmware
+Status: install ok installed
+
+Package: xviewer
+Status: install ok installed
+
+Package: xviewer-dbg
+Status: install ok installed
+
+Package: xviewer-plugins
+Status: install ok installed
+
+Package: xwayland
+Status: install ok installed
+
+Package: xxd
+Status: install ok installed
+
+Package: xz-utils
+Status: install ok installed
+
+Package: yaru-theme-icon
+Status: install ok installed
+
+Package: yelp
+Status: install ok installed
+
+Package: yelp-xsl
+Status: install ok installed
+
+Package: yt-dlp
+Status: install ok installed
+
+Package: zenity
+Status: install ok installed
+
+Package: zenity-common
+Status: install ok installed
+
+Package: zip
+Status: install ok installed
+
+Package: zlib1g
+Status: install ok installed
+
+Package: zstd
+Status: install ok installed
+

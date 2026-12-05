@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-gestures
+Exec=cinnamon-settings gestures
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Gestures
+Name[vi]=Cử chỉ
+Comment=Manage touch gestures
+Comment[vi]=Quản lý cử chỉ chạm
+Keywords=gesture;swipe;pinch;touch;
+Keywords[vi]=cử chỉ;vuốt;chụm;chạm;

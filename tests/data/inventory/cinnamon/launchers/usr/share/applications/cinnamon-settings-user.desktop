@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-user
+Exec=cinnamon-settings user
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Account details
+Name[vi]=Chi tiết tài khoản
+Comment=Change your user preferences and password
+Comment[vi]=Thay đổi tuỳ thích và mật khẩu người dùng của bạn
+Keywords=user;account;information;details;password;
+Keywords[vi]=người dùng;tài khoản;thông tin;chi tiết;mật khẩu;

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-overview
+Exec=cinnamon-settings hotcorner
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Hot Corners
+Name[vi]=Góc nóng
+Comment=Manage hotcorner settings
+Comment[vi]=Quản lý cài đặt Góc nóng
+Keywords=hotcorner;overview;scale;expo;
+Keywords[vi]=góc nóng;toàn cảnh;định tỷ lệ;expo;

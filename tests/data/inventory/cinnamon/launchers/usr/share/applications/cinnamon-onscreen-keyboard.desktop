@@ -1,0 +1,12 @@
+[Desktop Entry]
+Exec=cinnamon-dbus-command ToggleKeyboard
+Icon=cinnamon-virtual-keyboard
+Terminal=false
+Type=Application
+Categories=Utility;
+OnlyShowIn=X-Cinnamon;
+Keywords=onboard;keyboard;caribou;
+Name=Virtual keyboard
+Name[vi]=Bàn phím ảo
+Comment=Turn on-screen keyboard on or off
+Comment[vi]=Bật tắt bàn phím màn hình

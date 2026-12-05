@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-date-time
+Exec=cinnamon-settings calendar
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Date & Time
+Name[vi]=Ngày giờ
+Comment=Manage date and time settings
+Comment[vi]=Quản lý cài đặt ngày và giờ
+Keywords=time;date;calendar;format;network;sync;
+Keywords[vi]=thời gian;ngày tháng;lịch;định dạng;mạng;đồng bộ;

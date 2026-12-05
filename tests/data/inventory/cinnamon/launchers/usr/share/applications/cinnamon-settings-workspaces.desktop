@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-workspaces
+Exec=cinnamon-settings workspaces
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Workspaces
+Name[vi]=Vùng làm việc
+Comment=Manage workspace preferences
+Comment[vi]=Quản lý tuỳ thích vùng làm việc
+Keywords=workspace;osd;expo;monitor;
+Keywords[vi]=vùng làm việc;osd;expo;màn hình;

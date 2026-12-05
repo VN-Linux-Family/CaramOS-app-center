@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=CaramOS App Center
+Name[vi]=App Center CaramOS
+Comment=Finds the apps that do the job of a Windows program on CaramOS
+Comment[vi]=Tìm ứng dụng làm được việc của phần mềm Windows trên CaramOS
+Exec=/usr/bin/caramos-app-center --windows-file %f
+Icon=caramos-logo
+Terminal=false
+NoDisplay=true
+MimeType=application/x-msdownload;application/x-ms-dos-executable;application/vnd.microsoft.portable-executable;application/x-dosexec;application/x-msi;application/x-ms-installer;application/msix;application/msixbundle;application/appx;application/appxbundle;
+StartupNotify=true
+StartupWMClass=caramos-app-center

@@ -1,0 +1,87 @@
+{
+ "apps": [
+  {
+   "id": "org.kde.krita",
+   "slug": "org.kde.krita",
+   "name": "Krita",
+   "short_desc": "Vẽ tranh kỹ thuật số, Tự do sáng tạo",
+   "short_desc_en": "Digital Painting, Creative Freedom",
+   "description": "<p>Krita là studio nghệ thuật kỹ thuật số đầy đủ tính năng.</p><p>Hoàn hảo cho phác thảo và vẽ tranh, cung cấp giải pháp toàn diện để tạo file tranh kỹ thuật số từ đầu. Krita được tối ưu cho vẽ thường xuyên: hỗ trợ ổn định bút (stabilizer), palette, bản vẽ tham chiếu, hỗ trợ bảng vẽ đồ họa với cảm ứng lực, hơn 100 brush chuyên nghiệp, và engine brush tùy chỉnh.</p>",
+   "description_en": "<p>Krita is the full-featured digital art studio.</p>\n      <p>It is perfect for sketching and painting, and presents an end–to–end solution for creating digital painting files from scratch by masters.</p>\n      <p>\n      Krita is a great choice for creating concept art, comics, textures for rendering and matte paintings. Krita supports many colorspaces like RGB and CMYK\n      at 8 and 16 bits integer channels, as well as 16 and 32 bits floating point channels.\n    </p>\n      <p>Have fun painting with the advanced brush engines, amazing filters and many handy features that make Krita enormously productive.</p>\n    ",
+   "developer_name": "Krita Foundation",
+   "category_id": 3,
+   "website_url": "https://www.krita.org/",
+   "download_url": "https://flathub.org/apps/org.kde.krita",
+   "source_code_url": "https://docs.krita.org/en/untranslatable_pages/reporting_bugs.html",
+   "install_command": "flatpak install flathub org.kde.krita",
+   "license": "GPL-3.0-only",
+   "is_verified": 1,
+   "is_featured": 0,
+   "avg_rating": 0,
+   "review_count": 0,
+   "user_id": 1,
+   "created_at": "2026-02-22 09:28:55",
+   "updated_at": "2026-02-22 09:28:55",
+   "flatpak_id": "org.kde.krita",
+   "category_slug": "graphics",
+   "category_name_vi": "Đồ hoạ",
+   "category_name_en": "Graphics",
+   "category_color": "#7c3aed",
+   "user_display_name": "Người đóng góp",
+   "tags": [
+    "2DGraphics",
+    "Graphics",
+    "RasterGraphics"
+   ],
+   "package_types": [
+    "flatpak"
+   ],
+   "icon_url": "https://dl.flathub.org/media/org/kde/krita/7e71c62d8f63df156c8090a740c7945d/icons/128x128/org.kde.krita.png"
+  },
+  {
+   "id": "io.github.electronstudio.WeylusCommunityEdition",
+   "slug": "io.github.electronstudio.WeylusCommunityEdition",
+   "name": "Weylus Community Edition",
+   "short_desc": "Dùng tablet làm bảng vẽ/touchscreen trên máy tính",
+   "short_desc_en": "Use your tablet as graphic tablet/touch screen on your computer",
+   "description": "<p>Weylus — biến tablet/phone thành bảng vẽ/touchscreen cho máy tính. Pressure sensitivity, giao diện web.</p>",
+   "description_en": "<p>\n            Weylus turns your tablet or smart phone into a graphic tablet/touch screen for your computer!\n        </p>\n      <p>Control your mouse with your tablet</p>\n      <p>Mirror your screen to your tablet</p>\n      <p>Send keyboard input using physical keyboards</p>\n      <p>Hardware accelerated video encoding</p>\n      <p>Support for a stylus/pen (supports pressure and tilt)</p>\n      <p>Multi-touch: Try it with software that supports multi-touch, like Krita, and see for yourself!</p>\n      <p>Capturing specific windows and only drawing to them</p>\n      <p>Faster screen mirroring</p>\n      <p>Tablet as second screen</p>\n    ",
+   "developer_name": "H-M-H",
+   "category_id": 5,
+   "website_url": "https://github.com/electronstudio/WeylusCommunityEdition",
+   "download_url": "https://flathub.org/apps/io.github.electronstudio.WeylusCommunityEdition",
+   "source_code_url": null,
+   "install_command": "flatpak install flathub io.github.electronstudio.WeylusCommunityEdition",
+   "license": "AGPL-3.0-or-later",
+   "is_verified": 0,
+   "is_featured": 0,
+   "avg_rating": 0,
+   "review_count": 0,
+   "user_id": 1,
+   "created_at": "2026-02-22 09:28:55",
+   "updated_at": "2026-02-22 09:28:55",
+   "flatpak_id": "io.github.electronstudio.WeylusCommunityEdition",
+   "category_slug": "office",
+   "category_name_vi": "Văn phòng",
+   "category_name_en": "Office",
+   "category_color": "#0284c7",
+   "user_display_name": "Người đóng góp",
+   "tags": [
+    "Education",
+    "Graphics",
+    "Office",
+    "Presentation"
+   ],
+   "package_types": [
+    "flatpak"
+   ],
+   "icon_url": "https://dl.flathub.org/media/io/github/electronstudio.WeylusCommunityEdition/9debfb087068366a31987fff889ea0e2/icons/128x128/io.github.electronstudio.WeylusCommunityEdition.png"
+  }
+ ],
+ "pagination": {
+  "page": 1,
+  "limit": 50,
+  "total": 2,
+  "totalPages": 1
+ }
+}

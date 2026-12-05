@@ -1,0 +1,11 @@
+[Desktop Entry]
+Icon=cs-windows
+Exec=cinnamon-settings windows
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Windows
+Name[vi]=Cửa sổ
+Comment=Manage window preferences
+Comment[vi]=Quản lý tuỳ thích cửa sổ
+Keywords=windows;titlebar;edge;switcher;window list;attention;focus;tile;tiling;snap;snapping;

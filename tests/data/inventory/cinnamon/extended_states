@@ -1,0 +1,376 @@
+Package: kwayland-integration
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libx86-1
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libkf5notifications-data
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libdbusmenu-qt5-2
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt5qml5
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libkf5config-bin
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt5x11extras5
+Architecture: amd64
+Auto-Installed: 1
+
+Package: i2c-tools
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libpst4t64
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libi2c0
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libkf5windowsystem5
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt5quick5
+Architecture: amd64
+Auto-Installed: 1
+
+Package: qtwayland5
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt5waylandcompositor5
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libkf5configcore5
+Architecture: amd64
+Auto-Installed: 1
+
+Package: grim
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libkf5waylandclient5
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libkf5coreaddons-data
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt5texttospeech5
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libkf5config-data
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libkf5notifications5
+Architecture: amd64
+Auto-Installed: 1
+
+Package: qtspeech5-speechd-plugin
+Architecture: amd64
+Auto-Installed: 1
+
+Package: kwayland-data
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libkf5windowsystem-data
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libkf5coreaddons5
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt5qmlmodels5
+Architecture: amd64
+Auto-Installed: 1
+
+Package: copyq-plugins
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt5waylandclient5
+Architecture: amd64
+Auto-Installed: 1
+
+Package: read-edid
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libmspack0t64
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libkf5widgetsaddons5
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libb2-1
+Architecture: amd64
+Auto-Installed: 1
+
+Package: qml6-module-qtquick-window
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6widgets6t64
+Architecture: amd64
+Auto-Installed: 1
+
+Package: qml6-module-qtqml-workerscript
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libxcb-xtest0
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libfcitx5-qt6-1
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libxcb-ewmh2
+Architecture: amd64
+Auto-Installed: 1
+
+Package: qml6-module-qtqml-models
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6quicktemplates2-6
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libkf5itemviews5
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libfcitx5core7
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libfcitx5utils2
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libts0t64
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6quick6
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6quickcontrols2impl6
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libxcb-imdkit1
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6core6t64
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6qml6
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6quickcontrols2-6
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libfcitx5-qt1
+Architecture: amd64
+Auto-Installed: 1
+
+Package: fcitx5-modules
+Architecture: amd64
+Auto-Installed: 1
+
+Package: fcitx5
+Architecture: amd64
+Auto-Installed: 1
+
+Package: qml6-module-qtquick-dialogs
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libfcitx5-qt-data
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libkf5widgetsaddons-data
+Architecture: amd64
+Auto-Installed: 1
+
+Package: qml6-module-qtquick-layouts
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6quickdialogs2quickimpl6
+Architecture: amd64
+Auto-Installed: 1
+
+Package: qml6-module-qtquick
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6quicklayouts6
+Architecture: amd64
+Auto-Installed: 1
+
+Package: qml6-module-qtqml
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6svg6
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6qmlmodels6
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6dbus6t64
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libfcitx5config6
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libfcitx5gclient2
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6opengl6t64
+Architecture: amd64
+Auto-Installed: 1
+
+Package: fcitx5-data
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6quickdialogs2-6
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6qmlworkerscript6
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6network6t64
+Architecture: amd64
+Auto-Installed: 1
+
+Package: qml6-module-qtquick-templates
+Architecture: amd64
+Auto-Installed: 1
+
+Package: qml6-module-qtquick-controls
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libkf5itemviews-data
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6quickdialogs2utils6
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libqt6gui6t64
+Architecture: amd64
+Auto-Installed: 1
+
+Package: gir1.2-adw-1
+Architecture: amd64
+Auto-Installed: 1
+
+Package: ffmpeg
+Architecture: amd64
+Auto-Installed: 1
+
+Package: gir1.2-gtk-4.0
+Architecture: amd64
+Auto-Installed: 1
+
+Package: earlyoom
+Architecture: amd64
+Auto-Installed: 1
+
+Package: acpica-tools
+Architecture: amd64
+Auto-Installed: 1
+
+Package: hwinfo
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libx86emu3
+Architecture: amd64
+Auto-Installed: 1
+
+Package: smartmontools
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libhd21t64
+Architecture: amd64
+Auto-Installed: 1
+
+Package: language-pack-gnome-vi-base
+Architecture: amd64
+Auto-Installed: 1
+
+Package: language-pack-vi-base
+Architecture: amd64
+Auto-Installed: 1
+
+Package: libsasl2-modules-gssapi-mit
+Architecture: amd64
+Auto-Installed: 1
+
+Package: ssh-import-id
+Architecture: amd64
+Auto-Installed: 1
+
+Package: openssh-sftp-server
+Architecture: amd64
+Auto-Installed: 1
+
+Package: ncurses-term
+Architecture: amd64
+Auto-Installed: 1
+
+Package: nginx-common
+Architecture: amd64
+Auto-Installed: 1
+
+Package: liberror-perl
+Architecture: amd64
+Auto-Installed: 1
+
+Package: git-man
+Architecture: amd64
+Auto-Installed: 1
+

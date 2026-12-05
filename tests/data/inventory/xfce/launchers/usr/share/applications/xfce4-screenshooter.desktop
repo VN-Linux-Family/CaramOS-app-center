@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Name=Screenshot
+Name[vi]=Ảnh chụp màn hình
+Comment=Take screenshots of the entire screen, of the active window or of a region
+Comment[vi]=Chụp toàn bộ màn hình, hay cửa sổ đang kích hoạt hay một vùng màn hình
+Icon=org.xfce.screenshooter
+Exec=xfce4-screenshooter
+Type=Application
+StartupNotify=true
+Terminal=false
+Categories=GTK;Utility;

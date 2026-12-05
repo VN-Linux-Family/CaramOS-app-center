@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-default-applications
+Exec=cinnamon-settings default
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Preferred Applications
+Name[vi]=Ứng dụng Ưa thích
+Comment=Preferred Applications
+Comment[vi]=Ứng dụng Ưa thích
+Keywords=media;defaults;applications;programs;removable;browser;email;calendar;music;videos;photos;images;cd;autoplay;favorite;apps;
+Keywords[vi]=phương tiện truyền thông;mặc định;ứng dụng;chương trình;có thể xóa được;trình duyệt;email;lịch;nhạc;video;hình ảnh;hình chụp;hình ảnh;cd;tự động chạy;ưa thích;các ứng dụng.;

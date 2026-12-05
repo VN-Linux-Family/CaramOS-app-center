@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-sound
+Exec=cinnamon-settings sound
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Sound
+Name[vi]=Âm thanh
+Comment=Manage sound settings
+Comment[vi]=Quản lý cài đặt âm thanh
+Keywords=sound;media;music;speakers;audio;microphone;headphone;
+Keywords[vi]=tiếng;media;nhạc;loa;audio;micro;tai nghe;

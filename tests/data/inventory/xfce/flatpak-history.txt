@@ -1,0 +1,12 @@
+Dec  5 14:57:04	pull	org.freedesktop.Platform.GL.default	25.08	system
+Dec  5 14:57:04	deploy install	org.freedesktop.Platform.GL.default	25.08	system
+Dec  5 14:57:06	pull	org.freedesktop.Platform.GL.default	25.08-extra	system
+Dec  5 14:57:06	deploy install	org.freedesktop.Platform.GL.default	25.08-extra	system
+Dec  5 14:57:09	pull	org.freedesktop.Platform.Locale	25.08	system
+Dec  5 14:57:09	deploy install	org.freedesktop.Platform.Locale	25.08	system
+Dec  5 14:57:11	pull	org.freedesktop.Platform.codecs-extra	25.08-extra	system
+Dec  5 14:57:11	deploy install	org.freedesktop.Platform.codecs-extra	25.08-extra	system
+Dec  5 14:57:31	pull	org.freedesktop.Platform	25.08	system
+Dec  5 14:57:32	deploy install	org.freedesktop.Platform	25.08	system
+Dec  5 14:58:00	pull	org.onlyoffice.desktopeditors	stable	system
+Dec  5 14:58:01	deploy install	org.onlyoffice.desktopeditors	stable	system

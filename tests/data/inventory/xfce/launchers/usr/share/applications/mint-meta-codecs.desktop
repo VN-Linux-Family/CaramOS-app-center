@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Install Multimedia Codecs
+Name[vi]=Cài đặt các Bộ mã Đa phương tiện
+Comment=Add all the missing multimedia codecs
+Comment[vi]=Thêm tất cả các bộ mã đa phương tiện còn thiếu
+Exec=xdg-open apt://mint-meta-codecs?refresh=yes
+Icon=applications-multimedia
+Terminal=false
+Type=Application
+Encoding=UTF-8
+Categories=Application;AudioVideo;Audio;
+StartupNotify=false

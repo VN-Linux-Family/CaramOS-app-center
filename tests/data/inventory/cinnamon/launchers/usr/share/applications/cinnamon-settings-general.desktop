@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-general
+Exec=cinnamon-settings general
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=General
+Name[vi]=Tổng quát
+Comment=Miscellaneous Cinnamon preferences
+Comment[vi]=Tuỳ chọn Cinnamon khác
+Keywords=logging;click;
+Keywords[vi]=ghi nhật trình;nhấp;

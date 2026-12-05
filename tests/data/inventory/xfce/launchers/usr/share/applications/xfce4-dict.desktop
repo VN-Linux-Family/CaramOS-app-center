@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Dictionary
+Name[vi]=Từ điển
+GenericName=Dictionary Client
+GenericName[vi]=Tử điển tĩnh
+Comment=A client program to query different dictionaries
+Icon=org.xfce.Dictionary
+Exec=xfce4-dict
+Terminal=false
+StartupNotify=true
+Categories=Office;TextTools;Dictionary;GTK;

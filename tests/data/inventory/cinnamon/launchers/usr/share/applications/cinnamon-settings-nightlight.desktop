@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-nightlight
+Exec=cinnamon-settings nightlight
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Night Light
+Name[vi]=Ánh sáng đêm
+Comment=Reduce exposure to blue light
+Comment[vi]=Giảm tiếp xúc ánh sáng xanh
+Keywords=redshift;color;blue;light;filter;temperature;
+Keywords[vi]=redshift;màu;ánh sáng xanh;bộ lọc;nhiệt độ;

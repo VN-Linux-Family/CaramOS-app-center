@@ -1,0 +1,4 @@
+org.freedesktop.Platform	Freedesktop Platform	freedesktop-sdk-25.08.20	25.08	system	flathub	670.9 MB
+org.freedesktop.Platform.GL.default	Mesa	26.2.7	25.08	system	flathub	462.0 MB
+org.freedesktop.Platform.GL.default	Mesa (Extra)	26.2.7	25.08-extra	system	flathub	462.1 MB
+org.freedesktop.Platform.codecs-extra	Codecs Extra Extension		25.08-extra	system	flathub	43.4 MB

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Exec=cinnamon-settings color
+Icon=cs-color
+Terminal=false
+Type=Application
+StartupNotify=true
+Categories=GTK;Settings;X-Cinnamon-Settings-Panel;HardwareSettings
+OnlyShowIn=X-Cinnamon;
+X-Cinnamon-Settings-Panel=color
+Name=Color
+Name[vi]=Màu sắc
+Comment=Color management settings
+Comment[vi]=Cài đặt quản lý màu
+Keywords=Color;ICC;Profile;Calibrate;Printer;Display;
+Keywords[vi]=Màu sắc;ICC;Hồ sơ;Hiệu chỉnh;Máy in;Màn hình hiển thị;
