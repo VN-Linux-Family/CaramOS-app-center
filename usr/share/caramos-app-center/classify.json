@@ -102,7 +102,7 @@
       "en": "APT software installer"
     },
     "at-spi2-core": {
-      "vi": "Hỗ trợ trợ năng",
+      "vi": "Trợ năng",
       "en": "Accessibility support"
     },
     "avahi": {
@@ -442,7 +442,7 @@
       "en": "Wi-Fi sign-in"
     },
     "xdg-desktop-portal": {
-      "vi": "Cổng cho ứng dụng",
+      "vi": "Cầu nối cho ứng dụng Flatpak",
       "en": "App portals"
     },
     "xdg-desktop-portal-gtk": {
@@ -450,7 +450,7 @@
       "en": "GTK app dialogs"
     },
     "xdg-desktop-portal-xapp": {
-      "vi": "Cổng cho ứng dụng trong Cinnamon và Xfce",
+      "vi": "Cầu nối Flatpak cho Cinnamon và Xfce",
       "en": "App portals for Cinnamon and Xfce"
     },
     "xfsprogs": {
@@ -569,6 +569,14 @@
       "vi": "Trình đọc màn hình Orca",
       "en": "Orca screen reader"
     },
+    "webapp-manager": {
+      "vi": "Ứng dụng web",
+      "en": "Web Apps"
+    },
+    "thingy": {
+      "vi": "Thư viện tài liệu",
+      "en": "Document library"
+    },
     "linux-firmware": {
       "vi": "Firmware thiết bị",
       "en": "Device firmware"
@@ -640,6 +648,18 @@
     "nodejs": {
       "vi": "Node.js",
       "en": "Node.js"
+    },
+    "nginx": {
+      "vi": "Máy chủ web nginx",
+      "en": "nginx web server"
+    },
+    "git": {
+      "vi": "Quản lý mã nguồn Git",
+      "en": "Git version control"
+    },
+    "php8.3": {
+      "vi": "PHP 8.3",
+      "en": "PHP 8.3"
     }
   },
   "sections": {

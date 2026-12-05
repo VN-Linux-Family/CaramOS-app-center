@@ -270,7 +270,7 @@ def failure_sentence(result: str) -> str:
         "oom-kill": _("It ran out of memory and was stopped."),
         "start-limit-hit": _("It failed too many times in a row, so the computer stopped trying."),
         "watchdog": _("It stopped responding."),
-        "resources": _("The computer did not have enough room to run it."),
+        "resources": _("The computer could not set up what it needs to run."),
     }
     return sentences.get(result) or _("See the logs for the reason.")
 
@@ -281,10 +281,11 @@ def lock_sentence(reason: str) -> str:
         "core": _("The computer needs it to start and to work."),
         "kernel": _("This is the Linux kernel the computer uses now, or the newest one."),
         "driver": _("This is the graphics driver in use. Manage it in Driver Check."),
-        "session": _("Your desktop needs it to run."),
+        # Ruling R62 locks the session packages of every desktop, so the sentence fits either one.
+        "session": _("A CaramOS desktop needs it to run."),
         "caramos": _("CaramOS needs it to run and to keep itself up to date."),
         "service": _("The computer needs this service to work."),
-        "autostart": _("Your desktop needs it when you log in."),
+        "autostart": _("A CaramOS desktop needs it when you log in."),
     }
     return sentences.get(reason) or _("The computer needs it to work.")
 

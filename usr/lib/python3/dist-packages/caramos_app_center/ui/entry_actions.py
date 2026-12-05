@@ -236,7 +236,8 @@ class EntryActions:
             return
         if not steps:
             # Nothing left to do (the newer version came meanwhile, say): the next scan shows the entry as it is.
-            self.window.toasts.add_toast(Adw.Toast(title=_("Nothing to do for %s.") % entry.name, timeout=6))
+            text = _("%s is already up to date.") if action == "update" else _("Nothing to do for %s.")
+            self.window.toasts.add_toast(Adw.Toast(title=text % entry.name, timeout=6))
             self.window.inventory.load(ram=False, updates="local")
             return
         self.job = (entry.id, action, unit)

@@ -38,6 +38,14 @@ class ScanTests(unittest.TestCase):
         self.assertNotIn("dpkg", self.inv.errors)
         self.assertTrue(self.inv.units and self.inv.autostart)
 
+    def test_names_people_know(self):
+        # Ruling R67(b): classify.json names beat Mint's launcher names ("Những ứng dụng trình duyệt Web", and
+        # "Thư viện", the word of the System tab's libraries) and bare package names.
+        names = {e.id: e.name for e in self.inv.entries}
+        expected = {"deb:webapp-manager": "Ứng dụng web", "deb:thingy": "Thư viện tài liệu",
+                    "deb:nginx": "Máy chủ web nginx", "deb:git": "Quản lý mã nguồn Git"}
+        self.assertEqual(expected, {key: names.get(key) for key in expected})
+
     def test_paths_are_real_not_temporary(self):
         text = inventory.scan_output(self.inv, None, [])
         self.assertNotIn(tempfile.gettempdir() + "/tmp", text)

@@ -5,6 +5,7 @@ runs `inventory.scan` over both. `python3 tests/inventory_fixture.py FILE` write
 (`make scan-fixture` does that for tests/data/inventory/cinnamon/scan.json)."""
 
 import json
+import os
 import re
 import shutil
 import sys
@@ -60,6 +61,9 @@ def build_root(edition: Path, root: Path) -> None:
     state = root / "var/lib/caramos-ota/zalo-appimage.json"
     state.parent.mkdir(parents=True, exist_ok=True)
     state.write_text(json.dumps({"flavour": "full", "tag": "v26.10.11"}))
+    # Dated like the scan, so the fixture does not change with the day it is made.
+    stamp = datetime.fromisoformat(SCANNED_AT).timestamp()
+    os.utime(state, (stamp, stamp))
 
 
 def fixture_runner(edition: Path):

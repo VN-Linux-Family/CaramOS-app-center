@@ -101,7 +101,7 @@ class GroupingTests(unittest.TestCase):
         self.assertEqual("2026-12-05", e.installed_on)
         self.assertEqual((1324 + 242) * 1024, e.disk_bytes)
         self.assertEqual("1.24.0-2ubuntu7.21", e.version)
-        self.assertEqual("nginx", e.name)
+        self.assertEqual("Máy chủ web nginx", e.name)   # classify.json names the source
         self.assertEqual(explained("nginx"), e.explanation)
         self.assertTrue(e.usage)
         self.assertEqual("", e.lock)
@@ -237,6 +237,7 @@ class GroupingTests(unittest.TestCase):
         self.assertEqual((Kind.SERVICE, Tab.YOURS, "background"), (php.kind, php.tab, php.section))
         self.assertEqual((True, Origin.DISTRO, "2026-12-04"), (php.user_installed, php.origin, php.installed_on))
         self.assertEqual(explained("php8.3-fpm.service"), php.explanation)
+        self.assertEqual("PHP 8.3", php.name)   # classify.json names the source, not its php8.3-fpm
         for entry_id in ("deb:libsodium", "deb:ucf"):
             with self.subTest(entry_id):
                 e = found[entry_id]

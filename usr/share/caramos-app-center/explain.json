@@ -118,8 +118,8 @@
       "en": "Finds printers, computers and shared devices on the local network."
     },
     "base-files": {
-      "vi": "Các tệp nền của hệ thống, kèm tin ngắn hiện khi đăng nhập Terminal.",
-      "en": "Basic system files, and the short news shown when you log in to a terminal."
+      "vi": "Các tệp nền của hệ thống, kèm tin ngắn hiện khi đăng nhập ở màn hình chữ hoặc qua SSH.",
+      "en": "Basic system files, and the short news shown when you log in on a text console or over SSH."
     },
     "bluez": {
       "vi": "Kết nối tai nghe, chuột, bàn phím và điện thoại qua Bluetooth.",
@@ -172,8 +172,8 @@
       "en": "Checks the signatures of updates, and signs and encrypts files."
     },
     "dpkg": {
-      "vi": "Phần cài phần mềm ở tầng thấp nhất, kèm bản sao lưu danh sách phần mềm mỗi ngày.",
-      "en": "The lowest layer of software installation, with a daily backup of the software list."
+      "vi": "Cài và gỡ phần mềm cho APT và App Center, kèm bản sao lưu danh sách phần mềm mỗi ngày.",
+      "en": "Installs and removes software for APT and the App Center, with a daily backup of the software list."
     },
     "e2fsprogs": {
       "vi": "Kiểm tra và sửa lỗi ổ đĩa định dạng ext4.",
@@ -228,8 +228,8 @@
       "en": "Keeps Wi-Fi, account and browser passwords, and unlocks them when you log in."
     },
     "gnome-settings-daemon": {
-      "vi": "Áp cài đặt cho phiên GNOME; Cinnamon và Xfce có phần riêng làm việc này.",
-      "en": "Applies settings in a GNOME session; Cinnamon and Xfce have their own."
+      "vi": "Áp dụng cài đặt trong phiên GNOME; Cinnamon và Xfce có dịch vụ cài đặt riêng.",
+      "en": "Applies settings in a GNOME session; Cinnamon and Xfce have their own settings service."
     },
     "grub2": {
       "vi": "Menu chọn hệ điều hành và khởi động máy.",
@@ -240,7 +240,7 @@
       "en": "Lets Files open network folders, phones, cameras and the Trash."
     },
     "ibus": {
-      "vi": "Bộ gõ cũ của hệ thống; CaramOS dùng Fcitx 5 thay cho nó.",
+      "vi": "Bộ gõ cũ của hệ thống; CaramOS đã chuyển sang dùng Fcitx 5.",
       "en": "The system's older input method; CaramOS uses Fcitx 5 instead."
     },
     "iio-sensor-proxy": {

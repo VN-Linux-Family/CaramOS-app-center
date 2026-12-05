@@ -4,8 +4,11 @@ first-run picker whose steps are radio buttons or check boxes."""
 
 from __future__ import annotations
 
+import ast
+import json
 import os
 import re
+import unicodedata
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -15,7 +18,123 @@ from caramos_app_center.catalog import load_catalog
 ROOT = Path(__file__).parents[1]
 DATA = ROOT / "usr/share/caramos-app-center"
 UI = ROOT / "usr/lib/python3/dist-packages/caramos_app_center/ui"
+PO = ROOT / "po/caramos-app-center/vi.po"
 CATALOG = load_catalog(DATA / "catalog.json", DATA / "recipes")
+# The UI files that build status pages, the one place for pill buttons (DESIGN.md).
+STATUS_PAGE_FILES = ("window.py", "search.py", "installed.py", "updates.py", "applist_page.py")
+# The UI files App Center 0.7.3 had. Every file added since then keeps to the style classes of DESIGN.md below.
+UI_0_7_3 = {"__init__.py", "app.py", "common.py", "detail.py", "install.py", "linkpage.py", "rows.py", "warning.py",
+            "window.py", "windowspage.py", "wizard.py"}
+# libadwaita's classes DESIGN.md uses. Besides these: the classes style.css styles, "app-icon" (a hook without a rule),
+# "property" (the fact rows of an installed entry's page) and "rich-list" (the libraries list); "card" only frames the
+# libraries list (installed.py), drawn as a boxed list by style.css; "pill" only on status pages (rulings R72, R58).
+DESIGN_CLASSES = {"tinted", "suggested-action", "destructive-action", "flat", "dim-label", "success", "error",
+                  "monospace", "navigation-sidebar", "boxed-list", "heading", "caption", "paragraph", "secondary-text",
+                  "title-1", "title-2", "title-3", "title-4", "pill"}
+OTHER_CLASSES = {"app-icon", "property", "rich-list"}
+# DESIGN.md and spec 7.6: words a person is never told outside the collapsed "Chi tiết" (Details) part.
+TECHNICAL_WORDS = re.compile(unicodedata.normalize(
+    "NFC", r"\b(gói|ppa|systemd|units?|daemons?|dependenc(?:y|ies)|migrations?|repositor(?:y|ies))\b"), re.IGNORECASE)
+# The messages shown only inside a collapsed Details part, where the technical words may be.
+DETAILS_ALLOWED = {
+    "Packages: %s",          # Details of an installed entry's page (rowmodel.details_lines) and of the removal dialog
+    "Flatpak: %s",           # the same two Details parts
+    "AppImage file: %s",     # the same two Details parts
+    "Units: %s",             # Details of an installed entry's page
+    "Autostart files: %s",   # Details of an installed entry's page
+    "Menu launcher: %s",     # Details of the removal dialog of an AppImage in the home folder (plural: launchers)
+}
+# Words the spec gives (spec 7.4 to 7.10), and one name for each action through its whole flow (spec 7.6).
+SPEC_COPY = {
+    "The computer still updates itself in the background, as before. Here you update right away, without waiting.":
+        "Máy vẫn tự cập nhật ngầm như trước. Ở đây bạn cập nhật ngay, không phải chờ.",
+    "The software list is more than a day old. Refreshing it needs the administrator password.":
+        "Danh sách phần mềm đã cũ hơn một ngày. Làm mới cần mật khẩu quản trị.",
+    "Needed by the system": "Cần cho hệ thống",
+    "Runs in the background, no window": "Chạy ngầm, không có cửa sổ",
+    "This service runs in the background, without a window. You use it through a web browser, another app, or its "
+    "configuration files.":
+        "Dịch vụ này chạy ngầm, không có cửa sổ. Bạn dùng nó qua trình duyệt, qua ứng dụng khác, hoặc qua tệp cấu hình.",
+    "This file is not a CaramOS app list": "Tệp này không phải danh sách ứng dụng của CaramOS",
+    "Removing %s would also remove %s, which CaramOS needs to run. The App Center removes nothing, and the computer "
+    "stays as it is.": "Gỡ %s sẽ kéo theo %s, phần CaramOS cần để chạy. App Center không gỡ, máy không thay đổi gì.",
+    "%s was added by a CaramOS update. A later update may install it again.":
+        "%s do CaramOS thêm qua bản cập nhật. Một bản cập nhật sau có thể cài lại nó.",
+    "Wait until the current job is done": "Chờ việc đang làm xong",
+    "Install": "Cài đặt", "Installing…": "Đang cài…", "Installed": "Đã cài",
+    "Update": "Cập nhật", "Updating…": "Đang cập nhật…", "Updated %s.": "Đã cập nhật %s.",
+    "Remove": "Gỡ", "Removing…": "Đang gỡ…", "Removed": "Đã gỡ",
+    "Reinstall": "Cài lại", "Reinstalling…": "Đang cài lại…", "Reinstalled %s.": "Đã cài lại %s.",
+}
+
+
+def po_messages(path: Path) -> list[tuple[str, list[str], set[str]]]:
+    """Each message of a .po file: its msgid, its translations (every plural form) and the files that use it."""
+
+    messages, files, fields, field = [], set(), {}, ""
+    for line in path.read_text(encoding="utf-8").splitlines() + [""]:
+        if line.startswith("#:"):
+            files.update(ref.rsplit(":", 1)[0].rsplit("/", 1)[-1] for ref in line[2:].split())
+        elif line.startswith(("msgid ", "msgid_plural ", "msgstr")):
+            field, _space, value = line.partition(" ")
+            fields[field] = ast.literal_eval(value)
+        elif line.startswith('"') and field:
+            fields[field] += ast.literal_eval(line)
+        elif not line.strip():
+            if fields.get("msgid"):
+                translations = [unicodedata.normalize("NFC", value) for key, value in fields.items()
+                                if key.startswith("msgstr")]
+                messages.append((fields["msgid"], translations, files))
+            files, fields, field = set(), {}, ""
+    return messages
+
+
+def _callee(node: ast.Call) -> str:
+    func = node.func
+    return func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else ""
+
+
+def _strings(node: ast.AST) -> list[str]:
+    return [n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+
+
+def style_classes(path: Path) -> list[tuple[str, int]]:
+    """The style classes a UI file gives its widgets, each with its line: what it passes to add_css_class, to the
+    css_classes property, to common.label(text, *classes), and to its own helpers whose parameter reaches
+    add_css_class (the style of `_button(text, style, …)`). A style made elsewhere (rowmodel's) is checked there."""
+
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    helpers = {"label": (1, True)}   # name: (position of the style parameter, or of the first of *styles; *styles)
+    for func in ast.walk(tree):
+        if not isinstance(func, ast.FunctionDef):
+            continue
+        params = [arg.arg for arg in func.args.args if arg.arg not in ("self", "cls")]
+        star = func.args.vararg.arg if func.args.vararg else ""
+        for call in ast.walk(func):
+            if isinstance(call, ast.Call) and _callee(call) == "add_css_class" and call.args:
+                for name in (n.id for n in ast.walk(call.args[0]) if isinstance(n, ast.Name)):
+                    if name == star:
+                        helpers[func.name] = (len(params), True)
+                    elif name in params:
+                        helpers[func.name] = (params.index(name), False)
+    found = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        values = []
+        if _callee(node) == "add_css_class" and node.args:
+            values = _strings(node.args[0])
+        elif _callee(node) in helpers:
+            index, star = helpers[_callee(node)]
+            values = [s for arg in (node.args[index:] if star else node.args[index:index + 1]) for s in _strings(arg)]
+        values += [s for keyword in node.keywords if keyword.arg == "css_classes" for s in _strings(keyword.value)]
+        found += [(value, node.lineno) for value in values]
+    return found
+
+
+def stylesheet_classes() -> set[str]:
+    css = re.sub(r"/\*.*?\*/", "", (DATA / "style.css").read_text(encoding="utf-8"), flags=re.DOTALL)
+    return set(re.findall(r"\.([a-z][a-z0-9-]*)", css))
 
 
 def _gtk() -> bool:
@@ -72,13 +191,56 @@ class SourceTests(unittest.TestCase):
 
     def test_pill_buttons_only_on_status_pages(self) -> None:
         for path in sorted(UI.glob("*.py")):
-            if path.name not in ("window.py", "search.py", "installed.py", "updates.py", "applist_page.py"):   # these build status pages
+            if path.name not in STATUS_PAGE_FILES:
                 self.assertNotIn('"pill"', path.read_text(encoding="utf-8"), path.name)
 
     def test_sizes_are_words_not_joined_with_dots(self) -> None:
-        po = (ROOT / "po/caramos-app-center/vi.po").read_text(encoding="utf-8")
+        po = PO.read_text(encoding="utf-8")
         self.assertNotIn(" · ", po)
         self.assertIn('msgstr "Từ Flathub, khoảng %s."', po)
+
+    def test_new_strings_follow_design(self) -> None:
+        messages = po_messages(PO)
+        translated = {msgid: translations for msgid, translations, _files in messages}
+        with self.subTest("no dot-joined text, no technical words outside Details"):
+            self.assertLessEqual(DETAILS_ALLOWED, set(translated), "a message of DETAILS_ALLOWED is gone")
+            for msgid, translations in translated.items():
+                for text in translations:
+                    self.assertNotIn("·", text, msgid)
+                    if msgid not in DETAILS_ALLOWED:
+                        self.assertNotRegex(text, TECHNICAL_WORDS, msgid)
+            names = json.loads((DATA / "classify.json").read_text(encoding="utf-8"))["names"]
+            explained = json.loads((DATA / "explain.json").read_text(encoding="utf-8"))["entries"]
+            for key, text in [*((k, v["vi"]) for k, v in names.items()), *((k, v["vi"]) for k, v in explained.items())]:
+                self.assertNotIn("·", text, key)
+                self.assertNotRegex(unicodedata.normalize("NFC", text), TECHNICAL_WORDS, key)
+        with self.subTest("the spec's words, one name for each action"):
+            for msgid, words in SPEC_COPY.items():
+                self.assertEqual([words], translated.get(msgid), msgid)
+        with self.subTest('"tệp", not "file"'):
+            # Ruling R71: the .exe and .msi page (windowspage.py, released in 0.6.0) keeps its "file cài".
+            for msgid, translations, files in messages:
+                if files - {"windowspage.py"}:
+                    for text in translations:
+                        self.assertNotRegex(text, r"(?i)\bfile\b", msgid)
+        with self.subTest("style classes of the files added since 0.7.3"):
+            allowed = DESIGN_CLASSES | (stylesheet_classes() - {"card"}) | OTHER_CLASSES
+            new_files = sorted(path for path in UI.glob("*.py") if path.name not in UI_0_7_3)
+            self.assertIn("installed.py", [path.name for path in new_files])
+            for path in new_files:
+                for value, line in style_classes(path):
+                    where = f"{path.name}:{line}: {value}"
+                    if value == "card":
+                        self.assertEqual("installed.py", path.name, where)
+                    elif value == "pill":
+                        self.assertIn(path.name, STATUS_PAGE_FILES, where)
+                    else:
+                        self.assertIn(value, allowed, where)
+            # The styles rowmodel hands the pages: the buttons of a row and the colour of a service's state.
+            from caramos_app_center import rowmodel
+
+            made = [*rowmodel._STYLES.values(), *(rowmodel.unit_status(state)[1] for state in ("active", "failed", ""))]
+            self.assertLessEqual(set(made), allowed)
 
     def test_search_ignores_vietnamese_accents(self) -> None:
         from caramos_app_center.texts import fold

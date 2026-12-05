@@ -16,7 +16,7 @@ from caramos_app_center.inventory import parse_scan_output
 from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo
 from caramos_app_center.protected import RemovalPlan
 from caramos_app_center.useractions import UnitDetails
-from test_installed_view import FIXTURE, FakeStore
+from test_installed_view import FIXTURE, NGINX, FakeStore
 from test_search_view import CATALOG, DATA, NEEDS_DISPLAY, GtkCase, settle, wait_for
 
 BLANK = UnitDetails("", "", None, "", "")
@@ -104,7 +104,7 @@ class EntryDetailPageTests(PageCase):
         self.assertNotIn("Stop", self.buttons(page))
         wait_for(lambda: page.units_read)
         labels = self.labels(page)
-        for text in ("nginx", "Service", "Status", "Running since 9:02 today.", "Start with the computer",
+        for text in (NGINX, "Service", "Status", "Running since 9:02 today.", "Start with the computer",
                      "Logs", "On this computer", "Details"):
             self.assertIn(text, labels)
         # Spec 7.6, ruling R60: the unit's name is only in Details.
@@ -426,10 +426,10 @@ class WindowEntryTests(PageCase):
             self.assertTrue(self.window.jobs.busy)   # checking: no other job meanwhile
             dialog = self.dialog()
         self.assertEqual([("deb:nginx", "")], plans)
-        self.assertEqual("Remove nginx?", dialog.get_heading())
+        self.assertEqual(f"Remove {NGINX}?", dialog.get_heading())
         body = dialog.get_body()
-        self.assertIn("nginx is running and will stop when you remove it.", body)
-        self.assertIn("Also removed: libnginx-mod-http-geoip2, nginx-common. Only nginx uses these parts.", body)
+        self.assertIn(f"{NGINX} is running and will stop when you remove it.", body)
+        self.assertIn(f"Also removed: libnginx-mod-http-geoip2, nginx-common. Only {NGINX} uses these parts.", body)
         self.assertEqual([], self.runs)
         respond(dialog, "remove")
         self.assertEqual([("pkg-remove", ["libnginx-mod-http-geoip2", "nginx", "nginx-common"])],
@@ -438,7 +438,7 @@ class WindowEntryTests(PageCase):
         self.finish(self.runs[0], {"event": "start", "id": "packages", "index": 1, "total": 1},
                     *({"event": "done", "id": name, "ok": True}
                       for name in ("libnginx-mod-http-geoip2", "nginx", "nginx-common")))
-        self.assertEqual(["Removed nginx."], self.toasts)
+        self.assertEqual([f"Removed {NGINX}."], self.toasts)
         self.assertIn({"ram": False, "updates": "local"}, self.loads)
 
     def test_a_refused_removal_runs_nothing(self) -> None:
@@ -464,13 +464,13 @@ class WindowEntryTests(PageCase):
                 self.window.entries.action(self.entry("deb:nginx"), "reinstall")
                 self.assertEqual([("pkg-reinstall", ["nginx", "nginx-common"])],
                                  [(r.action, r.ids) for r in self.runs])
-                self.assertEqual("Reinstalling nginx", self.window.sidebar.job_title.get_label())
+                self.assertEqual(f"Reinstalling {NGINX}", self.window.sidebar.job_title.get_label())
                 self.finish(self.runs[0], {"event": "start", "id": "packages", "index": 1, "total": 1},
                             {"event": "done", "id": "nginx", "ok": False, "error": error,
                              "code": "reinstall-unavailable"},
                             {"event": "done", "id": "nginx-common", "ok": True}, code=1)
                 dialog = old = self.dialog(old)
-                self.assertEqual("nginx was not reinstalled", dialog.get_heading())
+                self.assertEqual(f"{NGINX} was not reinstalled", dialog.get_heading())
                 self.assertEqual("The installed version can no longer be downloaded, so it cannot be reinstalled.",
                                  dialog.get_body())
                 self.assertNotIn(error, dialog.get_body())
@@ -501,6 +501,14 @@ class WindowEntryTests(PageCase):
         self.assertEqual(["Updated Krita."], self.toasts)
         self.assertIn({"ram": False, "updates": "local"}, self.loads)
 
+    def test_update_with_nothing_newer_says_it_is_up_to_date(self) -> None:
+        # The newer version came meanwhile (the computer updated itself): no job, a toast that says so, a new scan.
+        git = self.entry("deb:git")
+        self.window.entries.action(git, "update")
+        self.assertEqual([], self.runs)
+        self.assertEqual([f"{git.name} is already up to date."], self.toasts)
+        self.assertIn({"ram": False, "updates": "local"}, self.loads)
+
     def test_service_buttons_run_a_quiet_job_and_the_page_reads_again(self) -> None:
         self.units["nginx.service"] = details("active", "enabled", "nginx.service")
         self.window.entries.open_entry(self.entry("deb:nginx"))
@@ -525,13 +533,13 @@ class WindowEntryTests(PageCase):
         self.assertEqual("deb:nginx", getattr(page, "entry", None) and page.entry.id)
         self.finish(self.runs[0], {"event": "done", "id": "nginx", "ok": True},
                     {"event": "done", "id": "nginx-common", "ok": True})
-        self.assertEqual(["Reinstalled nginx."], self.toasts)
+        self.assertEqual([f"Reinstalled {NGINX}."], self.toasts)
 
     def test_logs_unreadable_offers_the_administrator_view(self) -> None:
         with patch.object(useractions, "read_journal", lambda unit, scope, run=None: ([], False)):
             self.window.entries.logs(self.entry("deb:nginx"), "nginx.service", "system")
             dialog = self.dialog()
-        self.assertEqual("Logs of nginx", dialog.get_title())   # ruling R60: the entry's name, not the unit's
+        self.assertEqual(f"Logs of {NGINX}", dialog.get_title())   # ruling R60: the entry's name, not the unit's
         self.assertIn("View as administrator", self.buttons(dialog))
         self.click(dialog, "View as administrator")
         self.assertEqual([("service-log", ["nginx.service"])], [(r.action, r.ids) for r in self.runs])
@@ -541,7 +549,7 @@ class WindowEntryTests(PageCase):
                     {"event": "log", "id": "nginx.service", "line": line},
                     {"event": "done", "id": "nginx.service", "ok": True})
         shown = self.dialog(dialog)
-        self.assertEqual("Logs of nginx", shown.get_title())
+        self.assertEqual(f"Logs of {NGINX}", shown.get_title())
         self.assertIn(line, shown.text)
         self.assertNotIn("View as administrator", self.buttons(shown))
         shown.force_close()

@@ -478,43 +478,6 @@
     "warning": ""
    },
    {
-    "id": "deb:webapp-manager",
-    "name": "Những ứng dụng trình duyệt Web",
-    "icon": "webapp-manager",
-    "kind": "app",
-    "tab": "yours",
-    "section": "windows",
-    "origin": "preinstalled",
-    "user_installed": false,
-    "installed_on": "",
-    "repo_label": "",
-    "explanation": "Chạy các trang web như thể chúng là ứng dụng",
-    "usage": "",
-    "categories": [
-     "Application",
-     "Network"
-    ],
-    "packages": [
-     "webapp-manager"
-    ],
-    "flatpak_id": "",
-    "flatpak_installation": "",
-    "appimage": "",
-    "catalog_id": "",
-    "launchers": [
-     "webapp-manager.desktop"
-    ],
-    "units": [],
-    "autostart": [],
-    "disk_bytes": 5822464,
-    "ram_bytes": null,
-    "version": "1.4.6",
-    "update": null,
-    "lock": "",
-    "tool": "",
-    "warning": ""
-   },
-   {
     "id": "catalog:onlyoffice",
     "name": "ONLYOFFICE",
     "icon": "/usr/share/caramos-app-center/icons/onlyoffice.png",
@@ -924,7 +887,7 @@
    },
    {
     "id": "deb:thingy",
-    "name": "Thư viện",
+    "name": "Thư viện tài liệu",
     "icon": "thingy",
     "kind": "app",
     "tab": "yours",
@@ -1068,6 +1031,43 @@
     "disk_bytes": 629760,
     "ram_bytes": null,
     "version": "4.2",
+    "update": null,
+    "lock": "",
+    "tool": "",
+    "warning": ""
+   },
+   {
+    "id": "deb:webapp-manager",
+    "name": "Ứng dụng web",
+    "icon": "webapp-manager",
+    "kind": "app",
+    "tab": "yours",
+    "section": "windows",
+    "origin": "preinstalled",
+    "user_installed": false,
+    "installed_on": "",
+    "repo_label": "",
+    "explanation": "Chạy các trang web như thể chúng là ứng dụng",
+    "usage": "",
+    "categories": [
+     "Application",
+     "Network"
+    ],
+    "packages": [
+     "webapp-manager"
+    ],
+    "flatpak_id": "",
+    "flatpak_installation": "",
+    "appimage": "",
+    "catalog_id": "",
+    "launchers": [
+     "webapp-manager.desktop"
+    ],
+    "units": [],
+    "autostart": [],
+    "disk_bytes": 5822464,
+    "ram_bytes": null,
+    "version": "1.4.6",
     "update": null,
     "lock": "",
     "tool": "",
@@ -1260,7 +1260,7 @@
    },
    {
     "id": "deb:nginx",
-    "name": "nginx",
+    "name": "Máy chủ web nginx",
     "icon": "",
     "kind": "service",
     "tab": "yours",
@@ -1295,7 +1295,7 @@
    },
    {
     "id": "deb:git",
-    "name": "git",
+    "name": "Quản lý mã nguồn Git",
     "icon": "",
     "kind": "command",
     "tab": "yours",
@@ -2254,7 +2254,7 @@
     "user_installed": false,
     "installed_on": "",
     "repo_label": "",
-    "explanation": "Bộ gõ cũ của hệ thống; CaramOS dùng Fcitx 5 thay cho nó.",
+    "explanation": "Bộ gõ cũ của hệ thống; CaramOS đã chuyển sang dùng Fcitx 5.",
     "usage": "",
     "categories": [],
     "packages": [
@@ -2336,7 +2336,7 @@
     "user_installed": false,
     "installed_on": "",
     "repo_label": "",
-    "explanation": "Áp cài đặt cho phiên GNOME; Cinnamon và Xfce có phần riêng làm việc này.",
+    "explanation": "Áp dụng cài đặt trong phiên GNOME; Cinnamon và Xfce có dịch vụ cài đặt riêng.",
     "usage": "",
     "categories": [],
     "packages": [
@@ -2546,6 +2546,79 @@
     "disk_bytes": 98304,
     "ram_bytes": null,
     "version": "8.6.5",
+    "update": null,
+    "lock": "",
+    "tool": "",
+    "warning": ""
+   },
+   {
+    "id": "deb:xdg-desktop-portal",
+    "name": "Cầu nối cho ứng dụng Flatpak",
+    "icon": "",
+    "kind": "service",
+    "tab": "system",
+    "section": "services",
+    "origin": "preinstalled",
+    "user_installed": false,
+    "installed_on": "",
+    "repo_label": "",
+    "explanation": "Cho ứng dụng Flatpak mở tệp, chụp màn hình và in qua hộp thoại của máy.",
+    "usage": "",
+    "categories": [],
+    "packages": [
+     "xdg-desktop-portal"
+    ],
+    "flatpak_id": "",
+    "flatpak_installation": "",
+    "appimage": "",
+    "catalog_id": "",
+    "launchers": [],
+    "units": [
+     "xdg-desktop-portal-rewrite-launchers.service",
+     "xdg-desktop-portal.service",
+     "xdg-document-portal.service",
+     "xdg-permission-store.service"
+    ],
+    "autostart": [],
+    "disk_bytes": 1607680,
+    "ram_bytes": null,
+    "version": "1.20.0+ds-2ubuntu1",
+    "update": null,
+    "lock": "",
+    "tool": "",
+    "warning": ""
+   },
+   {
+    "id": "deb:xdg-desktop-portal-xapp",
+    "name": "Cầu nối Flatpak cho Cinnamon và Xfce",
+    "icon": "xsi-cog-symbolic",
+    "kind": "service",
+    "tab": "system",
+    "section": "services",
+    "origin": "preinstalled",
+    "user_installed": false,
+    "installed_on": "",
+    "repo_label": "",
+    "explanation": "Cho ứng dụng Flatpak đặt hình nền và chụp màn hình trong Cinnamon và Xfce.",
+    "usage": "",
+    "categories": [],
+    "packages": [
+     "xdg-desktop-portal-xapp"
+    ],
+    "flatpak_id": "",
+    "flatpak_installation": "",
+    "appimage": "",
+    "catalog_id": "",
+    "launchers": [
+     "xdg-desktop-portal-xapp.desktop"
+    ],
+    "units": [
+     "xdg-desktop-portal-xapp.service"
+    ],
+    "autostart": [],
+    "disk_bytes": 210944,
+    "ram_bytes": null,
+    "version": "1.1.3+zena",
     "update": null,
     "lock": "",
     "tool": "",
@@ -3009,79 +3082,6 @@
     "warning": ""
    },
    {
-    "id": "deb:xdg-desktop-portal",
-    "name": "Cổng cho ứng dụng",
-    "icon": "",
-    "kind": "service",
-    "tab": "system",
-    "section": "services",
-    "origin": "preinstalled",
-    "user_installed": false,
-    "installed_on": "",
-    "repo_label": "",
-    "explanation": "Cho ứng dụng Flatpak mở tệp, chụp màn hình và in qua hộp thoại của máy.",
-    "usage": "",
-    "categories": [],
-    "packages": [
-     "xdg-desktop-portal"
-    ],
-    "flatpak_id": "",
-    "flatpak_installation": "",
-    "appimage": "",
-    "catalog_id": "",
-    "launchers": [],
-    "units": [
-     "xdg-desktop-portal-rewrite-launchers.service",
-     "xdg-desktop-portal.service",
-     "xdg-document-portal.service",
-     "xdg-permission-store.service"
-    ],
-    "autostart": [],
-    "disk_bytes": 1607680,
-    "ram_bytes": null,
-    "version": "1.20.0+ds-2ubuntu1",
-    "update": null,
-    "lock": "",
-    "tool": "",
-    "warning": ""
-   },
-   {
-    "id": "deb:xdg-desktop-portal-xapp",
-    "name": "Cổng cho ứng dụng trong Cinnamon và Xfce",
-    "icon": "xsi-cog-symbolic",
-    "kind": "service",
-    "tab": "system",
-    "section": "services",
-    "origin": "preinstalled",
-    "user_installed": false,
-    "installed_on": "",
-    "repo_label": "",
-    "explanation": "Cho ứng dụng Flatpak đặt hình nền và chụp màn hình trong Cinnamon và Xfce.",
-    "usage": "",
-    "categories": [],
-    "packages": [
-     "xdg-desktop-portal-xapp"
-    ],
-    "flatpak_id": "",
-    "flatpak_installation": "",
-    "appimage": "",
-    "catalog_id": "",
-    "launchers": [
-     "xdg-desktop-portal-xapp.desktop"
-    ],
-    "units": [
-     "xdg-desktop-portal-xapp.service"
-    ],
-    "autostart": [],
-    "disk_bytes": 210944,
-    "ram_bytes": null,
-    "version": "1.1.3+zena",
-    "update": null,
-    "lock": "",
-    "tool": "",
-    "warning": ""
-   },
-   {
     "id": "deb:e2fsprogs",
     "name": "Công cụ ổ đĩa ext4",
     "icon": "",
@@ -3518,49 +3518,6 @@
     "version": "1.4.7-1build2",
     "update": null,
     "lock": "",
-    "tool": "",
-    "warning": ""
-   },
-   {
-    "id": "deb:at-spi2-core",
-    "name": "Hỗ trợ trợ năng",
-    "icon": "",
-    "kind": "service",
-    "tab": "system",
-    "section": "services",
-    "origin": "preinstalled",
-    "user_installed": false,
-    "installed_on": "",
-    "repo_label": "",
-    "explanation": "Cho trình đọc màn hình và công cụ trợ năng đọc được nội dung ứng dụng.",
-    "usage": "",
-    "categories": [],
-    "packages": [
-     "at-spi2-common",
-     "at-spi2-core",
-     "gir1.2-atk-1.0",
-     "gir1.2-atspi-2.0",
-     "libatk-adaptor",
-     "libatk-bridge2.0-0t64",
-     "libatk1.0-0t64",
-     "libatspi2.0-0t64"
-    ],
-    "flatpak_id": "",
-    "flatpak_installation": "",
-    "appimage": "",
-    "catalog_id": "",
-    "launchers": [],
-    "units": [
-     "at-spi-dbus-bus.service"
-    ],
-    "autostart": [
-     "at-spi-dbus-bus.desktop"
-    ],
-    "disk_bytes": 1245184,
-    "ram_bytes": null,
-    "version": "2.52.0-1build1",
-    "update": null,
-    "lock": "session",
     "tool": "",
     "warning": ""
    },
@@ -4855,7 +4812,7 @@
     "user_installed": false,
     "installed_on": "",
     "repo_label": "",
-    "explanation": "Các tệp nền của hệ thống, kèm tin ngắn hiện khi đăng nhập Terminal.",
+    "explanation": "Các tệp nền của hệ thống, kèm tin ngắn hiện khi đăng nhập ở màn hình chữ hoặc qua SSH.",
     "usage": "",
     "categories": [],
     "packages": [
@@ -5269,7 +5226,7 @@
     "user_installed": false,
     "installed_on": "",
     "repo_label": "",
-    "explanation": "Phần cài phần mềm ở tầng thấp nhất, kèm bản sao lưu danh sách phần mềm mỗi ngày.",
+    "explanation": "Cài và gỡ phần mềm cho APT và App Center, kèm bản sao lưu danh sách phần mềm mỗi ngày.",
     "usage": "",
     "categories": [],
     "packages": [
@@ -5365,6 +5322,49 @@
     "version": "2.12-1ubuntu7.3",
     "update": null,
     "lock": "core",
+    "tool": "",
+    "warning": ""
+   },
+   {
+    "id": "deb:at-spi2-core",
+    "name": "Trợ năng",
+    "icon": "",
+    "kind": "service",
+    "tab": "system",
+    "section": "services",
+    "origin": "preinstalled",
+    "user_installed": false,
+    "installed_on": "",
+    "repo_label": "",
+    "explanation": "Cho trình đọc màn hình và công cụ trợ năng đọc được nội dung ứng dụng.",
+    "usage": "",
+    "categories": [],
+    "packages": [
+     "at-spi2-common",
+     "at-spi2-core",
+     "gir1.2-atk-1.0",
+     "gir1.2-atspi-2.0",
+     "libatk-adaptor",
+     "libatk-bridge2.0-0t64",
+     "libatk1.0-0t64",
+     "libatspi2.0-0t64"
+    ],
+    "flatpak_id": "",
+    "flatpak_installation": "",
+    "appimage": "",
+    "catalog_id": "",
+    "launchers": [],
+    "units": [
+     "at-spi-dbus-bus.service"
+    ],
+    "autostart": [
+     "at-spi-dbus-bus.desktop"
+    ],
+    "disk_bytes": 1245184,
+    "ram_bytes": null,
+    "version": "2.52.0-1build1",
+    "update": null,
+    "lock": "session",
     "tool": "",
     "warning": ""
    },
@@ -44864,7 +44864,7 @@
    {
     "entry": {
      "id": "deb:nginx",
-     "name": "nginx",
+     "name": "Máy chủ web nginx",
      "icon": "",
      "kind": "service",
      "tab": "yours",

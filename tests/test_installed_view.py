@@ -18,6 +18,8 @@ from test_search_view import NEEDS_DISPLAY, GtkCase, wait_for
 
 ROOT = Path(__file__).parents[1]
 FIXTURE = ROOT / "tests/data/inventory/cinnamon/scan.json"
+# The fixture's names for deb:nginx and deb:git (classify.json names them).
+NGINX, GIT = "Máy chủ web nginx", "Quản lý mã nguồn Git"
 
 
 class FakeStore:
@@ -85,8 +87,8 @@ class InstalledViewTests(GtkCase):
                                            "Terminal commands")]
         self.assertEqual(sorted(order), order)
         self.assertIn("Zalo", self.names(view, Tab.YOURS, "windows"))
-        self.assertIn("nginx", self.names(view, Tab.YOURS, "background"))
-        self.assertEqual(["git"], self.names(view, Tab.YOURS, "commands"))
+        self.assertIn(NGINX, self.names(view, Tab.YOURS, "background"))
+        self.assertEqual([GIT], self.names(view, Tab.YOURS, "commands"))
         self.assertIn(f"{len(self.names(view, Tab.YOURS, 'windows'))} apps", titles)
         # Sorted by name, without regard to accents.
         windows = self.names(view, Tab.YOURS, "windows")
@@ -129,11 +131,11 @@ class InstalledViewTests(GtkCase):
 
     def test_filter_updates_only(self) -> None:
         store = FakeStore()
-        store.give_update("Firefox", "Zalo", "nginx")
+        store.give_update("Firefox", "Zalo", NGINX)
         view = self.view(store)
         view.set_filter("updates")
         found = sorted(row.entry.name for rows in view.section_rows(Tab.YOURS).values() for row in rows)
-        self.assertEqual(["Firefox", "Zalo", "nginx"], found)
+        self.assertEqual(sorted(["Firefox", "Zalo", NGINX]), found)
         update_buttons = [b for b in self.widgets(view, self.Gtk.Button) if b.get_label() == "Update"]
         self.assertEqual(3, len(update_buttons))
         # The system tab has nothing with an update: the status page.
@@ -411,8 +413,8 @@ class InstalledViewTests(GtkCase):
         view.set_filter("running")
         found = {row.entry.name for rows in view.section_rows(Tab.YOURS).values() for row in rows}
         # nginx has a running service; Zalo has a measured memory use; git and Firefox run nothing.
-        self.assertLessEqual({"nginx", "Zalo", "Kết nối SSH", "Hỗ trợ máy ảo QEMU"}, found)
-        self.assertFalse({"git", "Firefox"} & found)
+        self.assertLessEqual({NGINX, "Zalo", "Kết nối SSH", "Hỗ trợ máy ảo QEMU"}, found)
+        self.assertFalse({GIT, "Firefox"} & found)
 
     def test_autostart_filter_uses_the_enabled_autostart_files(self) -> None:
         view = self.view()
