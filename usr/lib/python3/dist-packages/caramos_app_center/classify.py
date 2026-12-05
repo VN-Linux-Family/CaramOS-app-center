@@ -29,6 +29,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 
 from . import texts
+from .aptview import AptView
 from .catalog import FLATPAK_RE, App, Catalog
 from .desktop_files import AutostartItem, Launcher
 from .flatpak_info import FlatpakEvent, FlatpakRef
@@ -85,6 +86,7 @@ class Sources:
     # apt's cache has one view per name, so these two are keyed by Package.name, without the architecture
     apt_origins: dict[str, str] = field(default_factory=dict)  # "distro", "caramos-repo", "other:<label>" or "local"
     apt_summaries: dict[str, str] = field(default_factory=dict)  # package name -> translated short description
+    apt_views: dict[str, AptView] = field(default_factory=dict)  # as read: installed and candidate versions
     # desktop
     launchers: list[Launcher] = field(default_factory=list)
     autostart: list[AutostartItem] = field(default_factory=list)

@@ -50,3 +50,5 @@ Zalo is the unowned-launcher case. The App Center's `zalo-full` recipe installs 
 `cinnamon/scan.json` is the scan child's output over `cinnamon/` (fixed time, no RAM); `make run` shows it. `make scan-fixture` regenerates it.
 
 The package origins in `cinnamon/scan.json` are an approximation (a fixture has no apt cache): `caramos-app-center` is `local` (installed from the GitHub .deb), `caramos-ota` and packages with `caramos` in their version are `caramos-repo`, everything else is `distro`.
+
+The updates in `cinnamon/scan.json` are fake. A fixture has no apt cache, so `tests/inventory_fixture.py` (`FAKE_OFFERS`) gives firefox, nginx-common, libc6 and libcurl4t64 a newer version and a download size that no repository offers, and `make scan-fixture` runs the scan with `--updates local` over them, so `make run` shows the Updates page. The recent-updates list is real: it is read from `cinnamon/history.log` with the scan's fixed time as "now".

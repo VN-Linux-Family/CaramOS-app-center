@@ -7,12 +7,15 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
+from datetime import date, datetime
 from pathlib import Path
 from unittest import mock
 
-from caramos_app_center import aptview, inventory
+from caramos_app_center import aptview, history, inventory, updates
+from caramos_app_center.protected import load_protected
 from caramos_app_center.catalog import load_catalog
-from inventory_fixture import APP_DATA, DATA, fixture_runner, scan_fixture
+from inventory_fixture import APP_DATA, DATA, FAKE_OFFERS, SCANNED_AT, fixture_runner, scan_fixture
 
 
 class ScanTests(unittest.TestCase):
@@ -239,6 +242,116 @@ class CommandTests(unittest.TestCase):
         text = (DATA / "cinnamon" / "scan.json").read_text()
         inv, _, _ = inventory.parse_scan_output(text)
         self.assertIn("deb:nginx", {e.id for e in inv.entries})
+
+
+class UpdatesStepTests(unittest.TestCase):
+    NOW = datetime.fromisoformat(SCANNED_AT)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.inv = scan_fixture(offers=FAKE_OFFERS)
+        cls.protected = load_protected(APP_DATA / "protected.json")
+        cls.releases = json.loads((DATA.parent / "api" / "zalo-releases.json").read_text(encoding="utf-8"))
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.cache = Path(self.tmp.name) / updates.UPDATES_CACHE
+
+    def step(self, mode, **kwargs):
+        return inventory.updates_and_history(self.inv, self.protected, mode=mode, now=self.NOW,
+                                             cache_file=self.cache, **kwargs)
+
+    def test_none_gives_nothing(self):
+        inv, view, recent = self.step("none")
+        self.assertEqual((view, recent), (None, []))
+
+    def test_local_reads_apt_and_the_cache_and_never_the_network(self):
+        def boom(*args):
+            raise AssertionError("local must not run commands or fetch")
+
+        inv, view, recent = self.step("local", strict_run=boom, fetch_zalo=boom)
+        self.assertEqual({e.id for e, _ in view.apps}, {"catalog:firefox", "deb:nginx"})
+        self.assertEqual([name for name, _, _ in view.system], ["libc6", "libcurl4t64"])
+        self.assertEqual(view.checked_at, self.NOW.isoformat())
+        self.assertTrue(recent)  # the fixture's history.log has upgrades
+        self.assertFalse(self.cache.exists())
+        self.assertEqual(inv.errors, self.inv.errors)
+
+    def test_local_uses_answers_kept_by_a_network_check(self):
+        flatpak = {"system": "org.onlyoffice.desktopeditors\t10.1.0\n", "user": ""}
+        calls = []
+
+        def strict(args):
+            calls.append(args)
+            return flatpak["system" if "--system" in args else "user"]
+
+        _, view, _ = self.step("network", strict_run=strict, fetch_zalo=lambda: self.releases)
+        rows = {e.id: i for e, i in view.apps}
+        self.assertEqual(rows["catalog:onlyoffice"].source, "flatpak")
+        self.assertEqual(rows["catalog:zalo-full"].new, "26.11.20")
+        self.assertTrue(calls)
+        _, again, _ = self.step("local")
+        self.assertEqual(again, view)
+
+    def test_network_failures_are_listed_and_the_scan_goes_on(self):
+        def down(args):
+            raise OSError("offline")
+
+        def limited():
+            raise urllib.error.HTTPError("https://api.github.com", 403, "rate limit", {}, None)
+
+        inv, view, _ = self.step("network", strict_run=down, fetch_zalo=limited)
+        self.assertEqual(inv.errors[-2:], ["flatpak-updates", "zalo"])
+        self.assertEqual({e.id for e, _ in view.apps}, {"catalog:firefox", "deb:nginx"})
+
+    def test_zalo_is_asked_once_per_interval(self):
+        seen = []
+        quiet = lambda args: ""  # noqa: E731
+        self.step("network", strict_run=quiet, fetch_zalo=lambda: seen.append(1) or self.releases)
+        self.step("network", strict_run=quiet, fetch_zalo=lambda: seen.append(1) or self.releases)
+        self.assertEqual(seen, [1])
+
+    def test_scan_output_round_trip_with_updates_and_history(self):
+        inv, view, recent = self.step("local")
+        text = inventory.scan_output(inv, view, recent)
+        self.assertEqual(text.count("\n"), 0)
+        parsed, parsed_view, parsed_recent = inventory.parse_scan_output(text)
+        self.assertEqual(parsed_view, view)
+        self.assertEqual(parsed_recent, recent)
+        self.assertEqual(parsed.entries, inv.entries)
+        self.assertIsInstance(parsed_recent[0].day, date)
+
+    def test_scan_output_without_updates_round_trips(self):
+        _, view, recent = inventory.parse_scan_output(inventory.scan_output(self.inv, None, []))
+        self.assertEqual((view, recent), (None, []))
+
+    def test_app_center_records_are_read_from_the_rooted_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            record = {"time": "2026-12-05T10:00:00+07:00", "action": "install", "items": ["zalo-full"], "ok": True}
+            history.append_record(record, root / "var/log/caramos-app-center/history.jsonl")
+            catalog = load_catalog(APP_DATA / "catalog.json", recipe_dir=None)
+            sources, _ = inventory.collect_sources(catalog=catalog, home=root / "home", environ={}, run=lambda a: "",
+                                                   root=root)
+        self.assertEqual(sources.app_center_records, [record])
+
+    def test_main_updates_local_prints_updates_and_times_the_step(self):
+        err, out = io.StringIO(), io.StringIO()
+        env = {"CARAMOS_APP_CENTER_DATA": str(APP_DATA), "XDG_CACHE_HOME": self.tmp.name}
+        with (mock.patch.dict(os.environ, env), mock.patch.object(inventory, "scan", return_value=self.inv),
+              mock.patch.object(inventory, "_lower_priority"), contextlib.redirect_stderr(err),
+              contextlib.redirect_stdout(out)):
+            self.assertEqual(inventory.main(["--updates", "local", "--timing"]), 0)
+        self.assertIn("updates", err.getvalue())
+        _, view, recent = inventory.parse_scan_output(out.getvalue())
+        self.assertEqual(len(view.apps), 2)
+        self.assertTrue(recent)
+
+    def test_cache_dir_is_under_xdg_cache(self):
+        with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": "/x"}):
+            self.assertEqual(updates.cache_dir(Path("/h"), os.environ) / updates.UPDATES_CACHE,
+                             Path("/x/caramos-app-center/updates.json"))
 
 
 if __name__ == "__main__":

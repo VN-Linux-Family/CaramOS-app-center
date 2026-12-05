@@ -10,22 +10,27 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 import time
+import urllib.request
 from collections.abc import Callable, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
-from . import aptview, desktop_files, detect, flatpak_info, i18n, memory, pkgdb, protected, units, webapp
+from . import (aptview, desktop_files, detect, flatpak_info, history, i18n, memory, pkgdb, protected, units, updates,
+               webapp, zalo_release)
 from .catalog import Catalog, data_dir, load_catalog
 from .classify import ZALO_APPIMAGE, Rules, Sources, build_entries, load_rules
 from .desktop_files import AutostartItem, Launcher
 from .detect import Runner
+from .history import DayGroup
 from .model import Entry, entry_from_dict, entry_to_dict
 from .pkgdb import Package
 from .units import Unit
+from .updates import UpdatesView
 
 SCHEMA = 1
 FAKE_ENV = "CARAMOS_APP_CENTER_FAKE_INVENTORY"
@@ -35,6 +40,7 @@ WORKERS = 6  # the steps mostly wait for commands, so more threads than cores is
 ERROR_NAMES = {"units-show-system": "units-system", "units-files-system": "units-system",
                "units-show-user": "units-user", "units-files-user": "units-user", "ram-read": "ram"}
 # dpkg records the spelling a package shipped; the system reads the other (merged /usr).
+HISTORY_JSONL = "/var/log/caramos-app-center/history.jsonl"
 ALIAS_DIRS = (("/usr/bin/", "/bin/"), ("/usr/sbin/", "/sbin/"), ("/usr/lib/", "/lib/"))
 
 
@@ -47,6 +53,8 @@ class Inventory:
     apt_lists_age_hours: float | None
     scanned_at: str
     errors: list[str]
+    # What the scan read, for the updates and history steps; not part of the JSON the window gets.
+    sources: Sources | None = field(default=None, compare=False, repr=False)
 
 
 def _rooted(root: Path, path: str | Path) -> Path:
@@ -205,6 +213,7 @@ def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: R
         "units-files-user": lambda: units.unit_file_states("user", run),
         "units-show-user": lambda: units.show_units("user", run),
         "flatpak-history": lambda: flatpak_info.read_history(run),
+        "app-center-records": lambda: history.read_records(_rooted(root, HISTORY_JSONL)),
         "apt-history": lambda: pkgdb.read_apt_history(_rooted(root, "/var/log/apt")),
         "apt-states": lambda: pkgdb.parse_extended_states(
             _rooted(root, "/var/lib/apt/extended_states").read_text(encoding="utf-8", errors="replace")),
@@ -238,8 +247,10 @@ def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: R
                       units=merged("system") + merged("user"),
                       flatpaks=value("flatpak", []), flatpak_events=value("flatpak-history", []),
                       owners=value("owners", {}), program_files=value("program-files", {}),
-                      file_sizes=value("file-sizes", {}), app_center_records=[])
+                      file_sizes=value("file-sizes", {}),
+                      app_center_records=value("app-center-records", []))
     views = value("apt", {})
+    sources.apt_views = views
     # classify looks these up by bare package name; the native copy wins over another architecture's (`name:arch`).
     for key, view in sorted(views.items(), key=lambda item: ":" not in item[0]):
         bare = sources.packages[key].name if key in sources.packages else key
@@ -287,7 +298,7 @@ def scan(*, catalog: Catalog, rules: Rules, home: Path, environ: Mapping[str, st
             timings["ram"] = round(time.monotonic() - started, 3)
     return Inventory(entries, sources.units, sources.autostart, sources.baseline is not None,
                      aptview.apt_lists_age_hours(_rooted(root, aptview.STAMP), _rooted(root, aptview.LISTS)),
-                     scanned_at or datetime.now().astimezone().isoformat(timespec="seconds"), errors)
+                     scanned_at or datetime.now().astimezone().isoformat(timespec="seconds"), errors, sources)
 
 
 def _unit_to_dict(unit: Unit) -> dict:
@@ -300,9 +311,70 @@ def _unit_from_dict(data: dict) -> Unit:
     return Unit(**{**data, "since": datetime.fromisoformat(data["since"]) if data.get("since") else None})
 
 
-def scan_output(inventory: Inventory, updates: "UpdatesView | None", history: list["DayGroup"]) -> str:  # noqa: F821
-    if updates is not None or history:
-        raise NotImplementedError("updates and history are serialized from Task 10")
+def _strict_run(args: list[str]) -> str:
+    """Like detect._run, but a failing command raises: a Flatpak remote that cannot be reached must not look like
+    "no updates"."""
+
+    return subprocess.run(args, check=True, capture_output=True, text=True, timeout=60).stdout
+
+
+def _app_version(run: Runner) -> str:
+    return run(["dpkg-query", "-W", "-f=${Version}", "caramos-app-center"]).strip() or "dev"
+
+
+def _fetch_zalo_releases(version: str) -> list:
+    """GET only, the releases API of the recipe, a plain User-Agent and nothing about the person."""
+
+    request = urllib.request.Request(zalo_release.API_URL, method="GET", headers={
+        "Accept": "application/vnd.github+json", "User-Agent": f"CaramOS-App-Center/{version}"})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return json.load(response)
+
+
+def updates_and_history(inventory: Inventory, protected_rules: protected.Protected, *, mode: str, now: datetime,
+                        cache_file: Path, run: Runner | None = None, strict_run: Callable[[list[str]], str] = _strict_run,
+                        fetch_zalo: Callable[[], list] | None = None
+                        ) -> tuple[Inventory, UpdatesView | None, list[DayGroup]]:
+    """The Updates page data and the recent-updates list. "local" uses only what is on the computer (apt's cache and the
+    answers kept in `cache_file`); "network" also asks the Flatpak remotes and, at most once every 6 hours, GitHub for
+    Zalo. A failed network step adds "flatpak-updates" or "zalo" to the errors (the inventory returned has them) and
+    keeps the cached answer. "none" gives nothing."""
+
+    sources = inventory.sources
+    if mode == "none" or sources is None:
+        return inventory, None, []
+    errors = list(inventory.errors)
+    flatpak = updates.flatpak_cached(cache_file)
+    zalo = updates.zalo_cached(sources.zalo_state, cache_file)
+    stamp = now.timestamp()
+    if mode == "network":
+        if any(entry.flatpak_id for entry in inventory.entries):
+            try:
+                flatpak = flatpak_info.read_updates(strict_run)
+                updates.save_flatpak(cache_file, flatpak, stamp)
+            except Exception:  # offline, no remote, a missing flatpak program
+                errors.append("flatpak-updates")
+        failed: list[bool] = []
+
+        def fetch() -> list:
+            try:
+                return (fetch_zalo or (lambda: _fetch_zalo_releases(_app_version(run or _run_any))))()
+            except Exception:
+                failed.append(True)
+                raise
+
+        zalo = updates.zalo_update(sources.zalo_state, cache_file, stamp, fetch)
+        if failed:
+            errors.append("zalo")
+    apt = updates.apt_updates(sources.apt_views, protected_rules)
+    view = updates.group_updates(inventory.entries, apt, flatpak, zalo, checked_at=now.astimezone().isoformat(
+        timespec="seconds"), apt_lists_age_hours=inventory.apt_lists_age_hours)
+    recent = history.recent_updates(inventory.entries, sources.apt_events, sources.flatpak_events,
+                                    sources.app_center_records, now)
+    return replace(inventory, errors=list(dict.fromkeys(errors))), view, recent
+
+
+def scan_output(inventory: Inventory, updates_view: UpdatesView | None, recent: list[DayGroup]) -> str:
     return json.dumps({
         "schema": SCHEMA,
         "inventory": {
@@ -314,12 +386,12 @@ def scan_output(inventory: Inventory, updates: "UpdatesView | None", history: li
             "scanned_at": inventory.scanned_at,
             "errors": inventory.errors,
         },
-        "updates": None,
-        "history": [],
+        "updates": updates.view_to_dict(updates_view) if updates_view is not None else None,
+        "history": [history.group_to_dict(group) for group in recent],
     }, ensure_ascii=False, separators=(",", ":"))
 
 
-def parse_scan_output(text: str) -> "tuple[Inventory, UpdatesView | None, list[DayGroup]]":  # noqa: F821
+def parse_scan_output(text: str) -> tuple[Inventory, UpdatesView | None, list[DayGroup]]:
     """Raises ValueError on text that is not a schema 1 scan."""
 
     try:
@@ -330,9 +402,11 @@ def parse_scan_output(text: str) -> "tuple[Inventory, UpdatesView | None, list[D
         inventory = Inventory([entry_from_dict(e) for e in body["entries"]], [_unit_from_dict(u) for u in body["units"]],
                               [AutostartItem(**a) for a in body["autostart"]], bool(body["baseline_known"]),
                               body["apt_lists_age_hours"], body["scanned_at"], list(body["errors"]))
+        updates_view = updates.view_from_dict(data["updates"]) if data["updates"] is not None else None
+        recent = [history.group_from_dict(g) for g in data["history"]]
     except (KeyError, TypeError) as error:
         raise ValueError(f"not a scan: {error!r}") from error
-    return inventory, None, []  # updates and history come with Task 10
+    return inventory, updates_view, recent
 
 
 def inventory_command(*, ram: bool, updates: str) -> list[str]:
@@ -392,11 +466,17 @@ def main(argv: list[str] | None = None, *,
     started = time.monotonic()
     inventory = scan(catalog=catalog, rules=rules, home=Path.home(), environ=environ, run=_run_any,
                      with_ram=args.ram, timings=timings)
+    step = time.monotonic()
+    inventory, updates_view, recent = updates_and_history(
+        inventory, rules.protected, mode=args.updates, now=datetime.now(),
+        cache_file=updates.cache_dir(Path.home(), environ) / updates.UPDATES_CACHE)
+    if args.updates != "none":
+        timings["updates"] = round(time.monotonic() - step, 3)
     if args.timing:
         for name, seconds in timings.items():
             print(f"{name:16} {seconds:6.2f} s", file=sys.stderr)
         print(f"{'total':16} {time.monotonic() - started:6.2f} s", file=sys.stderr)
-    sys.stdout.write(scan_output(inventory, None, []) + "\n")
+    sys.stdout.write(scan_output(inventory, updates_view, recent) + "\n")
     return 0
 
 

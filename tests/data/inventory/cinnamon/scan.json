@@ -44807,6 +44807,131 @@
   "scanned_at": "2026-12-05T12:00:00+07:00",
   "errors": []
  },
- "updates": null,
- "history": []
+ "updates": {
+  "apps": [
+   {
+    "entry": {
+     "id": "catalog:firefox",
+     "name": "Firefox",
+     "icon": "/usr/share/caramos-app-center/icons/firefox.png",
+     "kind": "app",
+     "tab": "yours",
+     "section": "windows",
+     "origin": "preinstalled",
+     "user_installed": false,
+     "installed_on": "",
+     "repo_label": "",
+     "explanation": "Trình duyệt mã nguồn mở của Mozilla",
+     "usage": "",
+     "categories": [
+      "GNOME",
+      "GTK",
+      "Network",
+      "WebBrowser"
+     ],
+     "packages": [
+      "firefox",
+      "firefox-locale-en",
+      "firefox-locale-vi"
+     ],
+     "flatpak_id": "",
+     "flatpak_installation": "",
+     "appimage": "",
+     "catalog_id": "firefox",
+     "launchers": [
+      "firefox.desktop"
+     ],
+     "units": [],
+     "autostart": [],
+     "disk_bytes": 302167040,
+     "ram_bytes": null,
+     "version": "146.0.1+linuxmint1+zena",
+     "update": null,
+     "lock": "",
+     "tool": "",
+     "warning": ""
+    },
+    "update": {
+     "current": "146.0.1",
+     "new": "147.0",
+     "download_bytes": 71000000,
+     "source": "apt"
+    }
+   },
+   {
+    "entry": {
+     "id": "deb:nginx",
+     "name": "nginx",
+     "icon": "",
+     "kind": "service",
+     "tab": "yours",
+     "section": "background",
+     "origin": "distro",
+     "user_installed": true,
+     "installed_on": "2026-12-05",
+     "repo_label": "",
+     "explanation": "Máy chủ web: đưa trang web tới máy khác trong mạng.",
+     "usage": "Mở http://localhost trong trình duyệt để xem trang. Tệp cấu hình nằm trong /etc/nginx.",
+     "categories": [],
+     "packages": [
+      "nginx",
+      "nginx-common"
+     ],
+     "flatpak_id": "",
+     "flatpak_installation": "",
+     "appimage": "",
+     "catalog_id": "",
+     "launchers": [],
+     "units": [
+      "nginx.service"
+     ],
+     "autostart": [],
+     "disk_bytes": 1603584,
+     "ram_bytes": null,
+     "version": "1.24.0-2ubuntu7.21",
+     "update": null,
+     "lock": "",
+     "tool": "",
+     "warning": ""
+    },
+    "update": {
+     "current": "1.24.0",
+     "new": "1.26.0",
+     "download_bytes": 240000,
+     "source": "apt"
+    }
+   }
+  ],
+  "system": [
+   [
+    "libc6",
+    "2.39-0ubuntu8.6",
+    "2.39-0ubuntu8.7"
+   ],
+   [
+    "libcurl4t64",
+    "8.5.0-2ubuntu10.16",
+    "8.5.0-2ubuntu10.17"
+   ]
+  ],
+  "system_download_bytes": 3240000,
+  "excluded": [],
+  "caramos_update": false,
+  "checked_at": "2026-12-05T12:00:00+07:00",
+  "apt_lists_age_hours": null
+ },
+ "history": [
+  {
+   "day": "2026-12-04",
+   "items": [
+    "Kết nối SSH 9.6p1"
+   ],
+   "system_count": 38
+  },
+  {
+   "day": "2026-12-03",
+   "items": [],
+   "system_count": 16
+  }
+ ]
 }

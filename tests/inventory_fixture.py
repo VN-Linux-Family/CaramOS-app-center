@@ -9,14 +9,19 @@ import re
 import shutil
 import sys
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
-from caramos_app_center import aptview, inventory, pkgdb, protected, units
+from caramos_app_center import aptview, inventory, pkgdb, protected, units, updates
 from caramos_app_center.catalog import load_catalog
+from caramos_app_center.protected import load_protected
 
 DATA = Path(__file__).resolve().parent / "data" / "inventory"
 APP_DATA = Path(__file__).resolve().parents[1] / "usr" / "share" / "caramos-app-center"
 SCANNED_AT = "2026-12-05T12:00:00+07:00"
+# FAKE: newer versions and download sizes that no repository offers; they make `make run` show the Updates page.
+FAKE_OFFERS = {"firefox": ("147.0+linuxmint1+zena", 71_000_000), "nginx-common": ("1.26.0-1", 240_000),
+               "libc6": ("2.39-0ubuntu8.7", 2_900_000), "libcurl4t64": ("8.5.0-2ubuntu10.17", 340_000)}
 
 
 def _copy(src: Path, dest: Path) -> None:
@@ -91,9 +96,10 @@ def fixture_runner(edition: Path):
     return run
 
 
-def fixture_apt_reader(edition: Path):
+def fixture_apt_reader(edition: Path, offers: dict[str, tuple[str, int]] | None = None):
     """Approximate apt origins from the installed versions (no apt cache in a fixture): the App Center comes from its
-    GitHub .deb ("local"), CaramOS packages from the PPA, everything else from the distribution."""
+    GitHub .deb ("local"), CaramOS packages from the PPA, everything else from the distribution. `offers` (name ->
+    (version, download bytes)) gives some packages a newer candidate."""
 
     installed = pkgdb.parse_packages((edition / "dpkg-query.txt").read_text())
 
@@ -109,14 +115,15 @@ def fixture_apt_reader(edition: Path):
                 origin = "caramos-repo"
             else:
                 origin = "distro"
-            views[name] = aptview.AptView(package.version, package.version, origin, 0, False, "")
+            candidate, size = (offers or {}).get(name, (package.version, 0))
+            views[name] = aptview.AptView(package.version, candidate, origin, size, False, "")
         return views
 
     return read
 
 
 def scan_fixture(edition: Path = DATA / "cinnamon", *, run=None, with_ram: bool = False, apt_reader=None,
-                 timings=None) -> inventory.Inventory:
+                 timings=None, offers=None) -> inventory.Inventory:
     """Scan one edition's captures. Paths in the result are the real ones, not those of the temporary root."""
 
     environ = {"XDG_CURRENT_DESKTOP": "X-Cinnamon", "LANG": "vi_VN.UTF-8"}
@@ -127,14 +134,20 @@ def scan_fixture(edition: Path = DATA / "cinnamon", *, run=None, with_ram: bool 
         build_root(edition, root)
         return inventory.scan(catalog=catalog, rules=rules, home=root / "home", environ=environ,
                               run=run or fixture_runner(edition), with_ram=with_ram,
-                              apt_reader=apt_reader or fixture_apt_reader(edition), root=root,
+                              apt_reader=apt_reader or fixture_apt_reader(edition, offers), root=root,
                               scanned_at=SCANNED_AT, timings=timings)
 
 
 def main(argv: list[str]) -> int:
     target = Path(argv[1])
     # Pretty-printed (same key order) so a regeneration gives a readable diff; `--fixture` prints it compact.
-    data = json.loads(inventory.scan_output(scan_fixture(), None, []))
+    # The updates are the "local" kind (no network) over FAKE_OFFERS, the recent updates are read from the fixture's
+    # history.log at the scan's fixed time.
+    with tempfile.TemporaryDirectory() as tmp:
+        scanned, view, recent = inventory.updates_and_history(
+            scan_fixture(offers=FAKE_OFFERS), load_protected(APP_DATA / "protected.json"), mode="local",
+            now=datetime.fromisoformat(SCANNED_AT), cache_file=Path(tmp) / updates.UPDATES_CACHE)
+    data = json.loads(inventory.scan_output(scanned, view, recent))
     target.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return 0
 
