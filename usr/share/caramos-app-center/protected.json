@@ -46,6 +46,9 @@
     "udisks2.service": "core",
     "accounts-daemon.service": "core",
     "apparmor.service": "core",
+    "debug-shell.service": "core",
+    "rescue.service": "core",
+    "emergency.service": "core",
     "caramos-boot-success.service": "caramos",
     "caramos-boot-success.timer": "caramos",
     "caramos-fcitx5-lotus-system-enable.service": "caramos",
@@ -56,6 +59,12 @@
   "service_patterns": {
     "systemd-*": "core",
     "dbus-*": "core",
+    "modprobe@*": "core",
+    "user@*": "core",
+    "user-runtime-dir@*": "core",
+    "getty@*": "core",
+    "serial-getty@*": "core",
+    "autovt@*": "core",
     "caramos-ota-*": "caramos"
   },
   "autostart": {
@@ -107,6 +116,12 @@
     "linux-headers-*",
     "linux-generic*",
     "linux-signed*",
+    "linux-oem*",
+    "linux-lowlatency*",
+    "linux-virtual*",
+    "linux-hwe*",
+    "linux-objects-*",
+    "linux-signatures-*",
     "nvidia-*",
     "libnvidia-*",
     "xserver-xorg-video-nvidia*"

@@ -4,7 +4,7 @@ the request, the commands, and reading their answers. helper.Helper runs them an
     pkg-upgrade|pkg-reinstall|pkg-remove|pkg-install <package>...     an exact list; name:arch for another architecture
     flathub-install|flathub-remove|flathub-update|flathub-reinstall <Flathub app id>...
     recipe-reinstall <catalog id>
-    service start|stop|restart|enable|disable <unit>                a loaded .service or .timer
+    service start|stop|restart|enable|disable <unit>                a loaded .service or .timer, enabled or disabled
     service-log <unit>
     apt-refresh
     batch <verb>=<value>...                                          several groups, one password
@@ -58,8 +58,17 @@ _ARCH_RE = re.compile(r"^[a-z0-9]+$")
 # No "/", space, glob character or leading "-"; the backslash is systemd's own escape (dev-disk-by\x2duuid).
 UNIT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_.@\\-]*\.(service|timer)$")
 MAX_UNIT = 256
+# The UnitFileState of a unit a person may start, stop, restart, enable or disable (ruling R50). A static unit has no
+# [Install] section: other units or D-Bus start it (the shutdown and sleep units, rescue, every modprobe@ instance).
+SERVICE_FILE_STATES = frozenset({"enabled", "enabled-runtime", "disabled", "indirect"})
+# A unit of protected.json's lock list is only started, and only when it is meant to run and has stopped.
+LOCKED_START_FILE_STATES = frozenset({"enabled", "enabled-runtime", "indirect"})
 QUERY_TIMEOUT = 120
 REINSTALL_UNAVAILABLE = "is not possible, it cannot be downloaded"
+# What apt-get says of a pinned version it does not know (ruling R49): "E: Version '1.0-1' for 'htop' was not found".
+_VERSION_NOT_FOUND = re.compile(r"Version '[^']*' for '([^']+)' was not found")
+_REINSTALL_OF = re.compile(r"^Reinstallation of (\S+) ")
+_INST = re.compile(r"^Inst (\S+)", re.MULTILINE)
 # The desktops of protected.json's "session". pkexec gives the helper no desktop session to ask which one runs, so the
 # session packages of every desktop stay locked here (fail closed).
 SESSION_DESKTOPS = ("X-Cinnamon", "XFCE")
@@ -254,31 +263,51 @@ def simulation(verb: str, packages: Sequence[str]) -> list[str]:
     return [*APT_SIM, *_APT_ARGS[verb], "--", *packages]
 
 
-def update_command() -> list[str]:
-    """apt-get update, as the install of a catalog app runs it."""
+def pinned(pkgs: Sequence[str], packages: dict[str, Package]) -> list[str]:
+    """pkg-reinstall's names with their installed version (ruling R49): apt-get install --reinstall takes a newer
+    candidate when there is one, and that would update a kernel, a driver or a package of the Update Center.
+    name:arch=version for another architecture's copy."""
 
-    return ["apt-get", "-o", "DPkg::Lock::Timeout=600", "update"]
+    return [f"{name}={packages[name].version}" for name in pkgs]
 
 
-def split_no_remove(verb: str, pkgs: Sequence[str], run: Runner = query) -> tuple[list[str], list[str]]:
-    """(kept, would_remove) for pkg-upgrade and pkg-install: all of them when their --no-remove simulation together is
-    clean, otherwise the ones that are clean alone. Success is the simulation's exit (run gives "" for a failure)."""
+def simulated_installs(output: str) -> list[str]:
+    """What an apt-get simulation would install or upgrade (its Inst lines), name:arch for another architecture's
+    copy."""
+
+    return _INST.findall(output)
+
+
+def split_no_remove(verb: str, pkgs: Sequence[str], run: Runner = query, *,
+                    blocked: Callable[[str], bool]) -> tuple[list[str], dict[str, str]]:
+    """(kept, refused) for pkg-upgrade and pkg-install, from their --no-remove simulation: all of them when it is clean
+    together, otherwise the ones that are clean alone; refused gives the others their code, "would-remove". A
+    simulation that would install or upgrade a package `blocked` names refuses what it simulated with "no-upgrade"
+    (ruling R42b): the whole group together, that package alone. Success is the simulation's exit (run gives "" for a
+    failure)."""
 
     if verb not in NO_REMOVE_VERBS:
         raise ValueError(f"{verb} is not simulated with --no-remove")
 
-    def clean(names: Sequence[str]) -> bool:
-        return bool(run(simulation(verb, names)).strip())
+    def refusal_of(names: Sequence[str]) -> str:
+        output = run(simulation(verb, names))
+        if not output.strip():
+            return "would-remove"
+        return "no-upgrade" if any(blocked(name) for name in simulated_installs(output)) else ""
 
     if not pkgs:
-        return [], []
-    if clean(pkgs):
-        return list(pkgs), []
-    kept = [name for name in pkgs if len(pkgs) > 1 and clean([name])]
+        return [], {}
+    together = refusal_of(pkgs)
+    if together != "would-remove":
+        return ([], dict.fromkeys(pkgs, together)) if together else (list(pkgs), {})
+    refused = {name: code for name in pkgs if (code := refusal_of([name]) if len(pkgs) > 1 else together)}
+    kept = [name for name in pkgs if name not in refused]
     # Clean alone but not together (they conflict): no set of them was simulated clean, so none goes.
-    if len(kept) == len(pkgs) or (len(kept) > 1 and not clean(kept)):
+    code = "would-remove" if len(kept) == len(pkgs) else refusal_of(kept) if len(kept) > 1 else ""
+    if code:
+        refused.update(dict.fromkeys(kept, code))
         kept = []
-    return kept, [name for name in pkgs if name not in kept]
+    return kept, {name: refused[name] for name in pkgs if name in refused}
 
 
 def installable(pkgs: Sequence[str], run: Runner = query) -> set[str]:
@@ -312,14 +341,21 @@ def validate_packages(verb: str, pkgs: Sequence[str], packages: dict[str, Packag
     for name in pkgs:
         if verb in ("pkg-upgrade", "pkg-reinstall") and name not in packages:
             return "not-installed"
-        base = packages[name].name if name in packages else name.partition(":")[0]
-        if verb in NO_REMOVE_VERBS and (protected.no_upgrade(base) or protected.update_center(base)):
+        if verb in NO_REMOVE_VERBS and upgrade_blocked(protected, name):
             return "no-upgrade"
     if verb == "pkg-install":
         found = installable(pkgs, run)
         if any(name not in found for name in pkgs):
             return "not-available"
     return ""
+
+
+def upgrade_blocked(protected: Protected, name: str) -> bool:
+    """A kernel, a graphics driver or a package of the Update Center (rulings R42, R42b), named or pulled in: the App
+    Center never updates or installs it. name may carry :arch."""
+
+    base = name.partition(":")[0]
+    return protected.no_upgrade(base) or protected.update_center(base)
 
 
 def refusal(code: str) -> dict:
@@ -330,20 +366,25 @@ def refusal(code: str) -> dict:
 
 def failure_code(lines: Sequence[str]) -> str:
     """The code of what apt-get printed (stdout and stderr together, in English): reinstall-unavailable when an
-    installed version cannot be downloaded again. apt-get says so and exits 0."""
+    installed version cannot be downloaded again (apt-get says so and exits 0), or when apt does not know the version
+    a reinstall names (it stops)."""
 
-    return "reinstall-unavailable" if any(REINSTALL_UNAVAILABLE in line for line in lines) else ""
+    found = any(REINSTALL_UNAVAILABLE in line or _VERSION_NOT_FOUND.search(line) for line in lines)
+    return "reinstall-unavailable" if found else ""
 
 
 def reinstall_unavailable(lines: Sequence[str], pkgs: Sequence[str]) -> list[str]:
-    """The packages apt-get could not reinstall: the ones it names ("Reinstallation of NAME is not possible, ..."), or
-    all of them when it says so of a name written another way."""
+    """The packages apt-get could not reinstall: the ones it names ("Reinstallation of NAME is not possible, ...",
+    "Version '...' for 'NAME' was not found"), or all of them when it says so of a name written another way."""
 
     if not failure_code(lines):
         return []
-    named = [name for name in pkgs
-             if failure_code([line for line in lines if line.startswith(f"Reinstallation of {name} ")])]
-    return named or list(pkgs)
+    named = set()
+    for line in lines:
+        found = _VERSION_NOT_FOUND.search(line) or (REINSTALL_UNAVAILABLE in line and _REINSTALL_OF.match(line))
+        if found:
+            named.add(found.group(1))
+    return [name for name in pkgs if name in named] or list(pkgs)
 
 
 def _bare(name: str) -> str:
@@ -391,7 +432,7 @@ def lost_auto_marks(pkgs: Sequence[str], before: set[str], after: set[str]) -> l
 
 
 def apt_mark_auto_command(names: Sequence[str]) -> list[str]:
-    return ["apt-mark", "auto", "--", *names]
+    return ["apt-mark", *helper.APT_LOCK_WAIT, "auto", "--", *names]
 
 
 def lock_context(packages: dict[str, Package], protected: Protected, running_kernel: str) -> LockContext:
@@ -408,6 +449,22 @@ def load_state_command(unit: str) -> list[str]:
     """Prints exactly "loaded" for a unit systemd has loaded (not-found, masked or an error otherwise)."""
 
     return ["systemctl", "show", "-p", "LoadState", "--value", "--", unit]
+
+
+def unit_file_state_command(unit: str) -> list[str]:
+    """Prints how the unit is installed: enabled, disabled, static, masked, generated, ..."""
+
+    return ["systemctl", "show", "-p", "UnitFileState", "--value", "--", unit]
+
+
+def service_allowed(verb: str, file_state: str, locked: bool) -> bool:
+    """Whether a person may run verb on a loaded unit (ruling R50): a unit installed to be enabled or disabled (not
+    static, masked, generated or transient), and of the lock list only a start of one meant to run. locked: a name of
+    the unit is in protected.json's lock list."""
+
+    if file_state not in SERVICE_FILE_STATES:
+        return False
+    return not locked or (verb == "start" and file_state in LOCKED_START_FILE_STATES)
 
 
 def names_command(unit: str) -> list[str]:

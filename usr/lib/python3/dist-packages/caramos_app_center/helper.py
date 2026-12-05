@@ -17,6 +17,7 @@ helper_actions.py; Helper runs them here. Every command adds one line to history
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import os
 import re
@@ -37,11 +38,14 @@ LOCK_FILE = Path("/run/caramos-app-center.lock")
 MAX_APPS = 40
 RECIPE_TIMEOUT = 3600
 RECIPE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8", "HOME": "/root", "DEBIAN_FRONTEND": "noninteractive"}
+# apt-get and apt-mark wait up to 10 minutes for another program's apt or dpkg run (Update Manager, the OTA).
+APT_LOCK_WAIT = ("-o", "DPkg::Lock::Timeout=600")
 # dpkg asks nothing about configuration files, as in the recipes (recipes/lib/common.sh): nobody can answer it here,
 # and at its question it read end-of-file and failed (CaramOS ticket H-1207). A configuration file someone changed
 # stays as it is; any other takes the package's version.
-APT_BASE = ["apt-get", "-o", "DPkg::Lock::Timeout=600", "-o", "APT::Status-Fd=1",
+APT_BASE = ["apt-get", *APT_LOCK_WAIT, "-o", "APT::Status-Fd=1",
             "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "-y"]
+APT_UPDATE = ["apt-get", *APT_LOCK_WAIT, "update"]
 PROGRESS_RE = re.compile(r"^PROGRESS\s+(\d{1,3})\s*$")
 REASON_MAX = 300
 # debconf's database, which a running installer keeps locked (ubiquity on the live USB, Update Manager): a
@@ -69,6 +73,10 @@ EXIT_USAGE = 2
 
 class UsageError(ValueError):
     pass
+
+
+class AptFailed(RuntimeError):
+    """An apt-get run of the package verbs that exited with an error."""
 
 
 class InstallError(RuntimeError):
@@ -254,24 +262,40 @@ class Helper:
         self._apt_packages(app, action, app.apt_packages)
         self._progress(app, 100)
 
+    def _apt_line(self, app: App, line: str) -> bool:
+        """One line of an apt-get run with APT::Status-Fd=1: a status line is the app's progress, any other line its
+        log, which dpkg_errors reads too. True for the other lines."""
+
+        percent = apt_progress(line)
+        if percent is not None:
+            self._progress(app, percent)
+            return False
+        if line.startswith(("dlstatus:", "pmstatus:", "media-change:")):
+            return False
+        self._log(app, line)
+        self.dpkg_errors.feed(line)
+        return True
+
+    def _update_lists_once(self, app: App) -> None:
+        """apt-get update before the first apt-get run that downloads."""
+
+        if self.apt_updated:
+            return
+        self._log(app, "apt-get update")
+        # A source that no longer works (another program's repository, the CD-ROM line the installer adds
+        # on the live USB) fails apt-get update as a whole, though the other lists are fresh.
+        if _stream(list(APT_UPDATE), lambda line: self._log(app, line), env=dict(RECIPE_ENV)) != 0:
+            self._log(app, "apt-get update reported errors; installing from the lists it has")
+        self.apt_updated = True
+
     def _apt_packages(self, app: App, action: str, packages: tuple[str, ...]) -> None:
         env = dict(RECIPE_ENV)
 
         def on_line(line: str) -> None:
-            percent = apt_progress(line)
-            if percent is not None:
-                self._progress(app, percent)
-            elif not line.startswith(("dlstatus:", "pmstatus:", "media-change:")):
-                self._log(app, line)
-                self.dpkg_errors.feed(line)
+            self._apt_line(app, line)
 
-        if action == "install" and not self.apt_updated:
-            self._log(app, "apt-get update")
-            # A source that no longer works (another program's repository, the CD-ROM line the installer adds
-            # on the live USB) fails apt-get update as a whole, though the other lists are fresh.
-            if _stream(["apt-get", "-o", "DPkg::Lock::Timeout=600", "update"], lambda line: self._log(app, line), env=env) != 0:
-                self._log(app, "apt-get update reported errors; installing from the lists it has")
-            self.apt_updated = True
+        if action == "install":
+            self._update_lists_once(app)
         verb = "install" if action == "install" else "remove"
         if action == "remove":
             apps, system = self._needed_by(self.removed_along(packages))
@@ -368,6 +392,23 @@ class Helper:
         if _stream(DPKG_CONFIGURE, lambda line: self._log(app, line), env=dict(RECIPE_ENV)) != 0:
             self._log(app, "dpkg could not finish the interrupted install; the install may fail")
 
+    def _with_debconf_retry(self, app: App, work: Callable[[], None], installs: bool) -> None:
+        """work(); when it installs and failed while another program kept debconf's database locked, work() once more
+        after waiting for it."""
+
+        try:
+            work()
+        except Exception:
+            # A package that asks a debconf question (the Microsoft fonts) fails while another program keeps
+            # debconf's database locked; most apps install meanwhile, so only a failure that says so waits
+            # for it, and tries once more.
+            if not installs or not self.dpkg_errors.debconf_locked:
+                raise
+            self._wait_for_debconf(app)
+            self._log(app, "debconf is free again; trying once more")
+            self.dpkg_errors = DpkgErrors()
+            work()
+
     def _installed_now(self, app: App) -> bool:
         try:
             return app.id in self.installed_apps(self.catalog)
@@ -383,18 +424,7 @@ class Helper:
             if app.method != "flatpak" or action == "install":
                 self._repair_package_scripts(app)
                 self._finish_interrupted_dpkg(app)
-            try:
-                method(app, action)
-            except Exception:
-                # A package that asks a debconf question (the Microsoft fonts) fails while another program keeps
-                # debconf's database locked; most apps install meanwhile, so only a failure that says so waits
-                # for it, and tries once more.
-                if action != "install" or not self.dpkg_errors.debconf_locked:
-                    raise
-                self._wait_for_debconf(app)
-                self._log(app, "debconf is free again; trying once more")
-                self.dpkg_errors = DpkgErrors()
-                method(app, action)
+            self._with_debconf_retry(app, lambda: method(app, action), action == "install")
         except Exception as exc:  # report and carry on with the next app
             broken = tuple(self.dpkg_errors.packages)
             # apt-get also configures every package dpkg left unfinished; one that keeps failing (an NVIDIA
@@ -403,14 +433,7 @@ class Helper:
                 self._log(app, f"{app.name} is installed; dpkg could not finish other packages: {', '.join(broken)}")
                 self.emit("done", id=app.id, ok=True)
                 return True
-            fields = {}
-            if isinstance(exc, InstallError) and exc.code:
-                fields = {"code": exc.code, "packages": list(exc.packages)}
-                if exc.system:
-                    fields["system"] = list(exc.system)
-            elif broken:
-                fields = {"code": "broken-packages", "packages": list(broken)}
-            self.emit("done", id=app.id, ok=False, error=str(exc), **fields)
+            self.emit("done", id=app.id, **self._failure_fields(exc))
             return False
         self.emit("done", id=app.id, ok=True)
         return True
@@ -490,7 +513,8 @@ class Helper:
                       line=f"Could not write {self.history_file}: {exc}")
 
     def _failure_fields(self, exc: Exception) -> dict:
-        """The fields of the done event of a failure, as run_one writes them."""
+        """The fields of the done event of a failure: its reason, and the code and packages the App Center explains it
+        with (an InstallError's, or the packages dpkg could not configure)."""
 
         fields: dict = {"ok": False, "error": str(exc)}
         if isinstance(exc, InstallError) and exc.code:
@@ -550,17 +574,20 @@ class Helper:
         try:
             self._repair_package_scripts(job)
             self._finish_interrupted_dpkg(job)
-            if verb != "pkg-remove":
-                self._update_lists_once(job)
             packages = self.read_packages()
             locks = self.load_protected()
             ctx = helper_actions.lock_context(packages, locks, self.kernel_release())
+            # Before apt-get update: a request the helper refuses runs nothing.
             code = helper_actions.validate_packages(verb, pkgs, packages, locks, ctx, self.query)
             if code:
                 return {name: helper_actions.refusal(code) for name in pkgs}
-            kept, refused = (helper_actions.split_no_remove(verb, pkgs, self.query)
-                             if verb in helper_actions.NO_REMOVE_VERBS else (list(pkgs), []))
-            results = {name: helper_actions.refusal("would-remove") for name in refused}
+            if verb != "pkg-remove":
+                self._update_lists_once(job)
+            # On the fresh lists, as the run itself: what apt would remove, or install or upgrade along (R42b).
+            kept, refused = (helper_actions.split_no_remove(
+                verb, pkgs, self.query, blocked=lambda name: helper_actions.upgrade_blocked(locks, name))
+                if verb in helper_actions.NO_REMOVE_VERBS else (list(pkgs), {}))
+            results = {name: helper_actions.refusal(code) for name, code in refused.items()}
             if kept:
                 before = (helper_actions.read_auto_marks(self.extended_states)
                           if verb in helper_actions.KEEP_AUTO_VERBS else set())
@@ -573,37 +600,27 @@ class Helper:
             fields = self._failure_fields(exc)
             return {name: dict(fields) for name in pkgs}
 
-    def _update_lists_once(self, job: App) -> None:
-        """apt-get update before the first apt-get run that downloads, as for the install of a catalog app."""
-
-        if self.apt_updated:
-            return
-        self._log(job, "apt-get update")
-        if _stream(helper_actions.update_command(), lambda line: self._log(job, line), env=dict(RECIPE_ENV)) != 0:
-            self._log(job, "apt-get update reported errors; going on with the lists it has")
-        self.apt_updated = True
-
     def _apt_run(self, job: App, verb: str, pkgs: list[str], before: dict[str, pkgdb.Package]) -> dict[str, dict]:
         lines: list[str] = []
+        code = 0
 
         def on_line(line: str) -> None:
-            percent = apt_progress(line)
-            if percent is not None:
-                self._progress(job, percent)
-            elif not line.startswith(("dlstatus:", "pmstatus:", "media-change:")):
-                self._log(job, line)
-                self.dpkg_errors.feed(line)
+            if self._apt_line(job, line):
                 lines.append(line)
 
-        command = helper_actions.apt_command(verb, pkgs)
-        code = _stream(command, on_line, env=dict(RECIPE_ENV))
-        if code != 0 and verb != "pkg-remove" and self.dpkg_errors.debconf_locked:
-            # As run_one: a package that asks a debconf question waits for the program that keeps debconf locked.
-            self._wait_for_debconf(job)
-            self._log(job, "debconf is free again; trying once more")
-            self.dpkg_errors = DpkgErrors()
+        # A reinstall names the installed versions: without them apt-get takes a newer one (ruling R49).
+        args = helper_actions.pinned(pkgs, before) if verb == "pkg-reinstall" else pkgs
+        command = helper_actions.apt_command(verb, args)
+
+        def attempt() -> None:
+            nonlocal code
             lines.clear()
             code = _stream(command, on_line, env=dict(RECIPE_ENV))
+            if code != 0:
+                raise AptFailed(f"apt-get exited with {code}")
+
+        with contextlib.suppress(AptFailed):  # the results below tell what a failed run still did
+            self._with_debconf_retry(job, attempt, verb != "pkg-remove")
         self._progress(job, 100)
         # apt-get says so of an installed version it cannot download again, and goes on (exit 0).
         unavailable = helper_actions.reinstall_unavailable(lines, pkgs) if verb == "pkg-reinstall" else []
@@ -725,8 +742,9 @@ class Helper:
     # service, service-log
 
     def run_service(self, verb: str, unit: str) -> int:
-        """systemctl start, stop, restart, enable or disable of a loaded unit. A unit of protected.json's lock list
-        (by any of its names) is only started."""
+        """systemctl start, stop, restart, enable or disable of a loaded unit that is installed to be enabled or
+        disabled. A unit of protected.json's lock list (by any of its names) is only started, when it is meant to run
+        (helper_actions.service_allowed)."""
 
         if verb not in helper_actions.SERVICE_VERBS or not helper_actions.is_unit_name(unit):
             raise UsageError(f"invalid service verb or unit: {verb} {unit!r}")
@@ -741,13 +759,18 @@ class Helper:
 
     def _service(self, job: App, verb: str, unit: str) -> None:
         self._check_unit(unit)
-        if verb != "start":
-            names = self.query(helper_actions.names_command(unit)).split()
-            if not names:
-                raise InstallError(f"systemd could not say what {unit} is", code="unknown-unit")
-            locks = self.load_protected()
-            if any(locks.service_lock(name) for name in {unit, *names}):
-                raise InstallError(f"the system needs {unit}: it can only be started", code="locked")
+        names = self.query(helper_actions.names_command(unit)).split()
+        if not names:
+            raise InstallError(f"systemd could not say what {unit} is", code="unknown-unit")
+        file_state = self.query(helper_actions.unit_file_state_command(unit)).strip()
+        locks = self.load_protected()
+        locked = any(locks.service_lock(name) for name in {unit, *names})
+        if not helper_actions.service_allowed(verb, file_state, locked):
+            if locked:
+                raise InstallError(f"the system needs {unit}: it can only be started, when it is enabled",
+                                   code="locked")
+            raise InstallError(f"{unit} is not a unit people start or stop (its unit file state is "
+                               f"{file_state or 'empty'})", code="locked")
         if _stream(helper_actions.service_command(verb, unit), lambda line: self._log(job, line),
                    env=dict(RECIPE_ENV)) != 0:
             raise RuntimeError(f"systemctl {verb} {unit} failed")
@@ -778,7 +801,7 @@ class Helper:
         return self._finish([] if ok else [job.id])
 
     def _apt_refresh(self, job: App) -> None:
-        if _stream(helper_actions.update_command(), lambda line: self._log(job, line), env=dict(RECIPE_ENV)) != 0:
+        if _stream(list(APT_UPDATE), lambda line: self._log(job, line), env=dict(RECIPE_ENV)) != 0:
             raise InstallError("apt-get update reported errors", code="refresh-errors")
         self.apt_updated = True
 
