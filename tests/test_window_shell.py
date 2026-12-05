@@ -236,10 +236,18 @@ class WindowShellTests(unittest.TestCase):
     def setUp(self) -> None:
         from caramos_app_center.ui import window as window_module
 
+        from caramos_app_center.ui.inventory_store import InventoryStore
+
         self.window_module = window_module
         home = tempfile.TemporaryDirectory()
         self.addCleanup(home.cleanup)
+        # Opening Updates asks the store for a scan with the network: none starts here (it would scan this computer).
+        self.scans: list[dict] = []
+        self.real_load = InventoryStore.load
         for patcher in (patch.dict(os.environ, {"LANGUAGE": "en_US:en", "HOME": home.name, "PYTHONPATH": str(DIST)}),
+                        patch.object(InventoryStore, "load",
+                                     lambda store, *, ram=False, updates="local": self.scans.append(
+                                         {"ram": ram, "updates": updates})),
                         patch.object(window_module.MainWindow, "_detect_installed", lambda self: None),
                         patch.object(window_module.MainWindow, "_online", lambda self: True)):
             patcher.start()
@@ -317,7 +325,8 @@ class WindowShellTests(unittest.TestCase):
         # Choosing a row of the sidebar opens its section.
         window.sidebar.listbox.select_row(window.sidebar.rows["updates"])
         self.assertEqual("updates", window.section)
-        self.assertEqual("Updates", self.find(window.sections.get_visible_child(), self.Adw.StatusPage).get_title())
+        self.assertIs(window.updates_view, window.sections.get_visible_child())
+        self.assertEqual("Updates", window.content.get_title())
         window.sidebar.rows["search"].activate()
         self.assertEqual("search", window.section)
         self.assertEqual(["suggest", "installed", "updates", "search"], list(window.section_pages))
@@ -336,6 +345,23 @@ class WindowShellTests(unittest.TestCase):
         self.assertEqual(("CaramOS App Center", problem._version()), (dialog.get_application_name(),
                                                                       dialog.get_version()))
         dialog.force_close()
+
+    def test_updates_looks_for_updates_with_the_network_the_first_time_it_opens(self) -> None:
+        window = self.window()
+        self.assertEqual([], self.scans)   # the sidebar's count is local until Updates opens (spec 7.11)
+        window.show_section("updates")
+        self.assertEqual([{"ram": False, "updates": "network"}], self.scans)
+        window.show_section("installed")   # opening Installed scans with the memory in use, its own business
+        window.show_section("updates")
+        self.assertEqual(1, sum(scan["updates"] == "network" for scan in self.scans))   # once for this window
+
+    def test_the_caramos_row_opens_the_update_center_or_says_it_cannot(self) -> None:
+        window = self.window()
+        window.show_section("updates")
+        asked: list[str] = []
+        with patch.object(self.window_module, "_desktop_app", lambda desktop_id: asked.append(desktop_id)):
+            window.updates_view._on_open_tool("update-center")
+        self.assertEqual(["caramos-update-center.desktop"], asked)   # not installed here: a toast, no traceback
 
     def test_first_run_stays_on_suggest(self) -> None:
         window = self.window(page="installed", first_run=True)
@@ -529,7 +555,7 @@ class WindowShellTests(unittest.TestCase):
     def test_the_update_count_comes_from_the_scan(self) -> None:
         window = self.window()
         window.inventory.command = fixture_command()
-        window.inventory.load()
+        self.real_load(window.inventory)
         wait_for(lambda: not window.inventory.loading)
         self.assertEqual("3", window.sidebar.count.get_label())
         self.assertTrue(window.sidebar.count.get_visible())

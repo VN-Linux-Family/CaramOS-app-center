@@ -1,0 +1,132 @@
+"""What the Updates page says and which rows it shows, without GTK (spec 7.5): the sentences of the rows, of the history
+and of the top of the page, and, after a job, which rows did not update and why. The page only draws the answers."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from . import history, rowmodel, texts, updates
+from .i18n import _, ngettext
+from .model import Entry, UpdateInfo
+
+# What a row says when the helper left its package out because updating it would remove other software.
+NEEDS_UPDATE_CENTER_CODE = "would-remove"
+# Who a failed "Update all" is about when more than one row, or a row and the system part, did not update.
+SOME = "some"
+
+
+def intro_sentence() -> str:
+    return _("The computer still updates itself in the background, as before. Here you update right away, without "
+             "waiting.")
+
+
+def stale_sentence() -> str:
+    return _("The software list is more than a day old. Refreshing it needs the administrator password.")
+
+
+def kernel_sentence() -> str:
+    return _("The Linux kernel and graphics drivers update through the Update Manager.")
+
+
+def checked_sentence(checked_at: str, now: datetime) -> str:
+    """"Last checked at 9:12 today."; nothing when the scan's time cannot be read."""
+
+    try:
+        moment = datetime.fromisoformat(checked_at)
+    except ValueError:
+        return ""
+    if moment.tzinfo is not None:
+        moment = moment.astimezone().replace(tzinfo=None)
+    return _("Last checked at %s.") % texts.clock_text(moment, now)
+
+
+def app_sentence(info: UpdateInfo) -> str:
+    """"Version 26.11.20 is out; this computer has 26.10.11." A Flatpak whose remote gives no version number says only
+    that a new one is out."""
+
+    if info.new and info.current:
+        return _("Version %(new)s is out; this computer has %(current)s.") % {"new": info.new, "current": info.current}
+    if info.new:
+        return _("Version %s is out.") % info.new
+    return _("A new version is out.")
+
+
+def blocked_sentence() -> str:
+    return _("Needs updating through the Update Center.")
+
+
+def system_sentence(view: updates.UpdatesView) -> str:
+    """"126 parts, about 310 MB to download." """
+
+    count = len(view.system)
+    return ngettext("%(count)s part, %(size)s to download.", "%(count)s parts, %(size)s to download.", count) % {
+        "count": texts.count_text(count), "size": texts.size_text(view.system_download_bytes)}
+
+
+def caramos_sentence() -> str:
+    return _("A new version is out. It installs through the Update Center.")
+
+
+def nothing_sentence() -> str:
+    return _("Everything on this computer is up to date.")
+
+
+def history_sentence(group: history.DayGroup) -> str:
+    """"Zalo 26.11.20, LibreOffice 24.8.3 and 42 system parts."; "" for a day with nothing."""
+
+    parts = list(group.items)
+    if group.system_count:
+        parts.append(ngettext("%d system part", "%d system parts", group.system_count) % group.system_count)
+    if not parts:
+        return ""
+    if len(parts) == 1:
+        return f"{parts[0]}."
+    return _("%(first)s and %(last)s.") % {"first": ", ".join(parts[:-1]), "last": parts[-1]}
+
+
+def empty_history_sentence() -> str:
+    return _("Nothing was updated in the last 30 days.")
+
+
+def blocked_packages(result) -> set[str]:
+    """The packages the helper left out because updating them would remove other software (ui.jobs.JobResult)."""
+
+    return {item for item in result.failed if result.events.get(item, {}).get("code") == NEEDS_UPDATE_CENTER_CODE}
+
+
+def row_blocked(info: UpdateInfo, entry: Entry, apt_updates: dict[str, UpdateInfo], blocked: set[str]) -> bool:
+    """Every package that Update would send for this row is one the helper left out, so the row has no Update button."""
+
+    if info.source != "apt":
+        return False
+    sent = rowmodel.entry_upgrade_packages(entry, apt_updates)
+    return bool(sent) and all(package in blocked for package in sent)
+
+
+def failed_subject(view: updates.UpdatesView | None, result) -> tuple[str, str]:
+    """(action, name) for the failure dialog (problem.failure_dialog_text): "update" and the app's name when one app's
+    row is all that did not update, else "update-all" and no name. view: the page as it was when the job began."""
+
+    if view is None:
+        return "update-all", ""
+    apt_updates = updates.upgrade_packages(view)
+    names: list[str] = []
+    others = False
+    for item in result.failed:
+        owner = next((entry for entry, info in view.apps if _row_has(entry, info, item, apt_updates)), None)
+        if owner is not None:
+            if owner.name not in names:
+                names.append(owner.name)
+        else:
+            others = True
+    if len(names) == 1 and not others:
+        return "update", names[0]
+    return "update-all", ""
+
+
+def _row_has(entry: Entry, info: UpdateInfo, item: str, apt_updates: dict[str, UpdateInfo]) -> bool:
+    if info.source == "zalo":
+        return item == rowmodel.ZALO_RECIPE
+    if info.source == "flatpak":
+        return item == entry.flatpak_id
+    return item in rowmodel.entry_upgrade_packages(entry, apt_updates)

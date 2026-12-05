@@ -22,7 +22,8 @@ POT = ROOT / "po/caramos-app-center/caramos-app-center.pot"
 # extracts the same files.
 UI_SOURCES = sorted((DIST / "caramos_app_center/ui").glob("*.py")) + [DIST / "caramos_app_center/problem.py",
                                                                       DIST / "caramos_app_center/webview.py",
-                                                                      DIST / "caramos_app_center/rowmodel.py"]
+                                                                      DIST / "caramos_app_center/rowmodel.py",
+                                                                      DIST / "caramos_app_center/updates_text.py"]
 VIETNAMESE = re.compile(r"[À-ỹĐđ]")
 
 

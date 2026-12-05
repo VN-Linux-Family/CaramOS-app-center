@@ -251,7 +251,6 @@ class EntryActions:
         like a helper job (one job at a time, spec 7.9), runs in a thread and ends like one."""
 
         from .. import useractions
-        from .common import background
 
         home = Path.home()
         verb = {"update": "update", "reinstall": "reinstall", "remove": "uninstall"}.get(action, action)
@@ -264,17 +263,14 @@ class EntryActions:
                 return useractions.remove_user_appimage(entry, home)
             return useractions.systemctl_user(action, unit)
 
-        def done(ok, error: Exception | None) -> None:
+        def make_result(ok, error: Exception | None) -> JobResult:
             ok = error is None and bool(ok)
             logs = [] if ok else [f"{kind} {verb} {target}: {error or 'failed'}"]
-            result = JobResult(ok, False, [] if ok else [entry.id], {}, logs)
-            self.window.jobs.release_external(result)
-            self._done(entry, action, [(kind, [target])], result)
+            return JobResult(ok, False, [] if ok else [entry.id], {}, logs)
 
         self.job = (entry.id, action, unit)
-        self.window.jobs.attach_external(_job_title(entry, action), entry_ids=(entry.id,),
-                                         quiet=kind == "user-service")
-        background(work, done)
+        run_external(self.window.jobs, _job_title(entry, action), (entry.id,), work, make_result,
+                     lambda result: self._done(entry, action, [(kind, [target])], result), quiet=kind == "user-service")
 
     def _done(self, entry, action: str, steps, result: JobResult) -> None:
         """An entry's job ended: a scan shows the computer as it is now, and a toast says it worked, or a dialog why it
@@ -388,6 +384,24 @@ class EntryActions:
             running = (mine[1], state.percent if state.steps else None)
         unit = mine[2] if mine is not None and mine[1] in rowmodel.SERVICE_VERBS else ""
         return {"busy": self.window.jobs.busy, "running": running, "unit": unit}
+
+
+def run_external(jobs, title: str, entry_ids: tuple[str, ...], work, make_result, finish, *,
+                 quiet: bool = False) -> None:
+    """Work of the person's own account (no password, no helper) as a job: it holds the controller like a helper job
+    (one job at a time, spec 7.9), runs `work()` in a thread, then releases the controller with the JobResult
+    `make_result(value, error)` makes (value: what work returned, error: what it raised, else None) and calls
+    finish(result). The entry page and the Updates page both start their user-level actions here."""
+
+    from .common import background
+
+    def done(value, error: Exception | None) -> None:
+        result = make_result(value, error)
+        jobs.release_external(result)
+        finish(result)
+
+    jobs.attach_external(title, entry_ids=entry_ids, quiet=quiet)
+    background(work, done)
 
 
 def _job_title(entry, action: str) -> str:

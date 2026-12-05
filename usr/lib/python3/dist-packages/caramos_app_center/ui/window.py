@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 from gi.repository import Adw, Gio, GLib, Gtk
 
@@ -87,8 +88,9 @@ class MainWindow(Adw.ApplicationWindow):
         # Find apps, once opened, and the Flatpak apps on this computer (its rows say which are installed).
         self.search_view = None
         self.flatpaks: set[str] = set()
-        # Installed, once opened.
+        # Installed and Updates, once opened.
         self.installed_view = None
+        self.updates_view = None
 
         # Suggestions, one page at a time; the sections built so far, in the order they opened; the open one.
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=220)
@@ -226,10 +228,22 @@ class MainWindow(Adw.ApplicationWindow):
         self._refresh_flatpaks()
 
     def _updates_page(self) -> Gtk.Widget:
-        return self._placeholder("updates")
+        from .. import rowmodel
+        from .updates import UpdatesPage   # with the section, not with the window
 
-    def _placeholder(self, name: str) -> Gtk.Widget:
-        return self._with_header(Adw.StatusPage(title=section_title(name)))
+        self.updates_view = UpdatesPage(self.inventory, self.jobs,
+                                        on_open_tool=lambda tool: self._launch(rowmodel.tool_desktop_id(tool)),
+                                        on_failure=self._updates_failed, on_changed=self._refresh_installed)
+        # The first look at the updates, with the network (no password); until then the sidebar count is local.
+        self.inventory.load(updates="network")
+        return self.updates_view
+
+    def _updates_failed(self, action: str, name: str, steps: list, result, when: datetime) -> None:
+        """An update that did not work: the dialog of the entry page, with Ask for help (EntryActions._show_failure).
+        The page's job is not an entry's, so a stand-in with the page's name takes the entry's place."""
+
+        stand_in = SimpleNamespace(id="updates", name=name or _("Updates"))
+        self.entries._show_failure(stand_in, action, steps, result, when)
 
     # Pages -----------------------------------------------------------------------------------
 
@@ -597,6 +611,8 @@ class MainWindow(Adw.ApplicationWindow):
         names = ", ".join(app.name for app in problem.failed(apps, results))
         if action in SERVICE_VERBS:
             message = _("The App Center could not change the service of %s.") % names
+        elif action == "update-all":
+            message = _("The App Center could not install some updates.")
         else:
             message = {"remove": _("The App Center could not remove %s."),
                        "update": _("The App Center could not update %s."),
@@ -952,6 +968,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.job_running = state is not None
         self.sidebar.set_job(state)
         self.entries.on_job_change(state)
+        if self.updates_view is not None:
+            self.updates_view.on_job_change()
         if state is None and self.hidden_job:
             # After the job's own end, which the controller runs next.
             GLib.idle_add(self._finish_hidden_job)

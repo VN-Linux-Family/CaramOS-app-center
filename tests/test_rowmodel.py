@@ -4,7 +4,9 @@ assert the English msgids."""
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 from datetime import datetime
+from pathlib import Path
 
 from caramos_app_center import protected, rowmodel
 from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo
@@ -424,3 +426,129 @@ class DialogTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _view(apps=(), system=(), excluded=(), caramos=False, age=1.0):
+    from caramos_app_center import updates
+
+    return updates.UpdatesView(list(apps), list(system), 5_000_000, list(excluded), caramos, "2026-12-05T09:12:00+07:00",
+                               age)
+
+
+FIREFOX = entry("deb:firefox", "Firefox", packages=("firefox", "firefox-locale-vi"))
+FIREFOX_ROW = (FIREFOX, UpdateInfo("146.0", "147.0", 71_000_000, "apt", ("firefox", "firefox-locale-vi")))
+ZALO = entry("catalog:zalo-full", "Zalo", packages=(), appimage="/opt/zalo/Zalo.AppImage")
+ZALO_ROW = (ZALO, UpdateInfo("26.10.11", "26.11.20", 0, "zalo"))
+KRITA_SYSTEM = entry("flatpak:org.kde.krita", "Krita", packages=(), flatpak_id="org.kde.krita",
+                     flatpak_installation="system")
+KRITA_SYSTEM_ROW = (KRITA_SYSTEM, UpdateInfo("5.2", "5.3", 0, "flatpak"))
+GIMP_USER = entry("flatpak:org.gimp.GIMP", "GIMP", packages=(), flatpak_id="org.gimp.GIMP",
+                  flatpak_installation="user")
+GIMP_USER_ROW = (GIMP_USER, UpdateInfo("2.10", "3.0", 0, "flatpak"))
+NGINX_ROW_ENTRY = entry("deb:nginx", "nginx", packages=("nginx", "nginx-common"))
+NGINX_ROW_INFO = UpdateInfo("1.24", "1.26", 0, "apt", ("nginx", "nginx-common"))
+SYSTEM_PARTS = [("libc6", "2.39-1", "2.39-2"), ("libcurl4t64", "8.5-1", "8.5-2")]
+
+
+class UpdatesStepsTest(unittest.TestCase):
+    def test_updates_steps_one_batch_with_apt_flatpak_zalo(self) -> None:
+        view = _view([FIREFOX_ROW, ZALO_ROW, KRITA_SYSTEM_ROW], SYSTEM_PARTS)
+        self.assertEqual([("batch", ["pkg-upgrade=firefox", "pkg-upgrade=firefox-locale-vi",
+                                     "recipe-reinstall=zalo-full", "flathub-update=org.kde.krita",
+                                     "pkg-upgrade=libc6", "pkg-upgrade=libcurl4t64"])],
+                         rowmodel.updates_steps(view))
+
+    def test_updates_steps_skip_excluded_and_update_center(self) -> None:
+        # The kernel, the driver and the Update Center's packages are in no row and not in the system part: the
+        # grouping (updates.apt_updates) leaves them out, so the batch never carries a package the helper refuses.
+        from caramos_app_center import updates
+        from caramos_app_center.aptview import AptView
+        from caramos_app_center.protected import load_protected
+
+        rules = load_protected(Path(__file__).parents[1] / "usr/share/caramos-app-center/protected.json")
+        views = {name: AptView("1.0-1", "2.0-1", "distro", 1000, name == "held-pkg", "")
+                 for name in ("firefox", "linux-image-6.8.0-99-generic", "nvidia-driver-580", "held-pkg", "libc6",
+                              "caramos-ota")}
+        apt = updates.apt_updates(views, rules)
+        self.assertTrue(apt.excluded and apt.update_center)
+        grouped = updates.group_updates([FIREFOX], apt, {}, None, checked_at="t", apt_lists_age_hours=1.0)
+        (_verb, items), = rowmodel.updates_steps(grouped)
+        self.assertEqual(["pkg-upgrade=firefox", "pkg-upgrade=libc6"], items)
+
+    def test_skip_leaves_out_what_the_helper_already_refused(self) -> None:
+        view = _view([FIREFOX_ROW], SYSTEM_PARTS)
+        (_verb, items), = rowmodel.updates_steps(view, skip={"firefox", "libc6"})
+        self.assertEqual(["pkg-upgrade=firefox-locale-vi", "pkg-upgrade=libcurl4t64"], items)
+
+    def test_no_step_at_all_when_nothing_is_left(self) -> None:
+        self.assertEqual([], rowmodel.updates_steps(None))
+        self.assertEqual([], rowmodel.updates_steps(_view()))
+        self.assertEqual([], rowmodel.updates_steps(_view(caramos=True)))   # the CaramOS row has no helper step
+        self.assertEqual([], rowmodel.updates_steps(_view([FIREFOX_ROW]), skip={"firefox", "firefox-locale-vi"}))
+
+    def test_only_limits_the_step_to_one_entry_without_the_system_part(self) -> None:
+        view = _view([FIREFOX_ROW, ZALO_ROW, KRITA_SYSTEM_ROW], SYSTEM_PARTS)
+        self.assertEqual([("batch", ["recipe-reinstall=zalo-full"])], rowmodel.updates_steps(view, only=ZALO))
+        self.assertEqual([("batch", ["flathub-update=org.kde.krita"])], rowmodel.updates_steps(view, only=KRITA_SYSTEM))
+        self.assertEqual([("batch", ["pkg-upgrade=firefox", "pkg-upgrade=firefox-locale-vi"])],
+                         rowmodel.updates_steps(view, only=FIREFOX))
+        self.assertEqual([], rowmodel.updates_steps(view, only=entry("deb:gone", "Gone")))
+
+    def test_user_flatpaks_are_not_the_helpers(self) -> None:
+        view = _view([FIREFOX_ROW, GIMP_USER_ROW, KRITA_SYSTEM_ROW])
+        (_verb, items), = rowmodel.updates_steps(view)
+        self.assertNotIn("flathub-update=org.gimp.GIMP", items)
+        self.assertEqual([], rowmodel.updates_steps(view, only=GIMP_USER))
+        self.assertEqual(["org.gimp.GIMP"], rowmodel.user_flatpak_ids(view))
+        self.assertEqual(["org.gimp.GIMP"], rowmodel.user_flatpak_ids(view, only=GIMP_USER))
+        self.assertEqual([], rowmodel.user_flatpak_ids(view, only=KRITA_SYSTEM))
+        self.assertEqual([], rowmodel.user_flatpak_ids(None))
+
+    def test_a_package_two_rows_share_is_sent_once(self) -> None:
+        other = entry("deb:firefox-esr", "Firefox ESR", packages=("firefox",))
+        view = _view([FIREFOX_ROW, (other, UpdateInfo("1", "2", 0, "apt", ("firefox",)))])
+        (_verb, items), = rowmodel.updates_steps(view)
+        self.assertEqual(1, items.count("pkg-upgrade=firefox"))
+
+    def test_entry_steps_and_updates_steps_send_the_same_packages(self) -> None:
+        # Ruling R65(a): the Installed list, the entry page and the Updates page share entry_upgrade_packages.
+        from caramos_app_center import updates
+
+        view = _view([FIREFOX_ROW, ZALO_ROW, KRITA_SYSTEM_ROW, (NGINX_ROW_ENTRY, NGINX_ROW_INFO)], SYSTEM_PARTS)
+        apt = updates.upgrade_packages(view)
+        for row_entry, info in view.apps:
+            with self.subTest(entry=row_entry.name):
+                shown = replace(row_entry, update=info)
+                wanted = rowmodel.entry_steps(shown, "update", apt_updates=apt, plan=None)
+                (_verb, items), = rowmodel.updates_steps(view, only=row_entry)
+                converted = [f"{verb}={value}" for verb, values in wanted for value in values]
+                self.assertEqual(converted, items)
+
+    def test_every_value_is_one_the_helper_accepts(self) -> None:
+        from caramos_app_center import helper_actions
+
+        self.assertEqual(helper_actions.MAX_PACKAGES, rowmodel.MAX_BATCH)
+        for name in ("libc6", "libstdc++6", "libc6:i386", "x", "-bad", "Bad Name", "a;b", "", "name:", "n:ARCH"):
+            self.assertEqual(helper_actions.is_package_name(name), rowmodel._is_package_name(name), name)
+        odd = entry("deb:odd", "Odd", packages=("good", "bad name", "-dash"))
+        view = _view([(odd, UpdateInfo("1", "2", 0, "apt", ("good", "bad name", "-dash"))),
+                      (entry("flatpak:x", "X", packages=(), flatpak_id="not a flathub id",
+                             flatpak_installation="system"), UpdateInfo("1", "2", 0, "flatpak"))],
+                     [("bad;part", "1", "2"), ("fine", "1", "2")])
+        steps = rowmodel.updates_steps(view)
+        (_verb, items), = steps
+        self.assertEqual(["pkg-upgrade=good", "pkg-upgrade=fine"], items)
+        helper_actions.batch_groups(helper_actions.batch_items(items))   # raises UsageError on a refused value
+
+    def test_a_list_longer_than_a_batch_takes_is_cut(self) -> None:
+        many = [(f"pkg{n}", "1", "2") for n in range(rowmodel.MAX_BATCH + 5)]
+        steps = rowmodel.updates_steps(_view(system=many))
+        self.assertEqual([rowmodel.MAX_BATCH, 5], [len(items) for _verb, items in steps])
+        self.assertTrue(all(verb == "batch" for verb, _items in steps))
+
+    def test_system_steps_send_only_listed_parts(self) -> None:
+        view = _view(system=SYSTEM_PARTS)
+        self.assertEqual([("batch", ["pkg-upgrade=libc6"])], rowmodel.system_steps(view, ["libc6", "bash", "libc6"]))
+        self.assertEqual([], rowmodel.system_steps(view, ["bash"]))
+        self.assertEqual([], rowmodel.system_steps(view, ["libc6"], skip={"libc6"}))
+        self.assertEqual([], rowmodel.system_steps(None, ["libc6"]))

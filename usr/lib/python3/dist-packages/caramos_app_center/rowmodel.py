@@ -5,13 +5,16 @@ steps of an entry's action and what a service's rows offer. The pages only draw 
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from pathlib import Path
 
-from . import detect, history, pkgdb, texts
+from . import detect, history, pkgdb, texts, updates
+from .catalog import DEB_RE
 from .detect import Runner
+from .links import is_flathub_id
 from .i18n import _, ngettext
 from .model import Entry, Kind, Origin, Tab, UpdateInfo
 from .pkgdb import Package
@@ -562,6 +565,85 @@ def entry_removal_plan(entry: Entry, method: str, *, fake: bool, rules_file: Pat
     return replace(plan, orphans=()) if method in CATALOG_REMOVALS else plan
 
 
+def entry_upgrade_packages(entry: Entry, apt_updates: dict[str, UpdateInfo]) -> list[str]:
+    """The packages of the entry that an Update may hand the helper (updates.upgrade_packages). The Installed list, the
+    entry page and the Updates page all take them from here, so the three send the same packages."""
+
+    return [package for package in entry.packages if package in apt_updates]
+
+
+# helper_actions.MAX_PACKAGES, copied because the user's session never imports the helper's modules (a test keeps the
+# copies the same): the most items one batch takes.
+MAX_BATCH = 2000
+
+
+def _is_package_name(name: str) -> bool:
+    """helper_actions.is_package_name: a name, or name:arch for a copy of another architecture."""
+
+    base, colon, arch = name.partition(":")
+    return bool(DEB_RE.fullmatch(base)) and (not colon or bool(re.fullmatch(r"[a-z0-9]+", arch)))
+
+
+def updates_steps(view: updates.UpdatesView | None, *, only: Entry | None = None,
+                  skip: Collection[str] = ()) -> list[tuple[str, list[str]]]:
+    """The helper steps of "Update all" on the Updates page: one batch (a password, spec 7.5) of pkg-upgrade=<package>
+    for every apt package, flathub-update=<id> for every system Flatpak, and recipe-reinstall=zalo-full when Zalo has
+    an update. The apt packages are those of the app rows (entry_upgrade_packages, the same as the Update button of the
+    entry) and the system part. A user Flatpak is no step: this account updates it without the helper
+    (user_flatpak_ids). only: that entry's items only, without the system part. skip: packages the helper left out
+    already (a package of `skip` is not sent again). Each value is one the helper accepts, none is twice, and a list
+    longer than the batch takes is cut into several batches. [] when nothing is left: never an empty batch."""
+
+    if view is None:
+        return []
+    apt_updates = updates.upgrade_packages(view)
+    items: list[str] = []
+    for entry, info in view.apps:
+        if only is not None and entry.id != only.id:
+            continue
+        if info.source == "zalo":
+            items.append(f"recipe-reinstall={ZALO_RECIPE}")
+        elif info.source == "flatpak":
+            if entry.flatpak_id and entry.flatpak_installation != "user" and is_flathub_id(entry.flatpak_id):
+                items.append(f"flathub-update={entry.flatpak_id}")
+        else:
+            items += [f"pkg-upgrade={package}" for package in entry_upgrade_packages(entry, apt_updates)]
+    if only is None:
+        items += [f"pkg-upgrade={package}" for package, _old, _new in view.system]
+    left = list(dict.fromkeys(item for item in items if _allowed(item, skip)))
+    return [("batch", left[start:start + MAX_BATCH]) for start in range(0, len(left), MAX_BATCH)]
+
+
+def _allowed(item: str, skip: Collection[str]) -> bool:
+    verb, _equals, value = item.partition("=")
+    if verb == "pkg-upgrade":
+        return value not in skip and _is_package_name(value)
+    return True
+
+
+def system_steps(view: updates.UpdatesView | None, packages: Collection[str],
+                 skip: Collection[str] = ()) -> list[tuple[str, list[str]]]:
+    """The batch for some of the system part's packages (the "Update" of a row of its page): only packages the page
+    lists, so a name that is not in view.system is never sent."""
+
+    listed = {name for name, _old, _new in view.system} if view is not None else set()
+    left = list(dict.fromkeys(f"pkg-upgrade={name}" for name in packages
+                              if name in listed and name not in skip and _is_package_name(name)))
+    return [("batch", left[start:start + MAX_BATCH]) for start in range(0, len(left), MAX_BATCH)]
+
+
+def user_flatpak_ids(view: updates.UpdatesView | None, *, only: Entry | None = None) -> list[str]:
+    """The Flatpak apps of this account with an update: the Updates page updates them itself (useractions.flatpak_user),
+    after the helper's batch."""
+
+    if view is None:
+        return []
+    found = [entry.flatpak_id for entry, info in view.apps
+             if info.source == "flatpak" and entry.flatpak_installation == "user" and is_flathub_id(entry.flatpak_id)
+             and (only is None or entry.id == only.id)]
+    return list(dict.fromkeys(found))
+
+
 def entry_steps(entry: Entry, action: str, *, apt_updates: dict[str, UpdateInfo], plan: RemovalPlan | None,
                 method: str = "", unit: str = "", scope: str = "system") -> list[tuple[str, list[str]]] | str:
     """The helper steps of an action on an entry: update, reinstall, remove, or a service verb. A string names an
@@ -585,7 +667,7 @@ def entry_steps(entry: Entry, action: str, *, apt_updates: dict[str, UpdateInfo]
             return [("recipe-reinstall", [ZALO_RECIPE])]
         if source == "flatpak" and entry.flatpak_id:
             return [("flathub-update", [entry.flatpak_id])]
-        packages = [package for package in entry.packages if package in apt_updates]
+        packages = entry_upgrade_packages(entry, apt_updates)
         return [("pkg-upgrade", packages)] if packages else []
     if action == "reinstall":
         if method == "recipe":

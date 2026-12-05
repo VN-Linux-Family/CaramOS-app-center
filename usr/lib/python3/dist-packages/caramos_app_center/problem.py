@@ -149,7 +149,8 @@ class FailureText:
 
 
 def _failure_headings() -> dict[str, str]:
-    return {"update": _("%s was not updated"), "reinstall": _("%s was not reinstalled"),
+    return {"update": _("%s was not updated"), "update-all": _("Some updates were not installed"),
+            "reinstall": _("%s was not reinstalled"),
             "remove": _("%s was not removed"), "start": _("%s did not start"), "stop": _("%s did not stop"),
             "restart": _("%s did not restart"), "enable": _("%s does not start with the computer yet"),
             "disable": _("%s still starts with the computer"), "logs": _("The logs of %s could not be read")}
@@ -174,5 +175,6 @@ def failure_dialog_text(action: str, name: str, result, helped: bool) -> Failure
                          _("The App Center could not finish. Try again later. If it still fails, send the details "
                            "below from Feedback & Help."))
     details = "\n".join(f"{event.get('id', '')}: {event.get('error') or event.get('code') or ''}" for event in events)
-    return FailureText(_failure_headings()[action] % name, " ".join(sentences),
+    heading = _failure_headings()[action]
+    return FailureText(heading % name if "%s" in heading else heading, " ".join(sentences),
                        details or "\n".join(result.logs[-FAILURE_LOG_LINES:]))

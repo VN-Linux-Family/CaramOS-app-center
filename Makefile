@@ -14,7 +14,8 @@ PY_SCRIPTS := usr/bin/caramos-app-center usr/lib/caramos-app-center/caramos-app-
 	usr/share/caramos-app-center/recipes/lib/veyon_versions.py
 UI_SOURCES := $(sort $(wildcard usr/lib/python3/dist-packages/caramos_app_center/ui/*.py)) \
 	usr/lib/python3/dist-packages/caramos_app_center/problem.py usr/lib/python3/dist-packages/caramos_app_center/webview.py \
-	usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py
+	usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py \
+	usr/lib/python3/dist-packages/caramos_app_center/updates_text.py
 DOMAIN := caramos-app-center
 CURRENT_VERSION = $(shell dpkg-parsechangelog -S Version)
 
