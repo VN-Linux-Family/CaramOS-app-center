@@ -1,0 +1,232 @@
+"""Lock lists and removal planning shared by the window and the root helper."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from caramos_app_center import protected
+from caramos_app_center.pkgdb import Package
+from caramos_app_center.protected import LockContext, load_protected
+
+ROOT = Path(__file__).resolve().parent.parent
+SHIPPED = ROOT / "usr/share/caramos-app-center/protected.json"
+
+
+def pkg(name: str, essential: bool = False, priority: str = "optional") -> Package:
+    return Package(name, name, "1", "amd64", 1, essential, priority, "misc", "")
+
+
+def ctx(running: str = "6.14.0-37-generic", newest: str = "6.14.0-37-generic",
+        metas: tuple[str, ...] = ("mint-meta-cinnamon", "cinnamon")) -> LockContext:
+    return LockContext(running, newest, metas)
+
+
+def fake_run(table: dict[tuple[str, ...], str]):
+    """A runner keyed by the apt-get arguments after `Debug::NoLocking=1`."""
+
+    def run(args: list[str]) -> str:
+        assert args[:4] == ["apt-get", "-s", "-o", "Debug::NoLocking=1"], args
+        return table.get(tuple(args[4:]), "")
+    return run
+
+
+def remv(*names: str) -> str:
+    return "".join(f"Remv {n} [1.0]\n" for n in names)
+
+
+class LockTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.p = load_protected(SHIPPED)
+
+    def test_essential_and_required_are_locked(self) -> None:
+        self.assertEqual(self.p.package_lock(pkg("coreutils", essential=True), ctx()).reason, "essential")
+        self.assertEqual(self.p.package_lock(pkg("libc6", priority="required"), ctx()).reason, "essential")
+        self.assertIsNone(self.p.package_lock(pkg("firefox", priority="optional"), ctx()))
+
+    def test_running_and_newest_kernel_locked_old_kernel_free(self) -> None:
+        c = ctx(running="6.14.0-37-generic", newest="6.14.0-37-generic")
+        self.assertEqual(self.p.package_lock(pkg("linux-image-6.14.0-37-generic"), c).reason, "kernel")
+        self.assertIsNone(self.p.package_lock(pkg("linux-image-6.8.0-90-generic"), c))
+
+    def test_kernel_headers_without_flavor_follow_the_kernel(self) -> None:
+        c = ctx()
+        self.assertEqual(self.p.package_lock(pkg("linux-hwe-6.14-headers-6.14.0-37"), c).reason, "kernel")
+        self.assertIsNone(self.p.package_lock(pkg("linux-hwe-6.8-headers-6.8.0-90"), c))
+
+    def test_newest_kernel_is_numeric_not_textual(self) -> None:
+        pk = {n: pkg(n) for n in ("linux-image-6.8.0-9-generic", "linux-image-6.8.0-10-generic",
+                                  "linux-image-generic-hwe-24.04", "firefox")}
+        self.assertEqual(protected.newest_kernel(pk), "6.8.0-10-generic")
+        self.assertEqual(protected.newest_kernel({}), "")
+
+    def test_kernel_version_of(self) -> None:
+        self.assertEqual(protected.kernel_version_of("linux-image-6.14.0-37-generic"), "6.14.0-37-generic")
+        self.assertEqual(protected.kernel_version_of("linux-hwe-6.14-headers-6.14.0-37"), "6.14.0-37")
+        self.assertEqual(protected.kernel_version_of("linux-generic-hwe-24.04"), "")
+        self.assertEqual(protected.kernel_version_of("firefox"), "")
+
+    def test_session_meta_locked_for_current_desktop_only(self) -> None:
+        c = ctx(metas=self.p.session_metas(["X-Cinnamon"]))
+        self.assertIsNone(self.p.package_lock(pkg("mint-meta-xfce"), c))
+        self.assertEqual(self.p.package_lock(pkg("mint-meta-cinnamon"), c).reason, "session")
+        self.assertIn("cinnamon", self.p.session_metas(["X-Cinnamon"]))
+        self.assertIn("xfce4-session", self.p.session_metas(["XFCE"]))
+        both = self.p.session_metas(["X-Cinnamon", "XFCE"])
+        self.assertEqual(both, self.p.session_metas(["X-Cinnamon", "XFCE"]))
+        self.assertEqual(len(both), len(set(both)))
+        self.assertEqual(self.p.session_metas(["Unknown"]), ())
+
+    def test_caramos_packages_locked_by_name(self) -> None:
+        self.assertEqual(self.p.package_lock(pkg("caramos-ota"), ctx()).reason, "caramos")
+        self.assertEqual(self.p.package_lock(pkg("fcitx5-lotus"), ctx()).reason, "caramos")
+
+    def test_catalog_caramos_app_not_locked(self) -> None:
+        self.assertIsNone(self.p.package_lock(pkg("caramos-business"), ctx()))
+        self.assertIsNone(self.p.package_lock(pkg("caramos-ky-so"), ctx()))
+        self.assertIsNone(self.p.package_lock(pkg("fcitx5-chewing"), ctx()))
+
+    def test_core_and_grub_locked(self) -> None:
+        for name in ("grub2-common", "grub-pc", "shim-signed", "mint-meta-core", "apt", "network-manager"):
+            self.assertEqual(self.p.package_lock(pkg(name), ctx()).reason, "core", name)
+
+    def test_nvidia_driver_locked_as_driver(self) -> None:
+        self.assertEqual(self.p.package_lock(pkg("nvidia-driver-580"), ctx()).reason, "driver")
+        self.assertEqual(self.p.package_lock(pkg("libnvidia-gl-580"), ctx()).reason, "driver")
+
+    def test_service_and_autostart_locks(self) -> None:
+        self.assertEqual(self.p.service_lock("NetworkManager.service").reason, "core")
+        self.assertEqual(self.p.service_lock("systemd-logind.service").reason, "core")
+        self.assertEqual(self.p.service_lock("caramos-ota-check.timer").reason, "caramos")
+        self.assertIsNone(self.p.service_lock("caramos-daily-wallpaper.timer"))
+        self.assertIsNone(self.p.service_lock("nginx.service"))
+        self.assertIsNotNone(self.p.autostart_lock("nm-applet.desktop"))
+        self.assertIsNotNone(self.p.autostart_lock("polkit-gnome-authentication-agent-1.desktop"))
+        self.assertIsNotNone(self.p.autostart_lock("cinnamon-settings-daemon-power.desktop"))
+        self.assertIsNotNone(self.p.autostart_lock("caramos-ota-notifier.desktop"))
+        self.assertIsNone(self.p.autostart_lock("copyq.desktop"))
+        self.assertIsNone(self.p.autostart_lock("caramos-driver-check.desktop"))
+        self.assertIsNone(self.p.autostart_lock("blueman.desktop"))
+
+    def test_no_upgrade_kernel_nvidia_and_update_center(self) -> None:
+        for name in ("linux-image-6.14.0-37-generic", "nvidia-driver-580", "caramos-ota"):
+            self.assertTrue(self.p.no_upgrade(name), name)
+        self.assertFalse(self.p.no_upgrade("firefox"))
+        self.assertTrue(self.p.update_center("caramos-ota"))
+        self.assertFalse(self.p.update_center("firefox"))
+
+    def test_warnings(self) -> None:
+        self.assertEqual(self.p.warning("ufw"), "firewall")
+        self.assertEqual(self.p.warning("veyon-service"), "veyon")
+        self.assertEqual(self.p.warning("firefox"), "")
+
+    def test_shipped_protected_json_loads_and_locks_core(self) -> None:
+        self.assertEqual(self.p.package_lock(pkg("apt"), ctx()).reason, "core")
+        self.assertEqual(self.p.package_lock(pkg("dpkg"), ctx()).reason, "core")
+        self.assertEqual(self.p.package_lock(pkg("caramos-ota"), ctx()).reason, "caramos")
+        self.assertEqual(self.p.service_lock("NetworkManager.service").reason, "core")
+
+
+class LoadTest(unittest.TestCase):
+    def load(self, text: str):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "protected.json"
+            path.write_text(text)
+            return load_protected(path)
+
+    def good(self) -> dict:
+        return json.loads(SHIPPED.read_text())
+
+    def test_malformed_json_raises(self) -> None:
+        for text in ("{not json", "[]", "", json.dumps({"schema": 2})):
+            with self.assertRaises(protected.ProtectedError, msg=text):
+                self.load(text)
+
+    def test_missing_key_wrong_type_bad_reason_bad_warn_raise(self) -> None:
+        data = self.good()
+        del data["services"]
+        with self.assertRaises(protected.ProtectedError):
+            self.load(json.dumps(data))
+        data = self.good()
+        data["packages"] = ["apt"]
+        with self.assertRaises(protected.ProtectedError):
+            self.load(json.dumps(data))
+        data = self.good()
+        data["packages"]["apt"] = "bogus"
+        with self.assertRaises(protected.ProtectedError):
+            self.load(json.dumps(data))
+        data = self.good()
+        data["warn"]["ufw"] = "nope"
+        with self.assertRaises(protected.ProtectedError):
+            self.load(json.dumps(data))
+
+    def test_missing_file_raises(self) -> None:
+        with self.assertRaises(protected.ProtectedError):
+            load_protected(Path("/nonexistent/protected.json"))
+
+
+class PlanTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.p = load_protected(SHIPPED)
+        self.packages = {n: pkg(n) for n in ("nginx", "nginx-common", "thunderbird", "cinnamon", "oldorphan")}
+
+    def table(self, plain: str, auto: str, both: str, pkgs=("nginx",)):
+        return fake_run({("remove", "--", *pkgs): plain, ("autoremove",): auto,
+                         ("remove", "--autoremove", "--", *pkgs): both})
+
+    def test_plan_removal_collects_orphans_created_only(self) -> None:
+        run = self.table(remv("nginx"), remv("oldorphan"), remv("nginx", "nginx-common", "oldorphan"))
+        plan = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), run)
+        self.assertTrue(plan.ok)
+        self.assertEqual(plan.removed, ("nginx",))
+        self.assertEqual(plan.orphans, ("nginx-common",))
+        self.assertEqual(plan.all_packages, ("nginx", "nginx-common"))
+
+    def test_plan_removal_refuses_when_locked_pulled(self) -> None:
+        run = self.table(remv("thunderbird", "cinnamon"), "", remv("thunderbird", "cinnamon"),
+                         pkgs=("thunderbird",))
+        plan = protected.plan_removal(["thunderbird"], self.packages, self.p,
+                                      ctx(metas=("mint-meta-cinnamon", "cinnamon")), run)
+        self.assertFalse(plan.ok)
+        self.assertEqual(plan.error, "locked")
+        self.assertIn(("cinnamon", "session"), plan.locked)
+
+    def test_plan_removal_refuses_when_orphan_is_locked(self) -> None:
+        run = self.table(remv("nginx"), "", remv("nginx", "linux-image-6.14.0-37-generic"))
+        plan = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), run)
+        self.assertEqual(plan.error, "locked")
+        self.assertIn(("linux-image-6.14.0-37-generic", "kernel"), plan.locked)
+
+    def test_plan_removal_fails_closed_when_simulation_empty(self) -> None:
+        plan = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), fake_run({}))
+        self.assertFalse(plan.ok)
+        self.assertEqual(plan.error, "simulation-failed")
+
+    def test_plan_removal_fails_on_apt_error_line(self) -> None:
+        run = self.table(remv("nginx") + "E: Unable to resolve\n", "", remv("nginx"))
+        plan = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), run)
+        self.assertEqual(plan.error, "simulation-failed")
+
+    def test_arch_suffix_dropped_other_arch_kept(self) -> None:
+        sim = "Remv nginx:amd64 [1.0]\nRemv libc6:i386 [1.0]\n"
+        self.assertEqual(protected.parse_removals(sim), {"nginx", "libc6:i386"})
+
+    def test_helper_check_detects_change(self) -> None:
+        run = self.table(remv("nginx", "nginx-common", "libfoo"), "", "", pkgs=("nginx", "nginx-common"))
+        self.assertEqual(protected.check_helper_removal(["nginx", "nginx-common"], self.packages, self.p,
+                                                        ctx(), run), "changed")
+
+    def test_helper_check_ok_locked_and_failed(self) -> None:
+        args = ["nginx", "nginx-common"]
+        ok = self.table(remv("nginx", "nginx-common"), "", "", pkgs=tuple(args))
+        self.assertEqual(protected.check_helper_removal(args, self.packages, self.p, ctx(), ok), "")
+        locked = self.table(remv("nginx", "nginx-common", "cinnamon"), "", "", pkgs=tuple(args))
+        self.assertEqual(protected.check_helper_removal(args, self.packages, self.p, ctx(), locked), "locked")
+        self.assertEqual(protected.check_helper_removal(args, self.packages, self.p, ctx(), fake_run({})),
+                         "simulation-failed")
+
+
+if __name__ == "__main__":
+    unittest.main()

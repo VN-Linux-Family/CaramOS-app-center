@@ -1,0 +1,222 @@
+"""What the window and the root helper never remove, stop or switch off, and the removal planner.
+
+Both sides import this module: the window plans a removal as the user, the helper simulates again as root and refuses
+any locked package or any difference. Everything fails closed: an empty or broken simulation is an error."""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from fnmatch import fnmatchcase
+from pathlib import Path
+
+from . import pkgdb
+from .catalog import DATA_DIR
+from .detect import Runner
+from .pkgdb import Package
+
+PROTECTED_FILE = DATA_DIR / "protected.json"
+REASONS = frozenset({"essential", "core", "kernel", "driver", "session", "caramos", "service", "autostart"})
+WARNINGS = frozenset({"firewall", "veyon"})
+APT_SIM = ["apt-get", "-s", "-o", "Debug::NoLocking=1"]
+_KERNEL = re.compile(r"-(\d+\.\d+\.\d+-\d+(?:-[A-Za-z][\w-]*)?)$")
+_KERNEL_BASE = re.compile(r"\d+\.\d+\.\d+-\d+")
+_REMV = re.compile(r"^Remv (\S+)", re.MULTILINE)
+
+
+class ProtectedError(Exception):
+    """protected.json is missing or malformed."""
+
+
+@dataclass(frozen=True)
+class Lock:
+    reason: str
+
+
+@dataclass(frozen=True)
+class LockContext:
+    running_kernel: str
+    newest_kernel: str
+    session_metas: tuple[str, ...]
+
+
+def kernel_version_of(name: str) -> str:
+    """`6.14.0-37-generic` for `linux-image-6.14.0-37-generic`; headers without a flavor give `6.14.0-37`."""
+
+    match = _KERNEL.search(name) if name.startswith("linux-") else None
+    return match.group(1) if match else ""
+
+
+def _numbers(version: str) -> tuple[int, ...]:
+    return tuple(int(n) for n in re.findall(r"\d+", _KERNEL_BASE.match(version).group(0)))  # type: ignore[union-attr]
+
+
+def newest_kernel(packages: dict[str, Package]) -> str:
+    versions = [kernel_version_of(p.name) for p in packages.values() if p.name.startswith("linux-image-")]
+    versions = [v for v in versions if v]
+    return max(versions, key=lambda v: (_numbers(v), v)) if versions else ""
+
+
+def _kernel_locked(name: str, ctx: LockContext) -> bool:
+    version = kernel_version_of(name)
+    if not version:
+        return False
+    targets = {v for v in (ctx.running_kernel, ctx.newest_kernel) if v}
+    bases = {m.group(0) for v in targets if (m := _KERNEL_BASE.match(v))}
+    flavorless = _KERNEL_BASE.fullmatch(version) is not None
+    return version in targets or (flavorless and version in bases)
+
+
+class Protected:
+    def __init__(self, data: dict) -> None:
+        self._data = data
+
+    def _lookup(self, name: str, exact: str, patterns: str) -> Lock | None:
+        reason = self._data[exact].get(name)
+        if reason is None:
+            reason = next((r for p, r in self._data[patterns].items() if fnmatchcase(name, p)), None)
+        return Lock(reason) if reason else None
+
+    def package_lock(self, pkg: Package, ctx: LockContext) -> Lock | None:
+        if pkg.essential or pkg.priority == "required":
+            return Lock("essential")
+        found = self._lookup(pkg.name, "packages", "package_patterns")
+        if found:
+            return found
+        if _kernel_locked(pkg.name, ctx):
+            return Lock("kernel")
+        if pkg.name in ctx.session_metas:
+            return Lock("session")
+        return None
+
+    def service_lock(self, unit: str) -> Lock | None:
+        return self._lookup(unit, "services", "service_patterns")
+
+    def autostart_lock(self, file_name: str) -> Lock | None:
+        return self._lookup(file_name, "autostart", "autostart_patterns")
+
+    def update_center(self, name: str) -> bool:
+        return name in self._data["update_center"]
+
+    def no_upgrade(self, name: str) -> bool:
+        return self.update_center(name) or any(fnmatchcase(name, p) for p in self._data["no_upgrade_patterns"])
+
+    def warning(self, name: str) -> str:
+        return self._data["warn"].get(name, "")
+
+    def session_metas(self, desktop_names: list[str]) -> tuple[str, ...]:
+        metas: list[str] = []
+        for desktop in desktop_names:
+            for name in self._data["session"].get(desktop, []):
+                if name not in metas:
+                    metas.append(name)
+        return tuple(metas)
+
+
+_DICT_KEYS = ("packages", "package_patterns", "services", "service_patterns", "autostart", "autostart_patterns")
+_LIST_KEYS = ("no_upgrade_patterns", "update_center")
+
+
+def _validate(data: object) -> dict:
+    if not isinstance(data, dict) or data.get("schema") != 1:
+        raise ProtectedError("not a schema 1 protected list")
+    for key in _DICT_KEYS:
+        table = data.get(key)
+        if not isinstance(table, dict) or not all(isinstance(k, str) and v in REASONS for k, v in table.items()):
+            raise ProtectedError(f"bad {key}")
+    for key in _LIST_KEYS:
+        if not isinstance(data.get(key), list) or not all(isinstance(v, str) for v in data[key]):
+            raise ProtectedError(f"bad {key}")
+    session = data.get("session")
+    if (not isinstance(session, dict) or not all(
+            isinstance(v, list) and all(isinstance(n, str) for n in v) for v in session.values())):
+        raise ProtectedError("bad session")
+    warn = data.get("warn")
+    if not isinstance(warn, dict) or not all(v in WARNINGS for v in warn.values()):
+        raise ProtectedError("bad warn")
+    return data
+
+
+def load_protected(path: Path = PROTECTED_FILE) -> Protected:
+    try:
+        return Protected(_validate(json.loads(path.read_text(encoding="utf-8"))))
+    except (OSError, ValueError) as error:
+        raise ProtectedError(f"cannot read {path}: {error}") from error
+
+
+@dataclass(frozen=True)
+class RemovalPlan:
+    requested: tuple[str, ...]
+    removed: tuple[str, ...]
+    orphans: tuple[str, ...]
+    locked: tuple[tuple[str, str], ...]
+    error: str
+
+    @property
+    def ok(self) -> bool:
+        return not self.error
+
+    @property
+    def all_packages(self) -> tuple[str, ...]:
+        return tuple(sorted(set(self.removed) | set(self.orphans)))
+
+
+def _bare(name: str) -> str:
+    base, _, arch = name.rpartition(":")
+    return base if base and arch in pkgdb.NATIVE_ARCHES else name
+
+
+def parse_removals(output: str) -> set[str]:
+    return {_bare(name) for name in _REMV.findall(output)}
+
+
+def _has_error(output: str) -> bool:
+    return any(line.startswith("E:") for line in output.splitlines())
+
+
+def _locks(names, packages: dict[str, Package], protected: Protected, ctx: LockContext) -> tuple[tuple[str, str], ...]:
+    found = []
+    for name in sorted(names):
+        pkg = packages.get(name) or Package(name, name, "", "", 0, False, "", "", "")
+        lock = protected.package_lock(pkg, ctx)
+        if lock:
+            found.append((name, lock.reason))
+    return tuple(found)
+
+
+def plan_removal(requested: list[str], packages: dict[str, Package], protected: Protected, ctx: LockContext,
+                 run: Runner = pkgdb.run_any) -> RemovalPlan:
+    wanted = tuple(requested)
+
+    def failed() -> RemovalPlan:
+        return RemovalPlan(wanted, (), (), (), "simulation-failed")
+
+    if not wanted:
+        return failed()
+    plain = run([*APT_SIM, "remove", "--", *wanted])
+    auto = run([*APT_SIM, "autoremove"])
+    both = run([*APT_SIM, "remove", "--autoremove", "--", *wanted])
+    if any(_has_error(out) for out in (plain, auto, both)):
+        return failed()
+    removed, existing, with_orphans = parse_removals(plain), parse_removals(auto), parse_removals(both)
+    if not set(wanted) <= removed:
+        return failed()
+    orphans = with_orphans - removed - existing
+    locked = _locks(removed | orphans, packages, protected, ctx)
+    return RemovalPlan(wanted, tuple(sorted(removed)), tuple(sorted(orphans)), locked, "locked" if locked else "")
+
+
+def check_helper_removal(args: list[str], packages: dict[str, Package], protected: Protected, ctx: LockContext,
+                         run: Runner = pkgdb.run_any) -> str:
+    """The helper's last check before it removes exactly `args`: "", "locked", "changed" or "simulation-failed"."""
+
+    if not args:
+        return "simulation-failed"
+    output = run([*APT_SIM, "remove", "--", *args])
+    removed = parse_removals(output)
+    if _has_error(output) or not set(args) <= removed:
+        return "simulation-failed"
+    if _locks(removed, packages, protected, ctx):
+        return "locked"
+    return "" if removed == set(args) else "changed"

@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "packages": {
+    "apt": "core",
+    "dpkg": "core",
+    "systemd": "core",
+    "systemd-sysv": "core",
+    "dbus": "core",
+    "dbus-daemon": "core",
+    "dbus-user-session": "core",
+    "sudo": "core",
+    "polkitd": "core",
+    "policykit-1": "core",
+    "pkexec": "core",
+    "network-manager": "core",
+    "lightdm": "core",
+    "shim-signed": "core",
+    "apparmor": "core",
+    "mint-meta-core": "core",
+    "caramos-ota": "caramos",
+    "caramos-app-center": "caramos",
+    "fcitx5": "caramos",
+    "fcitx5-config-qt": "caramos",
+    "fcitx5-data": "caramos",
+    "fcitx5-frontend-gtk2": "caramos",
+    "fcitx5-frontend-gtk3": "caramos",
+    "fcitx5-frontend-gtk4": "caramos",
+    "fcitx5-frontend-qt5": "caramos",
+    "fcitx5-frontend-qt6": "caramos",
+    "fcitx5-lotus": "caramos",
+    "fcitx5-modules": "caramos"
+  },
+  "package_patterns": {
+    "grub*": "core",
+    "nvidia-driver-*": "driver",
+    "libnvidia-*": "driver",
+    "xserver-xorg-video-nvidia*": "driver"
+  },
+  "services": {
+    "dbus.service": "core",
+    "NetworkManager.service": "core",
+    "lightdm.service": "core",
+    "display-manager.service": "core",
+    "polkit.service": "core",
+    "udisks2.service": "core",
+    "accounts-daemon.service": "core",
+    "apparmor.service": "core",
+    "caramos-boot-success.service": "caramos",
+    "caramos-boot-success.timer": "caramos",
+    "caramos-fcitx5-lotus-system-enable.service": "caramos",
+    "dconf.service": "session",
+    "at-spi-dbus-bus.service": "session",
+    "xfce4-session.service": "session"
+  },
+  "service_patterns": {
+    "systemd-*": "core",
+    "dbus-*": "core",
+    "caramos-ota-*": "caramos"
+  },
+  "autostart": {
+    "org.fcitx.Fcitx5.desktop": "autostart",
+    "im-launch.desktop": "autostart",
+    "nm-applet.desktop": "autostart",
+    "xfsettingsd.desktop": "autostart",
+    "xapp-sn-watcher.desktop": "autostart",
+    "at-spi-dbus-bus.desktop": "autostart",
+    "xfce4-power-manager.desktop": "autostart",
+    "xfce4-notifyd.desktop": "autostart",
+    "caramos-ota-notifier.desktop": "caramos",
+    "caramos-fcitx5-lotus-enable.desktop": "caramos",
+    "caramos-theme.desktop": "caramos",
+    "caramos-xfce-super-key.desktop": "caramos",
+    "caramos-xfce-trusted-launchers.desktop": "caramos",
+    "caramos-lab-session.desktop": "caramos",
+    "caramos-app-center-first-run.desktop": "caramos"
+  },
+  "autostart_patterns": {
+    "polkit-*": "autostart",
+    "cinnamon-settings-daemon-*": "autostart"
+  },
+  "session": {
+    "X-Cinnamon": [
+      "mint-meta-cinnamon",
+      "cinnamon",
+      "cinnamon-common",
+      "cinnamon-session",
+      "cinnamon-session-common",
+      "cinnamon-settings-daemon",
+      "muffin",
+      "muffin-common",
+      "nemo"
+    ],
+    "XFCE": [
+      "mint-meta-xfce",
+      "xfce4-session",
+      "xfce4-panel",
+      "xfwm4",
+      "xfdesktop4",
+      "xfce4-settings",
+      "xfconf"
+    ]
+  },
+  "no_upgrade_patterns": [
+    "linux-image-*",
+    "linux-modules-*",
+    "linux-headers-*",
+    "linux-generic*",
+    "linux-signed*",
+    "nvidia-*",
+    "libnvidia-*",
+    "xserver-xorg-video-nvidia*"
+  ],
+  "update_center": [
+    "caramos-ota",
+    "caramos-app-center"
+  ],
+  "warn": {
+    "ufw": "firewall",
+    "veyon-service": "veyon"
+  }
+}
