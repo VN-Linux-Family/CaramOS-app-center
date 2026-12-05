@@ -33,6 +33,7 @@ from .flatpak_ops import FLATPAK, REMOTE
 from .links import is_flathub_id
 from .pkgdb import NATIVE_ARCHES, Package, parse_extended_states
 from .protected import APT_SIM, LockContext, Protected, check_helper_removal, newest_kernel
+from .units import ACTION_UNIT_RE, MAX_ACTION_UNIT
 
 PACKAGE_VERBS = ("pkg-upgrade", "pkg-reinstall", "pkg-remove", "pkg-install")
 FLATHUB_VERBS = ("flathub-install", "flathub-remove", "flathub-update", "flathub-reinstall")
@@ -55,9 +56,9 @@ _APT_ARGS = {
     "pkg-remove": ["remove"],
 }
 _ARCH_RE = re.compile(r"^[a-z0-9]+$")
-# No "/", space, glob character or leading "-"; the backslash is systemd's own escape (dev-disk-by\x2duuid).
-UNIT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_.@\\-]*\.(service|timer)$")
-MAX_UNIT = 256
+# The pattern lives in units.py: the user-session actions check names the same way.
+UNIT_RE = ACTION_UNIT_RE
+MAX_UNIT = MAX_ACTION_UNIT
 # The UnitFileState of a unit a person may start, stop, restart, enable or disable (ruling R50). A static unit has no
 # [Install] section: other units or D-Bus start it (the shutdown and sleep units, rescue, every modprobe@ instance).
 SERVICE_FILE_STATES = frozenset({"enabled", "enabled-runtime", "disabled", "indirect"})

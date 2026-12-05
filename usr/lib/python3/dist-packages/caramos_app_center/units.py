@@ -13,6 +13,10 @@ from . import detect
 from .detect import Runner
 
 UNIT_RE = re.compile(r"^[A-Za-z0-9:_.@\\][A-Za-z0-9:_.@\\-]{0,199}\.(service|timer)$")
+# The names a person may act on (the root helper and the user-session actions check with this). No "/", space, glob
+# character or leading "-"; the backslash is systemd's own escape (dev-disk-by\x2duuid).
+ACTION_UNIT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_.@\\-]*\.(service|timer)$")
+MAX_ACTION_UNIT = 256
 SHOW_PROPERTIES = ("Id", "Description", "LoadState", "ActiveState", "SubState", "UnitFileState", "FragmentPath",
                    "Result", "ActiveEnterTimestamp")
 UNIT_DIRS = {"system": ("/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system"),
