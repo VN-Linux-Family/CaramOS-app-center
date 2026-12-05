@@ -453,7 +453,8 @@ class InstalledView(Adw.Bin):
     def _on_store(self) -> None:
         inventory = self.store.inventory
         if inventory is None:
-            self.state = "error" if self.store.error else "loading"
+            # A retry keeps the old error in the store until it ends: while it runs, the spinner shows.
+            self.state = "error" if self.store.error and not self.store.loading else "loading"
         else:
             self.state = "lists"
         self.states.set_visible_child_name(self.state)
@@ -465,7 +466,8 @@ class InstalledView(Adw.Bin):
         """A scan that failed while a list shows keeps the list and says so once, with a way to try again."""
 
         error = self.store.error
-        if not error:
+        if self.store.loading or not error:
+            # While a scan runs the store keeps the old error; whatever the scan ends with is news again.
             self._toasted = ""
         elif self.store.inventory is not None and error != self._toasted:
             self._toasted = error

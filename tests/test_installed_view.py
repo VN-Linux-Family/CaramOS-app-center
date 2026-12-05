@@ -299,6 +299,36 @@ class InstalledViewTests(GtkCase):
         self.store.change()
         self.assertIsNone(view.error_toast)
 
+    def test_a_repeated_failure_toasts_again_after_a_retry(self) -> None:
+        view = self.view()
+        self.store.error = "boom"
+        self.store.change()
+        first = view.error_toast
+        self.assertIsNotNone(first)
+        # Try again: the store starts loading (its error stays until the scan ends), then fails the same way.
+        view.error_toast = None
+        self.store.loading = True
+        self.store.change()
+        self.assertIsNone(view.error_toast)
+        self.store.loading = False
+        self.store.change()
+        self.assertIsNotNone(view.error_toast)
+        self.assertIsNot(first, view.error_toast)
+
+    def test_the_error_page_shows_the_spinner_while_a_retry_runs(self) -> None:
+        store = FakeStore()
+        store.inventory = None
+        store.error = "boom"
+        view = self.view(store)
+        self.assertEqual("error", view.state)
+        store.loading = True   # the store keeps the old error while it loads again
+        store.change()
+        self.assertEqual("loading", view.state)
+        self.assertEqual("loading", view.states.get_visible_child_name())
+        store.loading = False
+        store.change()
+        self.assertEqual("error", view.state)
+
     def test_a_new_scan_keeps_tab_filter_sort_search_and_scroll(self) -> None:
         view = self.view()
         window = view.get_root()
