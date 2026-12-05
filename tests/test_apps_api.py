@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import http.client
 import io
 import json
 import os
@@ -10,6 +11,7 @@ import tempfile
 import unittest
 import urllib.error
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
 from caramos_app_center import apps_api
@@ -223,10 +225,63 @@ class RequestTests(Base):
                 api.search("y")
             self.assertEqual(ctx.exception.kind, kind, error)
         for wrong in ([], {"apps": "x"}, {"apps": [1]}):
+            self.cache = apps_api.ApiCache(Path(tempfile.mkdtemp(dir=self.dir)), clock=self.clock)
             api = self.api({"/api/apps": wrong})
             with self.assertRaises(apps_api.ApiError) as ctx:
                 api.search("z")
             self.assertEqual(ctx.exception.kind, "bad-answer", wrong)
+
+    def test_odd_connection_failures_map_to_kinds(self):
+        deep = b"[" * 200000 + b"]" * 200000
+        for error in (http.client.IncompleteRead(b"par", 100), http.client.BadStatusLine("x"),
+                      http.client.LineTooLong("header line")):
+            api = self.api({})
+            self.opener.error = error
+            with self.assertRaises(apps_api.ApiError) as ctx:
+                api.search("odd")
+            self.assertEqual(ctx.exception.kind, "offline", error)
+        api = self.api({"/api/apps": deep})
+        with self.assertRaises(apps_api.ApiError) as ctx:
+            api.search("deep")
+        self.assertEqual(ctx.exception.kind, "bad-answer")
+        self.assertEqual([p for p in self.dir.iterdir()], [])
+
+    def test_truncated_body_is_an_api_error(self):
+        class Truncated(FakeResponse):
+            def read(self, size=-1):
+                raise http.client.IncompleteRead(b"par", 100)
+
+        api = self.api({})
+        self.opener = lambda request, timeout=None: Truncated(b"")
+        api.opener = api.icon_opener = self.opener
+        with self.assertRaises(apps_api.ApiError) as ctx:
+            api.search("cut")
+        self.assertEqual(ctx.exception.kind, "offline")
+        self.assertIsNone(api.icon_file("https://dl.flathub.org/a.png"))
+
+    def test_bad_shape_is_not_cached(self):
+        api = self.api({"/api/apps": {"error": "proxy page"}})
+        with self.assertRaises(apps_api.ApiError):
+            api.search("q")
+        self.assertEqual(list(self.dir.iterdir()), [])
+        self.opener.routes["/api/apps"] = fixture("search-krita.json")
+        self.assertEqual(len(api.search("q").apps), 2)
+        for path, call in (("/api/categories", lambda a: a.categories()), ("/api/apps/s", lambda a: a.detail("s")),
+                           ("/api/apps/homepage", lambda a: a.featured())):
+            self.cache = apps_api.ApiCache(Path(tempfile.mkdtemp(dir=self.dir)), clock=self.clock)
+            api = self.api({path: "oops", "/api/apps": fixture("featured.json")})
+            with self.assertRaises(apps_api.ApiError):
+                call(api)
+            self.opener.routes[path] = {"/api/categories": [], "/api/apps/s": fixture("detail-discord.json"),
+                                        "/api/apps/homepage": fixture("homepage.json")}[path]
+            call(api)   # the wrong answer was not kept: the site is asked again and answers
+
+    def test_bad_cached_file_is_refetched(self):
+        api = self.api({"/api/apps": fixture("search-krita.json")})
+        url = apps_api.API_BASE + "/api/apps?" + urllib.parse.urlencode({"limit": 50, "page": 1, "q": "k", "lang": "vi"})
+        self.cache.put(url, b"[]")
+        self.assertEqual(len(api.search("k").apps), 2)
+
 
     def test_slug_is_quoted_in_the_path(self):
         api = self.api({"/api/apps/a%2F..%2Fb": fixture("detail-discord.json")})
@@ -330,6 +385,40 @@ class MergeTests(Base):
         self.assertEqual(apps_api.catalog_matches(CATALOG, "zzzzqqqq"), [])
         accents = {a.id for a in apps_api.catalog_matches(CATALOG, "tro chuyen")}
         self.assertIn("discord", accents)
+
+
+class RedirectTests(unittest.TestCase):
+    def test_redirect_decision(self):
+        ok = apps_api.redirect_target_ok
+        self.assertTrue(ok("https://apps-api.vietnamlinuxfamily.net/x"))
+        self.assertFalse(ok("http://apps-api.vietnamlinuxfamily.net/x"))
+        self.assertFalse(ok("ftp://dl.flathub.org/x"))
+        self.assertFalse(ok("https://user@dl.flathub.org/x"))
+        self.assertFalse(ok("https://dl.flathub.org:8443/x"))
+        self.assertFalse(ok("file:///etc/passwd"))
+        self.assertTrue(ok("https://dl.flathub.org/x", apps_api.ICON_HOSTS))
+        self.assertFalse(ok("https://evil.example/x", apps_api.ICON_HOSTS))
+        self.assertFalse(ok("https://dl.flathub.org.evil.example/x", apps_api.ICON_HOSTS))
+
+    def test_handler_refuses_without_network(self):
+        request = urllib.request.Request("https://apps-api.vietnamlinuxfamily.net/api/apps")
+        handler = apps_api._SafeRedirects(apps_api.ICON_HOSTS)
+        for target in ("http://dl.flathub.org/a", "https://evil.example/a", "/relative-stays-on-the-api-host"):
+            with self.assertRaises(apps_api.RedirectRefused):
+                handler.redirect_request(request, None, 302, "Found", {}, target)
+        again = handler.redirect_request(request, None, 302, "Found", {}, "https://dl.flathub.org/a")
+        self.assertEqual(again.full_url, "https://dl.flathub.org/a")
+
+    def test_refused_redirect_maps_to_kinds(self):
+        class Refusing(FakeOpener):
+            def __call__(self, request, timeout=None):
+                raise apps_api.RedirectRefused("no")
+
+        api = apps_api.AppsApi(apps_api.ApiCache(Path(tempfile.mkdtemp())), lang="vi", opener=Refusing(), version="1")
+        with self.assertRaises(apps_api.ApiError) as ctx:
+            api.search("x")
+        self.assertEqual(ctx.exception.kind, "bad-answer")
+        self.assertIsNone(api.icon_file("https://dl.flathub.org/a.png"))
 
 
 class ResponseGateTests(unittest.TestCase):

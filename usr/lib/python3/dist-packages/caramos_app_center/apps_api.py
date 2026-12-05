@@ -9,6 +9,7 @@ Without GTK, so the tests can use it.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import itertools
 import json
 import os
@@ -19,7 +20,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -35,6 +36,37 @@ TIMEOUT = 20
 PAGE_SIZE = 50
 MAX_JSON_BYTES = 4 * 1024 * 1024
 MAX_ICON_BYTES = 1024 * 1024
+
+
+class RedirectRefused(urllib.error.URLError):
+    """A redirect to somewhere the client does not go."""
+
+
+def redirect_target_ok(url: str, hosts: tuple[str, ...] | None = None) -> bool:
+    """A redirect may only end on https, and, when hosts is given, on one of those hosts."""
+
+    try:
+        parts = urllib.parse.urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return False
+    if parts.scheme != "https" or not parts.hostname or parts.username or port not in (None, 443):
+        return False
+    return hosts is None or parts.hostname in hosts
+
+
+class _SafeRedirects(urllib.request.HTTPRedirectHandler):
+    def __init__(self, hosts: tuple[str, ...] | None = None) -> None:
+        self.hosts = hosts
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not redirect_target_ok(urllib.parse.urljoin(req.full_url, newurl), self.hosts):
+            raise RedirectRefused(f"redirect to {newurl!r} refused")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _safe_opener(hosts: tuple[str, ...] | None = None):
+    return urllib.request.build_opener(_SafeRedirects(hosts)).open
 
 
 class ApiError(Exception):
@@ -185,6 +217,13 @@ def icon_url_ok(url: object) -> bool:
     return parts.scheme == "https" and parts.hostname in ICON_HOSTS and not parts.username and port is None
 
 
+def _loads(data: bytes) -> object:
+    try:
+        return json.loads(data)
+    except (ValueError, RecursionError) as exc:
+        raise ApiError("bad-answer", "not JSON") from exc
+
+
 def _parse_app(raw: object, lang: str) -> SiteApp:
     if not isinstance(raw, Mapping):
         raise ApiError("bad-answer", "an app is not an object")
@@ -230,52 +269,59 @@ def _screenshots(raw: object) -> tuple[str, ...]:
 
 
 class AppsApi:
-    def __init__(self, cache: ApiCache, *, lang: str, opener=urllib.request.urlopen, version: str) -> None:
+    def __init__(self, cache: ApiCache, *, lang: str, opener=None, version: str) -> None:
         self.cache = cache
         self.lang = "en" if lang == "en" else "vi"
-        self.opener = opener
+        # Tests pass one opener for everything; otherwise redirects stay on https (and, for icons, on ICON_HOSTS).
+        self.opener = opener or _safe_opener()
+        self.icon_opener = opener or _safe_opener(ICON_HOSTS)
         self.version = version
 
-    def _fetch(self, url: str, limit: int) -> bytes:
+    def _fetch(self, url: str, limit: int, opener=None) -> bytes:
         request = urllib.request.Request(
             url, headers={"Accept": "application/json", "User-Agent": f"CaramOS-App-Center/{self.version}"}, method="GET")
         try:
-            with self.opener(request, timeout=TIMEOUT) as response:
+            with (opener or self.opener)(request, timeout=TIMEOUT) as response:
                 data = response.read(limit + 1)
+        except RedirectRefused as exc:
+            raise ApiError("bad-answer", str(exc)) from exc
         except urllib.error.HTTPError as exc:
             raise ApiError("server", f"{url}: HTTP {exc.code}") from exc
-        except (urllib.error.URLError, OSError) as exc:
-            raise ApiError("offline", str(exc)) from exc
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
+            # A cut or garbled connection (a flaky proxy) is a connection that did not work.
+            raise ApiError("offline", str(exc) or type(exc).__name__) from exc
         if len(data) > limit:
             raise ApiError("bad-answer", f"{url}: answer too large")
         return data
 
-    def _get_json(self, path: str, params: Mapping[str, object] | None = None) -> object:
+    def _get_json(self, path: str, parse: Callable[[object], object], params: Mapping[str, object] | None = None):
+        """The parsed answer. parse checks the shape (raising ApiError) before anything is cached, so a wrong answer is
+        never served again from the cache."""
+
         url = API_BASE + path
         if params:
             url += "?" + urllib.parse.urlencode(params)
         cached = self.cache.get(url, API_TTL)
         if cached is not None:
             try:
-                return json.loads(cached)
-            except ValueError:
-                pass
+                return parse(_loads(cached))
+            except ApiError:
+                pass   # a bad file in the cache: ask the site again
         data = self._fetch(url, MAX_JSON_BYTES)
-        try:
-            answer = json.loads(data)
-        except ValueError as exc:
-            raise ApiError("bad-answer", f"{url}: not JSON") from exc
+        result = parse(_loads(data))
         self.cache.put(url, data)
         self.cache.evict()
-        return answer
+        return result
 
-    def _apps_answer(self, params: Mapping[str, object]) -> tuple[list[SiteApp], Mapping[str, object]]:
-        # lang picks the columns the site searches (Vietnamese or English text); it defaults to English there.
-        answer = self._get_json("/api/apps", {**params, "lang": self.lang})
+    def _parse_apps(self, answer: object) -> tuple[list[SiteApp], Mapping[str, object]]:
         if not isinstance(answer, Mapping) or not isinstance(answer.get("apps"), list):
             raise ApiError("bad-answer", "no list of apps")
         pagination = answer.get("pagination")
         return [_parse_app(raw, self.lang) for raw in answer["apps"]], pagination if isinstance(pagination, Mapping) else {}
+
+    def _apps_answer(self, params: Mapping[str, object]) -> tuple[list[SiteApp], Mapping[str, object]]:
+        # lang picks the columns the site searches (Vietnamese or English text); it defaults to English there.
+        return self._get_json("/api/apps", self._parse_apps, {**params, "lang": self.lang})
 
     def search(self, query: str, category: str = "", page: int = 1) -> SearchPage:
         params: dict[str, object] = {"limit": PAGE_SIZE, "page": page}
@@ -292,7 +338,9 @@ class AppsApi:
         if apps:
             return apps
         # The site features nothing today: the editors' picks and the popular apps of its home page stand in.
-        home = self._get_json("/api/apps/homepage")
+        return self._get_json("/api/apps/homepage", self._parse_home)
+
+    def _parse_home(self, home: object) -> list[SiteApp]:
         if not isinstance(home, Mapping):
             raise ApiError("bad-answer", "no home page")
         for key in ("editors_picks", "popular"):
@@ -302,11 +350,14 @@ class AppsApi:
         return []
 
     def detail(self, slug: str) -> SiteAppDetail:
-        raw = self._get_json("/api/apps/" + urllib.parse.quote(slug, safe=""))
-        return SiteAppDetail(_parse_app(raw, self.lang), _screenshots(raw))
+        def parse(raw: object) -> SiteAppDetail:
+            if not isinstance(raw, Mapping):
+                raise ApiError("bad-answer", "an app is not an object")
+            return SiteAppDetail(_parse_app(raw, self.lang), _screenshots(raw))
 
-    def categories(self) -> list[SiteCategory]:
-        raw = self._get_json("/api/categories")
+        return self._get_json("/api/apps/" + urllib.parse.quote(slug, safe=""), parse)
+
+    def _parse_categories(self, raw: object) -> list[SiteCategory]:
         if not isinstance(raw, list):
             raise ApiError("bad-answer", "no list of categories")
         result = []
@@ -318,6 +369,9 @@ class AppsApi:
             if slug:
                 result.append(SiteCategory(slug, (en or vi) if self.lang == "en" else (vi or en)))
         return result
+
+    def categories(self) -> list[SiteCategory]:
+        return self._get_json("/api/categories", self._parse_categories)
 
     def category_count(self, slug: str) -> int:
         apps, pagination = self._apps_answer({"category": slug, "limit": 1})
@@ -333,7 +387,7 @@ class AppsApi:
         if self.cache.get(url, ICON_TTL) is not None:
             return path
         try:
-            data = self._fetch(url, MAX_ICON_BYTES)
+            data = self._fetch(url, MAX_ICON_BYTES, self.icon_opener)
         except ApiError:
             return None
         self.cache.put(url, data)
