@@ -4,6 +4,7 @@ and what a service's rows offer. The pages only draw the answers."""
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -63,12 +64,27 @@ def _can_reinstall(entry: Entry) -> bool:
     return entry.kind not in _NO_UPGRADE and bool(entry.catalog_id or entry.flatpak_id or entry.packages)
 
 
-def _can_remove(entry: Entry) -> bool:
-    return not entry.lock and bool(entry.packages or entry.flatpak_id or entry.appimage or entry.catalog_id)
+def _inside(path: str, folder: str) -> bool:
+    """path lies strictly inside folder, as written (no symlink is followed); an empty folder or / holds nothing."""
+
+    folder = os.path.normpath(folder) if folder else ""
+    return folder not in ("", "/", ".") and os.path.normpath(path).startswith(folder + "/")
 
 
-def possible_actions(entry: Entry) -> set[str]:
-    """Every action this entry may be offered, before the job state is taken into account."""
+def _can_remove(entry: Entry, home: str) -> bool:
+    """Nothing locks the entry and something removes it. An AppImage that no catalog app owns is removed by this
+    account (useractions.remove_user_appimage), only inside the home folder; no helper verb removes one elsewhere."""
+
+    if entry.lock:
+        return False
+    if entry.packages or entry.flatpak_id or entry.catalog_id:
+        return True
+    return bool(entry.appimage) and _inside(entry.appimage, home)
+
+
+def possible_actions(entry: Entry, *, home: str = "") -> set[str]:
+    """Every action this entry may be offered, before the job state is taken into account. home: the person's home
+    folder, where this account may remove an AppImage; without it, none."""
 
     if entry.tool:
         return {"open-tool"}
@@ -81,7 +97,7 @@ def possible_actions(entry: Entry) -> set[str]:
         actions.add("open")
     if not entry.lock and _can_reinstall(entry):
         actions.add("reinstall")
-    if _can_remove(entry):
+    if _can_remove(entry, home):
         actions.add("remove")
     return actions
 
@@ -103,12 +119,13 @@ def _running_status(action: str, percent: int | None) -> str:
 
 
 def row_buttons(entry: Entry, *, busy: bool, running: tuple[str, int | None] | None = None,
-                detail: bool = False) -> tuple[list[ButtonSpec], str]:
-    """The buttons of a row and its status text. A row has no Open button; the detail page (`detail=True`) has one."""
+                detail: bool = False, home: str = "") -> tuple[list[ButtonSpec], str]:
+    """The buttons of a row and its status text. A row has no Open button; the detail page (`detail=True`) has one.
+    home: as for possible_actions."""
 
     if running is not None:
         return [], _running_status(*running)
-    actions = possible_actions(entry)
+    actions = possible_actions(entry, home=home)
     order = (["open"] if detail else []) + list(_ROW_ORDER)
     names = ["open-tool"] if "open-tool" in actions else [a for a in order if a in actions]
     wait = _("Wait until the current job is done")
@@ -301,6 +318,25 @@ def unit_line(active: str, since: datetime | None, now: datetime) -> tuple[str, 
     if css == "success" and since is not None:
         return _("Running since %s.") % texts.clock_text(since, now), css
     return _sentence_end(word), css
+
+
+def unit_titles(units: tuple[str, ...]) -> dict[str, str]:
+    """What the page calls each unit of an entry; unit names are only in Details (spec 7.6). The one unit of an entry
+    is its "Status". Several are told apart by their names without ".service" or ".timer", and a timer, which mostly
+    has the name of the service it starts, says that it is a schedule."""
+
+    if len(units) == 1:
+        return {units[0]: _("Status")}
+    return {unit: (_("%s (schedule)") % unit.removesuffix(".timer") if unit.endswith(".timer")
+                   else unit.removesuffix(".service")) for unit in units}
+
+
+def logs_title(entry: Entry, unit: str) -> str:
+    """The logs dialog's title: the entry's name, and which of its units when it has several."""
+
+    if len(entry.units) > 1 and unit in entry.units:
+        return _("Logs of %(name)s: %(part)s") % {"name": entry.name, "part": unit_titles(entry.units)[unit]}
+    return _("Logs of %s") % entry.name
 
 
 def _day(iso: str) -> str:

@@ -184,6 +184,25 @@ class UnitWordsTest(unittest.TestCase):
         self.assertEqual(["Packages: blueman", "Flatpak: org.onlyoffice.desktopeditors",
                           "Autostart files: blueman.desktop"], office)
 
+    def test_unit_titles_name_no_unit_of_a_one_unit_entry(self) -> None:
+        # Spec 7.6 and ruling R60: unit names only in Details. The one unit of an entry is its "Status"; several are
+        # told apart by their names without ".service" or ".timer", and a timer, which mostly has its service's name,
+        # says that it is a schedule.
+        self.assertEqual({"nginx.service": "Status"}, rowmodel.unit_titles(("nginx.service",)))
+        self.assertEqual({"ssh-agent.service": "ssh-agent", "ssh.service": "ssh"},
+                         rowmodel.unit_titles(("ssh-agent.service", "ssh.service")))
+        self.assertEqual({"anacron.service": "anacron", "anacron.timer": "anacron (schedule)"},
+                         rowmodel.unit_titles(("anacron.service", "anacron.timer")))
+        self.assertEqual({}, rowmodel.unit_titles(()))
+
+    def test_the_logs_title_names_the_entry(self) -> None:
+        self.assertEqual("Logs of nginx", rowmodel.logs_title(NGINX, "nginx.service"))
+        anacron = entry("deb:anacron", "Missed scheduled jobs", kind=Kind.SERVICE, section="background",
+                        packages=("anacron",), units=("anacron.service", "anacron.timer"))
+        self.assertEqual("Logs of Missed scheduled jobs: anacron (schedule)",
+                         rowmodel.logs_title(anacron, "anacron.timer"))
+        self.assertEqual("Logs of Missed scheduled jobs: anacron", rowmodel.logs_title(anacron, "anacron.service"))
+
 
 class FailureTextTest(unittest.TestCase):
     CODES = ("locked", "changed", "simulation-failed", "would-remove", "not-installed", "no-upgrade",

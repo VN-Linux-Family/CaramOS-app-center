@@ -291,6 +291,7 @@ class InstalledView(Adw.Bin):
         self._busy = False
         # The entry a job updates, reinstalls or removes, the action and its percent (on_job_change).
         self._running: tuple[str, str, int | None] | None = None
+        self._home = str(Path.home())   # where this account may remove an AppImage (rowmodel.possible_actions)
         self._silent = False   # while search() sets the entry's text, whose own signal must not search again
         self._keep_scroll = False
         self._tab = Tab.YOURS
@@ -448,7 +449,7 @@ class InstalledView(Adw.Bin):
                 for row in group:
                     if every_row or row.entry.id in changed:
                         row.set_buttons(*rowmodel.row_buttons(row.entry, busy=busy,
-                                                              running=self._running_of(row.entry)))
+                                                              running=self._running_of(row.entry), home=self._home))
 
     def _running_of(self, entry: Entry) -> tuple[str, int | None] | None:
         running = self._running
@@ -578,7 +579,8 @@ class InstalledView(Adw.Bin):
         return scroller
 
     def _row(self, entry: Entry, context: _Context) -> EntryRow:
-        buttons, status = rowmodel.row_buttons(entry, busy=self._busy, running=self._running_of(entry))
+        buttons, status = rowmodel.row_buttons(entry, busy=self._busy, running=self._running_of(entry),
+                                               home=self._home)
         return EntryRow(entry, buttons, status, rowmodel.sort_hint(entry, self.sort_key),
                         sentence=rowmodel.row_sentence(entry, context.unit_states), on_action=self._on_action,
                         compact=self.compact)

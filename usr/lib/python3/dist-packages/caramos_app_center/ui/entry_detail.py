@@ -274,7 +274,8 @@ class EntryDetailPage(Adw.NavigationPage):
             texts.append(secondary(kind))
         top.append(texts)
         self.header.append(top)
-        buttons, status = rowmodel.row_buttons(entry, busy=self._busy, running=self._running, detail=True)
+        buttons, status = rowmodel.row_buttons(entry, busy=self._busy, running=self._running, detail=True,
+                                               home=str(Path.home()))
         controls = Gtk.Box(spacing=12, valign=Gtk.Align.START)
         if status:
             controls.append(secondary(status, wrap=False))
@@ -306,14 +307,18 @@ class EntryDetailPage(Adw.NavigationPage):
             self._fill(self.service_slot, None)
             return
         lists = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        titles = rowmodel.unit_titles(names)
         for name in names:
-            lists.append(self._unit_list(name))
+            lists.append(self._unit_list(name, titles[name]))
         self._fill(self.service_slot, section(ngettext("Service", "Services", len(names)), lists))
 
-    def _unit_list(self, name: str) -> Gtk.ListBox:
-        """A unit's rows: its state with its buttons, the "Start with the computer" switch, and its logs."""
+    def _unit_list(self, name: str, title: str) -> Gtk.ListBox:
+        """A unit's rows: its state with its buttons, the "Start with the computer" switch, and its logs. title: what
+        the page calls the unit ("Status" when it is the entry's only one); its name is only in Details."""
 
         scope = self._scope(name)
+        # What screen readers hear a button is about: the entry, and which of its units when it has several.
+        about = self.entry.name if len(self.entry.units) == 1 else f"{self.entry.name}, {title}"
         active, file_state, since, result, names = self._state(name)
         controls = rowmodel.service_controls(active, file_state, self._lock(name, names)) if self.units_read \
             else None
@@ -322,7 +327,7 @@ class EntryDetailPage(Adw.NavigationPage):
         row.add_css_class("app-row")
         box = Gtk.Box(spacing=12)
         column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER, hexpand=True)
-        column.append(label(name, "row-title"))
+        column.append(label(title))   # in the weight of the rows under it, "Start with the computer" and "Logs"
         line, css = rowmodel.unit_line(active, since, datetime.now())
         column.append(label(line, css))
         if css == "error":
@@ -336,13 +341,13 @@ class EntryDetailPage(Adw.NavigationPage):
             words = _service_words()
             wait = _("Wait until the current job is done") if self._busy else ""
             for verb in controls.buttons:
-                box.append(self._button(words[verb], "tinted", not self._busy, wait, name,
+                box.append(self._button(words[verb], "tinted", not self._busy, wait, about,
                                         lambda verb=verb: self._ask(verb, name, scope)))
         row.set_child(box)
         listbox.append(row)
         if controls is not None and controls.switch:
             listbox.append(self._switch_row(name, scope, controls.switch_on))
-        listbox.append(self._logs_row(name, scope))
+        listbox.append(self._logs_row(name, scope, about))
         return listbox
 
     def _switch_row(self, name: str, scope: str, on: bool) -> Adw.SwitchRow:
@@ -366,9 +371,9 @@ class EntryDetailPage(Adw.NavigationPage):
         row.connect("notify::active", toggled)
         return row
 
-    def _logs_row(self, name: str, scope: str) -> Adw.ActionRow:
+    def _logs_row(self, name: str, scope: str, about: str) -> Adw.ActionRow:
         row = Adw.ActionRow(title=_("Logs"), use_markup=False)
-        row.add_suffix(self._button(_("View logs"), "tinted", True, "", name, lambda: self._on_logs(name, scope)))
+        row.add_suffix(self._button(_("View logs"), "tinted", True, "", about, lambda: self._on_logs(name, scope)))
         return row
 
     def _ask(self, verb: str, unit: str, scope: str, undo: Callable[[], None] | None = None) -> None:
@@ -444,7 +449,7 @@ class EntryDetailPage(Adw.NavigationPage):
     @staticmethod
     def _button(text: str, style: str, sensitive: bool, tooltip: str, about: str,
                 on_clicked: Callable[[], None]) -> Gtk.Button:
-        """A button of the page; screen readers hear what it is about ("Stop, nginx.service")."""
+        """A button of the page; screen readers hear what it is about ("Stop, nginx")."""
 
         button = Gtk.Button(label=text, valign=Gtk.Align.CENTER, sensitive=sensitive)
         button.add_css_class(style)

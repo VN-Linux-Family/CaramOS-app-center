@@ -143,6 +143,18 @@ class InventoryStoreTests(unittest.TestCase):
         self.assertEqual("", store.error)
         self.assertEqual([True, True, False], heard)
 
+    def test_the_entries_carry_the_updates_of_the_scan(self) -> None:
+        from caramos_app_center.ui.inventory_store import InventoryStore
+
+        store = InventoryStore(fixture_command())
+        store.load()
+        wait_for(lambda: not store.loading)
+        # Ruling R59: the Update buttons of Installed and of the app page, and the "Có bản mới" filter, read
+        # entry.update; the store sets it from the scan's Updates page.
+        offered = {entry.id: entry.update for entry in store.inventory.entries if entry.update is not None}
+        self.assertEqual({entry.id: info for entry, info in store.updates.apps}, offered)
+        self.assertEqual({"catalog:firefox", "deb:nginx"}, set(offered))
+
     def test_a_failed_scan_says_why_and_keeps_the_last_result(self) -> None:
         from caramos_app_center.ui.inventory_store import InventoryStore
 

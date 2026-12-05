@@ -766,7 +766,7 @@ def fixture_sources(edition: str, root: Path) -> tuple[Sources, LockContext, str
         zalo_state_mtime=datetime(2026, 12, 5, 15, 2).timestamp(), web_launchers={}, app_center_records=[],
         file_sizes={ZALO: 262_144_000})
     shipped = protected.load_protected(DATA / "protected.json")
-    context = LockContext(facts["uname -r"], protected.newest_kernel(packages), shipped.session_metas(names))
+    context = protected.lock_context(packages, shipped, facts["uname -r"])   # the scan's, as the helper's
     return srcs, context, lang, packages
 
 
@@ -821,6 +821,7 @@ class FixtureTests(unittest.TestCase):
         by_id = {e.id: e for e in found}
         self.assertEqual("CaramOS updates", by_id["deb:caramos-ota"].name)
         self.assertEqual((Tab.YOURS, "windows"), (by_id["deb:nemo"].tab, by_id["deb:nemo"].section))  # Files on Xfce too
+        self.assertEqual("session", by_id["deb:nemo"].lock)   # Cinnamon's session: the helper locks it on Xfce too
         terminal = by_id["deb:xfce4-terminal"]  # an Xfce program, but an everyday one
         self.assertEqual((Tab.YOURS, "windows"), (terminal.tab, terminal.section))
         plugin = by_id["deb:xfce4-caramos-plugin"]  # the CaramOS buttons on the Xfce panel

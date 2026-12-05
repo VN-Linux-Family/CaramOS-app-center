@@ -274,14 +274,13 @@ def _exe_owners(procs: list[memory.Proc], run: Runner) -> dict[str, str]:
 def scan(*, catalog: Catalog, rules: Rules, home: Path, environ: Mapping[str, str], run: Runner, with_ram: bool,
          apt_reader: Callable[[list[str]], dict[str, aptview.AptView]] = aptview.read_apt_views,
          root: Path = Path("/"), scanned_at: str | None = None, timings: dict[str, float] | None = None) -> Inventory:
-    """`rules` may carry a placeholder LockContext: the real one (running kernel, newest kernel, session packages) is
-    read here."""
+    """`rules` may carry a placeholder LockContext: the real one (running kernel, newest kernel, the session packages
+    of every desktop, as the helper locks them) is read here."""
 
     sources, errors, ram_inputs = _collect(catalog=catalog, home=home, environ=environ, run=run,
                                            apt_reader=apt_reader, root=root, timings=timings, with_ram=with_ram)
     started = time.monotonic()
-    context = protected.LockContext(run(["uname", "-r"]).strip(), protected.newest_kernel(sources.packages),
-                                    rules.protected.session_metas(desktop_files.desktop_names(environ)))
+    context = protected.lock_context(sources.packages, rules.protected, run(["uname", "-r"]).strip())
     entries = build_entries(sources, catalog, replace(rules, lock_context=context))
     if timings is not None:
         timings["classify"] = round(time.monotonic() - started, 3)

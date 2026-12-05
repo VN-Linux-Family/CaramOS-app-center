@@ -23,6 +23,13 @@ class ScanTests(unittest.TestCase):
     def setUpClass(cls):
         cls.inv = scan_fixture()
 
+    def test_the_scan_locks_the_session_packages_of_every_desktop(self):
+        # Ruling R62: the scan marks what the helper locks (pkexec gives it no desktop session, so the session
+        # packages of every desktop): on Xfce, Cinnamon's Files (nemo) is needed by the system as well.
+        found = {e.id: e for e in scan_fixture(DATA / "xfce", desktop="XFCE").entries}
+        self.assertEqual("session", found["deb:nemo"].lock)
+        self.assertEqual("session", found["deb:xfce4-panel"].lock)
+
     def test_scan_on_fixture_runner(self):
         ids = {e.id for e in self.inv.entries}
         self.assertIn("catalog:zalo-full", ids)

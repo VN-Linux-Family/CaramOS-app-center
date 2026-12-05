@@ -95,6 +95,7 @@ class InventoryStore:
         from gi.repository import GLib
 
         from ..inventory import parse_scan_output
+        from ..updates import with_updates
 
         if self._timer:
             GLib.source_remove(self._timer)
@@ -113,10 +114,12 @@ class InventoryStore:
             self._finish(lines[-1] if lines else "the scan did not finish")
             return
         try:
-            self.inventory, self.updates, self.history = parse_scan_output(stdout or "")
+            inventory, view, history = parse_scan_output(stdout or "")
         except ValueError as error:
             self._finish(str(error))
             return
+        # Each entry carries the update the Updates page offers for it: the Update buttons and the updates filter.
+        self.inventory, self.updates, self.history = with_updates(inventory, view), view, history
         self._finish("")
 
     def _finish(self, error: str) -> None:

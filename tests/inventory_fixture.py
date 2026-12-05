@@ -123,10 +123,11 @@ def fixture_apt_reader(edition: Path, offers: dict[str, tuple[str, int]] | None 
 
 
 def scan_fixture(edition: Path = DATA / "cinnamon", *, run=None, with_ram: bool = False, apt_reader=None,
-                 timings=None, offers=None) -> inventory.Inventory:
-    """Scan one edition's captures. Paths in the result are the real ones, not those of the temporary root."""
+                 timings=None, offers=None, desktop: str = "X-Cinnamon") -> inventory.Inventory:
+    """Scan one edition's captures as a session of `desktop`. Paths in the result are the real ones, not those of the
+    temporary root."""
 
-    environ = {"XDG_CURRENT_DESKTOP": "X-Cinnamon", "LANG": "vi_VN.UTF-8"}
+    environ = {"XDG_CURRENT_DESKTOP": desktop, "LANG": "vi_VN.UTF-8"}
     catalog = load_catalog(APP_DATA / "catalog.json", recipe_dir=None)
     rules = inventory.load_rules(APP_DATA, protected.LockContext("", "", ()), "vi")
     with tempfile.TemporaryDirectory() as tmp:

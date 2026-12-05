@@ -339,9 +339,8 @@ class MainWindow(Adw.ApplicationWindow):
         Flatpak or website app leaves the orphans, so its plan names none; a lock still refuses it."""
 
         from .. import pkgdb, rowmodel
-        from ..desktop_files import desktop_names
         from ..inventory import FAKE_ENV
-        from ..protected import LockContext, RemovalPlan, load_protected, newest_kernel, plan_removal
+        from ..protected import RemovalPlan, load_protected, lock_context, plan_removal
 
         if not entry.packages:
             return RemovalPlan((), (), (), (), "")
@@ -349,9 +348,8 @@ class MainWindow(Adw.ApplicationWindow):
             return RemovalPlan(entry.packages, entry.packages, (), (), "")
         packages = pkgdb.read_packages()
         rules = load_protected(data_dir() / "protected.json")
-        context = LockContext(os.uname().release, newest_kernel(packages),
-                              rules.session_metas(desktop_names(os.environ)))
-        plan = plan_removal(list(entry.packages), packages, rules, context)
+        # The helper's own rule (the session packages of every desktop), so a lock never shows only after the password.
+        plan = plan_removal(list(entry.packages), packages, rules, lock_context(packages, rules, os.uname().release))
         return replace(plan, orphans=()) if method in rowmodel.CATALOG_REMOVALS else plan
 
     def _confirm_entry_removal(self, entry, method: str, plan) -> None:
@@ -398,7 +396,7 @@ class MainWindow(Adw.ApplicationWindow):
             self.inventory.load(ram=False, updates="local")
             return
         self.entry_job = (entry.id, action, unit)
-        if not self.jobs.start(steps, title=self._entry_job_title(entry, action, unit), entry_ids=(entry.id,),
+        if not self.jobs.start(steps, title=self._entry_job_title(entry, action), entry_ids=(entry.id,),
                                on_done=lambda result: self._entry_done(entry, action, steps, result),
                                quiet=action in rowmodel.SERVICE_VERBS):
             self.entry_job = None
@@ -430,16 +428,16 @@ class MainWindow(Adw.ApplicationWindow):
             self._entry_done(entry, action, [(kind, [target])], result)
 
         self.entry_job = (entry.id, action, unit)
-        self.jobs.attach_external(self._entry_job_title(entry, action, unit), entry_ids=(entry.id,),
+        self.jobs.attach_external(self._entry_job_title(entry, action), entry_ids=(entry.id,),
                                   quiet=kind == "user-service")
         background(work, done)
 
     @staticmethod
-    def _entry_job_title(entry, action: str, unit: str) -> str:
-        """What the job bar says; a service's job is quiet (no bar), so its title is only the unit."""
+    def _entry_job_title(entry, action: str) -> str:
+        """What the job bar says; a service's job is quiet (no bar), so its title is only the entry's name."""
 
         titles = {"update": _("Updating %s"), "reinstall": _("Reinstalling %s"), "remove": _("Removing %s")}
-        return titles[action] % entry.name if action in titles else unit
+        return titles[action] % entry.name if action in titles else entry.name
 
     def _entry_done(self, entry, action: str, steps, result: JobResult) -> None:
         """An entry's job ended: a scan shows the computer as it is now, and a toast says it worked, or a dialog why it
@@ -542,7 +540,7 @@ class MainWindow(Adw.ApplicationWindow):
         """View logs: the journal as this account can read it, in a thread; when it cannot, a system unit offers the
         administrator's view (spec 7.4)."""
 
-        from .. import useractions
+        from .. import rowmodel, useractions
         from . import dialogs
         from .common import background
 
@@ -551,7 +549,7 @@ class MainWindow(Adw.ApplicationWindow):
                 return
             lines, readable = found if error is None else ([], False)
             admin = (lambda: self._admin_logs(entry, unit)) if not readable and scope == "system" else None
-            dialogs.show_logs(self, _("Logs of %s") % unit, lines, on_as_admin=admin, readable=readable)
+            dialogs.show_logs(self, rowmodel.logs_title(entry, unit), lines, on_as_admin=admin, readable=readable)
 
         background(lambda: useractions.read_journal(unit, scope), done)
 
@@ -559,12 +557,15 @@ class MainWindow(Adw.ApplicationWindow):
         """View as administrator: the helper reads the journal (its service-log verb) in a quiet job; its lines come
         back as the job's logs."""
 
+        from .. import rowmodel
+
         if self._busy():
             return
-        self.jobs.start([("service-log", [unit])], title=_("Logs of %s") % unit, entry_ids=(entry.id,), quiet=True,
-                        on_done=lambda result: self._admin_logs_done(entry, unit, result))
+        self.jobs.start([("service-log", [unit])], title=rowmodel.logs_title(entry, unit), entry_ids=(entry.id,),
+                        quiet=True, on_done=lambda result: self._admin_logs_done(entry, unit, result))
 
     def _admin_logs_done(self, entry, unit: str, result: JobResult) -> None:
+        from .. import rowmodel
         from . import dialogs
 
         if not self.get_visible():
@@ -574,7 +575,7 @@ class MainWindow(Adw.ApplicationWindow):
         elif not result.ok:
             self._show_entry_failure(entry, "logs", [("service-log", [unit])], result, datetime.now())
         else:
-            dialogs.show_logs(self, _("Logs of %s") % unit, list(result.logs), on_as_admin=None)
+            dialogs.show_logs(self, rowmodel.logs_title(entry, unit), list(result.logs), on_as_admin=None)
 
     def _row_running(self, state: JobState | None):
         """The entry a job updates, reinstalls or removes, the action and its percent (None when unknown), for its row

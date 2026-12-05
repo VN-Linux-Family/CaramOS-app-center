@@ -3,9 +3,10 @@ import re
 import tempfile
 import unittest
 import urllib.error
+from dataclasses import replace
 from pathlib import Path
 
-from caramos_app_center import updates, zalo_release
+from caramos_app_center import inventory, updates, zalo_release
 from caramos_app_center.aptview import AptView
 from caramos_app_center.classify import ZALO_APPIMAGE
 from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo
@@ -15,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 APP_DATA = ROOT / "usr" / "share" / "caramos-app-center"
 RELEASES = json.loads((ROOT / "tests/data/api/zalo-releases.json").read_text(encoding="utf-8"))
 PROTECTED = load_protected(APP_DATA / "protected.json")
+SCAN = ROOT / "tests/data/inventory/cinnamon/scan.json"
 
 
 def view(installed, candidate, held=False, size=1000):
@@ -273,6 +275,41 @@ class GroupTests(unittest.TestCase):
         grouped = updates.group_updates([nginx], found, {}, None, checked_at="t", apt_lists_age_hours=1.5)
         data = json.loads(json.dumps(updates.view_to_dict(grouped)))
         self.assertEqual(updates.view_from_dict(data), grouped)
+
+
+class WithUpdatesTests(unittest.TestCase):
+    """Each entry carries the update the Updates page offers for it (ruling R59): the Update button of its row and of
+    its page, and the "Có bản mới" filter, read entry.update."""
+
+    def setUp(self):
+        self.scanned, self.view, _recent = inventory.parse_scan_output(SCAN.read_text(encoding="utf-8"))
+
+    @staticmethod
+    def offered(scanned):
+        return {e.id: e.update for e in scanned.entries if e.update is not None}
+
+    def test_the_entries_of_the_app_rows_get_their_update_and_the_others_none(self):
+        found = updates.with_updates(self.scanned, self.view)
+        # Firefox and nginx-common have a newer version in the fixture (FAKE_OFFERS in inventory_fixture.py).
+        self.assertEqual({"catalog:firefox": UpdateInfo("146.0.1", "147.0", 71_000_000, "apt"),
+                          "deb:nginx": UpdateInfo("1.24.0", "1.26.0", 240_000, "apt")}, self.offered(found))
+        self.assertEqual([e.id for e in self.scanned.entries], [e.id for e in found.entries])
+        self.assertEqual((self.scanned.units, self.scanned.autostart, self.scanned.scanned_at),
+                         (found.units, found.autostart, found.scanned_at))
+        self.assertEqual({}, self.offered(self.scanned))   # the scan it was given stays as it was
+
+    def test_a_kernel_or_a_driver_never_gets_one(self):
+        kernel = next(e for e in self.scanned.entries if e.kind == Kind.KERNEL)
+        driver = next(e for e in self.scanned.entries if e.kind == Kind.DRIVER)
+        offer = UpdateInfo("1", "2", 10, "apt")
+        found = updates.with_updates(self.scanned, replace(self.view, apps=[(kernel, offer), (driver, offer)]))
+        self.assertEqual({}, self.offered(found))
+
+    def test_an_update_no_longer_offered_is_cleared(self):
+        before = updates.with_updates(self.scanned, self.view)
+        self.assertEqual({}, self.offered(updates.with_updates(before, None)))   # a scan without its updates step
+        firefox = replace(self.view, apps=[row for row in self.view.apps if row[0].id == "catalog:firefox"])
+        self.assertEqual(["catalog:firefox"], list(self.offered(updates.with_updates(before, firefox))))
 
 
 if __name__ == "__main__":

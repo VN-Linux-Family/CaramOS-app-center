@@ -32,7 +32,10 @@ from .detect import Runner, parse_flatpak_list
 from .flatpak_ops import FLATPAK, REMOTE
 from .links import is_flathub_id
 from .pkgdb import NATIVE_ARCHES, Package, parse_extended_states
-from .protected import APT_SIM, LockContext, Protected, check_helper_removal, newest_kernel
+# lock_context and SESSION_DESKTOPS live in protected.py, as the rule the window and the scan share; helper.py still
+# finds them here.
+from .protected import (APT_SIM, SESSION_DESKTOPS, LockContext, Protected, check_helper_removal,  # noqa: F401
+                        lock_context)
 from .units import ACTION_UNIT_RE, MAX_ACTION_UNIT
 
 PACKAGE_VERBS = ("pkg-upgrade", "pkg-reinstall", "pkg-remove", "pkg-install")
@@ -70,9 +73,6 @@ REINSTALL_UNAVAILABLE = "is not possible, it cannot be downloaded"
 _VERSION_NOT_FOUND = re.compile(r"Version '[^']*' for '([^']+)' was not found")
 _REINSTALL_OF = re.compile(r"^Reinstallation of (\S+) ")
 _INST = re.compile(r"^Inst (\S+)", re.MULTILINE)
-# The desktops of protected.json's "session". pkexec gives the helper no desktop session to ask which one runs, so the
-# session packages of every desktop stay locked here (fail closed).
-SESSION_DESKTOPS = ("X-Cinnamon", "XFCE")
 USAGE = ("usage: caramos-app-center-helper install|remove <app-id>... | flathub-install|flathub-remove|flathub-update|"
          "flathub-reinstall <flathub-app-id>... | pkg-upgrade|pkg-reinstall|pkg-remove|pkg-install <package>... | "
          "recipe-reinstall <app-id> | service start|stop|restart|enable|disable <unit> | service-log <unit> | "
@@ -434,12 +434,6 @@ def lost_auto_marks(pkgs: Sequence[str], before: set[str], after: set[str]) -> l
 
 def apt_mark_auto_command(names: Sequence[str]) -> list[str]:
     return ["apt-mark", *helper.APT_LOCK_WAIT, "auto", "--", *names]
-
-
-def lock_context(packages: dict[str, Package], protected: Protected, running_kernel: str) -> LockContext:
-    """The helper's LockContext: the running and the newest kernel, and the session packages of every desktop."""
-
-    return LockContext(running_kernel, newest_kernel(packages), protected.session_metas(list(SESSION_DESKTOPS)))
 
 
 def service_command(verb: str, unit: str) -> list[str]:

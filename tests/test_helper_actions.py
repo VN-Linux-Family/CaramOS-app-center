@@ -300,6 +300,9 @@ class CommandTests(unittest.TestCase):
                              set(ctx.session_metas))
         data = json.loads((DATA / "protected.json").read_text(encoding="utf-8"))
         self.assertEqual(tuple(data["session"]), helper_actions.SESSION_DESKTOPS)
+        # Ruling R62: one rule for the helper, the window's removal plan and the scan's lock marks.
+        self.assertIs(protected.lock_context, helper_actions.lock_context)
+        self.assertIs(protected.SESSION_DESKTOPS, helper_actions.SESSION_DESKTOPS)
         self.assertEqual(Path("/usr/share/caramos-app-center/protected.json"), protected.PROTECTED_FILE)
 
     def test_every_recipe_has_a_reinstall_decision(self) -> None:

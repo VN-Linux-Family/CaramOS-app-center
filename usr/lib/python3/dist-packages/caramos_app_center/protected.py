@@ -20,6 +20,9 @@ PROTECTED_FILE = DATA_DIR / "protected.json"
 REASONS = frozenset({"essential", "core", "kernel", "driver", "session", "caramos", "service", "autostart"})
 WARNINGS = frozenset({"firewall", "veyon"})
 APT_SIM = ["apt-get", "-s", "-o", "Debug::NoLocking=1"]
+# The desktops of protected.json's "session". pkexec gives the helper no desktop session to ask which one runs, so the
+# session packages of every desktop stay locked (fail closed); the window and the scan lock them too (lock_context).
+SESSION_DESKTOPS = ("X-Cinnamon", "XFCE")
 _KERNEL = re.compile(r"-(\d+\.\d+\.\d+-\d+(?:-[A-Za-z][\w-]*)?)$")
 _KERNEL_BASE = re.compile(r"\d+\.\d+\.\d+-\d+")
 _REMV = re.compile(r"^Remv (\S+)", re.MULTILINE)
@@ -143,6 +146,14 @@ def load_protected(path: Path = PROTECTED_FILE) -> Protected:
         return Protected(_validate(json.loads(path.read_text(encoding="utf-8"))))
     except (OSError, ValueError) as error:
         raise ProtectedError(f"cannot read {path}: {error}") from error
+
+
+def lock_context(packages: dict[str, Package], protected: Protected, running_kernel: str) -> LockContext:
+    """The LockContext of every lock check: the running and the newest kernel, and the session packages of every
+    desktop. The helper checks with it, and so do the window's removal plan and the scan's lock marks, so a lock never
+    shows only after the password."""
+
+    return LockContext(running_kernel, newest_kernel(packages), protected.session_metas(list(SESSION_DESKTOPS)))
 
 
 @dataclass(frozen=True)

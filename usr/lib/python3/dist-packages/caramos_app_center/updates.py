@@ -13,15 +13,19 @@ import os
 import re
 import tempfile
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import zalo_release
 from .aptview import AptView
 from .classify import ZALO_APPIMAGE
 from .history import display_version
-from .model import Entry, Tab, UpdateInfo, entry_from_dict, entry_to_dict
+from .model import Entry, Kind, Tab, UpdateInfo, entry_from_dict, entry_to_dict
 from .protected import Protected
+
+if TYPE_CHECKING:
+    from .inventory import Inventory   # inventory.py imports this module
 
 ZALO_CHECK_INTERVAL = 6 * 3600
 UPDATES_CACHE = "updates.json"
@@ -266,6 +270,21 @@ def updates_count(view: UpdatesView) -> int:
     """The number in the sidebar: the app rows, plus one for the system part."""
 
     return len(view.apps) + (1 if view.system else 0)
+
+
+def with_updates(inventory: Inventory, view: UpdatesView | None) -> Inventory:
+    """The scan with each entry's `update` set from the Updates page's app rows (by entry id) and cleared on every
+    other entry, so the Update button of a row and of its page, and the "Có bản mới" filter, offer what the Updates
+    page offers. No updates step (view None): no entry has one. A kernel or a driver never gets one (Linux Mint's
+    Update Manager and Driver Check update them). The given scan is left as it was."""
+
+    offered = {entry.id: info for entry, info in view.apps} if view is not None else {}
+
+    def updated(entry: Entry) -> Entry:
+        info = None if entry.kind in (Kind.KERNEL, Kind.DRIVER) else offered.get(entry.id)
+        return entry if entry.update == info else replace(entry, update=info)
+
+    return replace(inventory, entries=[updated(entry) for entry in inventory.entries])
 
 
 def _info_to_dict(info: UpdateInfo) -> dict:

@@ -79,6 +79,18 @@ class LockTest(unittest.TestCase):
         self.assertEqual(len(both), len(set(both)))
         self.assertEqual(self.p.session_metas(["Unknown"]), ())
 
+    def test_one_lock_context_for_the_helper_the_window_and_the_scan(self) -> None:
+        # Ruling R62: pkexec gives the helper no desktop session, so it locks the session packages of every desktop;
+        # the window's removal plan and the scan's lock marks use the same function, so a lock never shows only after
+        # the password.
+        packages = {n: pkg(n) for n in ("linux-image-6.8.0-90-generic", "linux-image-6.14.0-37-generic", "firefox")}
+        found = protected.lock_context(packages, self.p, "6.8.0-90-generic")
+        self.assertEqual(LockContext("6.8.0-90-generic", "6.14.0-37-generic",
+                                     self.p.session_metas(["X-Cinnamon", "XFCE"])), found)
+        self.assertLessEqual({"nemo", "xfce4-panel"}, set(found.session_metas))
+        data = json.loads(SHIPPED.read_text(encoding="utf-8"))
+        self.assertEqual(tuple(data["session"]), protected.SESSION_DESKTOPS)
+
     def test_caramos_packages_locked_by_name(self) -> None:
         self.assertEqual(self.p.package_lock(pkg("caramos-ota"), ctx()).reason, "caramos")
         self.assertEqual(self.p.package_lock(pkg("fcitx5-lotus"), ctx()).reason, "caramos")
@@ -194,6 +206,16 @@ class PlanTest(unittest.TestCase):
         self.assertFalse(plan.ok)
         self.assertEqual(plan.error, "locked")
         self.assertIn(("cinnamon", "session"), plan.locked)
+
+    def test_a_package_of_the_other_desktops_session_is_locked_in_the_plan(self) -> None:
+        self.packages["xfce4-panel"] = pkg("xfce4-panel")
+        run = self.table(remv("thunderbird", "xfce4-panel"), remv(), remv("thunderbird", "xfce4-panel"),
+                         pkgs=("thunderbird",))
+        plan = protected.plan_removal(["thunderbird"], self.packages, self.p,
+                                      protected.lock_context(self.packages, self.p, "6.14.0-37-generic"), run)
+        self.assertFalse(plan.ok)
+        self.assertEqual("locked", plan.error)
+        self.assertIn(("xfce4-panel", "session"), plan.locked)
 
     def test_plan_removal_refuses_when_orphan_is_locked(self) -> None:
         run = self.table(remv("nginx"), remv(), remv("nginx", "linux-image-6.14.0-37-generic"))

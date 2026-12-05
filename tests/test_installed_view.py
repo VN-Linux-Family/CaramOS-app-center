@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from caramos_app_center import texts
 from caramos_app_center.inventory import parse_scan_output
-from caramos_app_center.model import Entry, Tab, UpdateInfo
+from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo
 from test_search_view import NEEDS_DISPLAY, GtkCase, wait_for
 
 ROOT = Path(__file__).parents[1]
@@ -140,6 +140,24 @@ class InstalledViewTests(GtkCase):
         self.show_system(view)
         self.assertEqual({}, view.section_rows(Tab.SYSTEM))
         self.assertIn("Nothing matches", self.labels(view))
+
+    def test_an_appimage_outside_the_home_folder_has_no_remove_button(self) -> None:
+        # Ruling R61: this account removes an AppImage that no catalog app owns only inside the home folder.
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        environ = patch.dict(os.environ, {"HOME": home.name})
+        environ.start()
+        self.addCleanup(environ.stop)
+        path = f"{home.name}/Apps/Tool.AppImage"
+        mine = Entry(id=f"appimage:{path}", name="Tool", kind=Kind.APP, tab=Tab.YOURS, section="windows",
+                     origin=Origin.APPIMAGE, user_installed=True, appimage=path)
+        other = replace(mine, id="appimage:/opt/Other.AppImage", name="Other", appimage="/opt/Other.AppImage")
+        store = FakeStore()
+        store.inventory = replace(store.inventory, entries=[*store.inventory.entries, mine, other])
+        view = self.view(store)
+        rows = {row.entry.name: row for rows in view.section_rows(Tab.YOURS).values() for row in rows}
+        self.assertEqual(["Remove"], self.buttons(rows["Tool"]))
+        self.assertEqual([], self.buttons(rows["Other"]))
 
     def test_nothing_matches_status_page(self) -> None:
         view = self.view()

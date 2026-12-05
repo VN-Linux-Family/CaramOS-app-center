@@ -101,9 +101,30 @@ class ButtonTest(unittest.TestCase):
     def test_appimage_outside_catalog_has_no_reinstall(self) -> None:
         image = entry("appimage:/home/a/Tool.AppImage", "Tool", origin=Origin.APPIMAGE, packages=(),
                       appimage="/home/a/Tool.AppImage")
-        self.assertEqual({"remove"}, rowmodel.possible_actions(image))
+        self.assertEqual({"remove"}, rowmodel.possible_actions(image, home="/home/a"))
         catalog = entry("catalog:zalo-full", "Zalo", origin=Origin.CATALOG, packages=(), appimage="/x", catalog_id="zalo-full")
-        self.assertEqual({"reinstall", "remove"}, rowmodel.possible_actions(catalog))
+        self.assertEqual({"reinstall", "remove"}, rowmodel.possible_actions(catalog, home="/home/a"))
+
+    def test_an_appimage_the_catalog_does_not_own_is_removed_only_from_the_home_folder(self) -> None:
+        # Ruling R61: useractions.remove_user_appimage removes only an AppImage inside the home folder, and no helper
+        # verb removes one elsewhere, so no Remove button for it; its Details still show the file.
+        def image(path: str) -> Entry:
+            return entry(f"appimage:{path}", "Tool", origin=Origin.APPIMAGE, packages=(), appimage=path)
+
+        self.assertEqual({"remove"}, rowmodel.possible_actions(image("/home/a/Apps/Tool.AppImage"), home="/home/a"))
+        self.assertEqual({"remove"}, rowmodel.possible_actions(image("/home/a/Tool.AppImage"), home="/home/a/"))
+        for path in ("/opt/Tool.AppImage", "/home/ab/Tool.AppImage", "/home/a/../b/Tool.AppImage",
+                     "Apps/Tool.AppImage"):
+            self.assertEqual(set(), rowmodel.possible_actions(image(path), home="/home/a"), path)
+        self.assertEqual(set(), rowmodel.possible_actions(image("/home/a/Tool.AppImage"), home="/"))
+        self.assertEqual(set(), rowmodel.possible_actions(image("/home/a/Tool.AppImage")))   # no home folder given
+        outside = image("/opt/Tool.AppImage")
+        self.assertEqual(([], ""), rowmodel.row_buttons(outside, busy=False, home="/home/a"))
+        self.assertIn("AppImage file: /opt/Tool.AppImage", rowmodel.details_lines(outside, {}))
+        # The catalog's own AppImage (Zalo's recipe removes it), wherever it is.
+        zalo = entry("catalog:zalo-full", "Zalo", origin=Origin.CATALOG, packages=(), catalog_id="zalo-full",
+                     appimage="/usr/local/bin/Zalo.AppImage")
+        self.assertEqual({"reinstall", "remove"}, rowmodel.possible_actions(zalo, home="/home/a"))
 
     def test_the_detail_pages_open_button_is_the_main_one(self) -> None:
         buttons, _ = rowmodel.row_buttons(entry(launchers=("thing.desktop",)), busy=False, detail=True)

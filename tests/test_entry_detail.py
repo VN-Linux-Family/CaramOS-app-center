@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from caramos_app_center import useractions
 from caramos_app_center.inventory import parse_scan_output
-from caramos_app_center.model import Entry, UpdateInfo
+from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo
 from caramos_app_center.protected import RemovalPlan
 from caramos_app_center.useractions import UnitDetails
 from test_installed_view import FIXTURE, FakeStore
@@ -104,9 +104,11 @@ class EntryDetailPageTests(PageCase):
         self.assertNotIn("Stop", self.buttons(page))
         wait_for(lambda: page.units_read)
         labels = self.labels(page)
-        for text in ("nginx", "Service", "nginx.service", "Running since 9:02 today.", "Start with the computer",
+        for text in ("nginx", "Service", "Status", "Running since 9:02 today.", "Start with the computer",
                      "Logs", "On this computer", "Details"):
             self.assertIn(text, labels)
+        # Spec 7.6, ruling R60: the unit's name is only in Details.
+        self.assertEqual([], [text for text in self.labels(page.service_slot) if "nginx.service" in text])
         buttons = self.buttons(page)
         for text in ("Reinstall", "Remove", "Stop", "Restart", "View logs"):
             self.assertIn(text, buttons)
@@ -146,6 +148,29 @@ class EntryDetailPageTests(PageCase):
         switches = [row.get_title() for row in self.widgets(page, self.Adw.SwitchRow)]
         self.assertEqual(["Start with the computer"], switches)   # obex.service's only
         self.assertIn("Needed by the system. The computer needs it to start and to work.", self.labels(page))
+
+    def test_several_units_are_told_apart_without_their_unit_names(self) -> None:
+        page = self.page("deb:anacron")
+        shown = self.labels(page.service_slot)
+        self.assertIn("anacron", shown)
+        self.assertIn("anacron (schedule)", shown)
+        self.assertNotIn("Status", shown)
+        self.assertEqual([], [text for text in shown if ".service" in text or ".timer" in text])
+        self.click(page, "View logs")
+        self.assertEqual([("anacron.service", "system")], self.logs)
+
+    def test_an_appimage_outside_the_home_folder_has_no_remove_button(self) -> None:
+        # Ruling R61 on the page; the Details still show the file.
+        path = os.path.join(os.environ["HOME"], "Apps", "Tool.AppImage")
+        mine = Entry(id=f"appimage:{path}", name="Tool", kind=Kind.APP, tab=Tab.YOURS, section="windows",
+                     origin=Origin.APPIMAGE, user_installed=True, appimage=path)
+        other = replace(mine, id="appimage:/opt/Other.AppImage", name="Other", appimage="/opt/Other.AppImage")
+        self.store.inventory = replace(self.store.inventory, entries=[*self.store.inventory.entries, mine, other])
+        self.assertIn("Remove", self.buttons(self.page(mine.id)))
+        page = self.page(other.id)
+        self.assertNotIn("Remove", self.buttons(page))
+        expander = next(row for row in self.widgets(page, self.Adw.ExpanderRow) if row.get_title() == "Details")
+        self.assertIn("AppImage file: /opt/Other.AppImage", "\n".join(self.labels(expander)))
 
     def test_static_and_failed_units(self) -> None:
         self.units["qemu-guest-agent.service"] = details("active", "static")
@@ -303,14 +328,14 @@ class DialogTests(PageCase):
 
         window = self.window_with()
         lines = ["2026-12-05T08:00:00+07:00 caramos nginx[1]: started", "2026-12-05T08:00:01+07:00 caramos ok"]
-        dialog = dialogs.show_logs(window, "Logs of nginx.service", lines, on_as_admin=None)
+        dialog = dialogs.show_logs(window, "Logs of nginx", lines, on_as_admin=None)
         self.assertIn("\n".join(lines), dialog.text)
         self.assertIn("Copy", self.buttons(dialog))
         self.assertNotIn("View as administrator", self.buttons(dialog))
         self.click(dialog, "Copy")
         dialog.force_close()
         asked = []
-        dialog = dialogs.show_logs(window, "Logs of nginx.service", [], on_as_admin=lambda: asked.append(True),
+        dialog = dialogs.show_logs(window, "Logs of nginx", [], on_as_admin=lambda: asked.append(True),
                                    readable=False)
         self.assertIn("Your account cannot read these logs.", self.labels(dialog))
         self.click(dialog, "View as administrator")
@@ -472,6 +497,7 @@ class WindowEntryTests(PageCase):
         with patch.object(useractions, "read_journal", lambda unit, scope, run=None: ([], False)):
             self.window._entry_logs(self.entry("deb:nginx"), "nginx.service", "system")
             dialog = self.dialog()
+        self.assertEqual("Logs of nginx", dialog.get_title())   # ruling R60: the entry's name, not the unit's
         self.assertIn("View as administrator", self.buttons(dialog))
         self.click(dialog, "View as administrator")
         self.assertEqual([("service-log", ["nginx.service"])], [(r.action, r.ids) for r in self.runs])
@@ -481,6 +507,7 @@ class WindowEntryTests(PageCase):
                     {"event": "log", "id": "nginx.service", "line": line},
                     {"event": "done", "id": "nginx.service", "ok": True})
         shown = self.dialog(dialog)
+        self.assertEqual("Logs of nginx", shown.get_title())
         self.assertIn(line, shown.text)
         self.assertNotIn("View as administrator", self.buttons(shown))
         shown.force_close()
@@ -490,6 +517,27 @@ class WindowEntryTests(PageCase):
             self.window._entry_logs(self.entry("deb:pipewire"), "pipewire.service", "user")
             user = self.dialog(shown)
         self.assertNotIn("View as administrator", self.buttons(user))
+        self.assertEqual("Logs of Âm thanh: pipewire", user.get_title())   # one of its three units
+
+    def test_the_removal_plan_locks_the_session_of_every_desktop(self) -> None:
+        # Ruling R62: the window locks what the helper locks, the session packages of every desktop (pkexec gives the
+        # helper no desktop session), so a lock never shows only after the password. On Cinnamon, a removal that
+        # takes Xfce's panel with it is refused here.
+        from caramos_app_center import pkgdb, protected
+        from caramos_app_center.inventory import FAKE_ENV
+        from test_protected import fake_run, pkg, remv
+
+        packages = {name: pkg(name) for name in ("thunderbird", "xfce4-panel")}
+        run = fake_run({("remove", "--", "thunderbird"): remv("thunderbird", "xfce4-panel"), ("autoremove",): remv(),
+                        ("remove", "--autoremove", "--", "thunderbird"): remv("thunderbird", "xfce4-panel")})
+        simulate = protected.plan_removal
+        with patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "X-Cinnamon"}), \
+                patch.object(pkgdb, "read_packages", lambda: packages), \
+                patch.object(protected, "plan_removal", lambda *args: simulate(*args, run=run)):
+            os.environ.pop(FAKE_ENV, None)   # the real plan, not the one of `make run`
+            plan = self.window._removal_plan(replace(self.entry("deb:nginx"), packages=("thunderbird",)), "")
+        self.assertEqual("locked", plan.error)
+        self.assertIn(("xfce4-panel", "session"), plan.locked)
 
     def test_a_new_scan_redraws_the_open_page_in_place_and_a_removed_entry_closes_it(self) -> None:
         self.window._open_entry(self.entry("deb:nginx"))
