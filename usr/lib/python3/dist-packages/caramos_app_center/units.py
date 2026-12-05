@@ -83,21 +83,50 @@ def _systemctl(scope: str, *args: str) -> list[str]:
     return ["systemctl", *(["--user"] if scope == "user" else []), *args, "--no-pager"]
 
 
-def read_units(scope: str, run: Runner = detect._run, root: Path = Path("/")) -> list[Unit]:
-    """Loaded units, plus installed ones systemd has not loaded (`load="not-loaded"`). `root` is where the unit
+def show_units(scope: str, run: Runner = detect._run) -> list[Unit]:
+    """The loaded units, from `systemctl show`."""
+
+    return parse_show(run(_systemctl(scope, "show", "*.service", "*.timer", "-p", ",".join(SHOW_PROPERTIES))), scope)
+
+
+def unit_file_states(scope: str, run: Runner = detect._run) -> dict[str, str]:
+    """Enablement state of every installed unit file, from `systemctl list-unit-files`."""
+
+    return parse_unit_files(run(_systemctl(scope, "list-unit-files", "--type=service,timer", "--no-legend")))
+
+
+def merge_units(scope: str, shown: list[Unit], files: dict[str, str], root: Path = Path("/")) -> list[Unit]:
+    """The loaded units plus installed ones systemd has not loaded (`load="not-loaded"`). `root` is where the unit
     directories are looked up."""
 
-    shown = parse_show(run(_systemctl(scope, "show", "*.service", "*.timer", "-p", ",".join(SHOW_PROPERTIES))), scope)
+    merged = list(shown)
     seen = {u.name for u in shown}
-    files = parse_unit_files(run(_systemctl(scope, "list-unit-files", "--type=service,timer", "--no-legend")))
     for name, state in files.items():
         if (name in seen or name.endswith(("@.service", "@.timer")) or state == "alias"
                 or not is_valid_unit_name(name)):
             continue
         fragment = next((str(path) for d in UNIT_DIRS[scope]
                          if (path := root / d.lstrip("/") / name).exists()), "")
-        shown.append(Unit(name, scope, "", "not-loaded", "inactive", "dead", state, fragment, "", None))
-    return shown
+        merged.append(Unit(name, scope, "", "not-loaded", "inactive", "dead", state, fragment, "", None))
+    return merged
+
+
+def read_units(scope: str, run: Runner = detect._run, root: Path = Path("/")) -> list[Unit]:
+    return merge_units(scope, show_units(scope, run), unit_file_states(scope, run), root)
+
+
+def unit_file_paths(root: Path = Path("/")) -> list[str]:
+    """Every service and timer file in the unit directories of both scopes, as real paths (without `root`)."""
+
+    found: list[str] = []
+    for directories in UNIT_DIRS.values():
+        for directory in directories:
+            try:
+                names = sorted(os.listdir(root / directory.lstrip("/")))
+            except OSError:
+                continue
+            found += [f"{directory}/{n}" for n in names if n.endswith((".service", ".timer"))]
+    return found
 
 
 def visible_by_default(unit: Unit) -> bool:

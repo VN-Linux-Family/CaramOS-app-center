@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from caramos_app_center import aptview, inventory
+from caramos_app_center.catalog import load_catalog
 from inventory_fixture import APP_DATA, DATA, fixture_runner, scan_fixture
 
 
@@ -52,18 +53,62 @@ class ScanTests(unittest.TestCase):
         self.assertNotIn("flatpak", inv.errors)
 
     def test_slow_steps_run_concurrently(self):
-        # Both systemctl calls must be waiting at the same moment, or the barrier breaks and the step fails.
+        # systemctl show and list-unit-files must be waiting at the same moment, or the barrier breaks and the step
+        # fails.
         base = fixture_runner(DATA / "cinnamon")
         barrier = threading.Barrier(2, timeout=5)
 
         def run(args):
-            if args[0] == "systemctl" and "show" in args:
+            if args[0] == "systemctl" and "--user" not in args:
                 barrier.wait()
             return base(args)
 
         inv = scan_fixture(run=run)
         self.assertNotIn("units-system", inv.errors)
-        self.assertNotIn("units-user", inv.errors)
+
+    def test_owners_do_not_wait_for_systemctl(self):
+        base = fixture_runner(DATA / "cinnamon")
+        asked = threading.Event()
+
+        def run(args):
+            if args[:2] == ["dpkg-query", "-S"]:
+                asked.set()
+            elif args[0] == "systemctl" and not asked.wait(5):
+                raise OSError("owners waited for systemctl")
+            return base(args)
+
+        inv = scan_fixture(run=run)
+        self.assertEqual([e for e in inv.errors if e.startswith("units")], [])
+
+    def test_ram_inputs_are_read_in_the_pool_only_with_ram(self):
+        timings = {}
+        scan_fixture(with_ram=True, timings=timings)
+        self.assertIn("ram-read", timings)
+        self.assertIn("ram", timings)
+        timings = {}
+        scan_fixture(timings=timings)
+        self.assertNotIn("ram-read", timings)
+
+    def test_ram_read_failure_is_recorded_once(self):
+        with mock.patch.object(inventory.memory, "read_processes", side_effect=OSError("x")):
+            inv = scan_fixture(with_ram=True)
+        self.assertEqual(inv.errors.count("ram"), 1)
+
+    def test_other_architecture_view_is_keyed_by_bare_name(self):
+        def reader(names):
+            return {"wine32:i386": aptview.AptView("1", "1", "distro", 0, False, "Wine 32"),
+                    "libc6": aptview.AptView("1", "1", "caramos-repo", 0, False, ""),
+                    "libc6:i386": aptview.AptView("1", "1", "distro", 0, False, "")}
+
+        sources, errors = inventory.collect_sources(
+            catalog=load_catalog(APP_DATA / "catalog.json", recipe_dir=None), home=Path("/nonexistent"),
+            environ={}, run=lambda a: "wine32\twine\t1\ti386\t1\t\toptional\tlibs\tinstalled\tx\n"
+            "libc6\tglibc\t1\tamd64\t1\t\toptional\tlibs\tinstalled\tx\n"
+            "libc6\tglibc\t1\ti386\t1\t\toptional\tlibs\tinstalled\tx\n" if a[:2] == ["dpkg-query", "-W"]
+            else "", apt_reader=reader, root=Path("/nonexistent"))
+        self.assertEqual(sources.apt_origins["wine32"], "distro")
+        self.assertEqual(sources.apt_summaries["wine32"], "Wine 32")
+        self.assertEqual(sources.apt_origins["libc6"], "caramos-repo")  # the native copy wins
 
     def test_result_does_not_depend_on_completion_order(self):
         base = fixture_runner(DATA / "cinnamon")
@@ -94,7 +139,7 @@ class ScanTests(unittest.TestCase):
     def test_timings_name_every_step(self):
         timings = {}
         scan_fixture(timings=timings)
-        for step in ("dpkg", "apt", "units-system", "owners", "classify"):
+        for step in ("dpkg", "apt", "units-show-system", "units-files-system", "owners", "classify"):
             self.assertIn(step, timings)
 
     def test_apt_reader_gets_installed_package_names(self):

@@ -30,7 +30,10 @@ from .units import Unit
 SCHEMA = 1
 FAKE_ENV = "CARAMOS_APP_CENTER_FAKE_INVENTORY"
 UPDATE_MODES = ("none", "local", "network")
-WORKERS = 4
+WORKERS = 6  # the steps mostly wait for commands, so more threads than cores is fine
+# Steps whose failure is reported under another name (two steps read one source).
+ERROR_NAMES = {"units-show-system": "units-system", "units-files-system": "units-system",
+               "units-show-user": "units-user", "units-files-user": "units-user", "ram-read": "ram"}
 # dpkg records the spelling a package shipped; the system reads the other (merged /usr).
 ALIAS_DIRS = (("/usr/bin/", "/bin/"), ("/usr/sbin/", "/sbin/"), ("/usr/lib/", "/lib/"))
 
@@ -96,11 +99,21 @@ def _timed(timings: dict[str, float] | None, name: str, read: Callable[[], objec
 def collect_sources(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: Runner,
                     apt_reader: Callable[[list[str]], dict[str, aptview.AptView]] = aptview.read_apt_views,
                     root: Path = Path("/"), timings: dict[str, float] | None = None) -> tuple[Sources, list[str]]:
-    """Fill a Sources bundle. `root` is "/" except in tests, which build a root from fixtures.
+    sources, errors, _ = _collect(catalog=catalog, home=home, environ=environ, run=run, apt_reader=apt_reader,
+                                  root=root, timings=timings, with_ram=False)
+    return sources, errors
+
+
+def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: Runner,
+             apt_reader: Callable[[list[str]], dict[str, aptview.AptView]], root: Path,
+             timings: dict[str, float] | None, with_ram: bool
+             ) -> tuple[Sources, list[str], tuple[list[memory.Proc], dict[str, str]] | None]:
+    """Fill a Sources bundle; with `with_ram`, also read the processes and the packages owning their programs (the
+    third result), so that work overlaps with the rest. `root` is "/" except in tests, which build a root from fixtures.
 
     The steps that mostly wait (commands, apt's cache) run on a few threads. A step that needs another's result waits
     for it; steps are submitted so that what they wait for is already running. Results are stored, and errors listed,
-    in the fixed order of STEPS, whatever order the threads finish in. `timings` gets each step's wall seconds."""
+    in the fixed order of the steps, whatever order the threads finish in. `timings` gets each step's wall seconds."""
 
     lang = i18n.ui_language(environ)
     names = desktop_files.desktop_names(environ)
@@ -131,19 +144,21 @@ def collect_sources(*, catalog: Catalog, home: Path, environ: Mapping[str, str],
         return [replace(item, system_path=_unrooted(root, item.system_path),
                         user_path=_unrooted(root, item.user_path)) for item in found]
 
-    def unit_list(scope: str) -> Callable[[], list[Unit]]:
-        return lambda: [replace(u, fragment=_unrooted(root, u.fragment)) for u in units.read_units(scope, run, root)]
-
     def apt() -> dict[str, aptview.AptView]:
         wanted = sorted(dep("dpkg", {}))  # the keys of Sources.packages, `name:arch` for another architecture
         return apt_reader(wanted) if wanted else {}
 
     def owners() -> dict[str, str]:
+        # Unit files come from listing the unit folders, not from systemctl: that is the slow call. A unit whose
+        # fragment is elsewhere (/run, generators) stays unowned.
         found_launchers, found_autostart = dep("launchers", []), dep("autostart", [])
-        system, user = dep("units-system", []), dep("units-user", [])
         paths = {l.path for l in found_launchers} | {f"{webapp.LAUNCHER_DIR}/{l.desktop_id}" for l in found_launchers}
-        paths |= {i.system_path for i in found_autostart} | {u.fragment for u in system + user}
+        paths |= {i.system_path for i in found_autostart} | set(units.unit_file_paths(root))
         return _owners_of(paths, run) if dep("dpkg", {}) else {}
+
+    def ram_read() -> tuple[list[memory.Proc], dict[str, str]]:
+        procs = memory.read_processes(_rooted(root, "/proc"))
+        return procs, _exe_owners(procs, run)
 
     def program_files() -> dict[str, list[str]]:
         found, automatic = dep("dpkg", {}), dep("apt-states", set())
@@ -179,13 +194,16 @@ def collect_sources(*, catalog: Catalog, home: Path, environ: Mapping[str, str],
                 continue
         return sizes
 
-    # The slow ones first (systemctl show alone takes about a second), dependents after what they wait for.
-    steps = {
+    # Submission order: the slow calls first, then what waits for an earlier step (a step only waits for steps above
+    # it, so every wait is on a step already running).
+    steps: dict[str, Callable[[], object]] = {
         "dpkg": packages,
-        "units-system": unit_list("system"),
-        "units-user": unit_list("user"),
+        "units-files-system": lambda: units.unit_file_states("system", run),
         "flatpak": lambda: flatpak_info.read_flatpaks(run),
         "apt": apt,
+        "units-show-system": lambda: units.show_units("system", run),
+        "units-files-user": lambda: units.unit_file_states("user", run),
+        "units-show-user": lambda: units.show_units("user", run),
         "flatpak-history": lambda: flatpak_info.read_history(run),
         "apt-history": lambda: pkgdb.read_apt_history(_rooted(root, "/var/log/apt")),
         "apt-states": lambda: pkgdb.parse_extended_states(
@@ -197,6 +215,8 @@ def collect_sources(*, catalog: Catalog, home: Path, environ: Mapping[str, str],
         "catalog": catalog_state,
         "file-sizes": file_sizes,
     }
+    if with_ram:
+        steps["ram-read"] = ram_read
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         for name, read in steps.items():
             futures[name] = pool.submit(_timed, timings, name, read)
@@ -206,19 +226,30 @@ def collect_sources(*, catalog: Catalog, home: Path, environ: Mapping[str, str],
         ok, found = results[name]
         return found if ok else default
 
+    def merged(scope: str) -> list[Unit]:
+        if not (results[f"units-show-{scope}"][0] and results[f"units-files-{scope}"][0]):
+            return []
+        found = units.merge_units(scope, value(f"units-show-{scope}", []), value(f"units-files-{scope}", {}), root)
+        return [replace(u, fragment=_unrooted(root, u.fragment)) for u in found]
+
     sources = Sources(packages=value("dpkg", {}), automatic=value("apt-states", set()), baseline=baseline,
                       apt_events=value("apt-history", []), launchers=value("launchers", []),
                       autostart=value("autostart", []),
-                      units=value("units-system", []) + value("units-user", []),
+                      units=merged("system") + merged("user"),
                       flatpaks=value("flatpak", []), flatpak_events=value("flatpak-history", []),
                       owners=value("owners", {}), program_files=value("program-files", {}),
                       file_sizes=value("file-sizes", {}), app_center_records=[])
     views = value("apt", {})
-    sources.apt_origins = {name: view.origin for name, view in views.items()}
-    sources.apt_summaries = {name: view.summary for name, view in views.items() if view.summary}
+    # classify looks these up by bare package name; the native copy wins over another architecture's (`name:arch`).
+    for key, view in sorted(views.items(), key=lambda item: ":" not in item[0]):
+        bare = sources.packages[key].name if key in sources.packages else key
+        sources.apt_origins[bare] = view.origin
+        if view.summary:
+            sources.apt_summaries[bare] = view.summary
     sources.zalo_state, sources.zalo_state_mtime, sources.catalog_installed, sources.web_launchers = value(
         "catalog", (None, None, set(), {}))
-    return sources, [name for name in steps if not results[name][0]]
+    errors = list(dict.fromkeys(ERROR_NAMES.get(name, name) for name in steps if not results[name][0]))
+    return sources, errors, value("ram-read", None) if with_ram else None
 
 
 def _exe_owners(procs: list[memory.Proc], run: Runner) -> dict[str, str]:
@@ -235,8 +266,8 @@ def scan(*, catalog: Catalog, rules: Rules, home: Path, environ: Mapping[str, st
     """`rules` may carry a placeholder LockContext: the real one (running kernel, newest kernel, session packages) is
     read here."""
 
-    sources, errors = collect_sources(catalog=catalog, home=home, environ=environ, run=run, apt_reader=apt_reader,
-                                      root=root, timings=timings)
+    sources, errors, ram_inputs = _collect(catalog=catalog, home=home, environ=environ, run=run,
+                                           apt_reader=apt_reader, root=root, timings=timings, with_ram=with_ram)
     started = time.monotonic()
     context = protected.LockContext(run(["uname", "-r"]).strip(), protected.newest_kernel(sources.packages),
                                     rules.protected.session_metas(desktop_files.desktop_names(environ)))
@@ -244,10 +275,10 @@ def scan(*, catalog: Catalog, rules: Rules, home: Path, environ: Mapping[str, st
     if timings is not None:
         timings["classify"] = round(time.monotonic() - started, 3)
         started = time.monotonic()
-    if with_ram:
+    if ram_inputs is not None:
         try:
-            procs = memory.read_processes(_rooted(root, "/proc"))
-            ram = memory.ram_by_entry(entries, sources.units, procs, _exe_owners(procs, run),
+            procs, exe_owner = ram_inputs
+            ram = memory.ram_by_entry(entries, sources.units, procs, exe_owner,
                                       cgroup_root=_rooted(root, units.CGROUP_ROOT))
             entries = [replace(e, ram_bytes=ram[e.id]) if e.id in ram else e for e in entries]
         except Exception:
