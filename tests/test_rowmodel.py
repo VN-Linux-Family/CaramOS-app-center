@@ -46,18 +46,18 @@ class ButtonTest(unittest.TestCase):
         self.assertEqual(["reinstall", "remove"], [b.action for b in buttons])
 
     def test_buttons_locked(self) -> None:
-        # Spec 7.4: a locked entry has no Remove, and "Needed by the system" stands in its place. Reinstall stays
-        # (ruling R64: an entry locked by its unit, accountsservice, keeps it like any other locked entry).
+        # Spec 7.4: a locked entry has neither Reinstall nor Remove, only "Needed by the system" (the mock-up's Tệp
+        # row). An entry locked by its unit (ruling R64: accountsservice, by accounts-daemon.service) is no different.
         buttons, status = rowmodel.row_buttons(entry("deb:nemo", "Files", lock="core"), busy=False)
-        self.assertEqual(["reinstall"], [b.action for b in buttons])
+        self.assertEqual([], [b.action for b in buttons])
         self.assertEqual("Needed by the system", status)
         accounts = entry("deb:accountsservice", "User accounts", kind=Kind.SERVICE, section="services",
                          tab=Tab.SYSTEM, units=("accounts-daemon.service",), lock="core")
-        self.assertEqual({"reinstall"}, rowmodel.possible_actions(accounts, home="/home/an"))
+        self.assertEqual(set(), rowmodel.possible_actions(accounts, home="/home/an"))
 
     def test_locked_entry_with_update_keeps_update(self) -> None:
         buttons, status = rowmodel.row_buttons(entry(lock="core", update=NEW), busy=False)
-        self.assertEqual(["update", "reinstall"], [b.action for b in buttons])
+        self.assertEqual(["update"], [b.action for b in buttons])
         self.assertEqual("Needed by the system", status)
 
     def test_buttons_tool(self) -> None:

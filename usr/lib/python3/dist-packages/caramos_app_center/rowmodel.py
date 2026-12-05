@@ -94,9 +94,9 @@ def _can_remove(entry: Entry, home: str) -> bool:
 
 
 def possible_actions(entry: Entry, *, home: str = "") -> set[str]:
-    """Every action this entry may be offered, before the job state is taken into account. A lock takes only Remove
-    away (spec 7.4, ruling R64): Reinstall puts back the version the computer has. home: the person's home folder,
-    where this account may remove an AppImage; without it, none."""
+    """Every action this entry may be offered, before the job state is taken into account. A lock takes Reinstall and
+    Remove away: the mock-up's locked row (spec 7.4) shows only "Needed by the system". Update stays. home: the
+    person's home folder, where this account may remove an AppImage; without it, none."""
 
     if entry.tool:
         return {"open-tool"}
@@ -107,7 +107,7 @@ def possible_actions(entry: Entry, *, home: str = "") -> set[str]:
         actions.add("update")
     if entry.launchers and entry.kind is Kind.APP:
         actions.add("open")
-    if _can_reinstall(entry):
+    if not entry.lock and _can_reinstall(entry):
         actions.add("reinstall")
     if _can_remove(entry, home):
         actions.add("remove")

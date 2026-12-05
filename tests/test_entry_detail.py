@@ -138,14 +138,14 @@ class EntryDetailPageTests(PageCase):
         self.assertIn("Needed by the system. The computer needs it to start and to work.", self.labels(page))
         self.assertNotIn("Remove", buttons)
 
-    def test_an_entry_with_a_locked_unit_offers_no_remove(self) -> None:
-        # Ruling R64: accounts-daemon.service is on protected.json's lock list, so the scan locks its entry: no Remove,
-        # "Needed by the system" in its place, and Reinstall stays.
+    def test_an_entry_with_a_locked_unit_offers_neither_reinstall_nor_remove(self) -> None:
+        # Ruling R64: accounts-daemon.service is on protected.json's lock list, so the scan locks its entry. Like any
+        # locked entry (spec 7.4), its page has neither Reinstall nor Remove, only "Needed by the system".
         self.units["accounts-daemon.service"] = details("active", "enabled", "accounts-daemon.service")
         page = self.page("deb:accountsservice")
         buttons = self.buttons(page)
         self.assertNotIn("Remove", buttons)
-        self.assertIn("Reinstall", buttons)
+        self.assertNotIn("Reinstall", buttons)
         self.assertIn("Needed by the system", self.labels(page))
 
     def test_a_unit_locked_by_another_of_its_names_is_locked_too(self) -> None:

@@ -183,10 +183,11 @@ class InstalledViewTests(GtkCase):
         self.assertEqual([texts.amount_text(size) for size in sizes], [row.hint for row in windows])
         self.assertIn(windows[0].hint, self.labels(windows[0]))
 
-    def test_locked_row_has_no_remove_button(self) -> None:
+    def test_locked_row_shows_only_needed_by_the_system(self) -> None:
+        # The mock-up of spec 7.4: the locked Tệp row has no button at all, neither Reinstall nor Remove.
         view = self.view()
         files = next(row for row in view.section_rows(Tab.YOURS)["windows"] if row.entry.name == "Tệp")
-        self.assertNotIn("remove", [b.action for b in files.buttons])
+        self.assertEqual([], [b.action for b in files.buttons])
         self.assertEqual("Needed by the system", files.status)
         self.assertIn("Needed by the system", self.labels(files))
         zalo = next(row for row in view.section_rows(Tab.YOURS)["windows"] if row.entry.name == "Zalo")
