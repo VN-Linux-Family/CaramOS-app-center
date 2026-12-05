@@ -245,9 +245,10 @@ def group_updates(entries: list[Entry], apt: AptUpdates, flatpak: Mapping[tuple[
         if zalo is not None and entry.appimage == ZALO_APPIMAGE:
             rows.append((entry, zalo))
         elif entry.flatpak_id and (entry.flatpak_installation, entry.flatpak_id) in flatpak \
-                and flatpak[(entry.flatpak_installation, entry.flatpak_id)] != entry.version:
+                and (not flatpak[(entry.flatpak_installation, entry.flatpak_id)]
+                     or flatpak[(entry.flatpak_installation, entry.flatpak_id)] != entry.version):
             # The remote lists only apps that have an update; its version column is often empty (no release in the
-            # app's appdata), and then the row has no new version number.
+            # app's appdata), and then the row has no new version number, whatever the installed version is.
             rows.append((entry, UpdateInfo(entry.version, flatpak[(entry.flatpak_installation, entry.flatpak_id)],
                                            0, "flatpak")))
         elif mine:

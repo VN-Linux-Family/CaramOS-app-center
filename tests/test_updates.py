@@ -244,6 +244,12 @@ class GroupTests(unittest.TestCase):
         self.assertEqual(updates.view_from_dict(json.loads(json.dumps(updates.view_to_dict(grouped)))), grouped)
         self.assertEqual(updates.updates_count(grouped), 1)
 
+    def test_flatpak_update_with_both_versions_empty_still_gives_a_row(self):
+        app = entry("flatpak:org.x.App", "X", flatpak_id="org.x.App", flatpak_installation="system", version="")
+        grouped = updates.group_updates([app], self.apt(), {("system", "org.x.App"): ""}, None, checked_at="t",
+                                        apt_lists_age_hours=None)
+        self.assertEqual([i for _, i in grouped.apps], [UpdateInfo("", "", 0, "flatpak")])
+
     def test_flatpak_same_nonempty_version_is_no_row(self):
         app = entry("flatpak:org.x.App", "X", flatpak_id="org.x.App", flatpak_installation="system", version="1.0")
         self.assertEqual(updates.group_updates([app], self.apt(), {("system", "org.x.App"): "1.0"}, None,
