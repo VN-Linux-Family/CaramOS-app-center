@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Sync Tool
+Name[vi]=Đồng bộ
+Comment=Syncs things
+Icon=sync
+Exec=synctool --background
+X-GNOME-Autostart-enabled=true

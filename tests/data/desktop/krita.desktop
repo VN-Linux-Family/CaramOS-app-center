@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Krita
+Exec=/usr/bin/flatpak run org.kde.krita
+X-Flatpak=org.kde.krita

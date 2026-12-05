@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Xfce Settings
+Exec=xfce4-settings-manager
+OnlyShowIn=XFCE;
