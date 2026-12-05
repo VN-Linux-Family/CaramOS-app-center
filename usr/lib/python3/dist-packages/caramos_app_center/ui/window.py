@@ -10,6 +10,7 @@ shows (inventory_store.py).
 
 from __future__ import annotations
 
+import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -22,7 +23,7 @@ from ..i18n import _, ngettext
 
 from .. import firstrun, flatpak_ops, links, problem, windows_files
 from ..catalog import App, Catalog, data_dir, flathub_app
-from ..detect import flatpak_app_installed, flatpak_runtime_installed, installed_apps
+from ..detect import flatpak_app_installed, flatpak_runtime_installed, installed_apps, installed_flatpaks
 from ..flathub import FlathubApp, FlathubError, fetch_app, fetch_icon
 from ..picker_memory import PickerMemory, memory_file
 from ..plan import suggested_ids
@@ -82,6 +83,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.windows_state: tuple[windows_files.Look, list[Choice], Asking] | None = None
         # The app list file (.caramos-apps) the window was opened with, if any.
         self.pending_app_list = app_list
+        # Find apps, once opened, and the Flatpak apps on this computer (its rows say which are installed).
+        self.search_view = None
+        self.flatpaks: set[str] = set()
 
         # Suggestions, one page at a time; the sections built so far, in the order they opened; the open one.
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=220)
@@ -133,11 +137,14 @@ class MainWindow(Adw.ApplicationWindow):
         if name not in SECTIONS:
             raise ValueError(f"no section {name!r}")
         page = self.section_pages.get(name)
+        fresh = page is None
         if page is None:
             page = self._section_page(name)
             self.section_pages[name] = page
             self.sections.add_named(page, name)
         self.section = name
+        if name == "search" and self.search_view is not None and not fresh:
+            self._refresh_flatpaks()   # what was installed meanwhile
         self.sections.set_visible_child(page)
         self.content.set_title(section_title(name))
         self.sidebar.select(name)
@@ -152,7 +159,39 @@ class MainWindow(Adw.ApplicationWindow):
         return {"search": self._search_page, "installed": self._installed_page, "updates": self._updates_page}[name]()
 
     def _search_page(self) -> Gtk.Widget:
-        return self._placeholder("search")
+        from .search import SearchView   # with the section, not with the window
+
+        self.search_view = SearchView(self.catalog, self._apps_api(), installed=lambda: self.installed,
+                                      installed_flatpaks=lambda: self.flatpaks, on_catalog_action=self._store_action,
+                                      on_flathub=self._site_app_action)
+        self._refresh_flatpaks()
+        return self.search_view
+
+    def _apps_api(self):
+        from .. import updates
+        from ..apps_api import ApiCache, AppsApi
+        from ..i18n import ui_language
+
+        return AppsApi(ApiCache(updates.cache_dir(Path.home(), os.environ) / "api"), lang=ui_language(),
+                       version=problem._version())
+
+    def _open_search(self, category: str) -> None:
+        """A link of the picker to the VNLF apps site: Find apps, on that category ("" for the whole site)."""
+
+        self.show_section("search")
+        self.search_view.open_category(category)
+
+    def _refresh_flatpaks(self) -> None:
+        def work() -> None:
+            GLib.idle_add(done, installed_flatpaks())
+
+        def done(found: set[str]) -> bool:
+            self.flatpaks = found
+            if self.search_view is not None:
+                self.search_view.refresh_installed()
+            return False
+
+        threading.Thread(target=work, daemon=True).start()
 
     def _installed_page(self) -> Gtk.Widget:
         return self._placeholder("installed")
@@ -223,7 +262,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.wizard = WizardView(self.catalog, self.installed, on_install=self._install_from_wizard,
                                  on_remove=self._remove_from_wizard, on_finish=self._finish_wizard,
                                  on_later=self.close if self.first_run else None, selection=selection,
-                                 agreed=self.agreed, memory=self.picker_memory)
+                                 agreed=self.agreed, memory=self.picker_memory, on_more=self._open_search)
         self._set_page("wizard", self.wizard)
 
     def _show_offline(self) -> None:
@@ -465,6 +504,34 @@ class MainWindow(Adw.ApplicationWindow):
             self._confirm_remove(app, lambda: self._start_install([app], action, after))
         else:
             self._ask_then_install(app, lambda: self._start_install([app], action, after))
+
+    def _site_app_action(self, site, action: str) -> None:
+        """Install, Open or Remove of an app of the VNLF apps site that has a Flathub id (Find apps). The catalog's own
+        app of that id goes through its own flow; any other installs from Flathub like an install link does."""
+
+        if action == "open":
+            self._launch(f"{site.flatpak_id}.desktop")
+            return
+        app = self.catalog.app_for_flathub_id(site.flatpak_id)
+        if app is not None:
+            self._store_action(app, action)
+            return
+        flathub = flathub_app(site.flatpak_id, name=site.name, summary=site.short_desc, size_mb=1,
+                              website=site.website_url)
+        back = self.section
+
+        def after(results: Results | None) -> None:
+            self.show_wizard(selection=self.wizard.selection if self.wizard is not None else None)
+            self.show_section(back)
+            self._refresh_flatpaks()
+            if results is not None:
+                self._report_change(flathub, action, results)
+
+        if action == "remove":
+            self._confirm_remove(flathub, lambda: self._start_install([flathub], "remove", after,
+                                                                      helper_action="flathub-remove"))
+        else:
+            self._start_install([flathub], "install", after, helper_action="flathub-install")
 
     def _report_change(self, app: App, action: str, results: Results) -> None:
         """How one app's install or removal went: a toast, or, when the removal was refused because other software

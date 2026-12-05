@@ -36,6 +36,7 @@ TIMEOUT = 20
 PAGE_SIZE = 50
 MAX_JSON_BYTES = 4 * 1024 * 1024
 MAX_ICON_BYTES = 1024 * 1024
+MAX_SHOT_BYTES = 10 * 1024 * 1024
 
 
 class RedirectRefused(urllib.error.URLError):
@@ -393,6 +394,17 @@ class AppsApi:
         self.cache.put(url, data)
         self.cache.evict()
         return path if path.exists() else None
+
+    def screenshot(self, url: str) -> bytes | None:
+        """A screenshot's bytes, kept in memory only (never written to the cache); None when the address is not allowed
+        or the picture does not come."""
+
+        if not icon_url_ok(url):
+            return None
+        try:
+            return self._fetch(url, MAX_SHOT_BYTES, self.icon_opener)
+        except ApiError:
+            return None
 
 
 def _fold(text: str) -> str:

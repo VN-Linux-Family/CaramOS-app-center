@@ -7,6 +7,7 @@ chips: where an app comes from and how big it is reads as a sentence.
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from html import escape
 from pathlib import Path
@@ -15,7 +16,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from ..i18n import _  # noqa: E402
 
@@ -138,6 +139,46 @@ def app_icon(app: App, size: int) -> Gtk.Image:
     image.set_valign(Gtk.Align.CENTER)
     image.add_css_class("app-icon")
     return image
+
+
+def generic_icon(size: int) -> Gtk.Image:
+    """The icon of an app whose own icon is missing, still loading or not a picture."""
+
+    image = themed_image("application-x-executable", size=size)
+    image.set_valign(Gtk.Align.CENTER)
+    image.add_css_class("app-icon")
+    return image
+
+
+def set_icon_file(image: Gtk.Image, path: Path | None) -> bool:
+    """Show the picture in path in image; a file that is not a picture leaves the icon as it is."""
+
+    if path is None:
+        return False
+    try:
+        texture = Gdk.Texture.new_from_filename(str(path))
+    except GLib.Error:
+        return False
+    image.set_from_paintable(texture)
+    return True
+
+
+def background(work: Callable[[], object], done: Callable[[object, Exception | None], None]) -> None:
+    """Run work in a thread, then done(result, error) in the main loop (error is the exception work raised)."""
+
+    def run() -> None:
+        try:
+            result, error = work(), None
+        except Exception as exc:   # whatever the work raised goes to done
+            result, error = None, exc
+
+        def deliver() -> bool:
+            done(result, error)
+            return False
+
+        GLib.idle_add(deliver)
+
+    threading.Thread(target=run, daemon=True).start()
 
 
 def logo(size: int) -> Gtk.Widget:
