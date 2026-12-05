@@ -333,12 +333,12 @@ class WindowShellTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             window.show_section("store")
 
-    def test_the_menu_dims_the_list_items_and_opens_about(self) -> None:
+    def test_the_menu_has_the_list_items_and_opens_about(self) -> None:
         from caramos_app_center import problem
 
         window = self.window()
-        self.assertFalse(window.lookup_action("export-list").get_enabled())   # until the app list pages come
-        self.assertFalse(window.lookup_action("import-list").get_enabled())
+        self.assertTrue(window.lookup_action("export-list").get_enabled())
+        self.assertTrue(window.lookup_action("import-list").get_enabled())
         window.activate_action("win.about", None)
         dialog = window.get_visible_dialog()
         self.assertIsInstance(dialog, self.Adw.AboutDialog)

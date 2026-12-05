@@ -5,6 +5,8 @@ usr/share/caramos-app-center usr/share/
 usr/share/applications/caramos-app-center.desktop usr/share/applications/
 usr/share/applications/caramos-app-center-link.desktop usr/share/applications/
 usr/share/applications/caramos-app-center-windows.desktop usr/share/applications/
+usr/share/applications/caramos-app-center-app-list.desktop usr/share/applications/
+usr/share/mime/packages/caramos-app-center.xml usr/share/mime/packages/
 usr/share/polkit-1/actions/net.vietnamlinuxfamily.caramos-app-center.policy usr/share/polkit-1/actions/
 usr/share/locale usr/share/
 etc/xdg/autostart/caramos-app-center-first-run.desktop etc/xdg/autostart/

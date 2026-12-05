@@ -1,6 +1,7 @@
 """Development stand-in for the privileged helper: emits the same events without installing anything.
 
-Used only when CARAMOS_APP_CENTER_FAKE_HELPER=1, to work on the UI without root or network.
+Used only when CARAMOS_APP_CENTER_FAKE_HELPER=1, to work on the UI without root or network. The window also asks it
+for stand-ins of what an app list import reads from this computer (fake_simulate, fake_apt_sizes, fake_flathub).
 Apps listed in CARAMOS_APP_CENTER_FAKE_FAIL (comma separated) fail, to show the error state; so do packages and units.
 It checks no argument: the window's requests are checked by the real helper (helper_actions.py).
 """
@@ -16,6 +17,31 @@ from .helper_actions import BATCH_VERBS, PACKAGE_VERBS
 
 FAKE_JOURNAL = ("2026-12-05T08:00:00+07:00 caramos systemd[1]: Started the service.",
                 "2026-12-05T08:00:01+07:00 caramos systemd[1]: (a line of the fake journal)")
+
+
+def fake_simulate(packages: list[str]) -> dict[str, str]:
+    """applist.simulate_install without apt: a package named missing-* is not in the sources, removes-* would remove
+    part of the system."""
+
+    return {name: "not-in-archive" if name.startswith("missing") else "would-remove" for name in packages
+            if name.startswith(("missing", "removes"))}
+
+
+def fake_apt_sizes(names: list[str]) -> dict[str, int]:
+    return {name: 5_000_000 for name in names}
+
+
+def fake_flathub(app_id: str):
+    """flathub.fetch_app without the network: an app of the id's last part, 80 MB; org.example.* is not on Flathub."""
+
+    from .flathub import FlathubApp, FlathubError
+
+    if app_id.startswith("org.example."):
+        raise FlathubError("not-found")
+    name = app_id.rsplit(".", 1)[-1].capitalize()
+    return FlathubApp(id=app_id, name=name, summary=f"{name}, an app of the fake Flathub.", developer="", licence="",
+                      free=None, icon_url="", homepage="", download_size=80_000_000, installed_size=200_000_000,
+                      runtime="", verified=False, end_of_life=False)
 
 
 def _progress(item_id: str, step_delay: float) -> None:

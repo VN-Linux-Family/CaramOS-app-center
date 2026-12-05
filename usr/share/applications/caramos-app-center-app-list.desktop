@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=CaramOS App Center
+Name[vi]=App Center CaramOS
+Comment=Installs the apps of a list saved from another computer
+Comment[vi]=Cài các ứng dụng trong danh sách lưu từ một máy khác
+Exec=caramos-app-center --app-list %f
+Icon=caramos-logo
+Terminal=false
+NoDisplay=true
+MimeType=application/x-caramos-apps;
+StartupNotify=true
+StartupWMClass=caramos-app-center

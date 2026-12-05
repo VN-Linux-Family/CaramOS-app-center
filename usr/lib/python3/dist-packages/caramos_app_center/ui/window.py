@@ -29,6 +29,7 @@ from ..flathub import FlathubApp, FlathubError, fetch_app, fetch_icon
 from ..picker_memory import PickerMemory, memory_file
 from ..plan import suggested_ids
 from .common import MORE_APPS_SITE, app_icon, boxed_list, clamp, label, open_uri, secondary
+from .applist_actions import AppListActions
 from .entry_actions import EntryActions
 from .install import InstallView, Results
 from .inventory_store import InventoryStore
@@ -113,8 +114,9 @@ class MainWindow(Adw.ApplicationWindow):
         # Whether a job is running, and the section it was started from (the job bar opens it).
         self.job_running = False
         self.job_section = "suggest"
-        # What the buttons of Installed do, and the job one of them started.
+        # What the buttons of Installed do, and the job one of them started; what the app list menu items do.
         self.entries = EntryActions(self)
+        self.app_lists = AppListActions(self)
         self.inventory = InventoryStore()
         self.inventory.subscribe(self._on_inventory)
         self.scan_started = False
@@ -122,10 +124,9 @@ class MainWindow(Adw.ApplicationWindow):
         about = Gio.SimpleAction.new("about", None)
         about.connect("activate", lambda *_args: about_dialog().present(self))
         self.add_action(about)
-        # Exporting and importing app lists come with their pages; until then the menu items are dimmed.
-        for name in ("export-list", "import-list"):
+        for name, callback in (("export-list", self.app_lists.export), ("import-list", self.app_lists.choose)):
             action = Gio.SimpleAction.new(name, None)
-            action.set_enabled(False)
+            action.connect("activate", lambda *_args, callback=callback: callback())
             self.add_action(action)
         self.connect("close-request", self._on_close_request)
         self.connect("map", self._on_map)
@@ -287,6 +288,9 @@ class MainWindow(Adw.ApplicationWindow):
         elif self.pending_windows_file is not None:
             path, self.pending_windows_file = self.pending_windows_file, None
             self.open_windows_file(path)
+        elif self.pending_app_list is not None:
+            path, self.pending_app_list = self.pending_app_list, None
+            self.open_app_list(path)
         elif self.section == "suggest":
             self.show_wizard()
         return False
@@ -337,7 +341,11 @@ class MainWindow(Adw.ApplicationWindow):
             self.toasts.add_toast(Adw.Toast(title=_("Wait until the current job is done"), timeout=6))
         return self.jobs.busy
 
-    def _start_install(self, apps: list[App], action: str, after, helper_action: str = "") -> None:
+    def _start_install(self, apps: list[App], action: str, after, helper_action: str = "",
+                       helper_args: list[str] | None = None, groups: dict[str, list[str]] | None = None) -> None:
+        """helper_args and groups: for a batch (an app list), the helper's arguments and the ids that one run reports
+        under a name of its own (InstallView)."""
+
         if self._busy():
             return
 
@@ -360,7 +368,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         self.running_action = action
         self.install_view = InstallView(apps, action=action, on_done=done, on_cancelled=cancelled,
-                                        helper_action=helper_action)
+                                        helper_action=helper_action, args=helper_args, groups=groups)
         self._set_page("install", self.install_view)
         self.show_section("suggest")
         self.install_view.start()
@@ -384,6 +392,9 @@ class MainWindow(Adw.ApplicationWindow):
                 elif self.pending_windows_file is not None:
                     path, self.pending_windows_file = self.pending_windows_file, None
                     self.open_windows_file(path)
+                elif self.pending_app_list is not None:
+                    path, self.pending_app_list = self.pending_app_list, None
+                    self.open_app_list(path)
             return False
 
         threading.Thread(target=work, daemon=True).start()
@@ -400,14 +411,16 @@ class MainWindow(Adw.ApplicationWindow):
 
         self._start_install(apps, "install", after)
 
-    def _ask_then_install(self, app: App, install) -> None:
+    def _ask_then_install(self, app: App, install, declined=None) -> None:
         """An Install button: an app with a warning asks first (Cancel / Learn more / Install); install() runs when the
-        user picks Install, or at once for any other app."""
+        user picks Install, or at once for any other app. declined(), when given, runs when the user does not."""
 
         def answered(yes: bool) -> None:
             if yes:
                 self.agreed.add(app.id)
                 install()
+            elif declined is not None:
+                declined()
 
         if app.warning is None or app.id in self.agreed:
             install()
@@ -960,6 +973,13 @@ class MainWindow(Adw.ApplicationWindow):
         except OSError:
             self.toasts.add_toast(Adw.Toast(title=_("The setting could not be saved."), timeout=6))
 
+    # App lists -------------------------------------------------------------------------------------
+
+    def open_app_list(self, path: str) -> None:
+        """Show what an app list file (.caramos-apps) would install here; asking for it is the menu's or a double click's."""
+
+        self.app_lists.open(path)
+
     # Jobs and the scan ---------------------------------------------------------------------------
 
     def _on_job_change(self, state: JobState | None) -> None:
@@ -992,6 +1012,7 @@ class MainWindow(Adw.ApplicationWindow):
 
             self.sidebar.set_update_count(updates.updates_count(self.inventory.updates))
         self.entries.refresh_page()
+        self.app_lists.on_inventory()
 
     def _on_map(self, _window) -> None:
         if self.hidden_install or self.hidden_job:
