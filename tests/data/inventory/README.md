@@ -48,3 +48,5 @@ Helper runs are excluded by `APT::Status-Fd` whether or not they have a `Request
 Zalo is the unowned-launcher case. The App Center's `zalo-full` recipe installs `/usr/local/bin/Zalo.AppImage` and the launcher `/usr/share/applications/zalo.desktop`. No package owns either file. So Zalo appears in `launchers/` only. It is not in `dpkg-query.txt`, `owners.txt` or `program-files.txt`, and no apt or dpkg run installed it. ONLYOFFICE is a system Flatpak, so it is in `flatpak-apps.txt`.
 
 `cinnamon/scan.json` is the scan child's output over `cinnamon/` (fixed time, no RAM); `make run` shows it. `make scan-fixture` regenerates it.
+
+The package origins in `cinnamon/scan.json` are an approximation (a fixture has no apt cache): `caramos-app-center` is `local` (installed from the GitHub .deb), `caramos-ota` and packages with `caramos` in their version are `caramos-repo`, everything else is `distro`.

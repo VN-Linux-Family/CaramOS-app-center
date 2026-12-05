@@ -11,7 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from caramos_app_center import inventory, protected, units
+from caramos_app_center import aptview, inventory, pkgdb, protected, units
 from caramos_app_center.catalog import load_catalog
 
 DATA = Path(__file__).resolve().parent / "data" / "inventory"
@@ -91,7 +91,32 @@ def fixture_runner(edition: Path):
     return run
 
 
-def scan_fixture(edition: Path = DATA / "cinnamon", *, run=None, with_ram: bool = False) -> inventory.Inventory:
+def fixture_apt_reader(edition: Path):
+    """Approximate apt origins from the installed versions (no apt cache in a fixture): the App Center comes from its
+    GitHub .deb ("local"), CaramOS packages from the PPA, everything else from the distribution."""
+
+    installed = pkgdb.parse_packages((edition / "dpkg-query.txt").read_text())
+
+    def read(names):
+        views = {}
+        for name in names:
+            package = installed.get(name)
+            if package is None:
+                continue
+            if name == "caramos-app-center":
+                origin = "local"
+            elif name == "caramos-ota" or "caramos" in package.version:
+                origin = "caramos-repo"
+            else:
+                origin = "distro"
+            views[name] = aptview.AptView(package.version, package.version, origin, 0, False, "")
+        return views
+
+    return read
+
+
+def scan_fixture(edition: Path = DATA / "cinnamon", *, run=None, with_ram: bool = False, apt_reader=None,
+                 timings=None) -> inventory.Inventory:
     """Scan one edition's captures. Paths in the result are the real ones, not those of the temporary root."""
 
     environ = {"XDG_CURRENT_DESKTOP": "X-Cinnamon", "LANG": "vi_VN.UTF-8"}
@@ -102,12 +127,15 @@ def scan_fixture(edition: Path = DATA / "cinnamon", *, run=None, with_ram: bool 
         build_root(edition, root)
         return inventory.scan(catalog=catalog, rules=rules, home=root / "home", environ=environ,
                               run=run or fixture_runner(edition), with_ram=with_ram,
-                              apt_reader=lambda: {}, root=root, scanned_at=SCANNED_AT)
+                              apt_reader=apt_reader or fixture_apt_reader(edition), root=root,
+                              scanned_at=SCANNED_AT, timings=timings)
 
 
 def main(argv: list[str]) -> int:
     target = Path(argv[1])
-    target.write_text(inventory.scan_output(scan_fixture(), None, []) + "\n", encoding="utf-8")
+    # Pretty-printed (same key order) so a regeneration gives a readable diff; `--fixture` prints it compact.
+    data = json.loads(inventory.scan_output(scan_fixture(), None, []))
+    target.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return 0
 
 

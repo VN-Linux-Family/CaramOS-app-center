@@ -11,7 +11,9 @@ import argparse
 import json
 import os
 import sys
+import time
 from collections.abc import Callable, Mapping
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -19,14 +21,16 @@ from pathlib import Path
 from . import aptview, desktop_files, detect, flatpak_info, i18n, memory, pkgdb, protected, units, webapp
 from .catalog import Catalog, data_dir, load_catalog
 from .classify import ZALO_APPIMAGE, Rules, Sources, build_entries, load_rules
-from .desktop_files import AutostartItem
+from .desktop_files import AutostartItem, Launcher
 from .detect import Runner
 from .model import Entry, entry_from_dict, entry_to_dict
+from .pkgdb import Package
 from .units import Unit
 
 SCHEMA = 1
 FAKE_ENV = "CARAMOS_APP_CENTER_FAKE_INVENTORY"
 UPDATE_MODES = ("none", "local", "network")
+WORKERS = 4
 # dpkg records the spelling a package shipped; the system reads the other (merged /usr).
 ALIAS_DIRS = (("/usr/bin/", "/bin/"), ("/usr/sbin/", "/sbin/"), ("/usr/lib/", "/lib/"))
 
@@ -76,109 +80,145 @@ def _read_zalo_state(path: Path) -> tuple[dict | None, float | None]:
         return None, None
 
 
+def _timed(timings: dict[str, float] | None, name: str, read: Callable[[], object]) -> tuple[bool, object]:
+    """Run one step: (ok, result). A failing step is not fatal; its wall time goes into `timings`."""
+
+    started = time.monotonic()
+    try:
+        return True, read()
+    except Exception:  # a broken source must not stop the scan
+        return False, None
+    finally:
+        if timings is not None:
+            timings[name] = round(time.monotonic() - started, 3)
+
+
 def collect_sources(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: Runner,
-                    apt_reader: Callable[[], dict[str, aptview.AptView]] = aptview.read_apt_views,
-                    root: Path = Path("/")) -> tuple[Sources, list[str]]:
-    """Fill a Sources bundle. `root` is "/" except in tests, which build a root from fixtures."""
+                    apt_reader: Callable[[list[str]], dict[str, aptview.AptView]] = aptview.read_apt_views,
+                    root: Path = Path("/"), timings: dict[str, float] | None = None) -> tuple[Sources, list[str]]:
+    """Fill a Sources bundle. `root` is "/" except in tests, which build a root from fixtures.
 
-    sources, errors = Sources(), []
+    The steps that mostly wait (commands, apt's cache) run on a few threads. A step that needs another's result waits
+    for it; steps are submitted so that what they wait for is already running. Results are stored, and errors listed,
+    in the fixed order of STEPS, whatever order the threads finish in. `timings` gets each step's wall seconds."""
+
     lang = i18n.ui_language(environ)
+    names = desktop_files.desktop_names(environ)
+    baseline = pkgdb.read_baseline(_rooted(root, pkgdb.BASELINE))
+    futures: dict[str, Future] = {}
 
-    def step(name: str, read: Callable[[], None]) -> None:
-        try:
-            read()
-        except Exception:  # a broken source must not stop the scan
-            errors.append(name)
+    def dep(name: str, default):
+        """Result of a step this one waits for; `default` when that step failed."""
 
-    def packages() -> None:
-        sources.packages = pkgdb.read_packages(run)
-        if not sources.packages:
+        ok, found = futures[name].result()
+        return found if ok else default
+
+    def packages() -> dict[str, Package]:
+        found = pkgdb.read_packages(run)
+        if not found:
             raise ValueError("no packages")  # a system always has some
+        return found
 
-    def states() -> None:
-        sources.automatic = pkgdb.parse_extended_states(
-            _rooted(root, "/var/lib/apt/extended_states").read_text(encoding="utf-8", errors="replace"))
-
-    def history() -> None:
-        sources.apt_events = pkgdb.read_apt_history(_rooted(root, "/var/log/apt"))
-
-    def apt() -> None:
-        views = apt_reader()
-        sources.apt_origins = {name: view.origin for name, view in views.items()}
-        sources.apt_summaries = {name: view.summary for name, view in views.items() if view.summary}
-
-    def launchers() -> None:
+    def launchers() -> list[Launcher]:
         dirs = [d if d.is_relative_to(home) else _rooted(root, d)
                 for d in desktop_files.application_dirs(home, environ)]
-        found = desktop_files.scan_launchers(dirs, desktop_files.desktop_names(environ), lang)
-        sources.launchers = [replace(item, path=_unrooted(root, item.path)) for item in found]
+        found = desktop_files.scan_launchers(dirs, names, lang)
+        return [replace(item, path=_unrooted(root, item.path)) for item in found]
 
-    def autostart() -> None:
+    def autostart() -> list[AutostartItem]:
         config = Path(environ.get("XDG_CONFIG_HOME") or home / ".config")
-        found = desktop_files.scan_autostart(_rooted(root, "/etc/xdg/autostart"), config / "autostart",
-                                             desktop_files.desktop_names(environ), lang)
-        sources.autostart = [replace(item, system_path=_unrooted(root, item.system_path),
-                                     user_path=_unrooted(root, item.user_path)) for item in found]
+        found = desktop_files.scan_autostart(_rooted(root, "/etc/xdg/autostart"), config / "autostart", names, lang)
+        return [replace(item, system_path=_unrooted(root, item.system_path),
+                        user_path=_unrooted(root, item.user_path)) for item in found]
 
-    def system_units() -> None:
-        sources.units += units.read_units("system", run, root)
+    def unit_list(scope: str) -> Callable[[], list[Unit]]:
+        return lambda: [replace(u, fragment=_unrooted(root, u.fragment)) for u in units.read_units(scope, run, root)]
 
-    def user_units() -> None:
-        sources.units += units.read_units("user", run, root)
+    def apt() -> dict[str, aptview.AptView]:
+        wanted = sorted(dep("dpkg", {}))  # the keys of Sources.packages, `name:arch` for another architecture
+        return apt_reader(wanted) if wanted else {}
 
-    def flatpak() -> None:
-        sources.flatpaks = flatpak_info.read_flatpaks(run)
+    def owners() -> dict[str, str]:
+        found_launchers, found_autostart = dep("launchers", []), dep("autostart", [])
+        system, user = dep("units-system", []), dep("units-user", [])
+        paths = {l.path for l in found_launchers} | {f"{webapp.LAUNCHER_DIR}/{l.desktop_id}" for l in found_launchers}
+        paths |= {i.system_path for i in found_autostart} | {u.fragment for u in system + user}
+        return _owners_of(paths, run) if dep("dpkg", {}) else {}
 
-    def flatpak_history() -> None:
-        sources.flatpak_events = flatpak_info.read_history(run)
-
-    for name, read in (("dpkg", packages), ("apt-states", states), ("apt-history", history), ("apt", apt),
-                       ("launchers", launchers), ("autostart", autostart), ("units-system", system_units),
-                       ("units-user", user_units), ("flatpak", flatpak), ("flatpak-history", flatpak_history)):
-        step(name, read)
-    sources.units = [replace(u, fragment=_unrooted(root, u.fragment)) for u in sources.units]
-    sources.baseline = pkgdb.read_baseline(_rooted(root, pkgdb.BASELINE))
-
-    def owners() -> None:
-        paths = {l.path for l in sources.launchers} | {f"{webapp.LAUNCHER_DIR}/{l.desktop_id}"
-                                                       for l in sources.launchers}
-        paths |= {i.system_path for i in sources.autostart} | {u.fragment for u in sources.units}
-        sources.owners = _owners_of(paths, run) if sources.packages else {}
-
-    def program_files() -> None:
+    def program_files() -> dict[str, list[str]]:
+        found, automatic = dep("dpkg", {}), dep("apt-states", set())
         info = _rooted(root, "/var/lib/dpkg/info")
-        for key, package in sources.packages.items():
-            outside = (key not in sources.baseline if sources.baseline is not None else key not in sources.automatic)
+        result: dict[str, list[str]] = {}
+        for key, package in found.items():
+            outside = key not in baseline if baseline is not None else key not in automatic
             files = pkgdb.program_files(pkgdb.package_files(package.name, package.arch, info)) if outside else []
             if files:
-                sources.program_files[key] = files
+                result[key] = files
+        return result
 
-    def catalog_state() -> None:
+    def catalog_state() -> tuple:
+        found, flatpaks = dep("dpkg", {}), dep("flatpak", [])
         zalo_path = _rooted(root, detect.ZALO_STATE_FILE)
-        sources.zalo_state, sources.zalo_state_mtime = _read_zalo_state(zalo_path)
-        flatpak_ids = {ref.app_id for ref in sources.flatpaks if ref.kind == "app"}
-        debs = {package.name for package in sources.packages.values()}
+        state, mtime = _read_zalo_state(zalo_path)
+        flatpak_ids = {ref.app_id for ref in flatpaks if ref.kind == "app"}
+        debs = {package.name for package in found.values()}
         web_dir = _rooted(root, webapp.LAUNCHER_DIR)
-        sources.catalog_installed = {app.id for app in catalog.apps.values()
-                                     if detect.is_installed(app, flatpak_ids, debs, detect.zalo_flavour(zalo_path),
-                                                            web_dir)}
-        for app in catalog.apps.values():
-            path = webapp.launcher_path(app.id, web_dir)
-            if app.method == "web" and webapp.is_launcher_of(path, app.id):
-                sources.web_launchers[app.id] = _unrooted(root, str(path))
+        zalo = detect.zalo_flavour(zalo_path)
+        installed = {app.id for app in catalog.apps.values() if detect.is_installed(app, flatpak_ids, debs, zalo, web_dir)}
+        web = {app.id: _unrooted(root, str(webapp.launcher_path(app.id, web_dir))) for app in catalog.apps.values()
+               if app.method == "web" and webapp.is_launcher_of(webapp.launcher_path(app.id, web_dir), app.id)}
+        return state, mtime, installed, web
 
-    def file_sizes() -> None:
-        for path in {l.appimage for l in sources.launchers if l.appimage} | {ZALO_APPIMAGE}:
+    def file_sizes() -> dict[str, int]:
+        found = dep("launchers", [])
+        sizes: dict[str, int] = {}
+        for path in {l.appimage for l in found if l.appimage} | {ZALO_APPIMAGE}:
             try:
-                sources.file_sizes[path] = _rooted(root, path).stat().st_size
+                sizes[path] = _rooted(root, path).stat().st_size
             except OSError:
                 continue
+        return sizes
 
-    step("owners", owners)
-    step("program-files", program_files)
-    step("catalog", catalog_state)
-    step("file-sizes", file_sizes)
-    return sources, errors
+    # The slow ones first (systemctl show alone takes about a second), dependents after what they wait for.
+    steps = {
+        "dpkg": packages,
+        "units-system": unit_list("system"),
+        "units-user": unit_list("user"),
+        "flatpak": lambda: flatpak_info.read_flatpaks(run),
+        "apt": apt,
+        "flatpak-history": lambda: flatpak_info.read_history(run),
+        "apt-history": lambda: pkgdb.read_apt_history(_rooted(root, "/var/log/apt")),
+        "apt-states": lambda: pkgdb.parse_extended_states(
+            _rooted(root, "/var/lib/apt/extended_states").read_text(encoding="utf-8", errors="replace")),
+        "launchers": launchers,
+        "autostart": autostart,
+        "owners": owners,
+        "program-files": program_files,
+        "catalog": catalog_state,
+        "file-sizes": file_sizes,
+    }
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        for name, read in steps.items():
+            futures[name] = pool.submit(_timed, timings, name, read)
+        results = {name: future.result() for name, future in futures.items()}
+
+    def value(name: str, default):
+        ok, found = results[name]
+        return found if ok else default
+
+    sources = Sources(packages=value("dpkg", {}), automatic=value("apt-states", set()), baseline=baseline,
+                      apt_events=value("apt-history", []), launchers=value("launchers", []),
+                      autostart=value("autostart", []),
+                      units=value("units-system", []) + value("units-user", []),
+                      flatpaks=value("flatpak", []), flatpak_events=value("flatpak-history", []),
+                      owners=value("owners", {}), program_files=value("program-files", {}),
+                      file_sizes=value("file-sizes", {}), app_center_records=[])
+    views = value("apt", {})
+    sources.apt_origins = {name: view.origin for name, view in views.items()}
+    sources.apt_summaries = {name: view.summary for name, view in views.items() if view.summary}
+    sources.zalo_state, sources.zalo_state_mtime, sources.catalog_installed, sources.web_launchers = value(
+        "catalog", (None, None, set(), {}))
+    return sources, [name for name in steps if not results[name][0]]
 
 
 def _exe_owners(procs: list[memory.Proc], run: Runner) -> dict[str, str]:
@@ -190,16 +230,20 @@ def _exe_owners(procs: list[memory.Proc], run: Runner) -> dict[str, str]:
 
 
 def scan(*, catalog: Catalog, rules: Rules, home: Path, environ: Mapping[str, str], run: Runner, with_ram: bool,
-         apt_reader: Callable[[], dict[str, aptview.AptView]] = aptview.read_apt_views,
-         root: Path = Path("/"), scanned_at: str | None = None) -> Inventory:
+         apt_reader: Callable[[list[str]], dict[str, aptview.AptView]] = aptview.read_apt_views,
+         root: Path = Path("/"), scanned_at: str | None = None, timings: dict[str, float] | None = None) -> Inventory:
     """`rules` may carry a placeholder LockContext: the real one (running kernel, newest kernel, session packages) is
     read here."""
 
     sources, errors = collect_sources(catalog=catalog, home=home, environ=environ, run=run, apt_reader=apt_reader,
-                                      root=root)
+                                      root=root, timings=timings)
+    started = time.monotonic()
     context = protected.LockContext(run(["uname", "-r"]).strip(), protected.newest_kernel(sources.packages),
                                     rules.protected.session_metas(desktop_files.desktop_names(environ)))
     entries = build_entries(sources, catalog, replace(rules, lock_context=context))
+    if timings is not None:
+        timings["classify"] = round(time.monotonic() - started, 3)
+        started = time.monotonic()
     if with_ram:
         try:
             procs = memory.read_processes(_rooted(root, "/proc"))
@@ -208,6 +252,8 @@ def scan(*, catalog: Catalog, rules: Rules, home: Path, environ: Mapping[str, st
             entries = [replace(e, ram_bytes=ram[e.id]) if e.id in ram else e for e in entries]
         except Exception:
             errors.append("ram")
+        if timings is not None:
+            timings["ram"] = round(time.monotonic() - started, 3)
     return Inventory(entries, sources.units, sources.autostart, sources.baseline is not None,
                      aptview.apt_lists_age_hours(_rooted(root, aptview.STAMP), _rooted(root, aptview.LISTS)),
                      scanned_at or datetime.now().astimezone().isoformat(timespec="seconds"), errors)
@@ -287,15 +333,18 @@ def _lower_priority() -> None:
 
 
 def main(argv: list[str] | None = None, *,
-         apt_reader: Callable[..., dict[str, aptview.AptView]] = aptview.read_apt_views) -> int:
+         apt_reader: Callable[[list[str]], dict[str, aptview.AptView]] = aptview.read_apt_views) -> int:
     parser = argparse.ArgumentParser(prog="caramos_app_center.inventory", description=__doc__.splitlines()[0])
     parser.add_argument("--ram", action="store_true", help="measure the memory each entry uses")
     parser.add_argument("--updates", choices=UPDATE_MODES, default="none")
     parser.add_argument("--fixture", type=Path, help="print this file instead of scanning")
+    parser.add_argument("--timing", action="store_true", help="print each step's wall seconds to stderr")
     parser.add_argument("--apt-sizes", nargs="+", metavar="NAME", help="print only {name: download bytes}")
     args = parser.parse_args(argv)
     if args.fixture:
-        sys.stdout.write(args.fixture.read_text(encoding="utf-8").strip() + "\n")
+        # Stored pretty-printed for readable diffs; printed as one compact line, like a real scan.
+        sys.stdout.write(json.dumps(json.loads(args.fixture.read_text(encoding="utf-8")), ensure_ascii=False,
+                                    separators=(",", ":")) + "\n")
         return 0
     _lower_priority()
     if args.apt_sizes:
@@ -308,8 +357,14 @@ def main(argv: list[str] | None = None, *,
     environ = os.environ
     catalog = load_catalog(data_dir() / "catalog.json", recipe_dir=None)
     rules = load_rules(data_dir(), protected.LockContext("", "", ()), i18n.ui_language(environ))
+    timings: dict[str, float] = {}
+    started = time.monotonic()
     inventory = scan(catalog=catalog, rules=rules, home=Path.home(), environ=environ, run=_run_any,
-                     with_ram=args.ram)
+                     with_ram=args.ram, timings=timings)
+    if args.timing:
+        for name, seconds in timings.items():
+            print(f"{name:16} {seconds:6.2f} s", file=sys.stderr)
+        print(f"{'total':16} {time.monotonic() - started:6.2f} s", file=sys.stderr)
     sys.stdout.write(scan_output(inventory, None, []) + "\n")
     return 0
 

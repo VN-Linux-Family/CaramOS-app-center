@@ -49,8 +49,8 @@ def _candidate_origin(version) -> str:
 
 
 def read_apt_views(names: Iterable[str] | None = None) -> dict[str, AptView]:
-    """Views by package name. Without names: every installed package. With names: those the cache knows and that have a
-    candidate, installed or not (to size a download)."""
+    """Views by package name. Without names: every installed package (walks the whole cache). With names: only those
+    the cache knows and that have a candidate, installed or not (to size a download), looked up by name."""
 
     try:
         import apt_pkg
@@ -60,9 +60,10 @@ def read_apt_views(names: Iterable[str] | None = None) -> dict[str, AptView]:
         records = apt_pkg.PackageRecords(cache)
     except Exception as error:  # ImportError, apt_pkg.Error, SystemError
         raise AptUnavailable(str(error)) from error
-    wanted = list(cache.packages) if names is None else [cache[n] for n in names if n in cache]
+    wanted = ([(package.name, package) for package in cache.packages] if names is None
+              else [(n, cache[n]) for n in names if n in cache])
     views: dict[str, AptView] = {}
-    for package in wanted:
+    for key, package in wanted:
         current = package.current_ver
         if names is None and current is None:
             continue
@@ -74,9 +75,8 @@ def read_apt_views(names: Iterable[str] | None = None) -> dict[str, AptView]:
         if description is not None and description.file_list:
             records.lookup(description.file_list[0])
             summary = records.short_desc or ""
-        views[package.name] = AptView(current.ver_str if current else "", candidate.ver_str,
-                                      _candidate_origin(candidate), candidate.size,
-                                      package.selected_state == apt_pkg.SELSTATE_HOLD, summary)
+        views[key] = AptView(current.ver_str if current else "", candidate.ver_str, _candidate_origin(candidate),
+                             candidate.size, package.selected_state == apt_pkg.SELSTATE_HOLD, summary)
     return views
 
 
