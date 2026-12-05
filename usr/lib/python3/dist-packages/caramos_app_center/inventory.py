@@ -86,17 +86,22 @@ OWNERS_CACHE = "owners.json"
 APT_VIEWS_CACHE = "apt-views.json"
 
 
+# dpkg never owns anything here, and the names are per run or per person (an AppImage mounts under /tmp/.mount_<random>).
+UNOWNABLE_DIRS = ("/tmp", "/var/tmp", "/run", "/media", "/mnt", "/proc", "/sys", "/dev")
+MAX_KEPT_OWNERS = 20_000  # a real system asks about 1,500 spellings; past this the file starts again
 OWNER_SENTINEL = "/usr/bin/dpkg-query"  # owned by dpkg: its presence in an answer shows dpkg really answered
 
 
 def _owners_of(paths: set[str], run: Runner, known: dict[str, str] | None = None, learned: dict[str, str] | None = None,
                home: str = "") -> dict[str, str]:
-    """Owner of each spelling of `paths`; paths under `home` are left out (dpkg never owns them, and the kept file must
-    hold nothing of the person). With `known` (the kept answers, "" for no owner) only the spellings missing there are
+    """Owner of each spelling of `paths`; paths under `home` and under UNOWNABLE_DIRS are left out (dpkg never owns them, and
+    the kept file must hold nothing of the person or of one run). With `known` (the kept answers, "" for no owner) only the spellings missing there are
     asked and the new answers go into `learned`. Every query then also asks for OWNER_SENTINEL: an answer without it
     came from a failed command and is not kept; one with it is definitive, so "no owner" is kept too."""
 
-    wanted = sorted({spelling for path in paths if path and not _is_under(path, home) for spelling in _spellings(path)})
+    skipped = (home, *UNOWNABLE_DIRS)
+    wanted = sorted({spelling for path in paths if path and not any(_is_under(path, folder) for folder in skipped)
+                     for spelling in _spellings(path)})
     if known is None or learned is None:
         return pkgdb.owners(wanted, run)
     missing = [spelling for spelling in wanted if spelling not in known]
@@ -288,8 +293,9 @@ def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: R
         results = {name: future.result() for name, future in futures.items()}
     if cache_dir is not None:
         if learned_owners or learned_exe_owners:
-            scan_cache.save(cache_dir / OWNERS_CACHE, owners_key,
-                            {**known_owners, **learned_owners, **learned_exe_owners})
+            new = {**learned_owners, **learned_exe_owners}
+            kept = {**known_owners, **new}
+            scan_cache.save(cache_dir / OWNERS_CACHE, owners_key, kept if len(kept) <= MAX_KEPT_OWNERS else new)
         if learned_views:
             scan_cache.save(cache_dir / APT_VIEWS_CACHE, apt_cache_key, learned_views)
 

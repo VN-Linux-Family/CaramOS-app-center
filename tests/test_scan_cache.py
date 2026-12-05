@@ -135,6 +135,16 @@ class StoreTests(unittest.TestCase):
             self.path.write_text(text)
             self.assertEqual(scan_cache.load(self.path, self.key), {}, text)
 
+    def test_a_file_over_the_size_limit_is_ignored(self):
+        scan_cache.save(self.path, self.key, {"a": "b"})
+        self.assertEqual(scan_cache.load(self.path, self.key), {"a": "b"})
+        with mock.patch.object(scan_cache, "MAX_BYTES", self.path.stat().st_size - 1):
+            self.assertEqual(scan_cache.load(self.path, self.key), {})
+        big = {f"/usr/share/x{i}": "p" * 40 for i in range(60_000)}
+        scan_cache.save(self.path, self.key, big)
+        self.assertGreater(self.path.stat().st_size, 2_000_000)
+        self.assertEqual(scan_cache.load(self.path, self.key), {})
+
     def test_unreadable_gives_empty(self):
         self.path.parent.mkdir()
         self.path.write_bytes(b"\xff\xfe\x00")

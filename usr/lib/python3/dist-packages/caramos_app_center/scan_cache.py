@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 VERSION = 1
+MAX_BYTES = 2_000_000  # a larger file is not ours (a real one is well under 1 MB)
 
 
 def _stat(path: Path, *fields: str):
@@ -73,6 +74,8 @@ def load(path: Path, key: list) -> dict:
     """The stored answers when the file was saved for exactly `key`, else {}. Never raises."""
 
     try:
+        if path.stat().st_size > MAX_BYTES:
+            return {}
         stored = json.loads(path.read_text(encoding="utf-8"))
         if (isinstance(stored, dict) and stored.get("version") == VERSION and isinstance(stored.get("data"), dict)
                 and stored.get("key") == json.loads(json.dumps(key))):

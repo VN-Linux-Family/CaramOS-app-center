@@ -494,6 +494,50 @@ class ScanCacheTests(unittest.TestCase):
         self.assertTrue(self.asked)
         self.assertEqual(self.asked_paths(sentinel=True), self.asked_paths())
 
+    def test_per_run_and_removable_paths_are_never_asked_nor_stored(self):
+        procs = [memory.Proc(1, 0, 1000, "/tmp/.mount_zaloXY/AppRun", "", "", None),
+                 memory.Proc(2, 0, 1000, "/media/user/disk/prog", "", "", None),
+                 memory.Proc(3, 0, 1000, "/usr/bin/zzzprog", "", "", None)]
+        run = lambda args: ("zzz: /usr/bin/zzzprog\ndpkg: /usr/bin/dpkg-query\n" if args[:2] == ["dpkg-query", "-S"]
+                            else self.base(args))
+
+        def counted(args):
+            if args[:2] == ["dpkg-query", "-S"]:
+                self.asked.append(args[3:])
+            return run(args)
+
+        with mock.patch.object(inventory.memory, "read_processes", return_value=procs):
+            self.scan(with_ram=True, run=counted)
+            asked = self.asked_paths()
+            self.assertIn("/usr/bin/zzzprog", asked)
+            self.assertFalse([p for p in asked if p.startswith(("/tmp/", "/media/"))])
+            stored = scan_cache.load(self.cache / "owners.json", scan_cache.dpkg_key(self.root))
+            self.assertFalse([p for p in stored if p.startswith(("/tmp/", "/media/"))])
+            self.asked.clear()
+            self.scan(with_ram=True, run=counted)
+        self.assertEqual(self.asked, [])
+
+    def test_every_unownable_folder_is_left_out_in_both_modes(self):
+        paths = {f"{folder}/x" for folder in inventory.UNOWNABLE_DIRS} | {"/usr/bin/real"}
+        for known, learned in (({}, {}), (None, None)):
+            seen = []
+            inventory._owners_of(paths, lambda args: seen.append(args[3:]) or "dpkg: /usr/bin/dpkg-query\n", known,
+                                 learned)
+            self.assertEqual({p for chunk in seen for p in chunk} - {SENTINEL}, {"/usr/bin/real", "/bin/real"})
+
+    def test_the_kept_owners_start_again_past_the_cap(self):
+        self.scan()
+        self.asked.clear()
+        before = scan_cache.load(self.cache / "owners.json", scan_cache.dpkg_key(self.root))
+        launcher = self.root / "usr/share/applications/zzz-cap.desktop"
+        launcher.write_text("[Desktop Entry]\nType=Application\nName=Zzz\nExec=/usr/bin/zzz\n")
+        with mock.patch.object(inventory, "MAX_KEPT_OWNERS", len(before)):
+            self.scan()
+        after = scan_cache.load(self.cache / "owners.json", scan_cache.dpkg_key(self.root))
+        self.assertTrue(after)
+        self.assertLess(len(after), len(before))
+        self.assertTrue(all("zzz-cap.desktop" in path for path in after))
+
     def test_home_paths_are_never_asked_nor_stored(self):
         home = self.root / "home"
         (home / ".local/share/applications").mkdir(parents=True, exist_ok=True)
