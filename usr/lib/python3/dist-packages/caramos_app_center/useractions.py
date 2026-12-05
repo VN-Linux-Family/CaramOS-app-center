@@ -27,7 +27,7 @@ ACTION_TIMEOUT = 900
 MAX_FILES = 100_000
 SCOPES = ("system", "user")
 FLATPAK_VERBS = ("uninstall", "update", "reinstall")
-SYSTEMCTL_VERBS = ("start", "stop", "restart")
+SYSTEMCTL_VERBS = ("start", "stop", "restart", "enable", "disable")
 JOURNAL_LINES = "200"
 # journalctl says these on stderr when the person may not read the journal.
 UNREADABLE_MARKS = ("No journal files were found", "insufficient permissions", "not seeing messages from other users")
@@ -196,8 +196,11 @@ def data_size(entry: Entry, home: Path) -> int | None:
 
 
 def _inside(path: str, root: str) -> str | None:
-    """The resolved path when it lies strictly inside root and is a regular file, else None."""
+    """The resolved path when the path is not itself a symlink (unlink would reach its target) and it lies strictly
+    inside root and is a regular file, else None. A symlinked parent folder is fine."""
 
+    if os.path.islink(path):
+        return None
     real = os.path.realpath(path)
     if not real.startswith(root + os.sep) or not os.path.isfile(real):
         return None
@@ -206,10 +209,11 @@ def _inside(path: str, root: str) -> str | None:
 
 def remove_user_appimage(entry: Entry, home: Path) -> bool:
     """Delete an AppImage the person keeps in their own home, and its launchers in ~/.local/share/applications. All
-    paths are resolved first; one that leaves home (a symlink, .., another folder) refuses the whole removal and
-    deletes nothing."""
+    paths are checked first, and one that fails refuses the whole removal with nothing deleted: a name that does not
+    end in .AppImage (any case), a path or launcher that is itself a symlink, or one that resolves outside home or is
+    not a regular file. An OSError while unlinking (after the checks) can leave a partial removal; it returns False."""
 
-    if not entry.appimage:
+    if not entry.appimage or not entry.appimage.lower().endswith(".appimage"):
         return False
     root = os.path.realpath(home)
     image = _inside(entry.appimage, root)

@@ -101,6 +101,13 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(run.calls, [["systemctl", "--user", "restart", "--", "a.service"]])
         self.assertFalse(useractions.systemctl_user("restart", "a.service", Fake(default=(1, ""))))
 
+    def test_enable_and_disable(self):
+        run = Fake()
+        for verb in ("enable", "disable"):
+            self.assertTrue(useractions.systemctl_user(verb, "a.service", run))
+        self.assertEqual(run.calls, [["systemctl", "--user", "enable", "--", "a.service"],
+                                     ["systemctl", "--user", "disable", "--", "a.service"]])
+
     def test_systemctl_user_refuses(self):
         run = Fake()
         for verb, unit in (("mask", "a.service"), ("start", "-a.service"), ("start", "a;b.service"), ("start", "a.mount")):
@@ -287,6 +294,49 @@ class AppImageTests(unittest.TestCase):
         self.assertFalse(useractions.remove_user_appimage(e, self.home))
         self.assertTrue(outside.exists())
         self.assertTrue(self.image.exists())
+
+    def test_in_home_symlink_appimage_refused(self):
+        real = self.home / "Applications" / "Real.AppImage"
+        real.write_bytes(b"elf")
+        link = self.home / "Applications" / "Link.AppImage"
+        link.symlink_to(real)
+        e = entry(appimage=str(link), launchers=("foo.desktop",))
+        self.assertFalse(useractions.remove_user_appimage(e, self.home))
+        self.assertTrue(real.exists())
+        self.assertTrue(link.is_symlink())
+        self.assertTrue(self.launcher.exists())
+
+    def test_in_home_symlink_launcher_refused(self):
+        real = self.home / "real.desktop"
+        real.write_text("[Desktop Entry]\n")
+        link = self.home / ".local/share/applications/link.desktop"
+        link.symlink_to(real)
+        e = entry(appimage=str(self.image), launchers=("link.desktop",))
+        self.assertFalse(useractions.remove_user_appimage(e, self.home))
+        self.assertTrue(real.exists())
+        self.assertTrue(link.is_symlink())
+        self.assertTrue(self.image.exists())
+
+    def test_symlinked_parent_folder_allowed(self):
+        real_dir = self.home / "Real"
+        real_dir.mkdir()
+        (self.home / "Linked").symlink_to(real_dir)
+        image = real_dir / "Bar.AppImage"
+        image.write_bytes(b"elf")
+        e = entry(appimage=str(self.home / "Linked" / "Bar.AppImage"))
+        self.assertTrue(useractions.remove_user_appimage(e, self.home))
+        self.assertFalse(image.exists())
+
+    def test_path_without_appimage_suffix_refused(self):
+        rc = self.home / ".bashrc"
+        rc.write_text("x")
+        self.assertFalse(useractions.remove_user_appimage(entry(appimage=str(rc)), self.home))
+        self.assertTrue(rc.exists())
+
+    def test_suffix_is_case_insensitive(self):
+        image = self.home / "Applications" / "Baz.appimage"
+        image.write_bytes(b"elf")
+        self.assertTrue(useractions.remove_user_appimage(entry(appimage=str(image)), self.home))
 
     def test_launcher_id_as_path_refused(self):
         outside = self.out / "foo.desktop"
