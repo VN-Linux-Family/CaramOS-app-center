@@ -7,6 +7,7 @@ chips: where an app comes from and how big it is reads as a sentence.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from html import escape
 from pathlib import Path
 
@@ -94,8 +95,9 @@ def secondary(text: str, *classes: str, wrap: bool = True, xalign: float = 0.0, 
     return label(text, "dim-label", "secondary", *classes, wrap=wrap, xalign=xalign, lines=lines)
 
 
-def link_label(text: str, link_text: str, uri: str, *classes: str, tooltip: str = "") -> Gtk.Label:
-    """A sentence followed by a link; the link opens in the web browser."""
+def link_label(text: str, link_text: str, uri: str, *classes: str, tooltip: str = "",
+               on_open: Callable[[], None] | None = None) -> Gtk.Label:
+    """A sentence followed by a link; the link opens in the web browser, or calls on_open instead."""
 
     markup = escape(text)
     if text:
@@ -106,7 +108,10 @@ def link_label(text: str, link_text: str, uri: str, *classes: str, tooltip: str 
     widget.set_markup(markup)
 
     def activate(widget_: Gtk.Label, target: str) -> bool:
-        open_uri(widget_, target)
+        if on_open is not None:
+            on_open()
+        else:
+            open_uri(widget_, target)
         return True
 
     widget.connect("activate-link", activate)

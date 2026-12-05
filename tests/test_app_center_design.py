@@ -80,6 +80,15 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn(" · ", po)
         self.assertIn('msgstr "Từ Flathub, khoảng %s."', po)
 
+    def test_search_ignores_vietnamese_accents(self) -> None:
+        from caramos_app_center.texts import fold
+
+        needle = fold("trinh duyet")
+        vietnamese = {"LANGUAGE": "vi_VN:vi"}
+        found = {app.id for app in CATALOG.apps.values()
+                 if needle in fold(app.name) or needle in fold(app.summary_text(vietnamese))}
+        self.assertLessEqual({"google-chrome", "coccoc", "microsoft-edge", "brave", "firefox"}, found)
+
 
 @unittest.skipUnless(GTK, "needs GTK 4 and libadwaita with a display")
 class WidgetTests(unittest.TestCase):
@@ -251,15 +260,6 @@ class WidgetTests(unittest.TestCase):
             window.MainWindow._report_change(stub, app, "install", {"usb-token": (True, "")})
         self.assertEqual([("toast", "usb-token", "remove"), ("toast", "usb-token", "install")], toasts)
         self.assertEqual(1, len(shown))
-
-    def test_search_ignores_vietnamese_accents(self) -> None:
-        from caramos_app_center.ui.store import StoreView
-
-        store = StoreView(CATALOG, set(), on_action=lambda app, action: None)
-        with mock.patch.dict(os.environ, {"LANGUAGE": "vi_VN:vi"}):
-            store.query = "trinh duyet"
-            found = {app.id for app in store.visible_apps()}
-        self.assertLessEqual({"google-chrome", "coccoc", "microsoft-edge", "brave", "firefox"}, found)
 
 
 if __name__ == "__main__":

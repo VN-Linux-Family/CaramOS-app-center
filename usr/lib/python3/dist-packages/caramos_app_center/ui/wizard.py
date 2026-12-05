@@ -7,6 +7,8 @@ warning (the digital signature tools) first asks Cancel / Learn more / Install; 
 
 A suggested app the user unticks is not ticked again at the next open (picker_memory.py, ticket H-1253); "Untick
 all" at the top unticks everything at once, and the VNLF app site is linked at the top as well as at the bottom.
+The links to the site open it in the web browser, or call on_more(category) when the window gives it ("" for the
+whole site).
 """
 
 from __future__ import annotations
@@ -35,13 +37,14 @@ class WizardView(Adw.Bin):
                  on_remove: Callable[[App], None], on_finish: Callable[[], None],
                  on_later: Callable[[], None] | None, selection: dict[str, set[str]] | None = None,
                  agreed: set[str] | None = None, ask: Ask = ask_before_install,
-                 memory: PickerMemory | None = None) -> None:
+                 memory: PickerMemory | None = None, on_more: Callable[[str], None] | None = None) -> None:
         super().__init__()
         self.catalog = catalog
         self.installed = installed
         self.on_install = on_install
         self.on_remove = on_remove
         self.on_finish = on_finish
+        self.on_more = on_more
         # The apps whose warning the user answered with Install (the window keeps the set, so a picker built again
         # after a removal does not ask twice), and how to ask (a test answers without a dialog).
         self.agreed = agreed if agreed is not None else set()
@@ -79,7 +82,7 @@ class WizardView(Adw.Bin):
         for step in catalog.steps:
             content.append(self._section(step))
         content.append(link_label(_("Can't find the app you need?"), _("Find more on %s") % MORE_APPS_SITE,
-                                  more_apps_url()))
+                                  more_apps_url(), on_open=self._more_opener("")))
 
         view = Adw.ToolbarView(bottom_bar_style=Adw.ToolbarStyle.RAISED_BORDER)
         view.add_top_bar(header)
@@ -112,7 +115,7 @@ class WizardView(Adw.Bin):
         self.untick_button.connect("clicked", self._on_untick_all)
         actions.append(self.untick_button)
         site = link_label(_("Need another app?"), _("Find more on %s") % MORE_APPS_SITE, more_apps_url(),
-                          "secondary-text", "secondary")
+                          "secondary-text", "secondary", on_open=self._more_opener(""))
         site.set_valign(Gtk.Align.CENTER)
         site.set_hexpand(True)
         actions.append(site)
@@ -148,12 +151,21 @@ class WizardView(Adw.Bin):
         # "See more" opens the step's category on the VNLF app site, or the step's own page when it has one; the
         # sentence stays secondary, the link a link.
         if step.link is not None:
-            uri, link_text = step.link.url_text(), step.link.label_text()
+            uri, link_text, on_open = step.link.url_text(), step.link.label_text(), None
         else:
             uri, link_text = more_apps_url(category=step.web_category), _("See more")
+            on_open = self._more_opener(step.web_category)
+        tooltip = "" if on_open is not None else _("Open %s in the web browser") % uri.split("://", 1)[-1]
         description = link_label(localized(step.subtitle), link_text, uri, "secondary-text", "secondary",
-                                 tooltip=_("Open %s in the web browser") % uri.split("://", 1)[-1])
+                                 tooltip=tooltip, on_open=on_open)
         return section(localized(step.title), listbox, hint=hint, description=description)
+
+    def _more_opener(self, category: str) -> Callable[[], None] | None:
+        """What a link to the VNLF app site does instead of opening the browser, when the window says."""
+
+        if self.on_more is None:
+            return None
+        return lambda: self.on_more(category)
 
     def _bar(self) -> Gtk.Widget:
         inner = Gtk.Box(spacing=18)

@@ -1,10 +1,11 @@
-"""Main window: loading, offline, app picker, install (or remove) progress and done page, and the pages an install
-link of the VNLF app site opens (caramos-app://install/<Flathub app id>, links.py and linkpage.py), and the page a
-Windows installer opens (windows_files.py and windowspage.py).
+"""Main window: a sidebar with four sections (shell.py) beside the open section (spec 7.1).
 
-The store list (StoreView) is hidden for now and only opens with --store: it should list apps from the
-VNLF app site API, which is not ready. Everything else, including the Desktop and menu launchers, opens
-the picker.
+Suggestions holds the flow the App Center had before the sidebar, one page at a time (self.stack): loading,
+offline, app picker, install (or remove) progress and done page, the pages an install link of the VNLF app site
+opens (caramos-app://install/<Flathub app id>, links.py and linkpage.py), and the page a Windows installer opens
+(windows_files.py and windowspage.py). Find apps, Installed and Updates are built the first time they open. One
+helper job runs at a time (jobs.py), and the scan of the computer starts in the background 2 s after the window
+shows (inventory_store.py).
 """
 
 from __future__ import annotations
@@ -27,8 +28,10 @@ from ..picker_memory import PickerMemory, memory_file
 from ..plan import suggested_ids
 from .common import MORE_APPS_SITE, app_icon, boxed_list, clamp, label, open_uri, secondary
 from .install import InstallView, Results
+from .inventory_store import InventoryStore
+from .jobs import JobController, JobState, finished_text
 from .linkpage import catalog_page, flathub_page, loading_page
-from .store import StoreView
+from .shell import SECTIONS, Sidebar, about_dialog, section_title
 from .warning import ask_before_install
 from .windowspage import Asking, Choice, windows_loading_page, windows_page
 from .wizard import WizardView
@@ -39,19 +42,19 @@ MAX_FLATHUB_CHOICES = 6
 
 
 class MainWindow(Adw.ApplicationWindow):
-    def __init__(self, application: Adw.Application, catalog: Catalog, *, store: bool, first_run: bool,
-                 link: str | None = None, windows_file: str | None = None) -> None:
+    def __init__(self, application: Adw.Application, catalog: Catalog, *, page: str = "suggest", first_run: bool,
+                 link: str | None = None, windows_file: str | None = None, app_list: str | None = None) -> None:
         super().__init__(application=application, title=_("CaramOS App Center"), default_width=1080,
                          default_height=760)
         self.set_size_request(360, 480)
         self.catalog = catalog
-        self.want_store = store
         self.first_run = first_run
         self.installed: set[str] = set()
         self.install_view: InstallView | None = None
-        self.store: StoreView | None = None
         self.wizard: WizardView | None = None
         self.hidden_install = False
+        # Closed while a job of another section ran: it goes on with the window hidden, then says how it went.
+        self.hidden_job = False
         self.running_action = "install"
         # The last install or removal, for asking VNLF for help when an app failed (problem.py).
         self.last_apps: list[App] = []
@@ -77,19 +80,88 @@ class MainWindow(Adw.ApplicationWindow):
         self.windows_back = ""
         self.windows_token = 0
         self.windows_state: tuple[windows_files.Look, list[Choice], Asking] | None = None
+        # The app list file (.caramos-apps) the window was opened with, if any.
+        self.pending_app_list = app_list
 
+        # Suggestions, one page at a time; the sections built so far, in the order they opened; the open one.
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=220)
-        self.toasts = Adw.ToastOverlay(child=self.stack)
+        self.section_pages: dict[str, Gtk.Widget] = {}
+        self.section = ""
+        self.sections = Gtk.Stack()
+        self.content = Adw.NavigationPage(title=section_title("suggest"), child=self.sections)
+        self.sidebar = Sidebar(on_section=self.show_section, on_job_clicked=self._on_job_clicked)
+        self.split = Adw.NavigationSplitView(min_sidebar_width=220, max_sidebar_width=260, show_content=True)
+        self.split.set_sidebar(Adw.NavigationPage(title=_("App Center"), child=self.sidebar))
+        self.split.set_content(self.content)
+        # Narrow windows fold into one column: the sidebar becomes the first page.
+        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 640sp"))
+        narrow.add_setter(self.split, "collapsed", True)
+        self.add_breakpoint(narrow)
+        self.toasts = Adw.ToastOverlay(child=self.split)
         self.set_content(self.toasts)
 
-        action = Gio.SimpleAction.new("run-wizard", None)
-        action.connect("activate", lambda *_a: self.show_wizard())
-        self.add_action(action)
+        self.jobs = JobController(self._on_job_change, application=application)
+        # Whether a job is running, and the section it was started from (the job bar opens it).
+        self.job_running = False
+        self.job_section = "suggest"
+        self.inventory = InventoryStore()
+        self.inventory.subscribe(self._on_inventory)
+        self.scan_started = False
+
+        about = Gio.SimpleAction.new("about", None)
+        about.connect("activate", lambda *_args: about_dialog().present(self))
+        self.add_action(about)
+        # Exporting and importing app lists come with their pages; until then the menu items are dimmed.
+        for name in ("export-list", "import-list"):
+            action = Gio.SimpleAction.new(name, None)
+            action.set_enabled(False)
+            self.add_action(action)
         self.connect("close-request", self._on_close_request)
+        self.connect("map", self._on_map)
 
         self.network = Gio.NetworkMonitor.get_default()
         self._show_loading()
+        # The autostarted picker opens on the picker, whatever page was asked for.
+        self.show_section("suggest" if first_run else page)
         self._detect_installed()
+
+    # Sections --------------------------------------------------------------------------------
+
+    def show_section(self, name: str) -> None:
+        """Open a section of the sidebar; each one is built the first time it opens."""
+
+        if name not in SECTIONS:
+            raise ValueError(f"no section {name!r}")
+        page = self.section_pages.get(name)
+        if page is None:
+            page = self._section_page(name)
+            self.section_pages[name] = page
+            self.sections.add_named(page, name)
+        self.section = name
+        self.sections.set_visible_child(page)
+        self.content.set_title(section_title(name))
+        self.sidebar.select(name)
+        self.split.set_show_content(True)
+        if name == "suggest" and self.detected and self.stack.get_visible_child_name() == "loading":
+            # The window opened on another section, so the picker was left for now.
+            self.show_wizard()
+
+    def _section_page(self, name: str) -> Gtk.Widget:
+        if name == "suggest":
+            return self.stack
+        return {"search": self._search_page, "installed": self._installed_page, "updates": self._updates_page}[name]()
+
+    def _search_page(self) -> Gtk.Widget:
+        return self._placeholder("search")
+
+    def _installed_page(self) -> Gtk.Widget:
+        return self._placeholder("installed")
+
+    def _updates_page(self) -> Gtk.Widget:
+        return self._placeholder("updates")
+
+    def _placeholder(self, name: str) -> Gtk.Widget:
+        return self._with_header(Adw.StatusPage(title=section_title(name)))
 
     # Pages -----------------------------------------------------------------------------------
 
@@ -133,9 +205,7 @@ class MainWindow(Adw.ApplicationWindow):
         elif self.pending_windows_file is not None:
             path, self.pending_windows_file = self.pending_windows_file, None
             self.open_windows_file(path)
-        elif self.want_store:
-            self.show_store()
-        else:
+        elif self.section == "suggest":
             self.show_wizard()
         return False
 
@@ -176,23 +246,27 @@ class MainWindow(Adw.ApplicationWindow):
 
         self.network.connect("network-changed", on_changed)
 
-    def show_store(self) -> None:
-        if self.store is None:
-            self.store = StoreView(self.catalog, self.installed, on_action=self._store_action)
-            self.stack.add_named(self.store, "store")
-        else:
-            self.store.set_installed(self.installed)
-        self.stack.set_visible_child_name("store")
-
     # Install flow ----------------------------------------------------------------------------
 
+    def _busy(self) -> bool:
+        """One job at a time (spec 7.9): while the helper works on a job, say so and do nothing."""
+
+        if self.jobs.busy:
+            self.toasts.add_toast(Adw.Toast(title=_("Wait until the current job is done"), timeout=6))
+        return self.jobs.busy
+
     def _start_install(self, apps: list[App], action: str, after, helper_action: str = "") -> None:
+        if self._busy():
+            return
+
         def cancelled() -> None:
+            self.jobs.release_external()
             self.install_view = None
             self.toasts.add_toast(Adw.Toast(title=_("Authentication was cancelled. Nothing was changed.")))
             after(None)
 
         def done(results: Results) -> None:
+            self.jobs.release_external()
             if self.install_view is not None:
                 self.last_apps = list(apps)
                 self.last_logs = {app_id: list(lines) for app_id, lines in self.install_view.logs.items()}
@@ -206,7 +280,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.install_view = InstallView(apps, action=action, on_done=done, on_cancelled=cancelled,
                                         helper_action=helper_action)
         self._set_page("install", self.install_view)
+        self.show_section("suggest")
         self.install_view.start()
+        # The helper is taken until the page's run ends: the controller says so to the other sections.
+        self.jobs.attach_external(self.install_view.title)
 
     def _detect_after(self, results: Results, after) -> None:
         def work() -> None:
@@ -258,6 +335,8 @@ class MainWindow(Adw.ApplicationWindow):
     def _confirm_remove(self, app: App, remove) -> None:
         """Ask before removing an app; remove() runs when the user agrees."""
 
+        if self._busy():   # not asked, and not remembered as removed (H-1253), while it could not run
+            return
         dialog = Adw.AlertDialog(heading=_("Remove %s?") % app.name,
                                  body=app.remove_note_text() or _("It is removed from this computer for every user. "
                                                                   "Your documents and other files stay."))
@@ -371,8 +450,14 @@ class MainWindow(Adw.ApplicationWindow):
         return listbox
 
     def _store_action(self, app: App, action: str) -> None:
+        """Install or Remove of a catalog app outside the picker (Find apps): the progress shows in Suggestions like
+        any install, then the picker with what is installed now, and the section the action came from."""
+
+        back = self.section
+
         def after(results: Results | None) -> None:
-            self.show_store()
+            self.show_wizard(selection=self.wizard.selection if self.wizard is not None else None)
+            self.show_section(back)
             if results is not None:
                 self._report_change(app, action, results)
 
@@ -425,9 +510,14 @@ class MainWindow(Adw.ApplicationWindow):
             self.pending_link = raw
             return
         current = self.stack.get_visible_child_name()
-        if current in ("wizard", "store", "windows"):
+        if current in ("wizard", "windows"):
             self.link_back = current
         self.link_token += 1
+        self._show_link(raw)
+        # After the link's page is in place: Suggestions shows it rather than making the picker first.
+        self.show_section("suggest")
+
+    def _show_link(self, raw: str) -> None:
         try:
             link = links.parse_link(raw)
         except links.LinkError:
@@ -450,8 +540,6 @@ class MainWindow(Adw.ApplicationWindow):
     def _link_back_action(self):
         if self.link_back == "wizard" and self.wizard is not None:
             return lambda: self.show_wizard(keep_choices=True)
-        if self.link_back == "store" and self.store is not None:
-            return self.show_store
         if self.link_back == "windows" and self.windows_state is not None:
             return self._back_to_windows
         return None
@@ -579,13 +667,14 @@ class MainWindow(Adw.ApplicationWindow):
             self.pending_windows_file = path
             return
         current = self.stack.get_visible_child_name()
-        if current in ("wizard", "store"):
+        if current == "wizard":
             self.windows_back = current
         elif current not in ("windows", "link"):
             self.windows_back = ""
         self.windows_token += 1
         token = self.windows_token
         self._set_page("windows", windows_loading_page())
+        self.show_section("suggest")
         threading.Thread(target=self._look_at_windows_file, args=(token, path), daemon=True).start()
 
     def _look_at_windows_file(self, token: int, path: str) -> None:
@@ -668,8 +757,6 @@ class MainWindow(Adw.ApplicationWindow):
         back = None
         if self.windows_back == "wizard" and self.wizard is not None:
             back = lambda: self.show_wizard(keep_choices=True)  # noqa: E731
-        elif self.windows_back == "store" and self.store is not None:
-            back = self.show_store
         page = windows_page(look, choices, always_send=windows_files.always_send() if always is None else always,
                             asking=asking, on_choice=self._windows_choice, on_launch=self._launch,
                             on_ask=self._windows_ask, on_always_send=self._set_always_send,
@@ -748,12 +835,49 @@ class MainWindow(Adw.ApplicationWindow):
         except OSError:
             self.toasts.add_toast(Adw.Toast(title=_("The setting could not be saved."), timeout=6))
 
+    # Jobs and the scan ---------------------------------------------------------------------------
+
+    def _on_job_change(self, state: JobState | None) -> None:
+        if state is not None and not self.job_running:
+            self.job_section = self.section
+        self.job_running = state is not None
+        self.sidebar.set_job(state)
+        if state is None and self.hidden_job:
+            # After the job's own end, which the controller runs next.
+            GLib.idle_add(self._finish_hidden_job)
+
+    def _on_job_clicked(self) -> None:
+        self.show_section(self.job_section)
+
+    def _on_inventory(self) -> None:
+        if self.inventory.updates is not None:
+            from .. import updates   # loaded by the scan, not with the window (spec 7.11)
+
+            self.sidebar.set_update_count(updates.updates_count(self.inventory.updates))
+
+    def _on_map(self, _window) -> None:
+        if self.hidden_install or self.hidden_job:
+            # Opened again before the job ended: it ends in the window, as if it had never been closed.
+            self.hidden_install = self.hidden_job = False
+            self.get_application().release()
+        if not self.scan_started:
+            self.scan_started = True
+            GLib.timeout_add_seconds(2, self._start_scan)
+
+    def _start_scan(self) -> bool:
+        self.inventory.load()
+        return False
+
     # Closing while installing ----------------------------------------------------------------
 
     def _on_close_request(self, _window) -> bool:
-        if self.install_view is not None and self.install_view.running:
-            # Keep installing in the background; the application stays alive until it finishes.
-            self.hidden_install = True
+        installing = self.install_view is not None and self.install_view.running
+        if installing or self.jobs.busy:
+            # Keep working in the background; the application stays alive until it finishes and says how it went.
+            if installing:
+                self.hidden_install = True
+            else:
+                self.hidden_job = True
             self.get_application().hold()
             self.set_visible(False)
             return True
@@ -799,6 +923,21 @@ class MainWindow(Adw.ApplicationWindow):
         application.send_notification("installed", notification)
         application.release()
         self.close()
+
+    def _finish_hidden_job(self) -> bool:
+        if not self.hidden_job:   # shown again meanwhile
+            return False
+        self.hidden_job = False
+        # The window is hidden: the first-run hint about opening the App Center again cannot show.
+        self.reopen_hint_shown = True
+        application = self.get_application()
+        notification = Gio.Notification.new(_("CaramOS App Center"))
+        notification.set_body(finished_text(self.jobs.last_result))
+        notification.set_icon(Gio.ThemedIcon.new("caramos-logo"))
+        application.send_notification("finished", notification)
+        application.release()
+        self.close()
+        return False
 
 
 def _change_text(app: App, action: str, results: Results) -> str:

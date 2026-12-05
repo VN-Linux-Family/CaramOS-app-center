@@ -48,6 +48,8 @@ class InstallView(Adw.Bin):
             title = _("Installing %s") % apps[0].name
         else:
             title = ngettext("Installing %d app", "Installing %d apps", len(apps)) % len(apps)
+        # Also what the sidebar says while it runs.
+        self.title = title
         intro.append(page_title(title))
         if installing:
             note = _("You can keep using the computer. Closing this window does not stop the installation.")

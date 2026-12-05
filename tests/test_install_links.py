@@ -397,7 +397,7 @@ class LinkPageTests(unittest.TestCase):
                 patch.object(window_module, "flatpak_runtime_installed", lambda runtime: False), \
                 patch.object(window_module.flatpak_ops, "flathub_state", lambda: flatpak_ops.NO_REMOTE), \
                 patch.object(window_module.MainWindow, "_detect_installed", lambda self: None):
-            window = window_module.MainWindow(self.application, CATALOG, store=False, first_run=False,
+            window = window_module.MainWindow(self.application, CATALOG, page="suggest", first_run=False,
                                               link="caramos-app://install/org.gnome.Calculator")
             window._on_detected(set())
             self.wait_for(lambda: "An app from Flathub" in self.labels(window))
@@ -424,7 +424,7 @@ class LinkPageTests(unittest.TestCase):
                     patch.dict(os.environ, {"LANGUAGE": "en_US:en", "HOME": home}), \
                     patch.object(window_module.MainWindow, "_detect_installed", lambda self: None), \
                     patch.object(window_module.MainWindow, "_online", lambda self, value=online: value):
-                window = window_module.MainWindow(self.application, CATALOG, store=False, first_run=True)
+                window = window_module.MainWindow(self.application, CATALOG, page="suggest", first_run=True)
                 window._on_detected(set())
                 self.assertEqual("wizard" if online else "offline", window.stack.get_visible_child_name())
                 # What the window's close button sends (close() does nothing on a window never shown).
@@ -437,7 +437,7 @@ class LinkPageTests(unittest.TestCase):
 
         with patch.dict(os.environ, {"LANGUAGE": "en_US:en"}), \
                 patch.object(window_module.MainWindow, "_detect_installed", lambda self: None):
-            window = window_module.MainWindow(self.application, CATALOG, store=False, first_run=False,
+            window = window_module.MainWindow(self.application, CATALOG, page="suggest", first_run=False,
                                               link="caramos-app://install/org.gimp.GIMP;reboot")
             window._on_detected(set())
             self.assertIn("This link cannot be opened", self.labels(window))

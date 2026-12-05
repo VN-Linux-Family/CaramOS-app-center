@@ -1,8 +1,8 @@
 /* CaramOS App Center, after CaramOS's design rules (DESIGN.md in the CaramOS repository): libadwaita's own
  * header bars, surfaces and lists, with CaramOS's colours used lightly: forest green for the main button, a light
  * green for the other buttons, and the orange of the CaramOS logo for the short mark before a section title and the
- * chosen category. The font is the system's (Be Vietnam Pro): this file only sets sizes and the two weights, 400
- * and 600.
+ * chosen row of a sidebar. The font is the system's (Be Vietnam Pro): this file only sets sizes and the two weights,
+ * 400 and 600.
  * style-dark.css has the dark values and is loaded on top when the system uses a dark style.
  * The rules here win over libadwaita's whatever their selectors, so they stay narrow. */
 
@@ -87,15 +87,6 @@ statuspage > scrolledwindow > viewport > box > clamp > box > .title {
   padding: 12px 24px;
 }
 
-/* "Find more apps" at the bottom of the store's sidebar */
-.sidebar-footer {
-  padding: 6px;
-}
-button.more-apps {
-  padding: 8px 10px;
-  font-weight: inherit;
-}
-
 /* The info button of each picker row: quiet until pointed at. */
 button.row-info > image {
   opacity: 0.6;
@@ -135,7 +126,7 @@ button.tinted:disabled {
   color: alpha(@window_fg_color, 0.5);
 }
 
-/* The chosen category of the store's sidebar: a light orange instead of grey. */
+/* The chosen row of a sidebar (the window's sections): a light orange instead of grey. */
 .navigation-sidebar > row:selected,
 .navigation-sidebar > row:selected:hover {
   background-color: @caramos_chosen;
