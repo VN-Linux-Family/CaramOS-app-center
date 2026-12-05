@@ -17,12 +17,13 @@ UI_SOURCES := $(sort $(wildcard usr/lib/python3/dist-packages/caramos_app_center
 DOMAIN := caramos-app-center
 CURRENT_VERSION = $(shell dpkg-parsechangelog -S Version)
 
-.PHONY: help compile test pot build changelog check-release release run clean
+.PHONY: help compile test pot build changelog check-release release run scan-fixture clean
 
 help:
 	@echo 'CaramOS App Center'
 	@echo '  make test                 Unit tests'
 	@echo '  make run                  Run the UI from the source tree with a simulated helper'
+	@echo '  make scan-fixture         Regenerate tests/data/inventory/cinnamon/scan.json'
 	@echo '  make build                Build the .deb into dist/'
 	@echo '  make pot                  Refresh the translation template and merge it into vi.po'
 	@echo '  make changelog VERSION=x  Open a debian/changelog entry for version x (edit it after)'
@@ -78,7 +79,12 @@ run:
 	rm -rf .run-locale && mkdir -p .run-locale/vi/LC_MESSAGES
 	msgfmt -o .run-locale/vi/LC_MESSAGES/$(DOMAIN).mo po/$(DOMAIN)/vi.po
 	CARAMOS_APP_CENTER_DATA="$$PWD/usr/share/caramos-app-center" CARAMOS_APP_CENTER_FAKE_HELPER=1 \
+		CARAMOS_APP_CENTER_FAKE_INVENTORY="$$PWD/tests/data/inventory/cinnamon/scan.json" \
 		CARAMOS_APP_CENTER_LOCALEDIR="$$PWD/.run-locale" $(PY) usr/bin/caramos-app-center --wizard
+
+# The scan child's output over the Cinnamon captures (fixed time, no RAM), which `make run` shows.
+scan-fixture:
+	$(PY) tests/inventory_fixture.py tests/data/inventory/cinnamon/scan.json
 
 clean:
 	rm -rf dist usr/share/locale .run-locale debian/.debhelper debian/$(PACKAGE) debian/debhelper-build-stamp debian/files

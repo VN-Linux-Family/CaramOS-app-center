@@ -46,3 +46,5 @@ Helper runs are excluded by `APT::Status-Fd` whether or not they have a `Request
 ## Apps that leave no package trace
 
 Zalo is the unowned-launcher case. The App Center's `zalo-full` recipe installs `/usr/local/bin/Zalo.AppImage` and the launcher `/usr/share/applications/zalo.desktop`. No package owns either file. So Zalo appears in `launchers/` only. It is not in `dpkg-query.txt`, `owners.txt` or `program-files.txt`, and no apt or dpkg run installed it. ONLYOFFICE is a system Flatpak, so it is in `flatpak-apps.txt`.
+
+`cinnamon/scan.json` is the scan child's output over `cinnamon/` (fixed time, no RAM); `make run` shows it. `make scan-fixture` regenerates it.
