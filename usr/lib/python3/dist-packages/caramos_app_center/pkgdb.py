@@ -6,6 +6,7 @@ from __future__ import annotations
 import gzip
 import re
 import subprocess
+import zlib
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
@@ -83,7 +84,10 @@ def _read_text(path: Path) -> str:
 
     data = path.read_bytes()
     if data[:2] == GZIP_MAGIC:
-        data = gzip.decompress(data)
+        try:
+            data = gzip.decompress(data)
+        except zlib.error as error:
+            raise OSError(f"damaged gzip data in {path}") from error
     return data.decode("utf-8", errors="replace")
 
 

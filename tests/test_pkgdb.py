@@ -23,6 +23,17 @@ End-Date: 2026-12-04  10:02:20
 """
 
 
+def _damaged_gz(root: Path, name: str = "bad.gz") -> Path:
+    """A gzip file with a good header and a corrupted deflate body."""
+
+    raw = bytearray(gzip.compress(("Package: a\nStatus: install ok installed\n\n" * 200).encode()))
+    for i in range(14, 24):
+        raw[i] ^= 0xFF
+    path = root / name
+    path.write_bytes(bytes(raw))
+    return path
+
+
 class PackagesTests(unittest.TestCase):
     def test_keeps_installed_only(self) -> None:
         out = ("nginx\tnginx\t1.24.0-2ubuntu7\tamd64\t1200\t\toptional\thttpd\tinstalled\tsmall web server\n"
@@ -86,6 +97,10 @@ class StatesAndBaselineTests(unittest.TestCase):
             self.assertIsNone(pkgdb.read_baseline(root / "bad.gz"))
             self.assertIsNone(pkgdb.read_baseline(root / "nope.gz"))
 
+    def test_baseline_damaged_deflate_body(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(pkgdb.read_baseline(_damaged_gz(Path(tmp))))
+
     def test_baseline_fixture(self) -> None:
         base = pkgdb.read_baseline(FIX / "cinnamon/initial-status.txt")
         self.assertIsNotNone(base)
@@ -114,6 +129,13 @@ class HistoryTests(unittest.TestCase):
     def test_old_install_fixture(self) -> None:
         events = pkgdb.parse_apt_history((FIX / "old-install/history.log").read_text())
         self.assertGreater(len(events), 20)
+
+    def test_read_history_skips_damaged_deflate_body(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _damaged_gz(root, "history.log.2.gz")
+            (root / "history.log").write_text("Start-Date: 2026-01-04  10:00:00\nCommandline: c4\n\n")
+            self.assertEqual(["c4"], [e.commandline for e in pkgdb.read_apt_history(root)])
 
     def test_read_history_order_and_unreadable(self) -> None:
         def stanza(day: int) -> str:
