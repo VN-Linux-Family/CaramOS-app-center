@@ -14,7 +14,7 @@ from unittest.mock import patch
 from caramos_app_center import texts
 from caramos_app_center.inventory import parse_scan_output
 from caramos_app_center.model import Entry, Tab, UpdateInfo
-from test_search_view import NEEDS_DISPLAY, GtkCase
+from test_search_view import NEEDS_DISPLAY, GtkCase, wait_for
 
 ROOT = Path(__file__).parents[1]
 FIXTURE = ROOT / "tests/data/inventory/cinnamon/scan.json"
@@ -273,6 +273,55 @@ class InstalledViewTests(GtkCase):
         store.error = ""
         store.change()
         self.assertEqual("lists", view.state)
+
+    def test_a_scan_error_with_a_list_showing_keeps_the_list_and_offers_a_toast(self) -> None:
+        view = self.view()
+        window = view.get_root()
+        before = len(self.names(view, Tab.YOURS, "windows"))
+        self.assertIsNone(view.error_toast)
+        self.store.error = "dpkg-query: boom"
+        self.store.change()
+        self.assertEqual("lists", view.state)
+        self.assertEqual(before, len(self.names(view, Tab.YOURS, "windows")))
+        toast = view.error_toast
+        self.assertIsNotNone(toast)
+        self.assertEqual("Something went wrong while reading what is installed. Try again.", toast.get_title())
+        self.assertEqual("Try again", toast.get_button_label())
+        self.assertNotIn("dpkg-query: boom", toast.get_title())
+        view.toasts.add_toast(toast)
+        toast.emit("button-clicked")
+        self.assertEqual([{"ram": True, "updates": "local"}], self.store.loads)
+        # The same error is not announced twice, and a good scan clears it.
+        view.error_toast = None
+        self.store.change()
+        self.assertIsNone(view.error_toast)
+        self.store.error = ""
+        self.store.change()
+        self.assertIsNone(view.error_toast)
+
+    def test_a_new_scan_keeps_tab_filter_sort_search_and_scroll(self) -> None:
+        view = self.view()
+        window = view.get_root()
+        window.set_default_size(900, 500)
+        window.present()
+        wait_for(lambda: view.get_width() > 0)
+        view.search("a")
+        view.set_sort("name")
+        view.set_filter("all")
+        scroller = self.widgets(view.tabs[Tab.YOURS], self.Gtk.ScrolledWindow)[0]
+        wait_for(lambda: scroller.get_vadjustment().get_upper() > scroller.get_vadjustment().get_page_size() + 300)
+        scroller.get_vadjustment().set_value(300)
+        wait_for(lambda: scroller.get_vadjustment().get_value() == 300)
+        self.store.inventory = replace(self.store.inventory, entries=list(self.store.inventory.entries))
+        self.store.change()
+        wait_for(lambda: abs(self.widgets(view.tabs[Tab.YOURS], self.Gtk.ScrolledWindow)[0]
+                              .get_vadjustment().get_value() - 300) < 1)
+        self.assertEqual(("a", "name", "all", "yours"),
+                         (view.query, view.sort_key, view.filter_key, view.pages.get_visible_child_name()))
+        # Changing the filter is a new list: it starts at the top.
+        view.set_filter("preinstalled")
+        wait_for(lambda: self.widgets(view.tabs[Tab.YOURS], self.Gtk.ScrolledWindow) == [] or
+                 self.widgets(view.tabs[Tab.YOURS], self.Gtk.ScrolledWindow)[0].get_vadjustment().get_value() == 0)
 
     def test_refresh_measures_ram(self) -> None:
         view = self.view()

@@ -37,7 +37,7 @@ class ButtonTest(unittest.TestCase):
         buttons, status = rowmodel.row_buttons(entry(update=NEW), busy=False)
         self.assertEqual(["update", "reinstall", "remove"], [b.action for b in buttons])
         self.assertEqual(["Update", "Reinstall", "Remove"], [b.label for b in buttons])
-        self.assertEqual("tinted", buttons[0].style)
+        self.assertEqual(["tinted", "tinted", "tinted"], [b.style for b in buttons])
         self.assertTrue(all(b.sensitive and b.tooltip == "" for b in buttons))
         self.assertEqual("", status)
 
@@ -104,6 +104,11 @@ class ButtonTest(unittest.TestCase):
         self.assertEqual({"remove"}, rowmodel.possible_actions(image))
         catalog = entry("catalog:zalo-full", "Zalo", origin=Origin.CATALOG, packages=(), appimage="/x", catalog_id="zalo-full")
         self.assertEqual({"reinstall", "remove"}, rowmodel.possible_actions(catalog))
+
+    def test_the_detail_pages_open_button_is_the_main_one(self) -> None:
+        buttons, _ = rowmodel.row_buttons(entry(launchers=("thing.desktop",)), busy=False, detail=True)
+        self.assertEqual(["open", "reinstall", "remove"], [b.action for b in buttons])
+        self.assertEqual(["suggested-action", "tinted", "tinted"], [b.style for b in buttons])
 
     def test_open_belongs_to_the_detail_page(self) -> None:
         app = entry(launchers=("thing.desktop",))

@@ -266,6 +266,10 @@ def _read_context(inventory) -> _Context:
                                                                                     inventory.units))
 
 
+def _error_sentence() -> str:
+    return _("Something went wrong while reading what is installed. Try again.")
+
+
 class InstalledView(Adw.Bin):
     compact = GObject.Property(type=bool, default=False)
 
@@ -286,11 +290,16 @@ class InstalledView(Adw.Bin):
         self.state = ""
         self._busy = False
         self._silent = False   # while search() sets the entry's text, whose own signal must not search again
+        self._keep_scroll = False
         self._tab = Tab.YOURS
         self._context: tuple[object, _Context] | None = None
         self._dirty = {Tab.YOURS: True, Tab.SYSTEM: True}
         self._rows: dict[Tab, dict[str, list[EntryRow]]] = {Tab.YOURS: {}, Tab.SYSTEM: {}}
         self.stopped_button: Gtk.Button | None = None
+        # The toast of a scan that failed while a list was showing, and the error it spoke of.
+        self.error_toast: Adw.Toast | None = None
+        self._toasted = ""
+        self._scrolls: dict[Tab, Gtk.ScrolledWindow] = {}
 
         self.tabs = {Tab.YOURS: Adw.Bin(), Tab.SYSTEM: Adw.Bin()}
         self.pages = Adw.ViewStack()
@@ -325,15 +334,15 @@ class InstalledView(Adw.Bin):
         loading.append(label(_("Looking at what this computer has…"), "dim-label", xalign=0.5))
         self.problem = Adw.StatusPage(icon_name="dialog-warning-symbolic",
                                       title=_("The computer could not be looked at"),
-                                      description=GLib.markup_escape_text(_("Something went wrong while reading "
-                                                                            "what is installed. Try again.")))
+                                      description=GLib.markup_escape_text(_error_sentence()))
         self.problem.set_child(_status_button(_("Try again"), self.refresh))
         self.states = Gtk.Stack()
         self.states.add_named(loading, "loading")
         self.states.add_named(self.problem, "error")
         self.states.add_named(self.pages, "lists")
 
-        toolbar = Adw.ToolbarView(content=self.states)
+        self.toasts = Adw.ToastOverlay(child=self.states)
+        toolbar = Adw.ToolbarView(content=self.toasts)
         toolbar.add_top_bar(self.header)
         toolbar.add_top_bar(self.search_bar)
         toolbar.add_bottom_bar(self.switcher_bar)
@@ -449,7 +458,20 @@ class InstalledView(Adw.Bin):
             self.state = "lists"
         self.states.set_visible_child_name(self.state)
         self.refresh_button.set_sensitive(not self.store.loading)
-        self._redraw()
+        self._announce_error()
+        self._redraw(keep_scroll=True)
+
+    def _announce_error(self) -> None:
+        """A scan that failed while a list shows keeps the list and says so once, with a way to try again."""
+
+        error = self.store.error
+        if not error:
+            self._toasted = ""
+        elif self.store.inventory is not None and error != self._toasted:
+            self._toasted = error
+            self.error_toast = Adw.Toast(title=_error_sentence(), button_label=_("Try again"), timeout=0)
+            self.error_toast.connect("button-clicked", lambda _toast: self.refresh())
+            self.toasts.add_toast(self.error_toast)
 
     def _on_tab(self, *_args) -> None:
         self._tab = Tab(self.pages.get_visible_child_name())
@@ -464,8 +486,9 @@ class InstalledView(Adw.Bin):
                 for row in group:
                     row.set_compact(compact)
 
-    def _redraw(self) -> None:
+    def _redraw(self, keep_scroll: bool = False) -> None:
         self._dirty = {Tab.YOURS: True, Tab.SYSTEM: True}
+        self._keep_scroll = keep_scroll
         if self.store.inventory is not None:
             self._ensure(self._tab)
 
@@ -512,8 +535,33 @@ class InstalledView(Adw.Bin):
                                               description=GLib.markup_escape_text(_("Try other words, or choose "
                                                                                      "another filter.")))
         else:
-            body = scrolled(clamp(page))
-        self.tabs[tab].set_child(body)
+            body = self._scroller(tab, clamp(page))
+        if self.tabs[tab].get_child() is not body:
+            self.tabs[tab].set_child(body)
+
+    def _scroller(self, tab: Tab, content: Gtk.Widget) -> Gtk.ScrolledWindow:
+        """The tab's scrolled window, kept from one drawing to the next so a new scan leaves the list where it was."""
+
+        scroller = self._scrolls.get(tab)
+        if scroller is None:
+            scroller = self._scrolls[tab] = scrolled(content)
+            return scroller
+        adjustment = scroller.get_vadjustment()
+        wanted = adjustment.get_value() if self._keep_scroll else 0.0
+        scroller.set_child(content)
+        if not wanted:
+            adjustment.set_value(0)
+        else:
+            def restore(adj: Gtk.Adjustment, *_args) -> None:
+                if adj.get_upper() - adj.get_page_size() >= wanted:
+                    adj.set_value(wanted)
+                    adj.disconnect(handler)
+
+            handler = adjustment.connect("changed", restore)
+            GLib.timeout_add_seconds(2, lambda: (adjustment.disconnect(handler) if
+                                                 GObject.signal_handler_is_connected(adjustment, handler) else None,
+                                                 False)[1])
+        return scroller
 
     def _row(self, entry: Entry, context: _Context) -> EntryRow:
         buttons, status = rowmodel.row_buttons(entry, busy=self._busy)
@@ -570,4 +618,4 @@ class InstalledView(Adw.Bin):
 
     def _show_stopped(self) -> None:
         self.show_stopped = True
-        self._redraw()
+        self._redraw(keep_scroll=True)

@@ -25,7 +25,7 @@ _LIST_CUT = 4
 class ButtonSpec:
     action: str  # "update", "reinstall", "remove", "open" or "open-tool"
     label: str
-    style: str  # "tinted", "suggested-action" or "flat"
+    style: str  # "tinted" or "suggested-action"
     sensitive: bool
     tooltip: str
 
@@ -74,7 +74,7 @@ def possible_actions(entry: Entry) -> set[str]:
 
 
 _ROW_ORDER = ("update", "reinstall", "remove")
-_STYLES = {"update": "tinted", "reinstall": "flat", "remove": "flat", "open": "suggested-action",
+_STYLES = {"update": "tinted", "reinstall": "tinted", "remove": "tinted", "open": "suggested-action",
            "open-tool": "tinted"}
 
 
