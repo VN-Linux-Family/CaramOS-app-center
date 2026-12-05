@@ -270,7 +270,8 @@ class AppsApi:
         return answer
 
     def _apps_answer(self, params: Mapping[str, object]) -> tuple[list[SiteApp], Mapping[str, object]]:
-        answer = self._get_json("/api/apps", params)
+        # lang picks the columns the site searches (Vietnamese or English text); it defaults to English there.
+        answer = self._get_json("/api/apps", {**params, "lang": self.lang})
         if not isinstance(answer, Mapping) or not isinstance(answer.get("apps"), list):
             raise ApiError("bad-answer", "no list of apps")
         pagination = answer.get("pagination")
@@ -279,7 +280,7 @@ class AppsApi:
     def search(self, query: str, category: str = "", page: int = 1) -> SearchPage:
         params: dict[str, object] = {"limit": PAGE_SIZE, "page": page}
         if query:
-            params["search"] = query
+            params["q"] = query
         if category:
             params["category"] = category
         apps, pagination = self._apps_answer(params)

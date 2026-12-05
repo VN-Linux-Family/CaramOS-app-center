@@ -153,7 +153,7 @@ class ParseTests(Base):
         api = self.api({"/api/apps": fixture("search-krita.json")})
         self.assertEqual(api.category_count("graphics"), 2)
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.opener.requests[0].full_url).query)
-        self.assertEqual((query["limit"], query["category"]), (["1"], ["graphics"]))
+        self.assertEqual((query["limit"], query["category"], query["lang"]), (["1"], ["graphics"], ["vi"]))
 
     def test_featured_falls_back_to_homepage(self):
         routes = {"/api/apps": fixture("featured.json"), "/api/apps/homepage": fixture("homepage.json")}
@@ -164,7 +164,7 @@ class ParseTests(Base):
         self.assertEqual([a.slug for a in apps][:len(home["editors_picks"])], [a["slug"] for a in home["editors_picks"]])
         self.assertTrue(apps)
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.opener.requests[0].full_url).query)
-        self.assertEqual(query["featured"], ["1"])
+        self.assertEqual((query["featured"], query["lang"]), (["1"], ["vi"]))
 
     def test_featured_uses_site_featured_when_present(self):
         routes = {"/api/apps": fixture("search-krita.json")}
@@ -193,7 +193,9 @@ class RequestTests(Base):
         self.assertEqual(f"{parts.scheme}://{parts.netloc}", apps_api.API_BASE)
         query = urllib.parse.parse_qs(parts.query)
         self.assertEqual(query["limit"], ["50"])
-        self.assertEqual(query["search"], ["krita Ä"])
+        self.assertEqual(query["q"], ["krita Ä"])
+        self.assertNotIn("search", query)
+        self.assertEqual(query["lang"], ["vi"])
         self.assertEqual((query["category"], query["page"]), (["graphics"], ["2"]))
 
     def test_get_only_and_nothing_personal(self):
