@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..i18n import _
@@ -43,6 +43,8 @@ class JobResult:
     failed: list[str]  # the items the helper reported as failed
     codes: dict[str, str]  # failed item -> the helper's code, when it gave one
     logs: list[str]
+    # failed item -> the helper's done event (its code, packages and English error), for the dialog's words
+    events: dict[str, dict] = field(default_factory=dict)
 
 
 def waiting_message(line: str) -> str:
@@ -80,6 +82,7 @@ class _Job:
         self.cancelled = False
         self.failed: list[str] = []
         self.codes: dict[str, str] = {}
+        self.events: dict[str, dict] = {}
         self.logs: deque[str] = deque(maxlen=MAX_LINES)
 
 
@@ -118,20 +121,26 @@ class JobController:
         self._run_step(0)
         return True
 
-    def attach_external(self, title: str) -> None:
-        """The picker's install page runs the helper: the controller is busy until release_external()."""
+    def attach_external(self, title: str, *, entry_ids: tuple[str, ...] = (), quiet: bool = False) -> None:
+        """Work that is not a helper job of this controller holds it until release_external(): the picker's install
+        page, which runs its own helper, and the entry page's actions of the person's own account (no password)."""
 
         if self.busy:
             raise RuntimeError("the helper is already running a job")
         self._external = True
+        self.last_result = None
         self._hold()
-        self._set_state(JobState(title, 0, "", (), 0, 0))
+        self._set_state(JobState(title, 0, "", tuple(entry_ids), 0, 0, quiet))
 
-    def release_external(self) -> None:
+    def release_external(self, result: JobResult | None = None) -> None:
+        """result: how the work went, kept as last_result (the window's notification when it was closed meanwhile);
+        None for work with nothing to report."""
+
         if not self._external:
             return
         self._external = False
         self._state = None
+        self.last_result = result
         self._release()
         self.on_change(None)
 
@@ -180,6 +189,7 @@ class JobController:
             if not event.get("ok"):
                 item = str(event.get("id", ""))
                 job.failed.append(item)
+                job.events[item] = dict(event)
                 if event.get("code"):
                     job.codes[item] = str(event["code"])
 
@@ -208,7 +218,7 @@ class JobController:
 
     def _finish(self, job: _Job) -> None:
         ok = not (job.cancelled or job.failed or job.exit_failed)
-        result = JobResult(ok, job.cancelled, list(job.failed), dict(job.codes), list(job.logs))
+        result = JobResult(ok, job.cancelled, list(job.failed), dict(job.codes), list(job.logs), dict(job.events))
         self._job = None
         self._state = None
         self.last_result = result

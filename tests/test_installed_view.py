@@ -188,6 +188,24 @@ class InstalledViewTests(GtkCase):
         view.on_job_change()
         self.assertTrue(all(b.get_sensitive() for b in self.widgets(zalo, self.Gtk.Button)))
 
+    def test_the_row_of_the_entry_a_job_works_on_shows_how_far_it_is(self) -> None:
+        view = self.view()
+        rows = view.section_rows(Tab.YOURS)["windows"]
+        zalo = next(row for row in rows if row.entry.name == "Zalo")
+        other = next(row for row in rows if row.entry.name != "Zalo" and row.buttons)
+        self.jobs.busy = True
+        view.on_job_change((zalo.entry.id, "remove", 45))
+        self.assertEqual([], self.widgets(zalo, self.Gtk.Button))
+        self.assertIn("Removing… 45%", self.labels(zalo))
+        self.assertTrue(all(not b.get_sensitive() for b in self.widgets(other, self.Gtk.Button)))
+        view.on_job_change((zalo.entry.id, "remove", None))   # the percent is not known (yet)
+        self.assertIn("Removing…", self.labels(zalo))
+        self.jobs.busy = False
+        view.on_job_change(None)
+        self.assertNotIn("Removing…", self.labels(zalo))
+        self.assertTrue(self.widgets(zalo, self.Gtk.Button)
+                        and all(b.get_sensitive() for b in self.widgets(zalo, self.Gtk.Button)))
+
     def test_busy_from_the_start(self) -> None:
         from caramos_app_center.ui.installed import InstalledView
 

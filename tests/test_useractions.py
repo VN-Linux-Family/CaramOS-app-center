@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import tempfile
 import unittest
+import unittest.mock
 from datetime import datetime
 from pathlib import Path
 
@@ -73,13 +74,15 @@ class JournalTests(unittest.TestCase):
 class UnitTests(unittest.TestCase):
     def test_unit_details_parse(self):
         out = ("ActiveState=active\nSubState=running\nActiveEnterTimestamp=@1764900000\nResult=success\n"
-               "UnitFileState=enabled\n")
+               "UnitFileState=enabled\nNames=a.service dbus-org.example.A.service\n")
         run = Fake(default=(0, out))
         d = useractions.unit_details("a.service", "user", run)
         self.assertEqual((d.active, d.sub, d.result, d.file_state), ("active", "running", "success", "enabled"))
         self.assertEqual(d.since, datetime.fromtimestamp(1764900000))
+        # The helper locks a unit by any of its names (bluetooth.service is also dbus-org.bluez.service).
+        self.assertEqual(("a.service", "dbus-org.example.A.service"), d.names)
         self.assertEqual(run.calls, [["systemctl", "--user", "show", "-p",
-                                      "ActiveState,SubState,ActiveEnterTimestamp,Result,UnitFileState",
+                                      "ActiveState,SubState,ActiveEnterTimestamp,Result,UnitFileState,Names",
                                       "--timestamp=unix", "--", "a.service"]])
 
     def test_since_none_when_empty_or_zero(self):
@@ -116,6 +119,34 @@ class UnitTests(unittest.TestCase):
 
     def test_same_pattern_as_helper(self):
         self.assertIs(useractions.units.ACTION_UNIT_RE, helper_actions.UNIT_RE)
+
+
+class FakeModeTests(unittest.TestCase):
+    """`make run` (CARAMOS_APP_CENTER_FAKE_HELPER=1) works over the scan fixture: nothing of this computer is run,
+    changed or deleted, whatever is clicked."""
+
+    def setUp(self):
+        environ = unittest.mock.patch.dict(os.environ, {"CARAMOS_APP_CENTER_FAKE_HELPER": "1"})
+        environ.start()
+        self.addCleanup(environ.stop)
+        ran = unittest.mock.patch("subprocess.run", side_effect=AssertionError("a command ran"))
+        ran.start()
+        self.addCleanup(ran.stop)
+
+    def test_no_command_runs(self):
+        self.assertTrue(useractions.systemctl_user("stop", "pipewire.service"))
+        self.assertTrue(useractions.flatpak_user("uninstall", "org.kde.krita"))
+        self.assertEqual(([], True), useractions.read_journal("nginx.service", "system"))
+        self.assertEqual(useractions.UnitDetails("", "", None, "", ""), useractions.unit_details("a.service", "user"))
+
+    def test_nothing_is_written_or_deleted(self):
+        with tempfile.TemporaryDirectory() as home:
+            image = Path(home, "Zalo.AppImage")
+            image.write_bytes(b"x")
+            item = AutostartItem("flameshot.desktop", "Flameshot", "", "", "flameshot", True, "", "", False)
+            useractions.toggle_autostart(item, False, Path(home))
+            self.assertTrue(useractions.remove_user_appimage(entry(appimage=str(image)), Path(home)))
+            self.assertEqual(["Zalo.AppImage"], os.listdir(home))
 
 
 class FlatpakTests(unittest.TestCase):

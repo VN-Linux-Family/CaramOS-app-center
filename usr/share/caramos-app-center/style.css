@@ -67,13 +67,11 @@ row.expander list.nested > row {
 scrolledwindow.card {
   box-shadow: 0 0 0 1px @caramos_line_color;
 }
+/* Rows the App Center draws itself: 12px above and below, 14px at the sides (DESIGN.md). libadwaita's own rows
+   (ActionRow, SwitchRow, an expander's header) have the same 14px already: 2px of padding and a 12px margin. */
 row.app-row,
 row.text-row {
   padding: 12px 14px;
-}
-list.boxed-list > row.expander row.header > box.header {
-  margin-left: 14px;
-  margin-right: 14px;
 }
 
 /* Status pages (done, nothing to show, offline): a 64px icon and the page title size. */

@@ -3,7 +3,9 @@ account only, this account's own services, logs, the size of an app's data and r
 own home. Plain functions, no GTK; the Installed page calls them from worker threads.
 
 Every command is an argument list (no shell), with -- before the names, and a name is checked before anything runs.
-A runner takes the arguments and returns (exit code, output); tests pass fakes, so no real flatpak or systemctl runs."""
+A runner takes the arguments and returns (exit code, output); tests pass fakes, so no real flatpak or systemctl runs.
+`make run` (the fake helper over the scan fixture) shows the fixture, not this computer: there, no command runs and
+no file is written or deleted, and every action reports success."""
 
 from __future__ import annotations
 
@@ -33,13 +35,20 @@ JOURNAL_LINES = "200"
 UNREADABLE_MARKS = ("No journal files were found", "insufficient permissions", "not seeing messages from other users")
 LOG_LINE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")  # short-iso; the hints and "-- No entries --" are not
 ZALO_CATALOG_PREFIX = "zalo"
+FAKE_ENV = "CARAMOS_APP_CENTER_FAKE_HELPER"
 
 Run = Callable[[list[str]], tuple[int, str]]
+
+
+def _fake() -> bool:
+    return os.environ.get(FAKE_ENV) == "1"
 
 
 def run_command(args: list[str]) -> tuple[int, str]:
     """(exit code, stdout); -1 and "" when the command cannot start or takes too long."""
 
+    if _fake():
+        return 0, ""
     try:
         done = subprocess.run(args, check=False, capture_output=True, text=True, errors="replace", env=ENV,
                               timeout=ACTION_TIMEOUT)
@@ -51,6 +60,8 @@ def run_command(args: list[str]) -> tuple[int, str]:
 def run_merged(args: list[str]) -> tuple[int, str]:
     """Like run_command with stderr merged in: journalctl's permission hints are on stderr."""
 
+    if _fake():
+        return 0, ""
     try:
         done = subprocess.run(args, check=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                               errors="replace", env=ENV, timeout=READ_TIMEOUT)
@@ -70,7 +81,8 @@ def _systemctl(scope: str) -> list[str]:
 # --- start at login
 
 def toggle_autostart(item: AutostartItem, enabled: bool, home: Path) -> None:
-    desktop_files.set_autostart(item, enabled, home / ".config" / "autostart")
+    if not _fake():
+        desktop_files.set_autostart(item, enabled, home / ".config" / "autostart")
 
 
 # --- Flatpaks of this account
@@ -123,6 +135,7 @@ class UnitDetails:
     since: datetime | None
     result: str
     file_state: str
+    names: tuple[str, ...] = ()  # the unit's names, its aliases included (the helper locks a unit by any of them)
 
 
 def _since(text: str) -> datetime | None:
@@ -145,7 +158,8 @@ def unit_details(unit: str, scope: str, run: Run = run_command) -> UnitDetails:
     if scope not in SCOPES or not _unit_ok(unit):
         return blank
     code, output = run([*_systemctl(scope), "show", "-p",
-                        "ActiveState,SubState,ActiveEnterTimestamp,Result,UnitFileState", "--timestamp=unix", "--", unit])
+                        "ActiveState,SubState,ActiveEnterTimestamp,Result,UnitFileState,Names", "--timestamp=unix",
+                        "--", unit])
     if code != 0:
         return blank
     values: dict[str, str] = {}
@@ -155,7 +169,7 @@ def unit_details(unit: str, scope: str, run: Run = run_command) -> UnitDetails:
             values[key] = value.strip()
     return UnitDetails(values.get("ActiveState", ""), values.get("SubState", ""),
                        _since(values.get("ActiveEnterTimestamp", "")), values.get("Result", ""),
-                       values.get("UnitFileState", ""))
+                       values.get("UnitFileState", ""), tuple(values.get("Names", "").split()))
 
 
 # --- files in the person's home
@@ -215,6 +229,8 @@ def remove_user_appimage(entry: Entry, home: Path) -> bool:
 
     if not entry.appimage or not entry.appimage.lower().endswith(".appimage"):
         return False
+    if _fake():
+        return True
     root = os.path.realpath(home)
     image = _inside(entry.appimage, root)
     if image is None:

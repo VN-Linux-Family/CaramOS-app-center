@@ -1,5 +1,6 @@
 """What the Installed page decides without GTK: which buttons a row gets, the section titles, filtering and sorting,
-the sentences, the facts of the detail page and the words of the removal dialog. The pages only draw the answers."""
+the sentences, the facts of the detail page, the words of the removal dialog, the helper steps of an entry's action
+and what a service's rows offer. The pages only draw the answers."""
 
 from __future__ import annotations
 
@@ -8,7 +9,7 @@ from datetime import date, datetime
 
 from . import history, texts
 from .i18n import _, ngettext
-from .model import Entry, Kind, Origin, Tab
+from .model import Entry, Kind, Origin, Tab, UpdateInfo
 from .protected import RemovalPlan
 from .units import Unit, visible_by_default
 
@@ -19,6 +20,18 @@ _NO_UPGRADE = (Kind.KERNEL, Kind.DRIVER)
 _RUNNING_UNIT_STATES = ("active", "reloading", "activating")
 _TOOL_DESKTOP_IDS = {"update-center": "caramos-update-center.desktop", "driver-check": "caramos-driver-check.desktop"}
 _LIST_CUT = 4
+SERVICE_VERBS = ("start", "stop", "restart", "enable", "disable")
+# What the root helper lets a person do to a unit (helper_actions.py, ruling R50), copied because the user's session
+# never imports the helper's modules; a test keeps the copies the same. A unit file state outside SERVICE_FILE_STATES
+# (static, masked, generated, transient…) belongs to the system, which starts the unit when something needs it.
+SERVICE_FILE_STATES = frozenset({"enabled", "enabled-runtime", "disabled", "indirect"})
+# A unit of protected.json's lock list is only started, and only when it is meant to run and has stopped.
+LOCKED_START_FILE_STATES = frozenset({"enabled", "enabled-runtime", "indirect"})
+# The catalog's own removal (its recipe, its Flatpak, its website launcher); its apt and preinstalled apps are removed
+# as the simulation's list of packages, which the catalog verb would refuse (preinstalled) or leave orphans of.
+CATALOG_REMOVALS = ("recipe", "flatpak", "web")
+# The recipe that puts the newest Zalo AppImage in place of the one the computer has (an update of Zalo).
+ZALO_RECIPE = "zalo-full"
 
 
 @dataclass(frozen=True)
@@ -256,6 +269,40 @@ def service_warning(entry: Entry, verb: str) -> str:
     return ""
 
 
+@dataclass(frozen=True)
+class ServiceControls:
+    buttons: tuple[str, ...]  # ("start",), ("stop", "restart") or ()
+    switch: bool  # whether the "Start with the computer" switch (enable, disable) is there
+    switch_on: bool
+    note: str  # why there is little or nothing to press: the lock's sentence, or that the system starts it itself
+    locked: bool
+
+
+def service_controls(active: str, file_state: str, lock: str) -> ServiceControls:
+    """What a unit's rows offer: exactly what the root helper allows (helper.run_service, ruling R50), for the unit's
+    state now. lock: the protected.Lock reason of the entry or of one of the unit's names, "" when it has none."""
+
+    running = active in _RUNNING_UNIT_STATES
+    if lock:
+        start = not running and file_state in LOCKED_START_FILE_STATES
+        note = f"{_sentence_end(_('Needed by the system'))} {lock_sentence(lock)}"
+        return ServiceControls(("start",) if start else (), False, False, note, True)
+    if file_state not in SERVICE_FILE_STATES:
+        return ServiceControls((), False, False, _("The computer starts it by itself when it is needed."), False)
+    # enabled, enabled-runtime and indirect units start with the computer (an indirect one through another unit).
+    return ServiceControls(("stop", "restart") if running else ("start",), True,
+                           file_state in LOCKED_START_FILE_STATES, "", False)
+
+
+def unit_line(active: str, since: datetime | None, now: datetime) -> tuple[str, str]:
+    """A unit's state as a sentence, and the style class of its colour: "Running since 9:02 today." in green."""
+
+    word, css = unit_status(active)
+    if css == "success" and since is not None:
+        return _("Running since %s.") % texts.clock_text(since, now), css
+    return _sentence_end(word), css
+
+
 def _day(iso: str) -> str:
     """`2026-12-04` as `4/12/2026`, in both languages; an unreadable date gives nothing."""
 
@@ -317,6 +364,31 @@ def detail_facts(entry: Entry, *, last_update: datetime | None, now: datetime) -
     when = texts.day_text(last_update.date(), now.date()) if last_update else _("Not updated yet.")
     facts.append((_("Last updated"), when))
     return facts
+
+
+def data_fact(n_bytes: int) -> tuple[str, str]:
+    """The "Your data" row of a Flatpak app or Zalo: what the app keeps in the home folder."""
+
+    return _("Your data"), _sentence_end(_capital(texts.size_text(n_bytes)))
+
+
+def details_lines(entry: Entry, versions: dict[str, str]) -> list[str]:
+    """The lines of the detail page's collapsed Details part, where the technical words may be. versions: the
+    installed version of each package, as far as known."""
+
+    lines = []
+    if entry.packages:
+        lines.append(_("Packages: %s") % ", ".join(f"{name} {versions[name]}" if versions.get(name) else name
+                                                     for name in entry.packages))
+    if entry.flatpak_id:
+        lines.append(_("Flatpak: %s") % entry.flatpak_id)
+    if entry.appimage:
+        lines.append(_("AppImage file: %s") % entry.appimage)
+    if entry.units:
+        lines.append(_("Units: %s") % ", ".join(entry.units))
+    if entry.autostart:
+        lines.append(_("Autostart files: %s") % ", ".join(entry.autostart))
+    return lines
 
 
 def _names_text(names: list[str]) -> str:
@@ -403,3 +475,45 @@ def removal_dialog(entry: Entry, plan: RemovalPlan, entries: list[Entry], names:
     if entry.appimage:
         details.append(_("AppImage file: %s") % entry.appimage)
     return DialogText(_("Remove %s?") % entry.name, body, "\n".join(details), True)
+
+
+def entry_steps(entry: Entry, action: str, *, apt_updates: dict[str, UpdateInfo], plan: RemovalPlan | None,
+                method: str = "", unit: str = "", scope: str = "system") -> list[tuple[str, list[str]]] | str:
+    """The helper steps of an action on an entry: update, reinstall, remove, or a service verb. A string names an
+    action of the person's own account, which needs no password and no helper: "user-flatpak", "user-appimage" or
+    "user-service". [] is nothing to do: no package of the entry has a newer version any more, or a removal that was
+    not simulated or that the simulation refused (never removed blind).
+
+    apt_updates: package -> its newer version. plan: the removal's simulation. method: the catalog app's method
+    ("recipe", "apt", "flatpak", "web", "preinstalled"), "" for an entry the catalog does not have. unit and scope:
+    the unit a service verb is for."""
+
+    if action in SERVICE_VERBS:
+        return "user-service" if scope == "user" else [("service", [action, unit])]
+    if action not in ("update", "reinstall", "remove"):
+        raise ValueError(f"no action {action!r}")
+    if entry.flatpak_id and entry.flatpak_installation == "user":
+        return "user-flatpak"   # this account's own Flatpak: flatpak --user, never the helper
+    if action == "update":
+        source = entry.update.source if entry.update is not None else ""
+        if source == "zalo":
+            return [("recipe-reinstall", [ZALO_RECIPE])]
+        if source == "flatpak" and entry.flatpak_id:
+            return [("flathub-update", [entry.flatpak_id])]
+        packages = [package for package in entry.packages if package in apt_updates]
+        return [("pkg-upgrade", packages)] if packages else []
+    if action == "reinstall":
+        if method == "recipe":
+            return [("recipe-reinstall", [entry.catalog_id])]
+        if method == "web":
+            return [("install", [entry.catalog_id])]
+        if entry.flatpak_id:
+            return [("flathub-reinstall", [entry.flatpak_id])]
+        return [("pkg-reinstall", list(entry.packages))] if entry.packages else []
+    if method in CATALOG_REMOVALS:
+        return [("remove", [entry.catalog_id])]
+    if entry.flatpak_id:
+        return [("flathub-remove", [entry.flatpak_id])]
+    if entry.packages:
+        return [("pkg-remove", list(plan.all_packages))] if plan is not None and plan.ok and plan.all_packages else []
+    return "user-appimage" if entry.appimage else []

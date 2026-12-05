@@ -163,6 +163,48 @@ class JobControllerTest(unittest.TestCase):
         self.assertFalse(self.jobs.busy)
         self.assertIsNone(self.states[-1])
 
+    def test_failed_done_events_are_kept_for_the_dialog(self) -> None:
+        # pkg-* verbs: one start with the id "packages", then a done event for each package.
+        self.start([("pkg-remove", ["nginx", "nginx-common"])], title="Removing nginx", entry_ids=("deb:nginx",))
+        run = self.runs.started[0]
+        run.event("start", id="packages", index=1, total=1, action="pkg-remove")
+        refusal = {"ok": False, "error": "this would remove something the system needs", "code": "locked"}
+        run.event("done", id="nginx", **refusal)
+        run.event("done", id="nginx-common", **refusal)
+        # The history line could not be written: a log line after the last done event, nothing more.
+        run.event("log", id="packages", line="Could not write /var/log/caramos-app-center/history.jsonl")
+        run.exit(1)
+        result = self.results[0]
+        self.assertEqual(["nginx", "nginx-common"], result.failed)
+        self.assertEqual({"event": "done", "id": "nginx", **refusal}, result.events["nginx"])
+        self.assertEqual({"nginx", "nginx-common"}, set(result.events))
+        self.assertEqual(["Could not write /var/log/caramos-app-center/history.jsonl"], result.logs)
+
+    def test_attach_external_names_its_entry_and_can_be_quiet(self) -> None:
+        # The entry page's actions that need no password: the job bar opens their entry; a service only spins.
+        self.jobs.attach_external("Removing Krita", entry_ids=("flatpak:org.kde.krita",))
+        self.assertEqual(JobState("Removing Krita", 0, "", ("flatpak:org.kde.krita",), 0, 0), self.jobs.state)
+        self.jobs.release_external()
+        self.jobs.attach_external("pipewire.service", entry_ids=("deb:pipewire",), quiet=True)
+        self.assertTrue(self.jobs.state.quiet)
+        self.jobs.release_external()
+        self.assertIsNone(self.jobs.state)
+
+    def test_external_work_reports_its_result(self) -> None:
+        # An action of the person's own account ends like a helper job: last_result says how it went (the window's
+        # notification when it was closed meanwhile); work with nothing to report leaves none, not an older job's.
+        self.start([("pkg-upgrade", ["nginx"])])
+        self.runs.started[0].exit(0)
+        self.assertTrue(self.jobs.last_result.ok)
+        self.jobs.attach_external("Checking before removing nginx…", entry_ids=("deb:nginx",))
+        self.assertIsNone(self.jobs.last_result)
+        self.jobs.release_external()
+        self.assertIsNone(self.jobs.last_result)
+        updated = JobResult(True, False, [], {}, [])
+        self.jobs.attach_external("Updating Krita", entry_ids=("flatpak:org.kde.krita",))
+        self.jobs.release_external(updated)
+        self.assertIs(updated, self.jobs.last_result)
+
     def test_attach_external_blocks_start(self) -> None:
         # The picker's install page runs its own helper; the controller only knows that the helper is taken.
         self.jobs.attach_external("Installing 3 apps")

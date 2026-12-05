@@ -289,6 +289,8 @@ class InstalledView(Adw.Bin):
         self.show_stopped = False
         self.state = ""
         self._busy = False
+        # The entry a job updates, reinstalls or removes, the action and its percent (on_job_change).
+        self._running: tuple[str, str, int | None] | None = None
         self._silent = False   # while search() sets the entry's text, whose own signal must not search again
         self._keep_scroll = False
         self._tab = Tab.YOURS
@@ -430,17 +432,27 @@ class InstalledView(Adw.Bin):
 
         self.store.load(ram=True)
 
-    def on_job_change(self) -> None:
-        """The window tells the view that a job started or ended: while one runs, no button works."""
+    def on_job_change(self, running: tuple[str, str, int | None] | None = None) -> None:
+        """The window tells the view that a job started, went on or ended: while one runs, no button works, and the
+        row of the entry it updates, reinstalls or removes says how far it is instead ("Updating… 45%", spec 7.9).
+        running: that entry's id, the action and the percent (None when unknown)."""
 
         busy = bool(self.jobs.busy)
-        if busy == self._busy:
+        if busy == self._busy and running == self._running:
             return
-        self._busy = busy
+        every_row = busy != self._busy
+        changed = {item[0] for item in (self._running, running) if item is not None}
+        self._busy, self._running = busy, running
         for rows in self._rows.values():
             for group in rows.values():
                 for row in group:
-                    row.set_buttons(*rowmodel.row_buttons(row.entry, busy=busy))
+                    if every_row or row.entry.id in changed:
+                        row.set_buttons(*rowmodel.row_buttons(row.entry, busy=busy,
+                                                              running=self._running_of(row.entry)))
+
+    def _running_of(self, entry: Entry) -> tuple[str, int | None] | None:
+        running = self._running
+        return (running[1], running[2]) if running is not None and running[0] == entry.id else None
 
     def section_rows(self, tab: Tab) -> dict[str, list[EntryRow]]:
         """The rows of a tab by section, as drawn now."""
@@ -566,7 +578,7 @@ class InstalledView(Adw.Bin):
         return scroller
 
     def _row(self, entry: Entry, context: _Context) -> EntryRow:
-        buttons, status = rowmodel.row_buttons(entry, busy=self._busy)
+        buttons, status = rowmodel.row_buttons(entry, busy=self._busy, running=self._running_of(entry))
         return EntryRow(entry, buttons, status, rowmodel.sort_hint(entry, self.sort_key),
                         sentence=rowmodel.row_sentence(entry, context.unit_states), on_action=self._on_action,
                         compact=self.compact)
