@@ -15,7 +15,7 @@ from .units import Unit, visible_by_default
 FILTERS = ("all", "user-installed", "preinstalled", "updates", "autostart", "running")
 SORTS = ("name", "disk", "ram")
 _PREINSTALLED = (Origin.PREINSTALLED, Origin.UPDATE_ADDED)
-_NO_REINSTALL = (Kind.KERNEL, Kind.DRIVER)
+_NO_UPGRADE = (Kind.KERNEL, Kind.DRIVER)
 _RUNNING_UNIT_STATES = ("active", "reloading", "activating")
 _TOOL_DESKTOP_IDS = {"update-center": "caramos-update-center.desktop", "driver-check": "caramos-driver-check.desktop"}
 _LIST_CUT = 4
@@ -47,7 +47,7 @@ def _tool_label(tool: str) -> str:
 
 
 def _can_reinstall(entry: Entry) -> bool:
-    return entry.kind not in _NO_REINSTALL and bool(entry.catalog_id or entry.flatpak_id or entry.packages)
+    return entry.kind not in _NO_UPGRADE and bool(entry.catalog_id or entry.flatpak_id or entry.packages)
 
 
 def _can_remove(entry: Entry) -> bool:
@@ -62,7 +62,7 @@ def possible_actions(entry: Entry) -> set[str]:
     if entry.kind is Kind.LIBRARY:
         return set()
     actions: set[str] = set()
-    if entry.update is not None:
+    if entry.update is not None and entry.kind not in _NO_UPGRADE:  # never upgrade kernels or drivers here
         actions.add("update")
     if entry.launchers and entry.kind is Kind.APP:
         actions.add("open")

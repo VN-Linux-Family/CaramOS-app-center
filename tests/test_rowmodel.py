@@ -77,6 +77,15 @@ class ButtonTest(unittest.TestCase):
         buttons, _ = rowmodel.row_buttons(kernel, busy=False)
         self.assertEqual(["remove"], [b.action for b in buttons])
 
+    def test_kernel_and_driver_never_get_update(self) -> None:
+        kernel = entry("kernel:6.8.0-1", "Linux 6.8", kind=Kind.KERNEL, tab=Tab.SYSTEM, section="drivers", update=NEW)
+        driver = entry("deb:nvidia", "NVIDIA", kind=Kind.DRIVER, tab=Tab.SYSTEM, section="drivers", update=NEW)
+        self.assertEqual(["remove"], [b.action for b in rowmodel.row_buttons(kernel, busy=False)[0]])
+        self.assertEqual([], [b.action for b in rowmodel.row_buttons(driver, busy=False, running=None)[0] if b.action == "update"])
+        self.assertNotIn("update", rowmodel.possible_actions(driver))
+        tool = entry(kind=Kind.DRIVER, tool="driver-check", update=NEW)
+        self.assertEqual(["open-tool"], [b.action for b in rowmodel.row_buttons(tool, busy=False)[0]])
+
     def test_busy_disables_with_tooltip(self) -> None:
         buttons, _ = rowmodel.row_buttons(entry(update=NEW), busy=True)
         self.assertEqual(3, len(buttons))
