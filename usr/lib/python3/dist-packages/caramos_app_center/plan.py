@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 
 from .i18n import prefers_vietnamese
@@ -44,16 +44,24 @@ def make_plan(catalog: Catalog, selected: Iterable[str], installed: set[str]) ->
     )
 
 
-def default_selection(catalog: Catalog, installed: set[str]) -> dict[str, set[str]]:
-    """Per step, the defaults that still need installing; a single-choice step keeps an installed pick."""
+def default_selection(catalog: Catalog, installed: set[str],
+                      unticked: Collection[str] = frozenset()) -> dict[str, set[str]]:
+    """Per step, the defaults that still need installing, without the ones the user unticked before
+    (picker_memory.py); a single-choice step keeps an installed pick."""
 
     selection: dict[str, set[str]] = {}
     for step in catalog.steps:
         if step.choice == "single" and any(app_id in installed for app_id in step.apps):
             selection[step.id] = set()
             continue
-        selection[step.id] = {app_id for app_id in step.default if app_id not in installed}
+        selection[step.id] = {app_id for app_id in step.default if app_id not in installed and app_id not in unticked}
     return selection
+
+
+def suggested_ids(catalog: Catalog) -> set[str]:
+    """The apps the picker ticks for someone who has not chosen yet: every step's defaults."""
+
+    return {app_id for step in catalog.steps for app_id in step.default}
 
 
 def format_size(mb: int) -> str:

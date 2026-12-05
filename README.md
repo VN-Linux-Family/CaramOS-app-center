@@ -1,6 +1,6 @@
 # App Center CaramOS
 
-App Center (`caramos-app-center`) là **trình chọn ứng dụng**: một trang chia nhóm văn phòng, trình duyệt, liên lạc, tiện ích và học tập; mỗi nhóm là một danh sách (chọn một hoặc chọn nhiều), bộ đề xuất được chọn sẵn, nút thông tin trên mỗi dòng mở điểm mạnh và điều cần biết của ứng dụng. Ứng dụng đã cài có nút **Gỡ** ngay trên dòng của nó (hỏi lại trước khi gỡ; ứng dụng có sẵn trong CaramOS như Firefox thì không có). Nó tự mở ở lần đầu (live session từ USB và lần đăng nhập đầu sau khi cài), và mở bằng biểu tượng trên Desktop hoặc menu (System > App Center CaramOS) bất cứ lúc nào.
+App Center (`caramos-app-center`) là **trình chọn ứng dụng**: một trang chia nhóm văn phòng, trình duyệt, liên lạc, tiện ích và học tập; mỗi nhóm là một danh sách (chọn một hoặc chọn nhiều), bộ đề xuất được chọn sẵn, nút thông tin trên mỗi dòng mở điểm mạnh và điều cần biết của ứng dụng. Ứng dụng đề xuất nào người dùng bỏ chọn, hoặc gỡ trong App Center, thì lần mở sau không được chọn sẵn nữa; nút **Bỏ chọn tất cả** ở đầu trang bỏ hết một lần, cạnh đó là liên kết tìm thêm trên apps.vietnamlinuxfamily.net (ticket H-1253). Ứng dụng đã cài có nút **Gỡ** ngay trên dòng của nó (hỏi lại trước khi gỡ; ứng dụng có sẵn trong CaramOS như Firefox thì không có). Nó tự mở ở lần đầu (live session từ USB và lần đăng nhập đầu sau khi cài), và mở bằng biểu tượng trên Desktop hoặc menu (System > App Center CaramOS) bất cứ lúc nào.
 
 App Center chỉ gợi ý các ứng dụng cơ bản. Ứng dụng khác nằm trên [apps.vietnamlinuxfamily.net](https://apps.vietnamlinuxfamily.net/): liên kết "Xem thêm" trong lời mô tả của từng nhóm mở đúng danh mục trên trang đó, dòng cuối trang mở trang chính. Mọi liên kết tới trang đó có thêm `from=caramos` để trang biết người xem dùng CaramOS.
 
@@ -162,6 +162,7 @@ install_deb "$WORK_DIR/app.deb"                              # 80-100 %
 - Chỉ mở khi có `/etc/caramos-app-center/first-run` (ISO tạo qua overlay `config/includes.chroot`) và user chưa có `~/.config/caramos-app-center/first-run-done`: trong live session từ USB (user `caram`, home nằm trong RAM nên mỗi lần boot USB đều hiện) và ở lần đăng nhập đầu sau khi cài (uid ≥ 1000). Trong live session trang chọn nhắc ứng dụng cài lúc đó sẽ mất khi tắt máy.
 - Khi đóng trình chọn (nút "Để sau" hoặc nút X), App Center nhắc cách mở lại: biểu tượng trên Desktop hoặc menu Start.
 - Máy nhận App Center qua OTA không có file cờ nên chỉ thấy mục trong menu.
+- Ứng dụng đề xuất mà người dùng đã bỏ chọn hoặc đã gỡ nằm trong `~/.config/caramos-app-center/picker.json` (`{"unticked": [...]}`, `picker_memory.py`); tích lại thì bỏ khỏi danh sách. Xóa file này thì trình chọn lại chọn sẵn như lúc đầu.
 - "Để sau" hoặc không có mạng: không ghi dấu, lần đăng nhập sau hỏi lại. Cài xong hoặc bấm "Hoàn tất": ghi dấu.
 
 ## Chạy thử trên VM

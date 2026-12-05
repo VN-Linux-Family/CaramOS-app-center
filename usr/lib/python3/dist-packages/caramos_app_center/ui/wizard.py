@@ -4,6 +4,9 @@ Each step of the catalog is a section with a boxed list: radio buttons when the 
 when it takes any. Installed apps are not choices: their rows say so, and the ones the App Center installs have a
 Remove button. A row's info button shows what the app is good at and what to know about it. Ticking an app with a
 warning (the digital signature tools) first asks Cancel / Learn more / Install; it stays ticked only on Install.
+
+A suggested app the user unticks is not ticked again at the next open (picker_memory.py, ticket H-1253); "Untick
+all" at the top unticks everything at once, and the VNLF app site is linked at the top as well as at the bottom.
 """
 
 from __future__ import annotations
@@ -16,7 +19,8 @@ from ..i18n import _, ngettext
 
 from .. import firstrun
 from ..catalog import App, Catalog, Step, localized, more_apps_url
-from ..plan import Plan, default_selection, format_size, make_plan
+from ..picker_memory import PickerMemory
+from ..plan import Plan, default_selection, format_size, make_plan, suggested_ids
 from .common import (MORE_APPS_SITE, boxed_list, clamp, label, link_label, logo, page_box, page_title, scrolled,
                      secondary, section)
 from .detail import detail_dialog
@@ -30,7 +34,8 @@ class WizardView(Adw.Bin):
     def __init__(self, catalog: Catalog, installed: set[str], *, on_install: Callable[[list[str]], None],
                  on_remove: Callable[[App], None], on_finish: Callable[[], None],
                  on_later: Callable[[], None] | None, selection: dict[str, set[str]] | None = None,
-                 agreed: set[str] | None = None, ask: Ask = ask_before_install) -> None:
+                 agreed: set[str] | None = None, ask: Ask = ask_before_install,
+                 memory: PickerMemory | None = None) -> None:
         super().__init__()
         self.catalog = catalog
         self.installed = installed
@@ -41,9 +46,16 @@ class WizardView(Adw.Bin):
         # after a removal does not ask twice), and how to ask (a test answers without a dialog).
         self.agreed = agreed if agreed is not None else set()
         self.ask = ask
+        # The suggestions this account unticked before (the window gives its file; without one nothing is kept), and
+        # which apps are suggestions: only those are remembered.
+        self.memory = memory if memory is not None else PickerMemory()
+        self.suggested = suggested_ids(catalog)
+        # Each step's choice rows and its "Not now" row, for Untick all.
+        self.choice_rows: dict[str, list[ChoiceRow]] = {step.id: [] for step in catalog.steps}
+        self.none_rows: dict[str, NoneRow] = {}
         # The choices made before an app was removed stay, without what is installed now.
         if selection is None:
-            self.selection = default_selection(catalog, installed)
+            self.selection = default_selection(catalog, installed, self.memory.unticked)
         else:
             self.selection = {step.id: {app_id for app_id in selection.get(step.id, set()) if app_id not in installed}
                               for step in catalog.steps}
@@ -90,6 +102,21 @@ class WizardView(Adw.Bin):
         if firstrun.is_live_session():
             texts.append(secondary(_("You are trying CaramOS from the USB: apps installed now are lost when the "
                                      "computer turns off. Install CaramOS to keep them."), "paragraph"))
+        # Untick all, for someone who wants none of the suggestions, and the VNLF app site under the heading as well
+        # as at the bottom, for someone who knows the app they want (ticket H-1253).
+        actions = Gtk.Box(spacing=16, margin_top=8)
+        self.untick_button = Gtk.Button(label=_("Untick all"), valign=Gtk.Align.CENTER)
+        self.untick_button.add_css_class("tinted")   # DESIGN.md: the other buttons light green, the main one forest green
+        self.untick_button.set_tooltip_text(_("Untick every app. The apps ticked for you are not ticked again the "
+                                              "next time you open this."))
+        self.untick_button.connect("clicked", self._on_untick_all)
+        actions.append(self.untick_button)
+        site = link_label(_("Need another app?"), _("Find more on %s") % MORE_APPS_SITE, more_apps_url(),
+                          "secondary-text", "secondary")
+        site.set_valign(Gtk.Align.CENTER)
+        site.set_hexpand(True)
+        actions.append(site)
+        texts.append(actions)
         box.append(texts)
         return box
 
@@ -110,9 +137,12 @@ class WizardView(Adw.Bin):
             if single and group is None:
                 group = row.check
             row.check.connect("toggled", self._on_toggled, step, app_id)
+            self.choice_rows[step.id].append(row)
             listbox.append(row)
         if single and step.allow_none:
-            listbox.append(NoneRow(_("Not now"), group=group, active=not chosen, check_sizes=checks))
+            none_row = NoneRow(_("Not now"), group=group, active=not chosen, check_sizes=checks)
+            self.none_rows[step.id] = none_row
+            listbox.append(none_row)
         listbox.connect("row-activated", self._on_row_activated)
         hint = _("Pick one") if single else _("Pick as many as you like")
         # "See more" opens the step's category on the VNLF app site, or the step's own page when it has one; the
@@ -166,6 +196,7 @@ class WizardView(Adw.Bin):
         else:
             self.total_label.set_label(_("No apps selected"))
             self.install_button.set_label(_("Done"))
+        self.untick_button.set_sensitive(any(self.selection.values()))
         self.detail_label.set_visible(bool(plan.runtime_mb))
         if plan.runtime_mb:
             self.detail_label.set_label(_("Includes %s shared by the apps from Flathub, downloaded once.")
@@ -187,12 +218,30 @@ class WizardView(Adw.Bin):
         chosen = self.selection[step.id]
         if check.get_active():
             chosen.add(app_id)
+            if app_id in self.suggested:
+                self.memory.tick(app_id)
             app = self.catalog.app(app_id)
             if needs_asking(app, self.agreed):
                 self.ask(self, app, lambda install: self._on_answer(check, app_id, install))
         else:
             chosen.discard(app_id)
+            if app_id in self.suggested:
+                self.memory.untick(app_id)
         self._sync_bar()
+
+    def _on_untick_all(self, _button) -> None:
+        """Untick every app; each suggestion is remembered by its toggle. A step that takes one app or none moves to
+        "Not now"."""
+
+        for step in self.catalog.steps:
+            none_row = self.none_rows.get(step.id)
+            for row in self.choice_rows[step.id]:
+                if not row.check.get_active():
+                    continue
+                if none_row is not None:
+                    none_row.check.set_active(True)
+                else:
+                    row.check.set_active(False)
 
     def _on_answer(self, check: Gtk.CheckButton, app_id: str, install: bool) -> None:
         """The user's answer to an app's warning: Install keeps it ticked; anything else unticks it."""
