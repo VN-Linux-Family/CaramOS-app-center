@@ -10,7 +10,7 @@ Real output from fresh CaramOS 1.5.4 installs, read by the tests of the installe
 How they were made, on 2026-12-05:
 
 1. On each fresh install, `STATS=no` was set and the CaramOS timers were stopped.
-2. nginx and git were installed as root, without sudo, with `apt-get install -y -q nginx git` (`cinnamon/history.log`, around line 120). Zalo and ONLYOFFICE were installed through the App Center's helper, as the picker installs them.
+2. nginx and git were installed through sudo, with `apt-get install -y -q nginx git` (`cinnamon/history.log`, around line 120; sudo itself is not part of the recorded `Commandline:`). Zalo and ONLYOFFICE were installed through the App Center's helper, as the picker installs them.
 3. `tools/capture-inventory.sh OUT_DIR` ran as the normal account, without sudo, and the folder was copied back.
 
 openssh-server, qemu-guest-agent and ssh-import-id come from the test machine's setup. They show up as installed by the user, as on any machine where someone installed them.
@@ -37,7 +37,7 @@ The apt runs of the CaramOS update service (caramos-ota) have no `Requested-By:`
 
 The captures contain no apt run of the App Center's helper, because the App Center installed Zalo as an AppImage and ONLYOFFICE as a Flatpak. What follows about the helper is read from its code, not from a capture. The helper (`caramos_app_center/helper.py`, `_apt_packages`) runs `apt-get -o DPkg::Lock::Timeout=600 -o APT::Status-Fd=1 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -y …`, with `-y` rather than `--yes`. Its environment holds only PATH, LANG, HOME and DEBIAN_FRONTEND. apt writes a `Requested-By:` line only when it finds `SUDO_UID` or `PKEXEC_UID` in its environment, so helper runs should have no `Requested-By:` line, even though pkexec started the helper.
 
-The four caramos-ota examples above are from the captures (the old install's history). Installs a person makes with sudo have `Requested-By: user (1000)`. The setup run for nginx and git (root, no sudo) also has no `Requested-By:` line, but it has no `install --yes`, so it does not match the rule and still counts as installed by the user.
+The four caramos-ota examples above are from the captures (the old install's history). Installs a person makes with sudo have `Requested-By: user (1000)`. The setup run for nginx and git has `Requested-By: user (1000)`, like any install a person makes with sudo, so it does not match the rule and counts as installed by the user.
 
 So a run counts as a CaramOS update when it has no `Requested-By:` line, its `Commandline:` contains `install --yes`, and it does not contain `APT::Status-Fd`.
 
