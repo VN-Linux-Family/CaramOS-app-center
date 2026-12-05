@@ -209,13 +209,52 @@ class GroupingTests(unittest.TestCase):
         self.assertEqual("In ấn", e.name)
         self.assertEqual(explained("cups"), e.explanation)
 
-    def test_service_installed_by_the_user_but_automatic_is_still_system(self) -> None:
-        # A service that came along with something else (not chosen by the user) stays with the system.
-        srcs = sources(packages={"avahi-daemon": pkg("avahi-daemon", "avahi")}, automatic={"avahi-daemon"},
-                       units=[unit("avahi-daemon.service")],
-                       owners={"/usr/lib/systemd/system/avahi-daemon.service": "avahi-daemon"})
-        e = entries(srcs)["deb:avahi"]
-        self.assertEqual((Kind.SERVICE, Tab.SYSTEM, "services"), (e.kind, e.tab, e.section))
+    def test_automatic_service_nobody_asked_for_is_system(self) -> None:
+        # A service that came along with no install a person asked for stays with the system, and so does one the
+        # system came with, even after a person's install put it back.
+        base = dict(packages={"avahi-daemon": pkg("avahi-daemon", "avahi")}, automatic={"avahi-daemon"},
+                    units=[unit("avahi-daemon.service")],
+                    owners={"/usr/lib/systemd/system/avahi-daemon.service": "avahi-daemon"})
+        put_back = event("avahi-daemon", automatic=("avahi-daemon",))
+        for case, extra in (("no install on record", {}),
+                            ("came with the system", dict(baseline={"avahi-daemon"}, apt_events=[put_back]))):
+            with self.subTest(case):
+                e = entries(sources(**base, **extra))["deb:avahi"]
+                self.assertEqual((Kind.SERVICE, Tab.SYSTEM, "services", False),
+                                 (e.kind, e.tab, e.section, e.user_installed))
+
+    def test_service_a_person_pulled_in_is_yours(self) -> None:
+        # apt install php-fpm: the metapackage comes from php-defaults and brings php8.3-fpm, which runs the service,
+        # as automatic. Libraries and commands brought in the same way keep the old rule.
+        names = {"php-fpm": "php-defaults", "php8.3-fpm": "php8.3", "libsodium23": "libsodium", "ucf": "ucf"}
+        pulled = ("php8.3-fpm", "libsodium23", "ucf")
+        base = dict(packages={n: pkg(n, s) for n, s in names.items()}, automatic=set(pulled), baseline={"libc6"},
+                    units=[unit("php8.3-fpm.service")], owners={"/usr/lib/systemd/system/php8.3-fpm.service": "php8.3-fpm"},
+                    program_files={"ucf": ["/usr/bin/ucf"]}, apt_origins={n: "distro" for n in names})
+        by_hand = event(*names, automatic=pulled, start=datetime(2026, 12, 4, 9, 30))
+        found = entries(sources(apt_events=[by_hand], **base))
+        php = found["deb:php8.3"]
+        self.assertEqual((Kind.SERVICE, Tab.YOURS, "background"), (php.kind, php.tab, php.section))
+        self.assertEqual((True, Origin.DISTRO, "2026-12-04"), (php.user_installed, php.origin, php.installed_on))
+        self.assertEqual(explained("php8.3-fpm.service"), php.explanation)
+        for entry_id in ("deb:libsodium", "deb:ucf"):
+            with self.subTest(entry_id):
+                e = found[entry_id]
+                self.assertEqual((Tab.SYSTEM, "libraries", False), (e.tab, e.section, e.user_installed))
+
+        update = event(*names, requested_by="", commandline="apt-get install --yes -- php-fpm", automatic=pulled)
+        php = entries(sources(apt_events=[update], **base))["deb:php8.3"]
+        self.assertEqual((Tab.SYSTEM, "services", False), (php.tab, php.section, php.user_installed))
+
+    def test_ssh_is_named_with_or_without_the_server(self) -> None:
+        # Most machines only have the client, whose ssh-agent runs for each user; openssh-server joins the same entry.
+        srcs = sources(packages={"openssh-client": pkg("openssh-client", "openssh")}, baseline={"openssh-client"},
+                       units=[unit("ssh-agent.service", "user")],
+                       owners={"/usr/lib/systemd/user/ssh-agent.service": "openssh-client"})
+        e = entries(srcs)["deb:openssh"]
+        self.assertEqual((Tab.SYSTEM, "services", "Kết nối SSH"), (e.tab, e.section, e.name))
+        self.assertEqual(explained("openssh-client"), e.explanation)
+        self.assertEqual("SSH connections", entries(srcs, lang="en")["deb:openssh"].name)
 
     def test_autostart_only_group_runs_with_the_session(self) -> None:
         srcs = sources(packages={"policykit-1-gnome": pkg("policykit-1-gnome")}, baseline={"policykit-1-gnome"},
@@ -394,6 +433,11 @@ class GroupingTests(unittest.TestCase):
         self.assertEqual(Origin.UPDATE_ADDED, e.origin)
         self.assertIs(False, e.user_installed)
         self.assertEqual((Kind.APP, Tab.YOURS, "windows"), (e.kind, e.tab, e.section))
+        # The same when a person's install of something else pulled it in: CaramOS puts it on every computer.
+        both = ("copyq", "copyq-plugins")
+        pulled = entries(dataclasses.replace(srcs, baseline=set(), automatic=set(both),
+                                             apt_events=[event(*both, automatic=both)]))["deb:copyq"]
+        self.assertEqual((Origin.UPDATE_ADDED, False), (pulled.origin, pulled.user_installed))
 
     def test_unknown_baseline_says_on_this_machine(self) -> None:
         # Review Focus 1: an old install or a live USB without initial-status.gz.
@@ -624,6 +668,7 @@ def fixture_sources(edition: str, root: Path) -> tuple[Sources, LockContext, str
     text = {path.name: path.read_text(encoding="utf-8") for path in folder.iterdir() if path.is_file()}
     facts = dict(line.split(": ", 1) for line in text["facts.txt"].splitlines() if ": " in line)
     desktop, lang = facts["XDG_CURRENT_DESKTOP"], ("vi" if "vi_VN" in facts["locale"] else "en")
+    names = desktop_files.desktop_names({"XDG_CURRENT_DESKTOP": desktop})
     packages = pkgdb.parse_packages(text["dpkg-query.txt"])
     owners = pkgdb.parse_owners(text["owners.txt"])
     program_files: dict[str, list[str]] = {}
@@ -642,10 +687,10 @@ def fixture_sources(edition: str, root: Path) -> tuple[Sources, LockContext, str
                                        "usr/share/applications")]
     with mock.patch.object(desktop_files, "_tryexec_found", return_value=True):  # the programs are on that machine
         launchers = [dataclasses.replace(item, path=real_path(item.path))
-                     for item in desktop_files.scan_launchers(dirs, [desktop], lang)]
+                     for item in desktop_files.scan_launchers(dirs, names, lang)]
     autostart = [dataclasses.replace(item, system_path=f"/etc/xdg/autostart/{item.file_name}" if item.system_path else "",
                                      user_path=f"/home/user/.config/autostart/{item.file_name}" if item.user_path else "")
-                 for item in desktop_files.scan_autostart(folder / "autostart", folder / "autostart-user", [desktop], lang)]
+                 for item in desktop_files.scan_autostart(folder / "autostart", folder / "autostart-user", names, lang)]
 
     for path in owners:  # the unit files dpkg knows, also under /usr/lib for /lib, as on a merged-/usr system
         if path.endswith((".service", ".timer")):
@@ -687,7 +732,7 @@ def fixture_sources(edition: str, root: Path) -> tuple[Sources, LockContext, str
         zalo_state_mtime=datetime(2026, 12, 5, 15, 2).timestamp(), web_launchers={}, app_center_records=[],
         file_sizes={ZALO: 262_144_000})
     shipped = protected.load_protected(DATA / "protected.json")
-    context = LockContext(facts["uname -r"], protected.newest_kernel(packages), shipped.session_metas([desktop]))
+    context = LockContext(facts["uname -r"], protected.newest_kernel(packages), shipped.session_metas(names))
     return srcs, context, lang, packages
 
 
@@ -733,6 +778,9 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual("session", by_id["deb:nemo"].lock)
         terminal = by_id["deb:gnome-terminal"]  # its launcher says OnlyShowIn=GNOME, and Cinnamon lists it anyway
         self.assertEqual((Tab.YOURS, "windows", "Terminal"), (terminal.tab, terminal.section, terminal.name))
+        self.assertIn("TerminalEmulator", terminal.categories)  # categories come from launchers in the menu
+        ssh = by_id["deb:openssh"]  # the test machine's setup installed openssh-server
+        self.assertEqual((Tab.YOURS, "background", "Kết nối SSH"), (ssh.tab, ssh.section, ssh.name))
 
     def test_integration_xfce_fixture(self) -> None:
         found = self.check_edition("xfce", "deb:thunar")
@@ -741,6 +789,9 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual((Tab.YOURS, "windows"), (by_id["deb:nemo"].tab, by_id["deb:nemo"].section))  # Files on Xfce too
         terminal = by_id["deb:xfce4-terminal"]  # an Xfce program, but an everyday one
         self.assertEqual((Tab.YOURS, "windows"), (terminal.tab, terminal.section))
+        plugin = by_id["deb:xfce4-caramos-plugin"]  # the CaramOS buttons on the Xfce panel
+        self.assertEqual((Tab.SYSTEM, "caramos", "caramos", "CaramOS panel buttons"),
+                         (plugin.tab, plugin.section, plugin.lock, plugin.name))
 
 
 if __name__ == "__main__":

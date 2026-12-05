@@ -51,6 +51,28 @@ class DesktopFilesTest(unittest.TestCase):
         self.assertEqual(df.desktop_names({"XDG_CURRENT_DESKTOP": "ubuntu:GNOME"}), ["ubuntu", "GNOME"])
         self.assertEqual(df.desktop_names({}), [])
 
+    def test_cinnamon_shows_launchers_made_for_gnome(self):
+        # Mint's Cinnamon menu lists gnome-terminal, whose launcher says OnlyShowIn=GNOME;Unity;
+        cinnamon = df.desktop_names({"XDG_CURRENT_DESKTOP": "X-Cinnamon"})
+        xfce = df.desktop_names({"XDG_CURRENT_DESKTOP": "XFCE"})
+        self.assertEqual(["X-Cinnamon", "GNOME"], cinnamon)
+        self.assertEqual(["XFCE"], xfce)
+        self.assertEqual(["X-Cinnamon", "GNOME"], df.desktop_names({"XDG_CURRENT_DESKTOP": "X-Cinnamon:GNOME"}))
+        self.put(self.system, "terminal.desktop",
+                 "[Desktop Entry]\nType=Application\nName=Terminal\nExec=gnome-terminal\nOnlyShowIn=GNOME;Unity;\n")
+        self.assertEqual([True], [l.visible for l in self.scan(names=cinnamon)])
+        self.assertEqual([False], [l.visible for l in self.scan(names=xfce)])
+
+    def test_cinnamon_keeps_what_gnome_leaves_out(self):
+        # Cinnamon starts nm-applet, whose autostart file says NotShowIn=KDE;GNOME;: cinnamon-session and the
+        # Cinnamon menu take GNOME's OnlyShowIn, not its NotShowIn.
+        cinnamon = df.desktop_names({"XDG_CURRENT_DESKTOP": "X-Cinnamon"})
+        self.put(self.system, "nm-applet.desktop", "[Desktop Entry]\nType=Application\nName=Network\nExec=nm-applet\n"
+                                                   "NotShowIn=KDE;GNOME;\n")
+        self.assertEqual(["nm-applet.desktop"], [item.file_name for item in self.autostart(cinnamon)])
+        self.assertEqual([], self.autostart(["GNOME"]))
+        self.assertFalse(df.shown_in({"NotShowIn": "GNOME;X-Cinnamon;"}, cinnamon))
+
     def test_application_dirs_order(self):
         dirs = df.application_dirs(Path("/home/u"), {})
         self.assertEqual(
@@ -127,7 +149,7 @@ class DesktopFilesTest(unittest.TestCase):
         self.put(
             self.system,
             "x.desktop",
-            "[Desktop Entry]\nType=Application\nName=X\nExec=x\nOnlyShowIn=GNOME;\n",
+            "[Desktop Entry]\nType=Application\nName=X\nExec=x\nOnlyShowIn=KDE;\n",
         )
         self.assertEqual(self.autostart(), [])
 

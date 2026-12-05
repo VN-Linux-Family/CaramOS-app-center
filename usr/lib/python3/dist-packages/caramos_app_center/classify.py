@@ -292,8 +292,19 @@ class _Builder:
         event = self.installs.get(name)
         return event.start.date().isoformat() if event else ""
 
-    def package_origin(self, names: list[str]) -> tuple[bool | None, Origin, str, str]:
-        """user_installed, origin, repo_label and installed_on of a group of packages."""
+    def pulled_in(self, names: list[str]) -> str:
+        """The day a person's install brought every one of names, none of them in the baseline (when it is known);
+        else "". It covers a service or an app a metapackage from another source pulled in: `apt install php-fpm`
+        brings php8.3-fpm as automatic."""
+
+        baseline = self.s.baseline or set()
+        if not names or not all(n not in baseline and self.by_person(n) and not self.is_update_added(n) for n in names):
+            return ""
+        return min(self.installs[n].start for n in names).date().isoformat()
+
+    def package_origin(self, names: list[str], runs: bool = False) -> tuple[bool | None, Origin, str, str]:
+        """user_installed, origin, repo_label and installed_on of a group of packages. runs: the group has a service,
+        a timer or a launcher in the menu, so packages a person's install pulled in count as theirs too."""
 
         baseline, automatic = self.s.baseline, self.s.automatic
         manual = [n for n in names if n not in automatic]
@@ -307,6 +318,9 @@ class _Builder:
         if mine:
             origin, label = self.apt_origin(main)
             return True, origin, label, when
+        if runs and (day := self.pulled_in(names)):  # all automatic: a manual one pulled_in takes is in mine already
+            origin, label = self.apt_origin(main)
+            return True, origin, label, day
         if added:
             return False, Origin.UPDATE_ADDED, "", when
         if baseline is None:
@@ -532,9 +546,9 @@ class _Builder:
     # One entry per group
 
     def deb_entry(self, group: _Group) -> Entry:
-        user, origin, label, when = self.package_origin(group.packages)
-        kind, tab, section = self.place(group, user is True)
         visible = self.visible(group)
+        user, origin, label, when = self.package_origin(group.packages, runs=bool(group.units or visible))
+        kind, tab, section = self.place(group, user is True)
         source = group.source
         name = (self.named([source, *group.packages])
                 or (visible[0].name if len(visible) == 1 else source[:1].upper() + source[1:] if visible else "")

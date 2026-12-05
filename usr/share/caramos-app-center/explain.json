@@ -595,6 +595,14 @@
       "vi": "Chụp màn hình rồi vẽ, ghi chú ngay trên ảnh.",
       "en": "Takes screenshots that you can draw and write on."
     },
+    "gnome-power-manager": {
+      "vi": "Xem mức pin và lượng điện máy dùng theo thời gian.",
+      "en": "Shows the battery level and the power this computer uses over time."
+    },
+    "orca": {
+      "vi": "Đọc to chữ trên màn hình cho người khiếm thị khi bạn bật trình đọc màn hình.",
+      "en": "Reads the screen aloud for blind and low-vision people when you turn the screen reader on."
+    },
     "onboard": {
       "vi": "Bàn phím trên màn hình, gõ bằng chuột hay bằng tay trên màn hình cảm ứng.",
       "en": "An on-screen keyboard you type on with the mouse or by touch."

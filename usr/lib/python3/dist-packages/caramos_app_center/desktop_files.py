@@ -5,7 +5,8 @@ The classifier groups installed software by its launchers, and the UI switches a
 
 Launchers come from the user's and the system's application directories (user first: the same desktop id in a
 higher directory hides the lower one, and a `Hidden=true` file deletes the launcher). `NoDisplay`, `Hidden`, `TryExec`,
-`OnlyShowIn` and `NotShowIn` are respected for the running session (`XDG_CURRENT_DESKTOP`).
+`OnlyShowIn` and `NotShowIn` are respected for the running session (`XDG_CURRENT_DESKTOP`; in Cinnamon, the way Cinnamon
+itself reads them: see `desktop_names` and `shown_in`).
 
 Turning autostart off writes `<user_dir>/<same file name>` with `Hidden=true` (Cinnamon and Xfce both read it) and
 `X-GNOME-Autostart-enabled=false` (Cinnamon also reads it), plus a marker key so turning it on again knows whether the
@@ -85,7 +86,13 @@ def localized_value(fields: dict[str, str], key: str, lang: str) -> str:
 
 
 def desktop_names(environ: Mapping[str, str]) -> list[str]:
-    return [part for part in environ.get("XDG_CURRENT_DESKTOP", "").split(":") if part]
+    """The session's desktop names. Cinnamon also takes what is made for GNOME: Mint's Cinnamon menu lists
+    gnome-terminal, whose launcher says `OnlyShowIn=GNOME;Unity;`, so "GNOME" follows "X-Cinnamon"."""
+
+    names = [part for part in environ.get("XDG_CURRENT_DESKTOP", "").split(":") if part]
+    if "X-Cinnamon" in names and "GNOME" not in names:
+        names.insert(names.index("X-Cinnamon") + 1, "GNOME")
+    return names
 
 
 def _list(value: str) -> set[str]:
@@ -97,6 +104,10 @@ def shown_in(fields: dict[str, str], names: list[str]) -> bool:
     only = _list(fields.get("OnlyShowIn", ""))
     if only and not only & current:
         return False
+    if "x-cinnamon" in current:
+        # cinnamon-session and the Cinnamon menu take GNOME's OnlyShowIn but not its NotShowIn: nm-applet, whose
+        # autostart file says NotShowIn=KDE;GNOME;, runs in Cinnamon.
+        current.discard("gnome")
     return not (_list(fields.get("NotShowIn", "")) & current)
 
 

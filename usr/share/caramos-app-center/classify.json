@@ -549,9 +549,9 @@
       "vi": "Theo dõi hệ thống",
       "en": "System Monitor"
     },
-    "gnome-terminal": {
-      "vi": "Terminal",
-      "en": "Terminal"
+    "gnome-power-manager": {
+      "vi": "Thống kê điện năng",
+      "en": "Power Statistics"
     },
     "nemo": {
       "vi": "Tệp",
@@ -564,6 +564,10 @@
     "onboard": {
       "vi": "Bàn phím ảo Onboard",
       "en": "Onboard"
+    },
+    "orca": {
+      "vi": "Trình đọc màn hình Orca",
+      "en": "Orca screen reader"
     },
     "linux-firmware": {
       "vi": "Firmware thiết bị",
@@ -601,9 +605,9 @@
       "vi": "Driver máy in Canon CAPT",
       "en": "Canon CAPT printer driver"
     },
-    "openssh-server": {
-      "vi": "Máy chủ SSH",
-      "en": "SSH server"
+    "openssh-client": {
+      "vi": "Kết nối SSH",
+      "en": "SSH connections"
     },
     "apache2": {
       "vi": "Apache",
@@ -641,7 +645,7 @@
   "sections": {
     "caramos-*": "caramos",
     "fcitx5*": "caramos",
-    "gnome-terminal": "windows",
+    "xfce4-caramos-plugin": "caramos",
     "network-manager-applet": "session",
     "blueman": "session"
   },
