@@ -10,6 +10,7 @@ from pathlib import Path
 
 from caramos_app_center import protected, rowmodel
 from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo
+from caramos_app_center.pkgdb import Package
 from caramos_app_center.protected import RemovalPlan
 from caramos_app_center.units import Unit
 
@@ -336,6 +337,46 @@ class FactsTest(unittest.TestCase):
         self.assertNotIn("Shared parts", self.facts(entry(disk_bytes=MB))["Disk space"])
 
 
+def lib(name: str, section: str) -> Package:
+    return Package(name, name, "1", "amd64", 1, False, "optional", section, "")
+
+
+class RemovalRequestTest(unittest.TestCase):
+    def test_shared_libraries_stay_out_of_the_request(self) -> None:
+        packages = {"cups": lib("cups", "net"), "cups-bsd": lib("cups-bsd", "utils"),
+                    "cups-core": lib("cups-core", "admin"), "libcups2t64": lib("libcups2t64", "libs"),
+                    "libcupsimage2t64": lib("libcupsimage2t64", "universe/libs"),
+                    "libold": lib("libold", "oldlibs"), "libmulti": lib("libmulti", "multiverse/oldlibs")}
+        self.assertEqual(["cups", "cups-bsd", "cups-core"],
+                         rowmodel.removal_request(list(packages), packages))
+
+    def test_an_all_library_entry_asks_for_all_of_them(self) -> None:
+        packages = {"liba": lib("liba", "libs"), "libb": lib("libb", "universe/oldlibs")}
+        self.assertEqual(["liba", "libb"], rowmodel.removal_request(("liba", "libb"), packages))
+
+    def test_a_package_missing_from_the_database_stays(self) -> None:
+        packages = {"libx": lib("libx", "libs")}
+        self.assertEqual(["ghost"], rowmodel.removal_request(("ghost", "libx"), packages))
+
+    def test_entry_removal_plan_sends_apt_the_request_without_libraries(self) -> None:
+        packages = {"cups": lib("cups", "net"), "libcups2t64": lib("libcups2t64", "libs")}
+        seen: list[list[str]] = []
+
+        def run(args: list[str]) -> str:
+            seen.append(args[4:])
+            return "Reading package lists...\nRemv cups [1]\n" if args[4:6] != ["autoremove"] else \
+                "Reading package lists...\n"
+
+        found = rowmodel.entry_removal_plan(
+            entry("deb:cups", "Printing", packages=("cups", "libcups2t64")), "", fake=False,
+            rules_file=Path(__file__).resolve().parent.parent / "usr/share/caramos-app-center/protected.json",
+            running_kernel="6.14.0-37-generic", read_packages=lambda: packages, run=run)
+        self.assertEqual(("cups",), found.requested)
+        self.assertEqual("", found.error)
+        self.assertIn(["remove", "--", "cups"], seen)
+        self.assertNotIn("libcups2t64", " ".join(" ".join(a) for a in seen))
+
+
 class DialogTest(unittest.TestCase):
     def setUp(self) -> None:
         self.nginx = entry("deb:nginx", "nginx", kind=Kind.SERVICE, section="background", ram_bytes=12 * MB,
@@ -418,6 +459,16 @@ class DialogTest(unittest.TestCase):
             self.assertFalse(dialog.allowed, error)
             self.assertEqual(["The App Center cannot tell yet what removing nginx would take with it, so it removes "
                               "nothing. Try again later."], dialog.body)
+
+    def test_removal_dialog_needed(self) -> None:
+        blockers = ("libgtk-3-0t64 : Depends: libcups2t64 (>= 2.3~b6) but it is not going to be installed",
+                    "yelp : Depends: libwebkit2gtk-4.1-0 (>= 2.5.3) but it is not going to be installed")
+        dialog = self.dialog(p=RemovalPlan(("nginx",), (), (), (), "needed", blockers))
+        self.assertFalse(dialog.allowed)
+        self.assertEqual("nginx cannot be removed", dialog.heading)
+        self.assertEqual(["Other parts of the computer need nginx, so the App Center removes nothing. "
+                          "The computer stays as it is."], dialog.body)
+        self.assertEqual("\n".join(blockers), dialog.details)
 
     def test_firewall_entry_warns_in_the_dialog(self) -> None:
         ufw = entry("deb:ufw", "Firewall", packages=("ufw",), warning="firewall")

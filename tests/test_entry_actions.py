@@ -409,6 +409,13 @@ class RemovalPlanTest(unittest.TestCase):
         self.assertEqual("locked", found.error)
         self.assertIn(("network-manager", "core"), found.locked)
 
+    def test_removing_console_setup_is_refused_through_the_x_server_locks(self) -> None:
+        console = replace(NGINX, packages=("console-setup",))
+        found = self.plan(console, removes=("console-setup", "xserver-xorg", "xserver-xorg-core", "xorg"), orphans=())
+        self.assertEqual("locked", found.error)
+        self.assertIn(("xserver-xorg-core", "core"), found.locked)
+        self.assertNotIn("xorg", [name for name, _reason in found.locked])
+
     def test_the_session_of_every_desktop_is_locked(self) -> None:
         # Ruling R62: the helper (pkexec gives it no desktop session) locks the session packages of every desktop, so
         # the plan does too: on Cinnamon, a removal that takes Xfce's panel with it is refused before the password.

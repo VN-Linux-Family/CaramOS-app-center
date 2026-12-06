@@ -164,6 +164,7 @@ class RemovalPlan:
     orphans: tuple[str, ...]
     locked: tuple[tuple[str, str], ...]
     error: str
+    blockers: tuple[str, ...] = ()   # apt's own dependency lines when error is "needed" (for Details)
 
     @property
     def ok(self) -> bool:
@@ -196,6 +197,36 @@ def _locks(names, packages: dict[str, Package], protected: Protected, ctx: LockC
     return tuple(found)
 
 
+_UNMET = "The following packages have unmet dependencies:"
+_MAX_BLOCKERS = 8
+
+
+def _unresolvable(output: str) -> bool:
+    """True when apt's resolver found no way to remove the request (not a lock, not an empty run)."""
+
+    for line in output.splitlines():
+        if line.strip() == _UNMET:
+            return True
+        if line.startswith("E:") and ("pkgProblemResolver" in line or "Unable to correct problems" in line):
+            return True
+    return False
+
+
+def _blockers(output: str) -> tuple[str, ...]:
+    """The indented lines after the "unmet dependencies" line, stripped, at most _MAX_BLOCKERS."""
+
+    lines: list[str] = []
+    seen = False
+    for line in output.splitlines():
+        if line.strip() == _UNMET:
+            seen = True
+        elif seen and line[:1] in (" ", "\t") and line.strip():
+            lines.append(line.strip())
+        elif seen:
+            break
+    return tuple(lines[:_MAX_BLOCKERS])
+
+
 def _failed(output: str) -> bool:
     """Empty stdout can only be a failed apt-get (a good run prints "Reading package lists...")."""
 
@@ -214,8 +245,12 @@ def plan_removal(requested: list[str], packages: dict[str, Package], protected: 
     plain = run([*APT_SIM, "remove", "--", *wanted])
     auto = run([*APT_SIM, "autoremove"])
     both = run([*APT_SIM, "remove", "--autoremove", "--", *wanted])
-    if any(_failed(out) for out in (plain, auto, both)):
-        return refuse("simulation-failed")
+    failures = [out for out in (plain, auto, both) if _failed(out)]
+    if failures:
+        stuck = next((out for out in failures if _unresolvable(out)), None)
+        if stuck is None:
+            return refuse("simulation-failed")
+        return RemovalPlan(wanted, (), (), (), "needed", _blockers(stuck))
     removed, existing, with_orphans = parse_removals(plain), parse_removals(auto), parse_removals(both)
     if not set(wanted) <= removed or not removed <= with_orphans:
         return refuse("simulation-failed")

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-07 01:04+0700\n"
+"POT-Creation-Date: 2026-12-07 02:00+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1014,7 +1014,7 @@ msgid "Connect to Wi-Fi or a network cable to download apps."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:445
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:553
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:557
 #, python-format
 msgid "Remove %s?"
 msgstr ""
@@ -1899,19 +1899,19 @@ msgid "Your data"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:452
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:546
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:550
 #, python-format
 msgid "Packages: %s"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:455
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:548
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:552
 #, python-format
 msgid "Flatpak: %s"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:457
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:550
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:554
 #, python-format
 msgid "AppImage file: %s"
 msgstr ""
@@ -1939,61 +1939,69 @@ msgid ""
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:496
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:500
 #, python-format
 msgid "%s cannot be removed"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:497
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:498
+#, python-format
+msgid ""
+"Other parts of the computer need %s, so the App Center removes nothing. The "
+"computer stays as it is."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:501
 #, python-format
 msgid ""
 "The App Center cannot tell yet what removing %s would take with it, so it "
 "removes nothing. Try again later."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:499
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:503
 #, python-format
 msgid "%s cannot be removed right now"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:518
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:522
 #, python-format
 msgid "%s is running and will stop when you remove it."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:525
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:529
 #, python-format
 msgid "Also removed: %(parts)s. Only %(name)s uses this part."
 msgid_plural "Also removed: %(parts)s. Only %(name)s uses these parts."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:530
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:534
 #, python-format
 msgid "Also removed: %s, which cannot work without %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:532
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:536
 #, python-format
 msgid "%s was added by a CaramOS update. A later update may install it again."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:537
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:541
 msgid "This computer would have no web browser left."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:539
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:543
 msgid "This computer would have no office suite left."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:541
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:545
 msgid "Configuration files in /etc and your data in your home folder stay."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:543
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:547
 msgid "Your data in your home folder stays."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:552
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:556
 #, python-format
 msgid "Menu launcher: %s"
 msgid_plural "Menu launchers: %s"

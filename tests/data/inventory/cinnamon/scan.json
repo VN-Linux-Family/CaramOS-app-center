@@ -3152,7 +3152,7 @@
     "ram_bytes": null,
     "version": "6.6.0-1ubuntu2.1",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },
@@ -4508,7 +4508,7 @@
     "ram_bytes": null,
     "version": "2.03.16-3ubuntu3.2",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },
@@ -4548,7 +4548,7 @@
     "ram_bytes": null,
     "version": "4.3-1ubuntu2.1",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },
@@ -6411,7 +6411,7 @@
     "ram_bytes": null,
     "version": "20240318.git3b128b60-0ubuntu2.22",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },
@@ -7332,7 +7332,7 @@
     "ram_bytes": null,
     "version": "6.6.3-1.1build2",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },
@@ -8091,7 +8091,7 @@
     "ram_bytes": null,
     "version": "2:2.7.0-1ubuntu4.2",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },
@@ -9025,7 +9025,7 @@
     "ram_bytes": null,
     "version": "18-1build2",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },
@@ -13126,7 +13126,7 @@
     "ram_bytes": null,
     "version": "0.142ubuntu25.5",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },
@@ -32045,7 +32045,7 @@
     "ram_bytes": null,
     "version": "0.6.0-2build3",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },
@@ -39021,7 +39021,7 @@
     "ram_bytes": null,
     "version": "1:7.7+23ubuntu3",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },
@@ -39127,7 +39127,7 @@
     "ram_bytes": null,
     "version": "2:21.1.12-1ubuntu1.5",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },
@@ -39159,7 +39159,7 @@
     "ram_bytes": null,
     "version": "1.4.0-1ubuntu24.04.1",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },

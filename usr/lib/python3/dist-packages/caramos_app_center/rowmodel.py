@@ -494,6 +494,10 @@ def _refusal(entry: Entry, plan: RemovalPlan, names: dict[str, str]) -> DialogTe
                  "and the computer stays as it is.") % (entry.name, blocked)
         details = "\n".join(f"{package}: {lock_sentence(reason)}" for package, reason in plan.locked)
         return DialogText(_("%s cannot be removed") % entry.name, [body], details, False)
+    if plan.error == "needed":
+        body = _("Other parts of the computer need %s, so the App Center removes nothing. "
+                 "The computer stays as it is.") % entry.name
+        return DialogText(_("%s cannot be removed") % entry.name, [body], "\n".join(plan.blockers), False)
     body = _("The App Center cannot tell yet what removing %s would take with it, so it removes nothing. "
              "Try again later.") % entry.name
     return DialogText(_("%s cannot be removed right now") % entry.name, [body], "", False)
@@ -553,6 +557,20 @@ def removal_dialog(entry: Entry, plan: RemovalPlan, entries: list[Entry], names:
     return DialogText(_("Remove %s?") % entry.name, body, "\n".join(details), True)
 
 
+_LIBRARY_SECTIONS = frozenset({"libs", "oldlibs"})
+
+
+def removal_request(entry_packages, packages: dict[str, Package]) -> list[str]:
+    """The packages a removal asks apt for: the entry's own, without its shared libraries (section libs or oldlibs,
+    with or without a component/ prefix), which other software uses. The libraries leave only as orphans of the
+    removal. When every package is a library, or one is not in the database, it stays in the request."""
+
+    names = list(entry_packages)
+    kept = [name for name in names
+            if name not in packages or packages[name].section.rpartition("/")[2] not in _LIBRARY_SECTIONS]
+    return kept or names
+
+
 def entry_removal_plan(entry: Entry, method: str, *, fake: bool, rules_file: Path, running_kernel: str,
                        read_packages: Callable[[], dict[str, Package]] = pkgdb.read_packages,
                        run: Runner = detect._run) -> RemovalPlan:
@@ -571,7 +589,7 @@ def entry_removal_plan(entry: Entry, method: str, *, fake: bool, rules_file: Pat
         return RemovalPlan(entry.packages, entry.packages, (), (), "")
     packages = read_packages()
     rules = load_protected(rules_file)
-    plan = plan_removal(list(entry.packages), packages, rules, lock_context(packages, rules, running_kernel), run)
+    plan = plan_removal(removal_request(entry.packages, packages), packages, rules, lock_context(packages, rules, running_kernel), run)
     return replace(plan, orphans=()) if method in CATALOG_REMOVALS else plan
 
 

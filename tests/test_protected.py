@@ -160,6 +160,18 @@ class LockTest(unittest.TestCase):
             self.assertEqual(self.p.warning(name), kind, name)
         self.assertEqual(self.p.warning("firefox"), "")
 
+    def test_what_the_computer_needs_to_start_and_show_its_desktop_is_locked(self) -> None:
+        for name in ("cryptsetup", "cryptsetup-initramfs", "cryptsetup-bin", "lvm2", "dmsetup", "mdadm",
+                     "initramfs-tools", "initramfs-tools-core", "initramfs-tools-bin", "btrfs-progs", "xfsprogs",
+                     "efibootmgr", "mokutil", "xserver-xorg-core", "xserver-xorg", "xserver-xorg-input-libinput",
+                     "xserver-xorg-input-all", "linux-firmware"):
+            self.assertEqual("core", self.p.package_lock(pkg(name), ctx()).reason, name)
+
+    def test_the_kept_removable_packages_stay_unlocked(self) -> None:
+        for name in ("xorg", "casper", "secureboot-db", "openssh-client", "network-manager-openvpn",
+                     "network-manager-openvpn-gnome", "console-setup", "man-db", "cups", "avahi-daemon"):
+            self.assertIsNone(self.p.package_lock(pkg(name), ctx()), name)
+
     def test_shipped_protected_json_loads_and_locks_core(self) -> None:
         self.assertEqual(self.p.package_lock(pkg("apt"), ctx()).reason, "core")
         self.assertEqual(self.p.package_lock(pkg("dpkg"), ctx()).reason, "core")
@@ -248,6 +260,14 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(plan.error, "locked")
         self.assertIn(("linux-image-6.14.0-37-generic", "kernel"), plan.locked)
 
+    def test_a_removal_that_takes_cryptsetup_with_lvm2_is_locked(self) -> None:
+        self.packages.update({n: pkg(n) for n in ("lvm2", "cryptsetup")})
+        run = self.table(remv("lvm2", "cryptsetup"), remv(), remv("lvm2", "cryptsetup"), pkgs=("lvm2",))
+        plan = protected.plan_removal(["lvm2"], self.packages, self.p, ctx(), run)
+        self.assertEqual("locked", plan.error)
+        self.assertIn(("cryptsetup", "core"), plan.locked)
+        self.assertIn(("lvm2", "core"), plan.locked)
+
     def test_plan_removal_fails_closed_when_simulation_empty(self) -> None:
         plan = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), fake_run({}))
         self.assertFalse(plan.ok)
@@ -317,6 +337,38 @@ class PlanTest(unittest.TestCase):
         self.assertEqual("locked", protected.check_helper_removal(
             ["thunderbird"], self.packages, self.p, ctx(),
             self.table(remv("thunderbird", "linux-generic-hwe-24.04"), remv(), remv(), pkgs=("thunderbird",))))
+
+    def test_apt_resolver_failure_is_needed_with_its_blockers(self) -> None:
+        output = ("Reading package lists...\nThe following packages have unmet dependencies:\n"
+                  " libgtk-3-0t64 : Depends: libcups2t64 (>= 2.3~b6) but it is not going to be installed\n"
+                  " yelp : Depends: libwebkit2gtk-4.1-0 (>= 2.5.3) but it is not going to be installed\n"
+                  "E: Error, pkgProblemResolver::Resolve generated breaks, this may be caused by held packages.\n")
+        run = self.table(output, remv(), output)
+        plan = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), run)
+        self.assertEqual("needed", plan.error)
+        self.assertFalse(plan.ok)
+        self.assertEqual(("libgtk-3-0t64 : Depends: libcups2t64 (>= 2.3~b6) but it is not going to be installed",
+                          "yelp : Depends: libwebkit2gtk-4.1-0 (>= 2.5.3) but it is not going to be installed"),
+                         plan.blockers)
+
+    def test_unable_to_correct_problems_is_needed_and_blockers_are_cut_at_eight(self) -> None:
+        lines = "".join(f" pkg{n} : Depends: x\n" for n in range(12))
+        output = ("The following packages have unmet dependencies:\n" + lines +
+                  "E: Unable to correct problems, you have held broken packages.\n")
+        plan = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), self.table(output, remv(), remv()))
+        self.assertEqual("needed", plan.error)
+        self.assertEqual(8, len(plan.blockers))
+        bare = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), self.table(
+            "E: Unable to correct problems, you have held broken packages.\n", remv(), remv()))
+        self.assertEqual(("needed", ()), (bare.error, bare.blockers))
+
+    def test_a_busy_lock_stays_simulation_failed(self) -> None:
+        busy = "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 1234 (apt)\n"
+        plan = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), self.table(busy, remv(), remv()))
+        self.assertEqual(("simulation-failed", ()), (plan.error, plan.blockers))
+
+    def test_a_removal_plan_built_with_five_values_has_no_blockers(self) -> None:
+        self.assertEqual((), protected.RemovalPlan(("a",), (), (), (), "x").blockers)
 
     def test_helper_check_detects_change(self) -> None:
         run = self.table(remv("nginx", "nginx-common", "libfoo"), remv(), remv(), pkgs=("nginx", "nginx-common"))
