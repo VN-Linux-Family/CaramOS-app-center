@@ -6,6 +6,7 @@ any locked package or any difference. Everything fails closed: an empty or broke
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 from dataclasses import dataclass
@@ -237,10 +238,13 @@ def _failed(output: str) -> bool:
 def apt_sim_run(args: list[str]) -> str:
     """The window's runner for the removal simulation: stdout and stderr when apt exits 0 or 100 (100 is "no way to
     remove it": its dependency lines go to stdout, its `E:` lines to stderr), "" for any other exit code, a missing
-    program or a timeout. The helper keeps detect._run, so it still fails closed."""
+    program or a timeout. apt answers in English whatever the session's language (LC_ALL), because the plan reads its
+    words. The helper keeps detect._run, so it still fails closed."""
 
+    env = {**os.environ, "LC_ALL": "C.UTF-8"}
     try:
-        done = subprocess.run(args, check=False, capture_output=True, text=True, timeout=detect.COMMAND_TIMEOUT)
+        done = subprocess.run(args, check=False, capture_output=True, text=True, timeout=detect.COMMAND_TIMEOUT,
+                              env=env)
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return done.stdout + done.stderr if done.returncode in (0, 100) else ""

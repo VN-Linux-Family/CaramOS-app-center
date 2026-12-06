@@ -195,6 +195,15 @@ class AptSimRunTest(unittest.TestCase):
         self.assertIn("unmet dependencies", text)
         self.assertIn("E: Error, pkgProblemResolver", text)
 
+    def test_apt_runs_in_english_whatever_the_session_language(self) -> None:
+        done = subprocess.CompletedProcess(["apt-get"], 0, "", "")
+        with mock.patch.dict(protected.os.environ, {"LANG": "vi_VN.UTF-8", "LANGUAGE": "vi"}), \
+                mock.patch.object(protected.subprocess, "run", return_value=done) as run:
+            protected.apt_sim_run(["apt-get", "-s", "autoremove"])
+        env = run.call_args.kwargs["env"]
+        self.assertEqual("C.UTF-8", env["LC_ALL"])
+        self.assertEqual("vi", env["LANGUAGE"])   # LC_ALL wins over it, as checked on real apt
+
     def test_exit_0_gives_the_output(self) -> None:
         self.assertTrue(self.run_with(0, "Remv cups [1]\n", "").startswith("Remv cups"))
 
