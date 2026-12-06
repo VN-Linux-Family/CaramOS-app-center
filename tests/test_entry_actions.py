@@ -20,6 +20,15 @@ from caramos_app_center.protected import RemovalPlan
 
 PROTECTED_FILE = Path(__file__).resolve().parents[1] / "usr/share/caramos-app-center/protected.json"
 
+try:
+    import gi
+
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Adw", "1")
+    TYPELIBS = True
+except (ImportError, ValueError):
+    TYPELIBS = False
+
 NOW = datetime(2026, 12, 5, 15, 0)
 APT = {"nginx-common": UpdateInfo("1.24.0-2ubuntu7", "1.26.0-1", 240_000, "apt"),
        "libc6": UpdateInfo("2.39-0ubuntu8.6", "2.39-0ubuntu8.7", 2_900_000, "apt")}
@@ -426,6 +435,7 @@ class RemovalPlanTest(unittest.TestCase):
         self.assertIn(("xfce4-panel", "session"), found.locked)
 
 
+@unittest.skipUnless(TYPELIBS, "needs the GTK 4 and libadwaita typelibs")
 class FakePlanTests(unittest.TestCase):
     """The window's removal plan is the fake one (`make run`) only with the fake helper, as useractions decides it
     (final review F14): CARAMOS_APP_CENTER_FAKE_HELPER is "1"."""

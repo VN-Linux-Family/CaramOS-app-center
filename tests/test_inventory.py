@@ -325,20 +325,25 @@ class UpdatesStepTests(unittest.TestCase):
 
     # The last check that reached the network (R5, R6)
 
+    @staticmethod
+    def moment(text: str) -> datetime:
+        """checked_at is shown in the machine's zone: compare the instant, not the string."""
+        return datetime.fromisoformat(text)
+
     def test_a_network_check_that_worked_keeps_its_time_and_local_shows_it(self):
         quiet = lambda args: ""  # noqa: E731
         later = self.NOW + timedelta(hours=3)
         _, view, _ = self.step("network", now=later, strict_run=quiet, fetch_zalo=lambda: self.releases)
-        self.assertEqual((view.checked_at, view.online_failed), (later.isoformat(), False))
+        self.assertEqual((self.moment(view.checked_at), view.online_failed), (later, False))
         self.assertEqual(updates.online_checked(self.cache), later.timestamp())
         _, again, _ = self.step("local", now=later + timedelta(hours=1))
-        self.assertEqual((again.checked_at, again.online_failed), (later.isoformat(), False))
+        self.assertEqual((self.moment(again.checked_at), again.online_failed), (later, False))
 
     def test_a_scan_with_no_network_step_to_run_still_counts_as_a_check(self):
         bare = replace(self.inv, entries=[e for e in self.inv.entries if not e.flatpak_id and e.appimage == ""],
                        sources=replace(self.inv.sources, zalo_state=None))
         _, view, _ = self.step("network", inv=bare, strict_run=lambda args: 1 / 0, fetch_zalo=lambda: 1 / 0)
-        self.assertEqual((view.checked_at, view.online_failed), (self.NOW.isoformat(), False))
+        self.assertEqual((self.moment(view.checked_at), view.online_failed), (self.NOW, False))
 
     def test_a_failed_online_check_keeps_the_older_time_and_says_so(self):
         down = self.fail_flatpak
@@ -349,9 +354,9 @@ class UpdatesStepTests(unittest.TestCase):
         first = self.NOW - timedelta(days=1)
         self.step("network", now=first, strict_run=quiet, fetch_zalo=lambda: self.releases)
         _, view, _ = self.step("network", strict_run=down, fetch_zalo=lambda: self.releases)
-        self.assertEqual((view.checked_at, view.online_failed), (first.isoformat(), True))
+        self.assertEqual((self.moment(view.checked_at), view.online_failed), (first, True))
         _, local, _ = self.step("local")
-        self.assertEqual((local.checked_at, local.online_failed), (first.isoformat(), False))
+        self.assertEqual((self.moment(local.checked_at), local.online_failed), (first, False))
 
     def test_a_failed_zalo_step_alone_is_a_failed_online_check(self):
         def limited():

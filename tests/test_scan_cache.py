@@ -2,6 +2,7 @@ import json
 import os
 import stat
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -25,6 +26,10 @@ class KeyTests(unittest.TestCase):
         (self.root / "var/lib/dpkg/updates").mkdir(parents=True, exist_ok=True)
         (self.root / "var/lib/apt/lists").mkdir(parents=True, exist_ok=True)
         touch(self.root / "etc/apt/sources.list.d/a.sources")
+        # Put every mtime in the past, so a later change in a test always moves it (no same-tick collisions).
+        past = time.time() - 60
+        for path in [self.root, *self.root.rglob("*")]:
+            os.utime(path, (past, past))
 
     def test_keys_stay_equal_when_nothing_changes(self):
         self.assertEqual(scan_cache.dpkg_key(self.root), scan_cache.dpkg_key(self.root))
