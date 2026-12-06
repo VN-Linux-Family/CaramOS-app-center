@@ -198,8 +198,8 @@ class EntryActions:
 
         inventory = self.window.inventory.inventory
         entries = list(inventory.entries) if inventory is not None else [entry]
-        # What a person knows the other software by: the dependents a removal would take are named so.
-        names = {package: other.name for other in entries if other.id != entry.id for package in other.packages}
+        # What a person knows the other software by: the dependents a removal would take are named by their entry.
+        owners = rowmodel.package_owners(entry, entries)
         states = {unit.name: unit.active for unit in inventory.units} if inventory is not None else {}
         page = self.entry_page()
         if page is not None and page.entry.id == entry.id:
@@ -207,7 +207,7 @@ class EntryActions:
         # An AppImage of the home folder goes with its launchers there (useractions.remove_user_appimage).
         steps = rowmodel.entry_steps(entry, "remove", apt_updates={}, plan=plan, method=method)
         launchers = useractions.appimage_launchers(entry, Path.home()) if steps == "user-appimage" else []
-        text = rowmodel.removal_dialog(entry, plan, entries, names, unit_states=states, launchers=launchers)
+        text = rowmodel.removal_dialog(entry, plan, entries, owners, unit_states=states, launchers=launchers)
         app = self._catalog_app(entry)
         note = app.remove_note_text() if app is not None else ""
         if text.allowed and note:

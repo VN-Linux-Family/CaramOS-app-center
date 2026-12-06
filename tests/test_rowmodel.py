@@ -432,9 +432,12 @@ class DialogTest(unittest.TestCase):
         self.nginx = entry("deb:nginx", "nginx", kind=Kind.SERVICE, section="background", ram_bytes=12 * MB,
                            packages=("nginx", "nginx-common"), units=("nginx.service",))
 
-    def dialog(self, e=None, p=None, entries=(), names=None, **kw):
+    def dialog(self, e=None, p=None, entries=(), **kw):
+        """The dialog over these entries (the removed one among them), with the owners the window passes."""
+
         e = e or self.nginx
-        return rowmodel.removal_dialog(e, p or plan(), list(entries) or [e], names or {}, **kw)
+        everything = list(entries) or [e]
+        return rowmodel.removal_dialog(e, p or plan(), everything, rowmodel.package_owners(e, everything), **kw)
 
     def test_removal_dialog_normal(self) -> None:
         dialog = self.dialog()
@@ -442,7 +445,8 @@ class DialogTest(unittest.TestCase):
         self.assertEqual("Remove nginx?", dialog.heading)
         body = "\n".join(dialog.body)
         self.assertIn("nginx is running and will stop", body)
-        self.assertIn("nginx-common", body)
+        self.assertIn("Also removed: 1 part that only nginx uses.", dialog.body)
+        self.assertNotIn("nginx-common", body)
         self.assertIn("Configuration files", body)
         self.assertIn("nginx, nginx-common", dialog.details)
 
@@ -453,18 +457,65 @@ class DialogTest(unittest.TestCase):
         self.assertIn("is running and will stop", "\n".join(running.body))
 
     def test_extras_use_friendly_names_and_split_orphans_from_dependents(self) -> None:
+        tool = entry("deb:nginx-tool", "Nginx Tool", packages=("nginx-tool",))
+        foo = entry("deb:libfoo1", "Foo", kind=Kind.LIBRARY, packages=("libfoo1",))
         p = plan(removed=("nginx", "nginx-common", "nginx-tool"), orphans=("libfoo1",))
-        body = "\n".join(self.dialog(p=p, names={"nginx-tool": "Nginx Tool", "libfoo1": "Foo"}).body)
-        self.assertIn("Nginx Tool", body)
-        self.assertIn("Foo", body)
-        self.assertNotIn("nginx-tool", body)
+        dialog = self.dialog(p=p, entries=[self.nginx, tool, foo])
+        self.assertIn("Also removed: Nginx Tool, which cannot work without nginx.", dialog.body)
+        # The orphan and the entry's own other package are counted, not named (final review F4).
+        self.assertIn("Also removed: 2 parts that only nginx uses.", dialog.body)
+        body = "\n".join(dialog.body)
+        for name in ("nginx-tool", "nginx-common", "libfoo1", "Foo"):
+            self.assertNotIn(name, body)
+        self.assertEqual("Packages: libfoo1, nginx, nginx-common, nginx-tool", dialog.details)
 
-    def test_long_lists_are_cut(self) -> None:
+    def test_the_parts_only_the_entry_uses_are_a_count(self) -> None:
+        # Final review F4: package names only in Details (spec 7.6, 7.7), however many there are.
         many = tuple(f"office-{n}" for n in range(9))
         suite = entry("deb:office", "Office", packages=("office",) + many)
-        body = "\n".join(self.dialog(suite, plan(("office",), ("office",) + many)).body)
-        self.assertIn("and 5 more", body)
-        self.assertNotIn("office-8", body)
+        dialog = self.dialog(suite, plan(("office",), ("office",) + many))
+        self.assertIn("Also removed: 9 parts that only Office uses.", dialog.body)
+        self.assertNotIn("office-", "\n".join(dialog.body))
+        self.assertIn("office-8", dialog.details)
+        cups = entry("deb:cups", "Printing", packages=("cups", "cups-bsd"))
+        self.assertIn("Also removed: 1 part that only Printing uses.",
+                      self.dialog(cups, plan(("cups", "cups-bsd"), ("cups", "cups-bsd"))).body)
+        orphan = self.dialog(cups, plan(("cups", "cups-bsd"), ("cups", "cups-bsd"), orphans=("libcupsfilters2",)))
+        self.assertIn("Also removed: 2 parts that only Printing uses.", orphan.body)
+
+    def test_long_lists_are_cut(self) -> None:
+        apps = [entry(f"deb:app{n}", f"App {n}", packages=(f"app{n}",)) for n in range(6)]
+        lib = entry("deb:libthing", "Thing library", kind=Kind.LIBRARY, packages=("libthing",))
+        p = plan(("libthing",), ("libthing", *(a.packages[0] for a in apps)))
+        body = "\n".join(self.dialog(lib, p, [lib, *apps]).body)
+        self.assertIn("Also removed: App 0, App 1, App 2, App 3 and 2 more, which cannot work without Thing library.",
+                      body)
+        self.assertNotIn("App 5", body)
+
+    def test_a_partial_entry_is_part_of_it_and_a_whole_one_keeps_its_name(self) -> None:
+        # Final review F3: removing Printing takes bluez-cups, one of Bluetooth's packages, and Bluetooth stays.
+        printing = entry("deb:cups", "Printing", packages=("cups", "cups-daemon"), warning="printing")
+        bluetooth = entry("deb:bluez", "Bluetooth", packages=("bluetooth", "bluez", "bluez-cups", "bluez-obexd"))
+        scanner = entry("deb:printer-tool", "Printer tool", packages=("printer-tool", "printer-tool-data"))
+        entries = [printing, bluetooth, scanner]
+        partial = self.dialog(printing, plan(("cups", "cups-daemon"), ("bluez-cups", "cups", "cups-daemon")), entries)
+        self.assertIn("Also removed: part of Bluetooth, which cannot work without Printing.", partial.body)
+        self.assertNotIn("Also removed: Bluetooth", "\n".join(partial.body))
+        whole = self.dialog(printing, plan(("cups", "cups-daemon"),
+                                           ("cups", "cups-daemon", "printer-tool", "printer-tool-data")), entries)
+        self.assertIn("Also removed: Printer tool, which cannot work without Printing.", whole.body)
+        both = self.dialog(printing, plan(("cups",), ("bluez-cups", "cups", "cups-daemon", "printer-tool",
+                                                      "printer-tool-data")), entries)
+        self.assertIn("Also removed: part of Bluetooth, Printer tool, which cannot work without Printing.", both.body)
+
+    def test_dependents_of_no_entry_are_counted(self) -> None:
+        printing = entry("deb:cups", "Printing", packages=("cups",))
+        bluetooth = entry("deb:bluez", "Bluetooth", packages=("bluez", "bluez-cups"))
+        two = self.dialog(printing, plan(("cups",), ("cups", "libfoo1", "libbar2")), [printing])
+        self.assertIn("Also removed: 2 other parts, which cannot work without Printing.", two.body)
+        one = self.dialog(printing, plan(("cups",), ("bluez-cups", "cups", "libfoo1")), [printing, bluetooth])
+        self.assertIn("Also removed: part of Bluetooth, 1 other part, which cannot work without Printing.", one.body)
+        self.assertIn("libfoo1", one.details)
 
     def test_nothing_extra_means_no_extra_line(self) -> None:
         solo = entry("deb:git", "git", packages=("git",))
@@ -494,14 +545,27 @@ class DialogTest(unittest.TestCase):
 
     def test_removal_dialog_locked_refusal(self) -> None:
         mail = entry("deb:thunderbird", "Thunderbird", packages=("thunderbird",))
+        cinnamon = entry("deb:cinnamon", "Cinnamon", packages=("cinnamon",), lock="session")
         p = plan(("thunderbird",), ("thunderbird", "cinnamon"), locked=(("cinnamon", "session"),))
-        dialog = self.dialog(mail, p, names={"cinnamon": "Cinnamon"})
+        dialog = self.dialog(mail, p, [mail, cinnamon])
         self.assertFalse(dialog.allowed)
         self.assertEqual("Thunderbird cannot be removed", dialog.heading)
         self.assertEqual(["Removing Thunderbird would also remove Cinnamon, which CaramOS needs to run. "
                           "The App Center removes nothing, and the computer stays as it is."], dialog.body)
         self.assertIn("cinnamon", dialog.details)
         self.assertIn(rowmodel.lock_sentence("session"), dialog.details)
+
+    def test_the_locked_refusal_names_a_partial_entry_as_part_of_it(self) -> None:
+        # Final review F3: the refusal's list follows the same rule.
+        app = entry("deb:sound-app", "Sound app", packages=("sound-app",))
+        sound = entry("deb:pipewire", "Sound", packages=("pipewire", "pipewire-pulse", "pipewire-bin"), lock="session")
+        p = plan(("sound-app",), ("sound-app", "pipewire-pulse"), locked=(("pipewire-pulse", "session"),
+                                                                          ("libspa-0.2-modules", "session")))
+        dialog = self.dialog(app, p, [app, sound])
+        self.assertEqual(["Removing Sound app would also remove part of Sound, 1 other part, which CaramOS needs to "
+                          "run. The App Center removes nothing, and the computer stays as it is."], dialog.body)
+        self.assertIn("pipewire-pulse: ", dialog.details)
+        self.assertIn("libspa-0.2-modules: ", dialog.details)
 
     def test_removal_dialog_simulation_failed(self) -> None:
         for error in ("simulation-failed", "changed", "locked"):

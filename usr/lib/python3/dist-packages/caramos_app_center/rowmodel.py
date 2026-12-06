@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from pathlib import Path
@@ -471,13 +471,31 @@ def _names_text(names: list[str]) -> str:
     return shown if len(names) <= _LIST_CUT else _("%s and %d more") % (shown, len(names) - _LIST_CUT)
 
 
-def _friendly(packages: list[str], names: dict[str, str]) -> list[str]:
-    seen: list[str] = []
+def package_owners(entry: Entry, entries: list[Entry]) -> dict[str, Entry]:
+    """Each package of the other entries, and the entry it belongs to: what removal_dialog names the software a
+    removal takes along by."""
+
+    return {package: other for other in entries if other.id != entry.id for package in other.packages}
+
+
+def _going_items(packages: list[str], owners: Mapping[str, Entry], going: Collection[str]) -> list[str]:
+    """What a person calls these packages of other software: an entry by its name when all its packages go, "part of"
+    it when only some of them do, and how many belong to no entry. Package names stay in Details."""
+
+    gone = set(going)
+    items: list[str] = []
+    loose = 0
     for package in packages:
-        name = names.get(package, package)
-        if name not in seen:
-            seen.append(name)
-    return seen
+        other = owners.get(package)
+        if other is None:
+            loose += 1
+            continue
+        item = other.name if set(other.packages) <= gone else _("part of %s") % other.name
+        if item not in items:
+            items.append(item)
+    if loose:
+        items.append(ngettext("%d other part", "%d other parts", loose) % loose)
+    return items
 
 
 def _main_package(entry: Entry) -> str:
@@ -491,9 +509,10 @@ def _remains(entry: Entry, others: list[Entry], plan: RemovalPlan, category: str
                and not (other.packages and set(other.packages) <= going) for other in others)
 
 
-def _refusal(entry: Entry, plan: RemovalPlan, names: dict[str, str]) -> DialogText:
+def _refusal(entry: Entry, plan: RemovalPlan, owners: Mapping[str, Entry]) -> DialogText:
     if plan.locked:
-        blocked = _names_text(_friendly([package for package, _reason in plan.locked], names))
+        locked = [package for package, _reason in plan.locked]
+        blocked = _names_text(_going_items(locked, owners, {*plan.all_packages, *locked}))
         body = _("Removing %s would also remove %s, which CaramOS needs to run. The App Center removes nothing, "
                  "and the computer stays as it is.") % (entry.name, blocked)
         details = "\n".join(f"{package}: {lock_sentence(reason)}" for package, reason in plan.locked)
@@ -507,16 +526,17 @@ def _refusal(entry: Entry, plan: RemovalPlan, names: dict[str, str]) -> DialogTe
     return DialogText(_("%s cannot be removed right now") % entry.name, [body], "", False)
 
 
-def removal_dialog(entry: Entry, plan: RemovalPlan, entries: list[Entry], names: dict[str, str], *,
+def removal_dialog(entry: Entry, plan: RemovalPlan, entries: list[Entry], owners: Mapping[str, Entry], *,
                    unit_states: dict[str, str] | None = None,
                    launchers: tuple[str, ...] | list[str] = ()) -> DialogText:
-    """The confirmation, or the refusal. `names` maps a package to the name a person knows it by. Without
+    """The confirmation, or the refusal. `owners` maps each package of the other entries to its entry
+    (package_owners): the software a removal takes along is named by its entry, and only when all of it goes. Without
     `unit_states`, a service that reports memory use counts as running. `launchers`: the launchers in
     ~/.local/share/applications that removing an AppImage of the home folder deletes too
     (useractions.appimage_launchers)."""
 
     if plan.locked or not plan.ok:
-        return _refusal(entry, plan, names)
+        return _refusal(entry, plan, owners)
     body: list[str] = []
     if unit_states is None:
         running = entry.ram_bytes is not None
@@ -528,13 +548,12 @@ def removal_dialog(entry: Entry, plan: RemovalPlan, entries: list[Entry], names:
     own = set(entry.packages)
     parts = [p for p in plan.all_packages if p != main and (p in own or p in plan.orphans)]
     dependents = [p for p in plan.removed if p not in own and p not in plan.orphans]
-    if parts:
-        listed = _names_text(_friendly(parts, names))
-        body.append(ngettext("Also removed: %(parts)s. Only %(name)s uses this part.",
-                             "Also removed: %(parts)s. Only %(name)s uses these parts.", len(parts))
-                    % {"parts": listed, "name": entry.name})
+    if parts:   # how many, not which: package names are only in Details (spec 7.6)
+        body.append(ngettext("Also removed: %(count)d part that only %(name)s uses.",
+                             "Also removed: %(count)d parts that only %(name)s uses.", len(parts))
+                    % {"count": len(parts), "name": entry.name})
     if dependents:
-        listed = _names_text(_friendly(dependents, names))
+        listed = _names_text(_going_items(dependents, owners, plan.all_packages))
         body.append(_("Also removed: %s, which cannot work without %s.") % (listed, entry.name))
     if entry.origin is Origin.UPDATE_ADDED:
         body.append(_("%s was added by a CaramOS update. A later update may install it again.") % entry.name)

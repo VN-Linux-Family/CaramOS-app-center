@@ -447,7 +447,8 @@ class WindowEntryTests(PageCase):
         self.assertEqual(f"Remove {NGINX}?", dialog.get_heading())
         body = dialog.get_body()
         self.assertIn(f"{NGINX} is running and will stop when you remove it.", body)
-        self.assertIn(f"Also removed: libnginx-mod-http-geoip2, nginx-common. Only {NGINX} uses these parts.", body)
+        self.assertIn(f"Also removed: 2 parts that only {NGINX} uses.", body)
+        self.assertNotIn("libnginx-mod-http-geoip2", body)   # package names only in Details (final review F4)
         self.assertEqual([], self.runs)
         respond(dialog, "remove")
         self.assertEqual([("pkg-remove", ["libnginx-mod-http-geoip2", "nginx", "nginx-common"])],
