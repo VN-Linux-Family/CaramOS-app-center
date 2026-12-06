@@ -3,7 +3,7 @@
 The site's text is typed by the community, so it is shown as plain text only. An app with a Flathub id installs from
 Flathub through the App Center's own flow (on_action("install")); any other app gets the developer's download page,
 which the App Center never installs from. Screenshots are fetched one by one in a thread, shrunk, and kept in memory
-only; one that is not a picture is skipped.
+only; one that is not a picture, or is too big to decode, is skipped.
 """
 
 from __future__ import annotations
@@ -23,8 +23,8 @@ from ..i18n import _, ngettext, prefers_vietnamese  # noqa: E402
 
 from ..apps_api import SITE_APP_URL, SiteApp, SiteAppDetail  # noqa: E402
 from ..plan import format_size  # noqa: E402
-from .common import (boxed_list, clamp, generic_icon, label, open_uri, page_box, page_title, scrolled, secondary,  # noqa: E402
-                     section, set_icon_file, themed_image)
+from .common import (boxed_list, clamp, generic_icon, label, open_uri, page_box, page_title,  # noqa: E402
+                     picture_data_fits, scrolled, secondary, section, set_icon_file, themed_image)
 from .detail import display_url  # noqa: E402
 
 MB = 1000 * 1000
@@ -69,8 +69,11 @@ def rating_sentence(rating: float | None, count: int) -> str:
 
 
 def shrink(data: bytes) -> GdkPixbuf.Pixbuf | None:
-    """The picture in data, no larger than a screenshot slot; None when it is not a picture."""
+    """The picture in data, no larger than a screenshot slot; None when it is not a picture, or one too big to decode
+    (common.picture_data_fits reads its size first)."""
 
+    if not picture_data_fits(data):
+        return None
     loader = GdkPixbuf.PixbufLoader()
 
     def prepared(_loader, width: int, height: int) -> None:

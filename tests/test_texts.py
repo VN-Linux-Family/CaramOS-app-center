@@ -46,6 +46,19 @@ class TextsTests(unittest.TestCase):
         self.assertEqual("1.3 GB", texts.amount_text(int(1.3 * 1024**3), vi=False))
         self.assertEqual("dưới 1 MB", texts.amount_text(10, vi=True))
 
+    def test_the_unit_is_chosen_after_rounding(self) -> None:
+        # Final review F14: 1023.6 MB rounds to 1024 MB, which is 1 GB; 9.96 GB rounds to 10.0, which has no decimal.
+        MB, GB = 1024**2, 1024**3
+        self.assertEqual("about 1 GB", texts.size_text(int(1023.6 * MB), vi=False))
+        self.assertEqual("khoảng 1 GB", texts.size_text(int(1023.6 * MB), vi=True))
+        self.assertEqual("about 1023 MB", texts.size_text(int(1023.4 * MB), vi=False))
+        self.assertEqual("about 1 GB", texts.size_text(GB, vi=False))
+        self.assertEqual("about 10 GB", texts.size_text(int(9.96 * GB), vi=False))
+        self.assertEqual("khoảng 10 GB", texts.size_text(int(9.96 * GB), vi=True))
+        self.assertEqual("about 9.9 GB", texts.size_text(int(9.94 * GB), vi=False))
+        self.assertEqual("khoảng 9,9 GB", texts.size_text(int(9.94 * GB), vi=True))
+        self.assertEqual("2 GB", texts.amount_text(int(2.04 * GB), vi=False))
+
 
 if __name__ == "__main__":
     unittest.main()

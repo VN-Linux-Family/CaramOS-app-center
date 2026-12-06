@@ -31,14 +31,16 @@ def fold(text: str) -> str:
 
 
 def _amount(n_bytes: int, vi: bool) -> str | None:
-    """The number and unit, or None when it is under 1 MB."""
+    """The number and unit, or None when it is under 1 MB. The unit is chosen after rounding, so 1023.6 MB is "1 GB"
+    and 9.96 GB is "10 GB"; a whole number of gigabytes has no ",0" (as plan.format_size)."""
 
     if n_bytes < _MB:
         return None
-    if n_bytes < _GB:
-        return f"{round(n_bytes / _MB)} MB"
-    gigabytes = n_bytes / _GB
-    number = f"{gigabytes:.1f}" if gigabytes < 10 else f"{round(gigabytes)}"
+    megabytes = round(n_bytes / _MB)
+    if megabytes < 1024:
+        return f"{megabytes} MB"
+    gigabytes = round(n_bytes / _GB, 1)
+    number = f"{round(gigabytes)}" if gigabytes >= 10 else f"{gigabytes:.1f}".removesuffix(".0")
     return f"{number.replace('.', ',') if vi else number} GB"
 
 

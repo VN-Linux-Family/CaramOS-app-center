@@ -9,7 +9,6 @@ from __future__ import annotations
 import os
 from collections.abc import Callable, Mapping
 from datetime import date, datetime
-from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, Gtk
 
@@ -303,14 +302,15 @@ def ask_open_path(parent: Gtk.Window, on_path: Callable[[str], None]) -> None:
 
 def export_dialog(parent, entries) -> None:
     """Export app list…: ask where to save, then write the list of what this computer's person installed (JSON, indent 2)
-    in a thread. A toast says how many apps are in it, or that it could not be saved. parent is the main window."""
+    in a thread, with its .caramos-apps name and in one step (applist_flow.save_export). A toast says how many apps
+    are in it, or that it could not be saved. parent is the main window."""
 
     def chosen(path: str) -> None:
         def work() -> int:
             text, count = applist_flow.export_document(entries, now=datetime.now().astimezone(), environ=os.environ)
             if not path:
                 raise OSError("not a local file")
-            Path(path).write_text(text, encoding="utf-8")
+            applist_flow.save_export(path, text)
             return count
 
         def done(count, error: Exception | None) -> None:

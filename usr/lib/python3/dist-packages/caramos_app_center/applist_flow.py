@@ -9,6 +9,7 @@ import os
 import stat
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable, Collection, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
@@ -219,6 +220,50 @@ def export_document(entries: list[Entry], *, now: datetime, environ: Mapping[str
                                now=now, automatic=read_states())
     count = sum(len(data[key]) for key in ("catalog", "flathub", "apt"))
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n", count
+
+
+def export_path(path: str) -> str:
+    """The file an export writes: the name chosen, with .caramos-apps added when it lacks it (a double click opens
+    only files with it)."""
+
+    return path if path.lower().endswith(applist.EXTENSION) else path + applist.EXTENSION
+
+
+def _free_name(target: Path) -> Path:
+    """target, or "name (2).caramos-apps" and on when a file of that name is there."""
+
+    stem = target.name[:-len(applist.EXTENSION)]
+    for number in range(1, 1000):
+        candidate = target if number == 1 else target.with_name(f"{stem} ({number}){applist.EXTENSION}")
+        if not os.path.lexists(candidate):
+            return candidate
+    raise OSError(f"no free name for {target}")
+
+
+def save_export(path: str, text: str) -> str:
+    """Write the exported list and return the file written (export_path). The text goes to a temporary file in the
+    same folder first, which then takes the file's name in one step (os.replace): a failed write leaves no half list.
+    The file dialog asked before replacing only the name typed, so when .caramos-apps was added, a file of that name
+    stays and the list takes a free name beside it (_free_name)."""
+
+    target = Path(export_path(path))
+    descriptor, temporary = tempfile.mkstemp(dir=target.parent, prefix=".caramos-apps-", suffix=".tmp")
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            os.chmod(temporary, 0o644)   # as a file written the usual way; a USB stick's file system may refuse
+        except OSError:
+            pass
+        if str(target) != path:
+            target = _free_name(target)
+        os.replace(temporary, target)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
+    return str(target)
 
 
 # Sizes -------------------------------------------------------------------------------------------

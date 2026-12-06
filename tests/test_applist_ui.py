@@ -203,6 +203,49 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(set(), applist_flow.read_automatic(Path(folder) / "none"))
 
 
+class SaveExportTests(unittest.TestCase):
+    """applist_flow.save_export (final review F12): the .caramos-apps name, and a write in one step."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+
+    def names(self) -> list[str]:
+        return sorted(path.name for path in self.folder.iterdir())
+
+    def test_a_name_without_the_extension_gets_it(self) -> None:
+        written = applist_flow.save_export(str(self.folder / "may-phong-lab"), '{"a": 1}\n')
+        self.assertEqual(str(self.folder / "may-phong-lab.caramos-apps"), written)
+        self.assertEqual(["may-phong-lab.caramos-apps"], self.names())   # no temporary file left
+        self.assertEqual('{"a": 1}\n', Path(written).read_text(encoding="utf-8"))
+        self.assertEqual("/x/List.CARAMOS-APPS", applist_flow.export_path("/x/List.CARAMOS-APPS"))
+        self.assertEqual("/x/list.json.caramos-apps", applist_flow.export_path("/x/list.json"))
+
+    def test_the_confirmed_name_is_replaced(self) -> None:
+        target = self.folder / "list.caramos-apps"
+        target.write_text("old", encoding="utf-8")
+        self.assertEqual(str(target), applist_flow.save_export(str(target), "new"))
+        self.assertEqual(("new", ["list.caramos-apps"]), (target.read_text(encoding="utf-8"), self.names()))
+
+    def test_an_added_extension_never_replaces_a_file_nobody_confirmed(self) -> None:
+        (self.folder / "list.caramos-apps").write_text("old", encoding="utf-8")
+        written = applist_flow.save_export(str(self.folder / "list"), "new")
+        self.assertEqual(str(self.folder / "list (2).caramos-apps"), written)
+        self.assertEqual("old", (self.folder / "list.caramos-apps").read_text(encoding="utf-8"))
+        self.assertEqual("new", Path(written).read_text(encoding="utf-8"))
+
+    def test_a_failed_write_leaves_the_old_file_whole_and_no_temporary_file(self) -> None:
+        target = self.folder / "list.caramos-apps"
+        target.write_text("old", encoding="utf-8")
+        with patch.object(applist_flow.os, "replace", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                applist_flow.save_export(str(target), "new")
+        self.assertEqual(("old", ["list.caramos-apps"]), (target.read_text(encoding="utf-8"), self.names()))
+        with self.assertRaises(OSError):
+            applist_flow.save_export(str(self.folder / "no" / "such" / "list.caramos-apps"), "new")
+
+
 class SizeTests(unittest.TestCase):
     PLAN = applist.ImportPlan(catalog=["onlyoffice"], flathub=["org.kde.krita"], apt=["git"], present=[],
                               impossible=[])

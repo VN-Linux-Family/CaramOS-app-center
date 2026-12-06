@@ -120,10 +120,10 @@ def settle(seconds: float = 0.4) -> None:
             time.sleep(0.01)
 
 
-def png_bytes() -> bytes:
+def png_bytes(width: int = 40, height: int = 30) -> bytes:
     from gi.repository import GdkPixbuf
 
-    pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, 40, 30)
+    pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, width, height)
     pixbuf.fill(0x2B6A44FF)
     return pixbuf.save_to_bufferv("png", [], [])[1]
 
@@ -335,6 +335,29 @@ class SearchViewTests(GtkCase):
         self.assertIn("Krita", self.labels(view))
         # The counts come after, one question per category.
         wait_for(lambda: "7 apps" in self.labels(view) and "3 apps" in self.labels(view))
+
+    def test_a_category_without_apps_is_not_listed(self) -> None:
+        # Final review F13: the site lists categories nobody filled yet ("Security 0 apps").
+        class Api(FakeApi):
+            def categories(self):
+                return [*super().categories(), SiteCategory("security", "Bao mat")]
+
+            def category_count(self, slug):
+                self.calls.append(("count", slug))
+                return {"graphics": 7, "office": 3, "security": 0}[slug]
+
+        def rows() -> list[str]:
+            return [row.category for row in self.widgets(view, self.Gtk.ListBoxRow) if getattr(row, "category", "")]
+
+        view = self.view(Api())
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        self.assertEqual(["graphics", "office", "security"], rows())   # until its count says it is empty
+        wait_for(lambda: rows() == ["graphics", "office"])
+        wait_for(lambda: "7 apps" in self.labels(view) and "3 apps" in self.labels(view))
+        self.assertNotIn("0 apps", self.labels(view))
+        view.refresh_installed()   # drawn again from the counts it knows: still not listed
+        self.assertEqual(["graphics", "office"], rows())
+        self.assertIn("7 apps", self.labels(view))
 
     def test_choosing_a_category_searches_it(self) -> None:
         api = FakeApi()
@@ -813,6 +836,55 @@ class WindowSearchTests(GtkCase):
         with patch.object(self.window_module.MainWindow, "_apps_api", self._original_apps_api):
             api = self.window._apps_api()
         self.assertEqual("caramos-app-center/api", "/".join(api.cache.directory.parts[-2:]))
+
+
+@NEEDS_DISPLAY
+class PictureSizeTests(GtkCase):
+    """Final review F11: an icon or a screenshot of the apps site wider or taller than 4096 pixels is never decoded."""
+
+    def test_a_picture_above_the_limit_is_refused(self) -> None:
+        from caramos_app_center.ui import common, site_detail
+
+        self.assertEqual(4096, common.MAX_PICTURE_SIDE)
+        for width, height in ((4097, 2), (2, 4097)):
+            self.assertIsNone(site_detail.shrink(png_bytes(width, height)), (width, height))
+        self.assertIsNotNone(site_detail.shrink(png_bytes(4096, 2)))
+        self.assertIsNone(site_detail.shrink(b"not a picture"))
+        with tempfile.TemporaryDirectory() as folder:
+            big, small = Path(folder) / "big", Path(folder) / "small"
+            big.write_bytes(png_bytes(2, 4097))
+            small.write_bytes(png_bytes(64, 64))
+            image = self.Gtk.Image()
+            self.assertFalse(common.set_icon_file(image, big))
+            self.assertIsNone(image.get_paintable())   # the placeholder stays
+            self.assertTrue(common.set_icon_file(image, small))
+            self.assertIsNotNone(image.get_paintable())
+
+    def test_the_size_comes_from_the_header_before_anything_decodes(self) -> None:
+        from gi.repository import Gdk, GdkPixbuf
+
+        from caramos_app_center.ui import common, site_detail
+
+        asked = []
+
+        def info(path):   # a small PNG whose header would say 5000 pixels wide
+            asked.append(path)
+            return "png", 5000, 10
+
+        def never(*_args):
+            raise AssertionError("decoded")
+
+        with tempfile.TemporaryDirectory() as folder:
+            icon = Path(folder) / "icon"
+            icon.write_bytes(png_bytes())
+            with patch.object(GdkPixbuf.Pixbuf, "get_file_info", info), \
+                    patch.object(GdkPixbuf, "PixbufLoader", never), \
+                    patch.object(Gdk.Texture, "new_from_filename", never):
+                self.assertIsNone(site_detail.shrink(png_bytes()))
+                self.assertFalse(common.set_icon_file(self.Gtk.Image(), icon))
+        self.assertEqual(2, len(asked))
+        self.assertTrue(asked[0].startswith("/proc/self/fd/"))   # the screenshot, from memory
+        self.assertEqual(str(icon), asked[1])
 
 
 class ScreenshotApiTests(unittest.TestCase):

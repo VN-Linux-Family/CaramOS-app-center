@@ -384,9 +384,20 @@ class SearchView(Adw.Bin):
         threading.Thread(target=work, daemon=True).start()
 
     def _set_count(self, slug: str, count: int) -> None:
-        for row in self._category_rows:
+        for row in list(self._category_rows):
             if row.category == slug:
-                row.count.set_label(ngettext("%d app", "%d apps", count) % count)
+                self._show_count(row, count)
+
+    def _show_count(self, row: CategoryRow, count: int) -> None:
+        """The number of apps beside the category's name; a category without apps leaves the list."""
+
+        if count > 0:
+            row.count.set_label(ngettext("%d app", "%d apps", count) % count)
+            return
+        self._category_rows.remove(row)
+        parent = row.get_parent()
+        if parent is not None:
+            parent.remove(row)
 
     # Drawing ---------------------------------------------------------------------------------
 
@@ -437,10 +448,11 @@ class SearchView(Adw.Bin):
         box = page_box()
         listbox = boxed_list()
         for category in categories:
+            if self._counts.get(category.slug) == 0:
+                continue   # a category without apps is not listed
             row = CategoryRow(category)
             if category.slug in self._counts:
-                count = self._counts[category.slug]
-                row.count.set_label(ngettext("%d app", "%d apps", count) % count)
+                self._show_count(row, self._counts[category.slug])
             self._category_rows.append(row)
             listbox.append(row)
         listbox.connect("row-activated", lambda _list, row: self.open_category(row.category))

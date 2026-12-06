@@ -426,5 +426,31 @@ class RemovalPlanTest(unittest.TestCase):
         self.assertIn(("xfce4-panel", "session"), found.locked)
 
 
+class FakePlanTests(unittest.TestCase):
+    """The window's removal plan is the fake one (`make run`) only with the fake helper, as useractions decides it
+    (final review F14): CARAMOS_APP_CENTER_FAKE_HELPER is "1"."""
+
+    def fake_flag(self, environ: dict[str, str]) -> bool:
+        import gi
+
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from caramos_app_center.ui import entry_actions   # imports Adw; nothing here needs a display
+
+        seen = []
+        with patch.dict(os.environ, environ, clear=True), \
+                patch.object(rowmodel, "entry_removal_plan", lambda entry, method, **kw: seen.append(kw["fake"])):
+            entry_actions.EntryActions(None).removal_plan(NGINX, "")
+        return seen[0]
+
+    def test_only_the_fake_helper_gets_the_fake_plan(self) -> None:
+        self.assertTrue(self.fake_flag({"CARAMOS_APP_CENTER_FAKE_HELPER": "1"}))
+        self.assertTrue(self.fake_flag({"CARAMOS_APP_CENTER_FAKE_HELPER": "1",
+                                        "CARAMOS_APP_CENTER_FAKE_INVENTORY": "/x/scan.json"}))
+        self.assertFalse(self.fake_flag({"CARAMOS_APP_CENTER_FAKE_INVENTORY": "/x/scan.json"}))
+        self.assertFalse(self.fake_flag({"CARAMOS_APP_CENTER_FAKE_HELPER": "0"}))
+        self.assertFalse(self.fake_flag({}))
+
+
 if __name__ == "__main__":
     unittest.main()

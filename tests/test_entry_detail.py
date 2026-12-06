@@ -584,20 +584,21 @@ class WindowEntryTests(PageCase):
 
     def test_the_removal_plan_gets_the_helpers_lock_rule(self) -> None:
         # Ruling R62 (tested without GTK in test_entry_actions.RemovalPlanTest): the window hands the plan this
-        # computer's kernel and the App Center's protected.json; `make run` (FAKE_ENV) asks for the fake plan.
+        # computer's kernel and the App Center's protected.json; `make run` asks for the fake plan through the fake
+        # helper (useractions.FAKE_ENV). The fake inventory alone does not (final review F14).
         from caramos_app_center import rowmodel
-        from caramos_app_center.inventory import FAKE_ENV
+        from caramos_app_center.inventory import FAKE_ENV as FAKE_INVENTORY
+        from caramos_app_center.useractions import FAKE_ENV
 
         calls = []
         with patch.object(rowmodel, "entry_removal_plan", lambda entry, method, **kwargs: calls.append(
                 (entry.id, method, kwargs)) or RemovalPlan((), (), (), (), "")):
-            for fake in ("", "1"):
-                with patch.dict(os.environ, {FAKE_ENV: fake}):
+            for env in ({FAKE_ENV: ""}, {FAKE_ENV: "", FAKE_INVENTORY: "/x/scan.json"}, {FAKE_ENV: "1"}):
+                with patch.dict(os.environ, env):
                     self.window.entries.removal_plan(self.entry("deb:nginx"), "apt")
-        self.assertEqual([("deb:nginx", "apt", {"fake": False, "rules_file": DATA / "protected.json",
-                                                "running_kernel": os.uname().release}),
-                          ("deb:nginx", "apt", {"fake": True, "rules_file": DATA / "protected.json",
-                                                "running_kernel": os.uname().release})], calls)
+        self.assertEqual([("deb:nginx", "apt", {"fake": fake, "rules_file": DATA / "protected.json",
+                                                "running_kernel": os.uname().release})
+                          for fake in (False, False, True)], calls)
 
     def test_a_new_scan_redraws_the_open_page_in_place_and_a_removed_entry_closes_it(self) -> None:
         self.window.entries.open_entry(self.entry("deb:nginx"))

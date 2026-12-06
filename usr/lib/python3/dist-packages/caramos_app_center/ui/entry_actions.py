@@ -183,12 +183,14 @@ class EntryActions:
 
     def removal_plan(self, entry, method: str):
         """In a worker thread: rowmodel.entry_removal_plan with this computer's kernel and the App Center's
-        protected.json; `make run` (FAKE_ENV) asks for the fake plan, as the scan fixture's packages are not here."""
+        protected.json. `make run` asks for the fake plan, as the scan fixture's packages are not here: only with the
+        fake helper (useractions.FAKE_ENV is "1", the test useractions makes), so a plan nothing simulated never
+        reaches the real one."""
 
         from .. import rowmodel
-        from ..inventory import FAKE_ENV
+        from ..useractions import FAKE_ENV
 
-        return rowmodel.entry_removal_plan(entry, method, fake=bool(os.environ.get(FAKE_ENV)),
+        return rowmodel.entry_removal_plan(entry, method, fake=os.environ.get(FAKE_ENV) == "1",
                                            rules_file=data_dir() / "protected.json",
                                            running_kernel=os.uname().release)
 

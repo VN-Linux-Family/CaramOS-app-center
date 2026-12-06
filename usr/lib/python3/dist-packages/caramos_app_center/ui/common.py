@@ -7,6 +7,7 @@ chips: where an app comes from and how big it is reads as a sentence.
 
 from __future__ import annotations
 
+import os
 import threading
 from collections.abc import Callable
 from html import escape
@@ -16,7 +17,8 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from ..i18n import _  # noqa: E402
 
@@ -27,6 +29,9 @@ SYSTEM_LOGO = Path("/usr/share/pixmaps/caramos-logo.png")
 MORE_APPS_SITE = "apps.vietnamlinuxfamily.net"
 # Content width of the pages: rows stay readable on large screens.
 CONTENT_WIDTH = 720
+# The widest or tallest picture of the apps site the App Center decodes, in pixels: a bigger one takes a lot of memory
+# to decode (a PNG of 20,000 by 20,000 pixels is 1.6 GB), so its header is read first (picture_fits).
+MAX_PICTURE_SIDE = 4096
 
 
 def open_uri(parent: Gtk.Widget, uri: str) -> None:
@@ -150,10 +155,35 @@ def generic_icon(size: int) -> Gtk.Image:
     return image
 
 
-def set_icon_file(image: Gtk.Image, path: Path | None) -> bool:
-    """Show the picture in path in image; a file that is not a picture leaves the icon as it is."""
+def picture_fits(path: str) -> bool:
+    """Whether the file is a picture gdk-pixbuf knows, at most MAX_PICTURE_SIDE wide and tall: its header says, before
+    anything decodes it."""
 
-    if path is None:
+    found, width, height = GdkPixbuf.Pixbuf.get_file_info(path)
+    return found is not None and 0 < width <= MAX_PICTURE_SIDE and 0 < height <= MAX_PICTURE_SIDE
+
+
+def picture_data_fits(data: bytes) -> bool:
+    """picture_fits for a picture in memory (a screenshot): gdk-pixbuf reads the header from a file kept in memory only
+    (memfd), so nothing is written to the disk."""
+
+    try:
+        descriptor = os.memfd_create("caramos-app-center-picture", os.MFD_CLOEXEC)
+    except OSError:
+        return False
+    try:
+        with os.fdopen(descriptor, "wb", closefd=False) as handle:
+            handle.write(data)
+        return picture_fits(f"/proc/self/fd/{descriptor}")
+    finally:
+        os.close(descriptor)
+
+
+def set_icon_file(image: Gtk.Image, path: Path | None) -> bool:
+    """Show the picture in path in image; a file that is not a picture, or one too big to decode (picture_fits), leaves
+    the icon as it is."""
+
+    if path is None or not picture_fits(str(path)):
         return False
     try:
         texture = Gdk.Texture.new_from_filename(str(path))
