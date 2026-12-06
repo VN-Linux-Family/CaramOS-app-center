@@ -499,7 +499,9 @@ class WindowEntryTests(PageCase):
         self.assertEqual([("update", "org.kde.krita", True, "Updating Krita")], calls)
         self.assertEqual([], self.runs)
         self.assertEqual(["Updated Krita."], self.toasts)
-        self.assertIn({"ram": False, "updates": "local"}, self.loads)
+        # A Flatpak was updated: the remote is asked again, so the cached "new version" row does not stay (R1).
+        self.assertIn({"ram": False, "updates": "network"}, self.loads)
+        self.assertNotIn({"ram": False, "updates": "local"}, self.loads)
 
     def test_update_with_nothing_newer_says_it_is_up_to_date(self) -> None:
         # The newer version came meanwhile (the computer updated itself): no job, a toast that says so, a new scan.

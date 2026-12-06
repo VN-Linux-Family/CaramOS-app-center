@@ -67,9 +67,10 @@ def status_page(kind: str, *, on_back: Callable[[], None]) -> Gtk.Widget:
 
 
 def done_page(done: int, failed: int, *, failed_list: Gtk.Widget | None, on_close: Callable[[], None],
-              on_retry: Callable[[], None] | None, on_help: Callable[[], None] | None) -> Gtk.Widget:
+              on_retry: Callable[[], None] | None, on_help: Callable[[], None] | None, has_packages: bool = False) -> Gtk.Widget:
     """After the install: how many apps are installed and, when some are not, which, with Try again and (when
-    Feedback & Help is here) Ask for help."""
+    Feedback & Help is here) Ask for help. has_packages: the list installed apt packages, some of which (services,
+    commands) have no launcher, so the page does not send all of them to the Start menu."""
 
     content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
     buttons = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
@@ -96,8 +97,9 @@ def done_page(done: int, failed: int, *, failed_list: Gtk.Widget | None, on_clos
     else:
         page = Adw.StatusPage(icon_name="emblem-ok-symbolic",
                               title=ngettext("Installed %d app", "Installed %d apps", done) % done,
-                              description=ngettext("You can find it in the Start menu.",
-                                                   "You can find them in the Start menu.", done))
+                              description=_("Apps with a window are in the Start menu.") if has_packages else
+                              ngettext("You can find it in the Start menu.", "You can find them in the Start menu.",
+                                       done))
     buttons.append(pill(_("Close"), on_close, suggested=True))
     content.append(buttons)
     page.set_child(content)

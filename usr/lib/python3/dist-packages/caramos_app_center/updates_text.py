@@ -10,7 +10,7 @@ from .i18n import _, ngettext
 from .model import Entry, UpdateInfo
 
 # What a row says when the helper left its package out because updating it would remove other software.
-NEEDS_UPDATE_CENTER_CODE = "would-remove"
+NEEDS_UPDATE_MANAGER_CODE = "would-remove"
 # Who a failed "Update all" is about when more than one row, or a row and the system part, did not update.
 SOME = "some"
 
@@ -52,7 +52,7 @@ def app_sentence(info: UpdateInfo) -> str:
 
 
 def blocked_sentence() -> str:
-    return _("Needs updating through the Update Center.")
+    return _("Needs updating through the Update Manager.")
 
 
 def system_sentence(view: updates.UpdatesView) -> str:
@@ -67,8 +67,16 @@ def caramos_sentence() -> str:
     return _("A new version is out. It installs through the Update Center.")
 
 
-def nothing_sentence() -> str:
+def nothing_sentence(online_failed: bool = False) -> str:
+    """The empty list's sentence; after an online check that failed, it does not claim that all is up to date."""
+
+    if online_failed:
+        return _("No new versions found.")
     return _("Everything on this computer is up to date.")
+
+
+def online_failed_sentence() -> str:
+    return _("Could not check online for new versions. Check the Internet connection, then press Check again.")
 
 
 def history_sentence(group: history.DayGroup) -> str:
@@ -91,7 +99,7 @@ def empty_history_sentence() -> str:
 def blocked_packages(result) -> set[str]:
     """The packages the helper left out because updating them would remove other software (ui.jobs.JobResult)."""
 
-    return {item for item in result.failed if result.events.get(item, {}).get("code") == NEEDS_UPDATE_CENTER_CODE}
+    return {item for item in result.failed if result.events.get(item, {}).get("code") == NEEDS_UPDATE_MANAGER_CODE}
 
 
 def row_blocked(info: UpdateInfo, entry: Entry, apt_updates: dict[str, UpdateInfo], blocked: set[str]) -> bool:

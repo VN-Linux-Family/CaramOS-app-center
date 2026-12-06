@@ -810,6 +810,9 @@ class FixtureTests(unittest.TestCase):
                 with self.subTest(edition=edition, entry=entry_id):
                     self.assertEqual((tab, section), (by_id[entry_id].tab, by_id[entry_id].section))
         self.assertIn("libgtk-3-0t64", by_id["deb:gtk+3.0"].packages)
+        meta = by_id["deb:mint-meta"]   # named by its source, so both editions read the same plain name
+        self.assertEqual(("Base software set" if lang == "en" else "Bộ phần mềm gốc"), meta.name)
+        self.assertTrue(any(p.startswith("mint-meta-") for p in meta.packages))
         self.assertEqual(("nginx", "nginx-common"), by_id["deb:nginx"].packages)
         self.assertIn("nginx.service", by_id["deb:nginx"].units)
         self.assertEqual(Origin.PREINSTALLED, firefox.origin)

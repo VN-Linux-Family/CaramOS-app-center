@@ -259,6 +259,60 @@ class SearchViewTests(GtkCase):
         self.click(view, "Try again")
         wait_for(lambda: "Fotollection" in self.labels(view))
 
+    class FakeMonitor:
+        """What SearchView and the window ask of Gio.NetworkMonitor: connect(), and the test's own "network-changed"."""
+
+        def __init__(self) -> None:
+            self.handlers: list = []
+
+        def connect(self, signal, handler) -> None:
+            assert signal == "network-changed"
+            self.handlers.append(handler)
+
+        def change(self) -> None:
+            for handler in list(self.handlers):
+                handler(self, True)
+
+    def test_the_network_coming_back_retries_once_while_the_offline_page_shows(self) -> None:
+        api = FakeApi()
+        api.error = ApiError("offline")
+        monitor, online = self.FakeMonitor(), [False]
+        view = self.view(api, monitor=monitor, online=lambda: online[0])
+        view.search("krita")
+        wait_for(lambda: "No Internet connection" in [p.get_title() for p in self.widgets(view, self.Adw.StatusPage)])
+        self.assertEqual(1, len(monitor.handlers))   # one handler for the view
+        asked = len(api.calls)
+        monitor.change()                             # the monitor fires, still offline: nothing
+        settle(0.1)
+        self.assertEqual(asked, len(api.calls))
+        api.error, online[0] = None, True
+        monitor.change()
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        retried = len(api.calls)
+        self.assertGreater(retried, asked)
+        monitor.change()                             # online again: no second retry, the page is gone
+        settle(0.1)
+        self.assertEqual(retried, len(api.calls))
+
+    def test_each_offline_page_does_not_add_a_handler_and_a_visible_page_is_needed(self) -> None:
+        api = FakeApi()
+        api.error = ApiError("offline")
+        monitor, online = self.FakeMonitor(), [True]
+        view = self.view(api, monitor=monitor, online=lambda: online[0])
+        view.search("krita")
+        wait_for(lambda: "No Internet connection" in [p.get_title() for p in self.widgets(view, self.Adw.StatusPage)])
+        self.click(view, "Try again")
+        wait_for(lambda: "No Internet connection" in [p.get_title() for p in self.widgets(view, self.Adw.StatusPage)])
+        self.assertEqual(1, len(monitor.handlers))
+        api.error = ApiError("server")                # another kind of error is not the offline page
+        self.click(view, "Try again")
+        wait_for(lambda: "The apps site is not answering" in
+                 [p.get_title() for p in self.widgets(view, self.Adw.StatusPage)])
+        asked = len(api.calls)
+        monitor.change()
+        settle(0.1)
+        self.assertEqual(asked, len(api.calls))
+
     def test_server_error_says_the_site_is_not_answering(self) -> None:
         api = FakeApi()
         api.error = ApiError("server")

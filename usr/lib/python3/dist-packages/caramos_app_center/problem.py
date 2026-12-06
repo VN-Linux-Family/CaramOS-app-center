@@ -105,7 +105,7 @@ def _code_sentences() -> dict[str, str]:
         "simulation-failed": _("The App Center could not tell what this would change, so it did nothing. "
                                "Try again later."),
         "would-remove": _("Updating it would remove other software, so the App Center left it as it is. Update it "
-                          "through the Update Center."),
+                          "through the Update Manager."),
         "not-installed": _("It is not on this computer any more."),
         "no-upgrade": _("The App Center does not update it: the Update Manager, Driver Check or the Update Center "
                         "does."),
@@ -156,12 +156,17 @@ def _failure_headings() -> dict[str, str]:
             "disable": _("%s still starts with the computer"), "logs": _("The logs of %s could not be read")}
 
 
-def failure_dialog_text(action: str, name: str, result, helped: bool) -> FailureText:
+# The actions that need the Internet: a failure of one while the computer is offline says so (failure_dialog_text).
+NETWORK_ACTIONS = ("reinstall", "update", "update-all")
+
+
+def failure_dialog_text(action: str, name: str, result, helped: bool, *, offline: bool = False) -> FailureText:
     """The dialog after an entry's job failed (ui/entry_actions.py): the heading of the action, the helper's codes in
     plain words, once each (explained_text), and its own words only under Details: each failed item with its error,
     or its code when it gave none, else the end of the job's output. Without a code the App Center explains, the body
     says how to get help: the Ask for help button when Feedback & Help takes the log (helped, help_available), else
-    Feedback & Help with the details. result: a ui.jobs.JobResult (its events, failed and logs); name: the entry's."""
+    Feedback & Help with the details. offline: the window's network test said offline for a job that needs the Internet
+    (NETWORK_ACTIONS): its sentence replaces the generic one. result: a ui.jobs.JobResult (its events, failed and logs); name: the entry's."""
 
     events = [result.events[item] for item in result.failed if item in result.events]
     sentences: list[str] = []
@@ -169,6 +174,9 @@ def failure_dialog_text(action: str, name: str, result, helped: bool) -> Failure
         sentence = explained_text(event)
         if sentence and sentence not in sentences:
             sentences.append(sentence)
+    if not sentences and offline and action in NETWORK_ACTIONS:
+        sentences.append(_("The computer has no Internet connection, so the App Center could not do this. Connect to "
+                           "the Internet, then try again."))
     if not sentences:
         sentences.append(_("The App Center could not finish. Try again later. If it still fails, press Ask for help "
                            "to send VNLF what happened.") if helped else

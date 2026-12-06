@@ -111,9 +111,12 @@ class CategoryRow(Gtk.ListBoxRow):
 class SearchView(Adw.Bin):
     def __init__(self, catalog: Catalog, api: AppsApi, *, installed: Callable[[], set[str]],
                  installed_flatpaks: Callable[[], set[str]], on_catalog_action: Callable[[App, str], None],
-                 on_flathub: Callable[[SiteApp, str], None]) -> None:
+                 on_flathub: Callable[[SiteApp, str], None], monitor=None,
+                 online: Callable[[], bool] | None = None) -> None:
         """installed: the catalog's installed app ids; installed_flatpaks: the Flatpak ids on this computer.
-        on_catalog_action(app, "install" | "remove"); on_flathub(site app, "install" | "open" | "remove")."""
+        on_catalog_action(app, "install" | "remove"); on_flathub(site app, "install" | "open" | "remove").
+        monitor: the network monitor (Gio.NetworkMonitor) and online(): the window's network test. While the page says
+        "No Internet connection", the network coming back asks the site again, as Try again does."""
 
         super().__init__()
         self.catalog = catalog
@@ -138,6 +141,8 @@ class SearchView(Adw.Bin):
         self._silent = False
         self._timer = 0
         self._started = False
+        self._offline_error = False
+        self._online = online
         self._cat_lock = threading.Lock()
         self._cat_loading = False
         self._loaded: list[SiteCategory] | None = None
@@ -171,7 +176,17 @@ class SearchView(Adw.Bin):
         self.navigation.add(self.root_page)
         self.navigation.connect("popped", self._on_popped)
         self.set_child(self.navigation)
+        if monitor is not None:
+            monitor.connect("network-changed", self._on_network_changed)   # once for the view
         GLib.idle_add(self._first_look)
+
+    def _on_network_changed(self, *_args) -> None:
+        """The network came back while the offline page shows: the same retry as its Try again button, once."""
+
+        if self._offline_error and self._online is not None and self._online() \
+                and self.stack.get_visible_child_name() == "status":
+            self._offline_error = False
+            self._run()
 
     # Asking the site -------------------------------------------------------------------------
 
@@ -263,6 +278,7 @@ class SearchView(Adw.Bin):
         """Ask the site for what the entry and the dropdown say; the answer is shown if no newer request came."""
 
         self._started = True
+        self._offline_error = False
         token = self.gate.next_token()
         query, category = self.query, self.category
         self.spinner.set_visible(True)
@@ -295,6 +311,7 @@ class SearchView(Adw.Bin):
         self._finished()
         self._state = None
         api_error = error if isinstance(error, ApiError) else ApiError("bad-answer", str(error))
+        self._offline_error = api_error.kind == "offline"
         self._show(error_page(api_error, self._run), "status")
 
     def _browse_arrived(self, token: int, result, error) -> None:

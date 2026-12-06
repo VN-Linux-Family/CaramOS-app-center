@@ -314,6 +314,49 @@ class FailureDialogTextTest(unittest.TestCase):
         self.assertEqual("", problem.failure_dialog_text("reinstall", "nginx", self.result(), True).details)
 
 
+class OfflineFailureTextTest(unittest.TestCase):
+    """R8: an install, reinstall or update that failed while the computer is offline says so; the rest stays."""
+
+    OFFLINE = ("The computer has no Internet connection, so the App Center could not do this. Connect to the "
+               "Internet, then try again.")
+
+    @staticmethod
+    def result(*events: dict) -> SimpleNamespace:
+        found = {event["id"]: event for event in events}
+        return SimpleNamespace(events=found, failed=list(found), logs=["gnome-calculator: apt-get reinstall failed"])
+
+    def test_the_offline_sentence_replaces_the_generic_one(self) -> None:
+        failed = self.result({"id": "gnome-calculator", "error": "apt-get reinstall failed"})
+        for action in ("reinstall", "update", "update-all"):
+            for helped in (True, False):
+                with self.subTest(action=action, helped=helped):
+                    text = problem.failure_dialog_text(action, "Calculator", failed, helped, offline=True)
+                    self.assertEqual(self.OFFLINE, text.body)
+                    self.assertEqual("gnome-calculator: apt-get reinstall failed", text.details)
+        self.assertEqual("Calculator was not reinstalled",
+                         problem.failure_dialog_text("reinstall", "Calculator", failed, True, offline=True).heading)
+
+    def test_online_or_a_job_without_network_keeps_the_generic_sentence(self) -> None:
+        failed = self.result({"id": "gnome-calculator", "error": "x"})
+        online = problem.failure_dialog_text("reinstall", "Calculator", failed, True)
+        self.assertIn("The App Center could not finish.", online.body)
+        for action in ("remove", "stop", "start", "restart", "enable", "disable", "logs"):
+            with self.subTest(action=action):
+                text = problem.failure_dialog_text(action, "Calculator", failed, True, offline=True)
+                self.assertIn("The App Center could not finish.", text.body)
+
+    def test_a_code_the_app_center_explains_wins(self) -> None:
+        failed = self.result({"id": "nginx", "code": "locked"})
+        text = problem.failure_dialog_text("update", "nginx", failed, True, offline=True)
+        self.assertEqual("The computer needs it as it is, so the App Center changed nothing.", text.body)
+
+    def test_the_would_remove_sentence_names_the_update_manager(self) -> None:
+        text = problem.failure_dialog_text("update", "nginx", FailureDialogTextTest.result(
+            {"id": "nginx", "code": "would-remove"}), True)
+        self.assertEqual("Updating it would remove other software, so the App Center left it as it is. Update it "
+                         "through the Update Manager.", text.body)
+
+
 class RemovalPlanTest(unittest.TestCase):
     """What removing an entry takes with it (rowmodel.entry_removal_plan, in the window's worker thread), before its
     dialog asks: the helper's own simulation and lock rule."""

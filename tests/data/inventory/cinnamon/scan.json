@@ -7239,6 +7239,39 @@
     "warning": ""
    },
    {
+    "id": "deb:mint-meta",
+    "name": "Bộ phần mềm gốc",
+    "icon": "",
+    "kind": "library",
+    "tab": "system",
+    "section": "libraries",
+    "origin": "preinstalled",
+    "user_installed": false,
+    "installed_on": "",
+    "repo_label": "",
+    "explanation": "Set of packages installed by default in the Cinnamon edition of Linux Mint",
+    "usage": "",
+    "categories": [],
+    "packages": [
+     "mint-meta-cinnamon",
+     "mint-meta-core"
+    ],
+    "flatpak_id": "",
+    "flatpak_installation": "",
+    "appimage": "",
+    "catalog_id": "",
+    "launchers": [],
+    "units": [],
+    "autostart": [],
+    "disk_bytes": 16384,
+    "ram_bytes": null,
+    "version": "2025.12.15+mint22.3",
+    "update": null,
+    "lock": "session",
+    "tool": "",
+    "warning": ""
+   },
+   {
     "id": "deb:brasero",
     "name": "brasero-common",
     "icon": "",
@@ -31697,39 +31730,6 @@
     "warning": ""
    },
    {
-    "id": "deb:mint-meta",
-    "name": "mint-meta-cinnamon",
-    "icon": "",
-    "kind": "library",
-    "tab": "system",
-    "section": "libraries",
-    "origin": "preinstalled",
-    "user_installed": false,
-    "installed_on": "",
-    "repo_label": "",
-    "explanation": "Set of packages installed by default in the Cinnamon edition of Linux Mint",
-    "usage": "",
-    "categories": [],
-    "packages": [
-     "mint-meta-cinnamon",
-     "mint-meta-core"
-    ],
-    "flatpak_id": "",
-    "flatpak_installation": "",
-    "appimage": "",
-    "catalog_id": "",
-    "launchers": [],
-    "units": [],
-    "autostart": [],
-    "disk_bytes": 16384,
-    "ram_bytes": null,
-    "version": "2025.12.15+mint22.3",
-    "update": null,
-    "lock": "session",
-    "tool": "",
-    "warning": ""
-   },
-   {
     "id": "deb:mint-mirrors",
     "name": "mint-mirrors",
     "icon": "",
@@ -44923,8 +44923,9 @@
   "system_download_bytes": 3240000,
   "excluded": [],
   "caramos_update": false,
-  "checked_at": "2026-12-05T12:00:00+07:00",
-  "apt_lists_age_hours": null
+  "checked_at": "",
+  "apt_lists_age_hours": null,
+  "online_failed": false
  },
  "history": [
   {

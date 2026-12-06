@@ -363,6 +363,49 @@ class WindowShellTests(unittest.TestCase):
             window.updates_view._on_open_tool("update-center")
         self.assertEqual(["caramos-update-center.desktop"], asked)   # not installed here: a toast, no traceback
 
+    class FakeMonitor:
+        def __init__(self) -> None:
+            self.handlers: list = []
+
+        def connect(self, signal, handler) -> None:
+            self.handlers.append((signal, handler))
+
+    def offline_buttons(self, window) -> list[str]:
+        window._show_offline()
+        page = window.stack.get_child_by_name("offline")
+        return [b.get_label() for b in self.buttons(page) if b.get_label()]
+
+    def buttons(self, widget) -> list:
+        found = [widget] if isinstance(widget, self.Gtk.Button) else []
+        child = widget.get_first_child()
+        while child is not None:
+            found += self.buttons(child)
+            child = child.get_next_sibling()
+        return found
+
+    def test_later_closes_only_the_first_run_window(self) -> None:
+        self.assertEqual(["Later", "Try again"], self.offline_buttons(self.window(first_run=True)))
+        self.assertEqual(["Try again"], self.offline_buttons(self.window(first_run=False)))
+
+    def test_the_offline_page_connects_one_network_handler_however_often_it_shows(self) -> None:
+        window = self.window()
+        window.network = self.FakeMonitor()
+        for _ in range(3):
+            window._show_offline()
+        self.assertEqual(1, len(window.network.handlers))
+        self.assertEqual("network-changed", window.network.handlers[0][0])
+
+    def test_the_network_coming_back_leaves_the_offline_page_only_while_it_shows(self) -> None:
+        window = self.window()
+        shown: list[bool] = []
+        window.show_wizard = lambda *args, **kwargs: shown.append(True)
+        window._show_offline()
+        window._on_network_changed()
+        self.assertEqual([True], shown)
+        window._set_page("done", self.Gtk.Label())
+        window._on_network_changed()
+        self.assertEqual([True], shown)
+
     def test_first_run_stays_on_suggest(self) -> None:
         window = self.window(page="installed", first_run=True)
         self.assertEqual("suggest", window.section)

@@ -299,6 +299,8 @@ class UpdatesPage(Adw.Bin):
         checked = updates_text.checked_sentence(view.checked_at, datetime.now())
         if checked:
             head.append(secondary(checked))
+        if view.online_failed:
+            head.append(secondary(updates_text.online_failed_sentence()))
         if updates.refresh_needed(view.apt_lists_age_hours):
             head.append(secondary(updates_text.stale_sentence()))
         page.append(head)
@@ -327,7 +329,7 @@ class UpdatesPage(Adw.Bin):
             self._add(listbox, _Row(icon, "CaramOS", updates_text.caramos_sentence(), [button],
                                     compact=self.compact))
         if listbox.get_first_child() is None:
-            listbox.append(_text_row(updates_text.nothing_sentence()))
+            listbox.append(_text_row(updates_text.nothing_sentence(view.online_failed)))
         block = section(_("Updates available"), listbox)
         if rowmodel.updates_steps(view, skip=self.blocked) or rowmodel.user_flatpak_ids(view):
             self.update_all_button = self._track(_button(_("Update all"), "suggested-action", "", self.update_all))
@@ -471,7 +473,7 @@ class UpdatesPage(Adw.Bin):
                            {key: code for part in parts for key, code in part.codes.items()},
                            [line for part in parts for line in part.logs],
                            {key: event for part in parts for key, event in part.events.items()})
-        self._reload()
+        self._reload(rowmodel.updates_mode_after(steps, ok=result.ok and not result.cancelled))
         self._on_changed()
         if result.cancelled:
             self._toast(_("Authentication was cancelled. Nothing was changed."))
@@ -486,12 +488,13 @@ class UpdatesPage(Adw.Bin):
         else:
             self._toast(_("Updated %s.") % name if name else _("Everything was updated."))
 
-    def _reload(self) -> None:
-        """A scan without the network (the lists on this computer), with the memory use if the last scan had it."""
+    def _reload(self, mode: str = "local") -> None:
+        """A scan without the network (the lists on this computer), with the memory use if the last scan had it. After
+        a job that updated a Flatpak app: with the network, so the app's row does not stay (rowmodel.updates_mode_after)."""
 
         inventory = self.store.inventory
         ram = inventory is not None and any(entry.ram_bytes is not None for entry in inventory.entries)
-        self.store.load(ram=ram, updates="local")
+        self.store.load(ram=ram, updates=mode)
 
     # Check again ---------------------------------------------------------------------------------
 

@@ -277,9 +277,14 @@ class EntryActions:
         """An entry's job ended: a scan shows the computer as it is now, and a toast says it worked, or a dialog why it
         did not. The page of a service reads its state again by itself (EntryDetailPage.set_job)."""
 
+        from .. import rowmodel
+
         if not self.window.get_visible():
             return   # closed meanwhile: the window's _finish_hidden_job says how it went
-        self.window.inventory.load(ram=False, updates="local")
+        # A Flatpak that was just updated must leave the Flatpak answer kept from the last check: ask the remote again.
+        mode = rowmodel.updates_mode_after(steps, ok=result.ok and not result.cancelled, removal=action == "remove",
+                                           flatpak_catalog_ids=self.window.flatpak_catalog_ids())
+        self.window.inventory.load(ram=False, updates=mode)
         if action in ENTRY_ACTIONS:
             self.window._refresh_installed()
         if result.cancelled:
@@ -298,7 +303,7 @@ class EntryActions:
         from . import dialogs
 
         helped = problem.help_available()
-        text = problem.failure_dialog_text(action, entry.name, result, helped)
+        text = problem.failure_dialog_text(action, entry.name, result, helped, offline=not self.window._online())
         dialog = Adw.AlertDialog(heading=text.heading, body=text.body)
         if text.details:
             dialog.set_extra_child(dialogs.details_list(text.details))

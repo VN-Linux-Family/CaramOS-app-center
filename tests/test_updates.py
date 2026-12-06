@@ -28,6 +28,32 @@ def entry(entry_id, name, packages=(), tab=Tab.YOURS, **fields):
                  packages=tuple(packages), **fields)
 
 
+class OnlineCacheTests(unittest.TestCase):
+    """The online time and the Flatpak check time in the cache file (R2, R5): each reader survives a missing, corrupt
+    or old file."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.cache = Path(self.tmp.name) / "caramos-app-center" / "updates.json"
+
+    def test_round_trip_next_to_the_other_sections(self):
+        updates.save_flatpak(self.cache, {("system", "org.x.App"): "1"}, 100.0)
+        updates.save_online(self.cache, 250.5)
+        self.assertEqual((updates.online_checked(self.cache), updates.flatpak_checked(self.cache)), (250.5, 100.0))
+        self.assertEqual(updates.flatpak_cached(self.cache), {("system", "org.x.App"): "1"})
+
+    def test_missing_corrupt_and_old_files_read_as_never(self):
+        self.assertEqual((updates.online_checked(self.cache), updates.flatpak_checked(self.cache)), (None, None))
+        self.cache.parent.mkdir(parents=True)
+        for text in ("{not json", "[]", '{"online": 5, "flatpak": "x"}', '{"online": {"checked": "soon"}}',
+                     '{"online": {"checked": true}}', '{"zalo": {"checked": 1}}'):
+            with self.subTest(text):
+                self.cache.write_text(text, encoding="utf-8")
+                self.assertEqual((updates.online_checked(self.cache), updates.flatpak_checked(self.cache)),
+                                 (None, None))
+
+
 class ZaloReleaseTests(unittest.TestCase):
     def test_asset_rule_matches_recipe(self):
         text = (APP_DATA / "recipes" / "zalo-full").read_text(encoding="utf-8")
@@ -269,6 +295,18 @@ class GroupTests(unittest.TestCase):
         self.assertTrue(updates.refresh_needed(25))
         self.assertFalse(updates.refresh_needed(3))
         self.assertFalse(updates.refresh_needed(24))
+
+    def test_online_failed_survives_the_round_trip_and_a_missing_key_reads_false(self):
+        nginx = entry("deb:nginx", "nginx", ["nginx"], version="1.24.0")
+        grouped = updates.group_updates([nginx], self.apt(), {}, None, checked_at="", apt_lists_age_hours=None,
+                                        online_failed=True)
+        data = json.loads(json.dumps(updates.view_to_dict(grouped)))
+        self.assertTrue(data["online_failed"])
+        self.assertEqual(updates.view_from_dict(data), grouped)
+        del data["online_failed"]
+        self.assertFalse(updates.view_from_dict(data).online_failed)
+        self.assertFalse(updates.group_updates([], self.apt(), {}, None, checked_at="t",
+                                               apt_lists_age_hours=None).online_failed)
 
     def test_view_json_round_trip(self):
         nginx = entry("deb:nginx", "nginx", ["nginx"], version="1.24.0")

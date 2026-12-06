@@ -645,6 +645,43 @@ def user_flatpak_ids(view: updates.UpdatesView | None, *, only: Entry | None = N
     return list(dict.fromkeys(found))
 
 
+# The helper verbs that put a Flatpak app of the system installation in place (install, update, reinstall), and the
+# kinds of this account's own Flatpak job (entry_steps says "user-flatpak"; the Updates page's second part says
+# "flatpak-user").
+FLATPAK_PUT_VERBS = ("flathub-install", "flathub-update", "flathub-reinstall")
+USER_FLATPAK_KINDS = ("user-flatpak", "flatpak-user")
+
+
+def touches_flatpak_app(steps: Collection[tuple[str, list[str]]], *, flatpak_catalog_ids: Collection[str] = ()) -> bool:
+    """Whether these steps (as jobs.start takes them) install, update or reinstall a Flatpak app: a flathub-install,
+    flathub-update or flathub-reinstall, alone or as an item of a batch; an install of a catalog app that installs from
+    Flathub (flatpak_catalog_ids); or an update or reinstall of this account's own Flatpak. A removal never does:
+    the caller leaves removals out (entry_steps gives flathub-remove for a system one, and a user one only as the kind)."""
+
+    for verb, values in steps:
+        if verb in FLATPAK_PUT_VERBS or verb in USER_FLATPAK_KINDS:
+            return True
+        if verb == "install" and any(value in flatpak_catalog_ids for value in values):
+            return True
+        if verb == "batch":
+            for item in values:
+                item_verb, _equals, value = item.partition("=")
+                if item_verb in FLATPAK_PUT_VERBS or (item_verb == "install" and value in flatpak_catalog_ids):
+                    return True
+    return False
+
+
+def updates_mode_after(steps: Collection[tuple[str, list[str]]], *, ok: bool, removal: bool = False,
+                       flatpak_catalog_ids: Collection[str] = ()) -> str:
+    """The scan that follows a job: "network" after a job that worked and that updated, reinstalled or installed a
+    Flatpak app (the answer kept from the last Flatpak check no longer holds, so the remote is asked again); else
+    "local". A failed or cancelled job and a removal keep "local"."""
+
+    if ok and not removal and touches_flatpak_app(steps, flatpak_catalog_ids=flatpak_catalog_ids):
+        return "network"
+    return "local"
+
+
 def entry_steps(entry: Entry, action: str, *, apt_updates: dict[str, UpdateInfo], plan: RemovalPlan | None,
                 method: str = "", unit: str = "", scope: str = "system") -> list[tuple[str, list[str]]] | str:
     """The helper steps of an action on an entry: update, reinstall, remove, or a service verb. A string names an

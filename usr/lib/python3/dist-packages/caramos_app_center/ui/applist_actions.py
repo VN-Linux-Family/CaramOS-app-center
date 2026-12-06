@@ -17,7 +17,7 @@ from gi.repository import Adw
 
 from ..i18n import _
 
-from .. import applist, applist_flow, problem
+from .. import applist, applist_flow, problem, rowmodel
 from ..flathub import FlathubApp, fetch_app
 from . import applist_page
 
@@ -229,7 +229,12 @@ class AppListActions:
             if results is None:   # the password was not given: back to the list, nothing changed
                 window.stack.set_visible_child_name(PAGE)
                 return
-            window.inventory.load(ram=False, updates="local")
+            # A Flatpak that was just installed: ask the remote again (rowmodel.updates_mode_after).
+            # Only the items that worked count: a Flatpak that failed to install changed nothing.
+            worked = [item for item in args if results.get(item.partition("=")[2], (False, ""))[0]]
+            mode = rowmodel.updates_mode_after([(action, worked)], ok=bool(worked),
+                                               flatpak_catalog_ids=window.flatpak_catalog_ids())
+            window.inventory.load(ram=False, updates=mode)
             window._refresh_installed()
             self._show_done(results, apps, plan)
 
@@ -243,6 +248,6 @@ class AppListActions:
         page = applist_page.done_page(
             len(results) - len(failed_ids), len(failed_ids),
             failed_list=window._failed_list(failed, results) if failed else None, on_close=window.close,
-            on_retry=lambda: self._run(applist_flow.retry_plan(plan, failed_ids)),
+            on_retry=lambda: self._run(applist_flow.retry_plan(plan, failed_ids)), has_packages=bool(plan.apt),
             on_help=(lambda: window._ask_for_help("install", results)) if problem.help_available() else None)
         window._set_page("done", page)

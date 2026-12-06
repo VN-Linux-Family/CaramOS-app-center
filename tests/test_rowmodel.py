@@ -552,3 +552,49 @@ class UpdatesStepsTest(unittest.TestCase):
         self.assertEqual([], rowmodel.system_steps(view, ["bash"]))
         self.assertEqual([], rowmodel.system_steps(view, ["libc6"], skip={"libc6"}))
         self.assertEqual([], rowmodel.system_steps(None, ["libc6"]))
+
+
+class UpdatesModeAfterTest(unittest.TestCase):
+    """Which scan follows a job (R1): "network" after a job that worked and that put a Flatpak app in place, so the
+    answer kept from the last Flatpak check does not keep showing its row."""
+
+    def mode(self, steps, *, ok=True, removal=False, catalog=()) -> str:
+        return rowmodel.updates_mode_after(steps, ok=ok, removal=removal, flatpak_catalog_ids=catalog)
+
+    def test_a_system_flatpak_update_or_reinstall_alone(self) -> None:
+        for action, verb in (("update", "flathub-update"), ("reinstall", "flathub-reinstall")):
+            with self.subTest(action):
+                steps = rowmodel.entry_steps(replace(KRITA_SYSTEM, update=KRITA_SYSTEM_ROW[1]), action,
+                                             apt_updates={}, plan=None)
+                self.assertEqual([(verb, ["org.kde.krita"])], steps)
+                self.assertEqual("network", self.mode(steps))
+
+    def test_update_all_batches_with_a_flathub_item(self) -> None:
+        steps = rowmodel.updates_steps(_view([FIREFOX_ROW, KRITA_SYSTEM_ROW], SYSTEM_PARTS))
+        self.assertEqual("batch", steps[0][0])
+        self.assertEqual("network", self.mode(steps))
+
+    def test_a_batch_of_packages_and_zalo_only_stays_local(self) -> None:
+        steps = rowmodel.updates_steps(_view([FIREFOX_ROW, ZALO_ROW], SYSTEM_PARTS))
+        self.assertEqual("local", self.mode(steps))
+        self.assertEqual("local", self.mode([("pkg-upgrade", ["firefox"])]))
+
+    def test_this_accounts_own_flatpak(self) -> None:
+        steps = [("flatpak-user", ["org.gimp.GIMP"])]   # the second part of the Updates page's job
+        self.assertEqual("network", self.mode(steps))
+        self.assertEqual("user-flatpak", rowmodel.entry_steps(GIMP_USER, "update", apt_updates={}, plan=None))
+        self.assertEqual("network", self.mode([("user-flatpak", ["org.gimp.GIMP"])]))
+
+    def test_a_catalog_app_that_installs_from_flathub(self) -> None:
+        self.assertEqual("network", self.mode([("install", ["onlyoffice"])], catalog={"onlyoffice"}))
+        self.assertEqual("local", self.mode([("install", ["zalo-full"])], catalog={"onlyoffice"}))
+        self.assertEqual("network", self.mode([("batch", ["pkg-install=git", "install=onlyoffice"])],
+                                              catalog={"onlyoffice"}))
+        self.assertEqual("network", self.mode([("batch", ["pkg-install=git", "flathub-install=org.x.App"])]))
+
+    def test_a_removal_a_failure_and_a_cancel_stay_local(self) -> None:
+        remove = rowmodel.entry_steps(KRITA_SYSTEM, "remove", apt_updates={}, plan=None)
+        self.assertEqual([("flathub-remove", ["org.kde.krita"])], remove)
+        self.assertEqual("local", self.mode(remove))
+        self.assertEqual("local", self.mode([("user-flatpak", ["org.gimp.GIMP"])], removal=True))
+        self.assertEqual("local", self.mode([("flathub-update", ["org.kde.krita"])], ok=False))

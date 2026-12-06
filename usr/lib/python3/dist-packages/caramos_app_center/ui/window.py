@@ -132,6 +132,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.connect("map", self._on_map)
 
         self.network = Gio.NetworkMonitor.get_default()
+        self._offline_watched = False
         self._show_loading()
         # The autostarted picker opens on the picker, whatever page was asked for.
         self.show_section("suggest" if first_run else page)
@@ -173,7 +174,8 @@ class MainWindow(Adw.ApplicationWindow):
 
         self.search_view = SearchView(self.catalog, self._apps_api(), installed=lambda: self.installed,
                                       installed_flatpaks=lambda: self.flatpaks, on_catalog_action=self._store_action,
-                                      on_flathub=self._site_app_action)
+                                      on_flathub=self._site_app_action, monitor=self.network,
+                                      online=self._online)
         self._refresh_flatpaks()
         return self.search_view
 
@@ -295,6 +297,11 @@ class MainWindow(Adw.ApplicationWindow):
             self.show_wizard()
         return False
 
+    def flatpak_catalog_ids(self) -> set[str]:
+        """The catalog apps that install from Flathub (an install of one puts a Flatpak app in place)."""
+
+        return {app_id for app_id, app in self.catalog.apps.items() if app.method == "flatpak"}
+
     def _online(self) -> bool:
         return self.network.get_network_available() and \
             self.network.get_connectivity() in (Gio.NetworkConnectivity.FULL, Gio.NetworkConnectivity.LIMITED)
@@ -321,16 +328,19 @@ class MainWindow(Adw.ApplicationWindow):
         page = Adw.StatusPage(icon_name="network-offline-symbolic", title=_("No Internet connection"),
                               description=description)
         buttons = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
-        buttons.append(_pill(_("Later"), self.close))
+        if self.first_run:   # elsewhere the sidebar goes to Installed; "Later" would close the whole App Center
+            buttons.append(_pill(_("Later"), self.close))
         buttons.append(_pill(_("Try again"), self.show_wizard, suggested=True))
         page.set_child(buttons)
         self._set_page("offline", self._with_header(page))
 
-        def on_changed(*_args) -> None:
-            if self._online() and self.stack.get_visible_child_name() == "offline":
-                self.show_wizard()
+        if not self._offline_watched:   # one handler for the window, not one for each time the page is shown
+            self._offline_watched = True
+            self.network.connect("network-changed", self._on_network_changed)
 
-        self.network.connect("network-changed", on_changed)
+    def _on_network_changed(self, *_args) -> None:
+        if self._online() and self.stack.get_visible_child_name() == "offline":
+            self.show_wizard()
 
     # Install flow ----------------------------------------------------------------------------
 

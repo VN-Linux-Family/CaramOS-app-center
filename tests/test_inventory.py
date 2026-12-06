@@ -8,11 +8,12 @@ import threading
 import time
 import unittest
 import urllib.error
-from datetime import date, datetime
+from dataclasses import replace
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
-from caramos_app_center import aptview, history, inventory, memory, scan_cache, updates
+from caramos_app_center import aptview, flatpak_info, history, inventory, memory, scan_cache, updates
 from caramos_app_center.protected import load_protected
 from caramos_app_center.catalog import load_catalog
 from inventory_fixture import (APP_DATA, DATA, FAKE_OFFERS, SCANNED_AT, build_root, fixture_apt_reader, fixture_runner,
@@ -274,8 +275,8 @@ class UpdatesStepTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.cache = Path(self.tmp.name) / updates.UPDATES_CACHE
 
-    def step(self, mode, **kwargs):
-        return inventory.updates_and_history(self.inv, self.protected, mode=mode, now=self.NOW,
+    def step(self, mode, *, now=None, inv=None, **kwargs):
+        return inventory.updates_and_history(inv or self.inv, self.protected, mode=mode, now=now or self.NOW,
                                              cache_file=self.cache, **kwargs)
 
     def test_none_gives_nothing(self):
@@ -289,7 +290,7 @@ class UpdatesStepTests(unittest.TestCase):
         inv, view, recent = self.step("local", strict_run=boom, fetch_zalo=boom)
         self.assertEqual({e.id for e, _ in view.apps}, {"catalog:firefox", "deb:nginx"})
         self.assertEqual([name for name, _, _ in view.system], ["libc6", "libcurl4t64"])
-        self.assertEqual(view.checked_at, self.NOW.isoformat())
+        self.assertEqual((view.checked_at, view.online_failed), ("", False))   # never reached the network
         self.assertTrue(recent)  # the fixture's history.log has upgrades
         self.assertFalse(self.cache.exists())
         self.assertEqual(inv.errors, self.inv.errors)
@@ -302,7 +303,8 @@ class UpdatesStepTests(unittest.TestCase):
             calls.append(args)
             return flatpak["system" if "--system" in args else "user"]
 
-        _, view, _ = self.step("network", strict_run=strict, fetch_zalo=lambda: self.releases)
+        later = self.NOW + timedelta(days=1)   # after the fixture's own Flatpak history
+        _, view, _ = self.step("network", now=later, strict_run=strict, fetch_zalo=lambda: self.releases)
         rows = {e.id: i for e, i in view.apps}
         self.assertEqual(rows["catalog:onlyoffice"].source, "flatpak")
         self.assertEqual(rows["catalog:zalo-full"].new, "26.11.20")
@@ -320,6 +322,86 @@ class UpdatesStepTests(unittest.TestCase):
         inv, view, _ = self.step("network", strict_run=down, fetch_zalo=limited)
         self.assertEqual(inv.errors[-2:], ["flatpak-updates", "zalo"])
         self.assertEqual({e.id for e, _ in view.apps}, {"catalog:firefox", "deb:nginx"})
+
+    # The last check that reached the network (R5, R6)
+
+    def test_a_network_check_that_worked_keeps_its_time_and_local_shows_it(self):
+        quiet = lambda args: ""  # noqa: E731
+        later = self.NOW + timedelta(hours=3)
+        _, view, _ = self.step("network", now=later, strict_run=quiet, fetch_zalo=lambda: self.releases)
+        self.assertEqual((view.checked_at, view.online_failed), (later.isoformat(), False))
+        self.assertEqual(updates.online_checked(self.cache), later.timestamp())
+        _, again, _ = self.step("local", now=later + timedelta(hours=1))
+        self.assertEqual((again.checked_at, again.online_failed), (later.isoformat(), False))
+
+    def test_a_scan_with_no_network_step_to_run_still_counts_as_a_check(self):
+        bare = replace(self.inv, entries=[e for e in self.inv.entries if not e.flatpak_id and e.appimage == ""],
+                       sources=replace(self.inv.sources, zalo_state=None))
+        _, view, _ = self.step("network", inv=bare, strict_run=lambda args: 1 / 0, fetch_zalo=lambda: 1 / 0)
+        self.assertEqual((view.checked_at, view.online_failed), (self.NOW.isoformat(), False))
+
+    def test_a_failed_online_check_keeps_the_older_time_and_says_so(self):
+        down = self.fail_flatpak
+        _, view, _ = self.step("network", strict_run=down, fetch_zalo=lambda: self.releases)
+        self.assertEqual((view.checked_at, view.online_failed), ("", True))   # never reached the network
+        self.assertIsNone(updates.online_checked(self.cache))
+        quiet = lambda args: ""  # noqa: E731
+        first = self.NOW - timedelta(days=1)
+        self.step("network", now=first, strict_run=quiet, fetch_zalo=lambda: self.releases)
+        _, view, _ = self.step("network", strict_run=down, fetch_zalo=lambda: self.releases)
+        self.assertEqual((view.checked_at, view.online_failed), (first.isoformat(), True))
+        _, local, _ = self.step("local")
+        self.assertEqual((local.checked_at, local.online_failed), (first.isoformat(), False))
+
+    def test_a_failed_zalo_step_alone_is_a_failed_online_check(self):
+        def limited():
+            raise urllib.error.HTTPError("https://api.github.com", 403, "rate limit", {}, None)
+
+        _, view, _ = self.step("network", strict_run=lambda args: "", fetch_zalo=limited)
+        self.assertTrue(view.online_failed)
+        self.assertEqual(view.checked_at, "")
+
+    @staticmethod
+    def fail_flatpak(args):
+        raise OSError("offline")
+
+    # A Flatpak updated outside the App Center (R2)
+
+    def cached_row(self):
+        return {("system", "org.onlyoffice.desktopeditors"): "10.1.0"}
+
+    def local_rows(self, *events):
+        checked = self.NOW.timestamp()
+        updates.save_flatpak(self.cache, self.cached_row(), checked)
+        inv = replace(self.inv, sources=replace(self.inv.sources, flatpak_events=list(events)))
+        _, view, _ = self.step("local", inv=inv)
+        return {e.id for e, _ in view.apps}
+
+    def event(self, change, *, app="org.onlyoffice.desktopeditors", installation="system", after=True):
+        moment = datetime.fromtimestamp(self.NOW.timestamp()) + timedelta(minutes=5 if after else -5)
+        return flatpak_info.FlatpakEvent(moment, change, app, "stable", installation)
+
+    def test_a_cached_row_goes_when_history_shows_a_later_update_or_install(self):
+        self.assertIn("catalog:onlyoffice", self.local_rows())
+        for change in ("deploy update", "deploy install"):
+            with self.subTest(change=change):
+                self.assertNotIn("catalog:onlyoffice", self.local_rows(self.event(change)))
+
+    def test_a_cached_row_stays_for_an_older_event_another_app_installation_or_uninstall(self):
+        for name, found in (("before the check", self.event("deploy update", after=False)),
+                            ("another app", self.event("deploy update", app="org.gimp.GIMP")),
+                            ("another installation", self.event("deploy update", installation="user")),
+                            ("an uninstall", self.event("deploy uninstall")),
+                            ("a pull", self.event("pull"))):
+            with self.subTest(name):
+                self.assertIn("catalog:onlyoffice", self.local_rows(found))
+
+    def test_a_network_check_does_not_prune_what_it_reads(self):
+        inv = replace(self.inv, sources=replace(self.inv.sources, flatpak_events=[self.event("deploy update")]))
+        flatpak = "org.onlyoffice.desktopeditors\t10.1.0\n"
+        _, view, _ = self.step("network", inv=inv, strict_run=lambda args: flatpak if "--system" in args else "",
+                               fetch_zalo=lambda: self.releases)
+        self.assertIn("catalog:onlyoffice", {e.id for e, _ in view.apps})
 
     def test_zalo_is_asked_once_per_interval(self):
         seen = []

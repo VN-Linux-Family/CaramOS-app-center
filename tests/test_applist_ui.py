@@ -469,6 +469,18 @@ class PageTests(unittest.TestCase):
         self.assertEqual({"Ask for help", "Try again", "Close"},
                          {b.get_label() for b in self.all(failed, self.Gtk.Button) if b.get_label()})
 
+    def test_the_done_page_sends_only_windowed_apps_to_the_start_menu_when_packages_came(self) -> None:
+        from caramos_app_center.ui import applist_page
+
+        for packages, count, expected in ((True, 1, "Apps with a window are in the Start menu."),
+                                          (True, 3, "Apps with a window are in the Start menu."),
+                                          (False, 1, "You can find it in the Start menu."),
+                                          (False, 3, "You can find them in the Start menu.")):
+            with self.subTest(packages=packages, count=count):
+                done = applist_page.done_page(count, 0, failed_list=None, on_close=lambda: None, on_retry=None,
+                                              on_help=None, has_packages=packages)
+                self.assertEqual(expected, self.all(done, self.Adw.StatusPage)[0].get_description())
+
 
 @unittest.skipUnless(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"), "needs a display")
 class WindowFlowTests(unittest.TestCase):
@@ -750,6 +762,24 @@ class WindowFlowTests(unittest.TestCase):
             (helper_action, helper_args))
         next(b for b in self.buttons(done) if b.get_label() == "Try again").emit("clicked")
         self.assertEqual([("batch", ["flathub-install=org.kde.krita", "pkg-install=nginx"])], retried)
+
+    def test_a_flathub_install_that_worked_scans_with_the_network_and_one_that_failed_does_not(self) -> None:
+        for krita_ok, mode in ((True, "network"), (False, "local")):
+            with self.subTest(krita_ok=krita_ok):
+                window = self.window([])
+                self.install(window, document(catalog=["vlc"], flathub=["org.kde.krita"], apt=["git"]))
+                self.wait(lambda: "Krita" in self.labels(self.page(window)))
+                with patch.object(self.window_module.InstallView, "start", lambda view: None):
+                    next(b for b in self.buttons(self.page(window)) if b.get_label() == "Install 3 apps").emit(
+                        "clicked")
+                view = window.install_view
+                for event in ({"event": "done", "id": "vlc", "ok": True},
+                              {"event": "done", "id": "org.kde.krita", "ok": krita_ok, "error": "" if krita_ok else "x"},
+                              {"event": "done", "id": "git", "ok": True}):
+                    view._on_event(event)
+                view._on_exit(0 if krita_ok else 1, False)
+                self.wait(lambda: window.stack.get_visible_child_name() == "done")
+                self.assertEqual({"ram": False, "updates": mode}, self.scans[-1])
 
     def test_cancelling_the_password_goes_back_to_the_list(self) -> None:
         window = self.window([])

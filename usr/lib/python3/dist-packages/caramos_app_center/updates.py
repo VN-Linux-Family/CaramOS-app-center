@@ -14,6 +14,7 @@ import re
 import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -38,7 +39,8 @@ def cache_dir(home: Path, environ: Mapping[str, str]) -> Path:
     return Path(environ.get("XDG_CACHE_HOME") or home / ".cache") / CACHE_FOLDER
 
 
-# --- the cache file: {"zalo": {"checked", "tag", "bytes"}, "flatpak": {"checked", "updates": [[where, id, version]]}}
+# --- the cache file: {"zalo": {"checked", "tag", "bytes"}, "flatpak": {"checked", "updates": [[where, id, version]]},
+# "online": {"checked"}: the last check that reached the network}
 
 def _read_cache(path: Path) -> dict:
     try:
@@ -70,6 +72,38 @@ def _section(path: Path, key: str) -> dict:
 
 def save_flatpak(cache_file: Path, found: dict[tuple[str, str], str], now: float) -> None:
     _write_cache(cache_file, "flatpak", {"checked": now, "updates": [[w, i, v] for (w, i), v in sorted(found.items())]})
+
+
+def save_online(cache_file: Path, now: float) -> None:
+    """The time of the last check that reached the network (no network step failed)."""
+
+    _write_cache(cache_file, "online", {"checked": now})
+
+
+def online_checked(cache_file: Path) -> float | None:
+    checked = _section(cache_file, "online").get("checked")
+    return float(checked) if isinstance(checked, (int, float)) and not isinstance(checked, bool) else None
+
+
+def flatpak_checked(cache_file: Path) -> float | None:
+    """The time of the cached Flatpak check (epoch seconds), or None."""
+
+    checked = _section(cache_file, "flatpak").get("checked")
+    return float(checked) if isinstance(checked, (int, float)) and not isinstance(checked, bool) else None
+
+
+def prune_flatpak_updated(found: dict[tuple[str, str], str], checked: float | None, events: list
+                          ) -> dict[tuple[str, str], str]:
+    """The cached Flatpak rows without the apps that Flatpak's history shows updated or installed after that check
+    (by something besides the App Center: the Update Manager, the background updater). Event times are naive local
+    datetimes; `checked` is an epoch, read in the same clock. Without a check time nothing is dropped."""
+
+    if checked is None or not found:
+        return found
+    since = datetime.fromtimestamp(checked)
+    done = {(event.installation, event.app_id) for event in events
+            if event.change.split()[-1:] in (["update"], ["install"]) and event.time > since}
+    return {key: version for key, version in found.items() if key not in done}
 
 
 def flatpak_cached(cache_file: Path) -> dict[tuple[str, str], str]:
@@ -237,8 +271,9 @@ class UpdatesView:
     system_download_bytes: int
     excluded: list[str]
     caramos_update: bool
-    checked_at: str
+    checked_at: str  # ISO time of the last check that reached the network; "" when there never was one
     apt_lists_age_hours: float | None
+    online_failed: bool = False  # a network scan whose Flatpak or Zalo step failed
 
 
 def _shown(current: str, new: str) -> tuple[str, str]:
@@ -249,7 +284,8 @@ def _shown(current: str, new: str) -> tuple[str, str]:
 
 
 def group_updates(entries: list[Entry], apt: AptUpdates, flatpak: Mapping[tuple[str, str], str],
-                  zalo: UpdateInfo | None, *, checked_at: str, apt_lists_age_hours: float | None) -> UpdatesView:
+                  zalo: UpdateInfo | None, *, checked_at: str, apt_lists_age_hours: float | None,
+                  online_failed: bool = False) -> UpdatesView:
     """One row per Yours-tab entry: Zalo's AppImage first, then its Flatpak, then its packages. Packages that belong
     to no row go to the system part."""
 
@@ -276,7 +312,7 @@ def group_updates(entries: list[Entry], apt: AptUpdates, flatpak: Mapping[tuple[
     rest = sorted(name for name in apt.updates if name not in used)
     system = [(name, *_shown(apt.updates[name].current, apt.updates[name].new)) for name in rest]
     return UpdatesView(rows, system, sum(apt.updates[name].download_bytes for name in rest), list(apt.excluded),
-                       bool(apt.update_center), checked_at, apt_lists_age_hours)
+                       bool(apt.update_center), checked_at, apt_lists_age_hours, online_failed)
 
 
 def updates_count(view: UpdatesView) -> int:
@@ -304,11 +340,11 @@ def view_to_dict(view: UpdatesView) -> dict:
     return {"apps": [{"entry": entry_to_dict(e), "update": update_info_to_dict(i)} for e, i in view.apps],
             "system": [list(row) for row in view.system], "system_download_bytes": view.system_download_bytes,
             "excluded": view.excluded, "caramos_update": view.caramos_update, "checked_at": view.checked_at,
-            "apt_lists_age_hours": view.apt_lists_age_hours}
+            "apt_lists_age_hours": view.apt_lists_age_hours, "online_failed": view.online_failed}
 
 
 def view_from_dict(data: dict) -> UpdatesView:
     return UpdatesView([(entry_from_dict(row["entry"]), update_info_from_dict(row["update"])) for row in data["apps"]],
                        [(str(a), str(b), str(c)) for a, b, c in data["system"]], int(data["system_download_bytes"]),
                        [str(n) for n in data["excluded"]], bool(data["caramos_update"]), str(data["checked_at"]),
-                       data["apt_lists_age_hours"])
+                       data["apt_lists_age_hours"], bool(data.get("online_failed", False)))

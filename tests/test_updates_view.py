@@ -209,9 +209,73 @@ class UpdatesPageTests(GtkCase):
             wait_for(lambda: flatpaks and not self.jobs.busy)
             self.assertEqual(["update org.gimp.GIMP"], flatpaks)
             wait_for(lambda: self.store.loads)
-        self.assertEqual([{"ram": False, "updates": "local"}], self.store.loads)
+        # The batch updated a Flatpak: the remote is asked again, or Krita's row would stay (R1).
+        self.assertEqual([{"ram": False, "updates": "network"}], self.store.loads)
         self.assertEqual(1, self.changed)
         self.assertEqual([], self.failures)
+
+    def krita_row(self, page):
+        return next(r for r in self.widgets(page, self.Gtk.ListBoxRow) if getattr(r, "buttons", None)
+                    and "Krita" in self.labels(r))
+
+    def test_a_flatpak_update_that_worked_scans_with_the_network_and_a_failed_one_without(self) -> None:
+        page = self.page()
+        self.krita_row(page).buttons[0].emit("clicked")
+        (run,) = self.runs
+        self.assertEqual(("batch", ["flathub-update=org.kde.krita"]), (run.action, run.ids))
+        self.finish(run)
+        wait_for(lambda: self.store.loads and not self.jobs.busy)
+        self.assertEqual([{"ram": False, "updates": "network"}], self.store.loads)
+        self.store.loads.clear()
+        self.krita_row(page).buttons[0].emit("clicked")
+        self.finish(self.runs[1], failed=["org.kde.krita"])
+        wait_for(lambda: self.store.loads and not self.jobs.busy)
+        self.assertEqual([{"ram": False, "updates": "local"}], self.store.loads)
+
+    def test_an_update_of_packages_only_scans_without_the_network(self) -> None:
+        page = self.page()
+        row = next(r for r in self.widgets(page, self.Gtk.ListBoxRow) if getattr(r, "buttons", None)
+                   and "Firefox" in self.labels(r))
+        row.buttons[0].emit("clicked")
+        self.finish(self.runs[0])
+        wait_for(lambda: self.store.loads and not self.jobs.busy)
+        self.assertEqual([{"ram": False, "updates": "local"}], self.store.loads)
+
+    def test_an_own_flatpak_update_that_worked_scans_with_the_network(self) -> None:
+        page = self.page()
+        row = next(r for r in self.widgets(page, self.Gtk.ListBoxRow) if getattr(r, "buttons", None)
+                   and "GIMP" in self.labels(r))
+        with patch("caramos_app_center.useractions.flatpak_user", lambda verb, app_id: True):
+            row.buttons[0].emit("clicked")
+            wait_for(lambda: self.store.loads and not self.jobs.busy)
+        self.assertEqual([{"ram": False, "updates": "network"}], self.store.loads)
+
+    def test_a_failed_online_check_says_so_and_the_empty_list_does_not_claim_all_is_up_to_date(self) -> None:
+        said = "Could not check online for new versions. Check the Internet connection, then press Check again."
+        empty = make_view(apps=[], system=[], caramos=False)
+        page = self.page(FakeStore(replace(empty, online_failed=True)))
+        labels = self.labels(page)
+        self.assertIn(said, labels)
+        self.assertIn("No new versions found.", labels)
+        self.assertNotIn("Everything on this computer is up to date.", labels)
+        # The line follows "Last checked", or stands alone when there is none.
+        self.assertLess(next(i for i, t in enumerate(labels) if t.startswith("Last checked")), labels.index(said))
+        alone = self.page(FakeStore(replace(empty, online_failed=True, checked_at="")))
+        self.assertIn(said, self.labels(alone))
+        self.assertFalse(any(t.startswith("Last checked") for t in self.labels(alone)))
+
+    def test_a_failed_online_check_keeps_the_rows_it_knows(self) -> None:
+        page = self.page(FakeStore(replace(make_view(), online_failed=True)))
+        labels = self.labels(page)
+        self.assertIn("Firefox", labels)
+        self.assertNotIn("No new versions found.", labels)   # there are rows: no empty-list sentence
+
+    def test_a_good_check_shows_neither_sentence(self) -> None:
+        page = self.page(FakeStore(make_view(apps=[], system=[], caramos=False)))
+        labels = self.labels(page)
+        self.assertIn("Everything on this computer is up to date.", labels)
+        self.assertNotIn("No new versions found.", labels)
+        self.assertFalse(any(t.startswith("Could not check online") for t in labels))
 
     def test_a_row_update_sends_only_its_items(self) -> None:
         page = self.page()
@@ -243,7 +307,7 @@ class UpdatesPageTests(GtkCase):
         self.assertEqual([], self.failures)
         self.assertEqual([{"ram": False, "updates": "local"}], self.store.loads)
 
-    def test_a_package_the_helper_left_out_says_to_use_the_update_center(self) -> None:
+    def test_a_package_the_helper_left_out_says_to_use_the_update_manager(self) -> None:
         page = self.page()
         self.click(page, "Update all")
         events = {name: {"code": "would-remove", "error": "this needs other software removed"}
@@ -259,7 +323,7 @@ class UpdatesPageTests(GtkCase):
         self.store.change()
         page._drawn = None
         page._on_store()
-        self.assertIn("Needs updating through the Update Center.", self.labels(page))
+        self.assertIn("Needs updating through the Update Manager.", self.labels(page))
         self.assertEqual(3, self.buttons(page).count("Update"))
         from caramos_app_center import rowmodel
 
@@ -301,7 +365,7 @@ class UpdatesPageTests(GtkCase):
         with patch("caramos_app_center.useractions.flatpak_user", lambda *args: True):
             self.finish(self.runs[0])
             wait_for(lambda: self.store.loads and not self.jobs.busy)
-        self.assertEqual([{"ram": True, "updates": "local"}], self.store.loads)
+        self.assertEqual([{"ram": True, "updates": "network"}], self.store.loads)
 
     def test_system_parts_page_lists_each_part_with_update(self) -> None:
         from caramos_app_center.ui.updates import SystemUpdatesPage

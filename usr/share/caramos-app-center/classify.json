@@ -1,6 +1,10 @@
 {
   "schema": 1,
   "names": {
+    "mint-meta": {
+      "vi": "Bộ phần mềm gốc",
+      "en": "Base software set"
+    },
     "caramos-ota": {
       "vi": "Cập nhật CaramOS",
       "en": "CaramOS updates"

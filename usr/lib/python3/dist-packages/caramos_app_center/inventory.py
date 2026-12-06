@@ -417,7 +417,12 @@ def updates_and_history(inventory: Inventory, protected_rules: protected.Protect
     flatpak = updates.flatpak_cached(cache_file)
     zalo = updates.zalo_cached(sources.zalo_state, cache_file)
     stamp = now.timestamp()
+    online_failed = False
+    if mode == "local":
+        # Updated outside the App Center since that check: Flatpak's history says so, so the row goes.
+        flatpak = updates.prune_flatpak_updated(flatpak, updates.flatpak_checked(cache_file), sources.flatpak_events)
     if mode == "network":
+        before = len(errors)
         if any(entry.flatpak_id for entry in inventory.entries):
             try:
                 flatpak = flatpak_info.read_updates(strict_run)
@@ -436,9 +441,14 @@ def updates_and_history(inventory: Inventory, protected_rules: protected.Protect
         zalo = updates.zalo_update(sources.zalo_state, cache_file, stamp, fetch)
         if failed:
             errors.append("zalo")
+        online_failed = len(errors) > before
+        if not online_failed:
+            updates.save_online(cache_file, stamp)
     apt = updates.apt_updates(sources.apt_views, protected_rules)
-    view = updates.group_updates(inventory.entries, apt, flatpak, zalo, checked_at=now.astimezone().isoformat(
-        timespec="seconds"), apt_lists_age_hours=inventory.apt_lists_age_hours)
+    online = updates.online_checked(cache_file)
+    checked_at = datetime.fromtimestamp(online).astimezone().isoformat(timespec="seconds") if online is not None else ""
+    view = updates.group_updates(inventory.entries, apt, flatpak, zalo, checked_at=checked_at,
+                                 apt_lists_age_hours=inventory.apt_lists_age_hours, online_failed=online_failed)
     recent = history.recent_updates(inventory.entries, sources.apt_events, sources.flatpak_events,
                                     sources.app_center_records, now)
     return replace(inventory, errors=list(dict.fromkeys(errors))), view, recent

@@ -473,6 +473,31 @@ class WindowInstalledTests(GtkCase):
         self.window.show_section("installed")
         self.assertEqual([{"ram": True}, {"ram": True}], self.loads)
 
+    def test_an_entry_job_that_updated_a_flatpak_scans_with_the_network(self) -> None:
+        from caramos_app_center import rowmodel
+        from caramos_app_center.model import Entry, Kind, Origin
+        from caramos_app_center.ui.jobs import JobResult
+
+        krita = Entry(id="flatpak:org.kde.krita", name="Krita", kind=Kind.APP, tab=Tab.YOURS, section="windows",
+                      origin=Origin.FLATHUB, flatpak_id="org.kde.krita", flatpak_installation="system")
+        modes: list[str] = []
+        self.window.inventory.load = lambda *, ram=False, updates="local": modes.append(updates)
+        self.window.present()
+        self.addCleanup(self.window.hide)
+        self.window._refresh_installed = lambda: None
+        steps = [("flathub-update", ["org.kde.krita"])]
+        done = JobResult(True, False, [], {}, [])
+        self.window.entries._done(krita, "update", steps, done)
+        self.window.entries._done(krita, "reinstall", [("flathub-reinstall", ["org.kde.krita"])], done)
+        self.assertEqual(["network", "network"], modes)
+        modes.clear()
+        self.window.entries._show_failure = lambda *args: None
+        self.window.entries._done(krita, "update", steps, JobResult(False, False, ["org.kde.krita"], {}, []))
+        self.window.entries._done(krita, "update", steps, JobResult(False, True, [], {}, []))
+        self.window.entries._done(krita, "remove", rowmodel.entry_steps(krita, "remove", apt_updates={}, plan=None),
+                                  done)
+        self.assertEqual(["local", "local", "local"], modes)
+
     def test_a_job_makes_the_buttons_wait(self) -> None:
         self.window.show_section("installed")
         view = self.window.installed_view

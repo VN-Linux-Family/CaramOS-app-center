@@ -54,12 +54,16 @@ class SentenceTests(unittest.TestCase):
         self.assertEqual("", updates_text.history_sentence(DayGroup(day, [], 0)))
 
     def test_fixed_sentences(self) -> None:
-        self.assertEqual("Needs updating through the Update Center.", updates_text.blocked_sentence())
+        self.assertEqual("Needs updating through the Update Manager.", updates_text.blocked_sentence())
         self.assertEqual("The Linux kernel and graphics drivers update through the Update Manager.",
                          updates_text.kernel_sentence())
         self.assertEqual("A new version is out. It installs through the Update Center.",
                          updates_text.caramos_sentence())
         self.assertEqual("Nothing was updated in the last 30 days.", updates_text.empty_history_sentence())
+        self.assertEqual("Everything on this computer is up to date.", updates_text.nothing_sentence())
+        self.assertEqual("No new versions found.", updates_text.nothing_sentence(online_failed=True))
+        self.assertEqual("Could not check online for new versions. Check the Internet connection, then press Check "
+                         "again.", updates_text.online_failed_sentence())
         self.assertEqual("The software list is more than a day old. Refreshing it needs the administrator password.",
                          updates_text.stale_sentence())
 
