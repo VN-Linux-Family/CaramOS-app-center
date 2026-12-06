@@ -377,6 +377,29 @@ class RemovalRequestTest(unittest.TestCase):
         self.assertNotIn("libcups2t64", " ".join(" ".join(a) for a in seen))
 
 
+class RealRunnerShapeTest(unittest.TestCase):
+    def test_entry_removal_plan_with_the_real_runner_shape_ends_in_needed(self) -> None:
+        # apt exits 100: dependency lines on stdout, `E:` on stderr; the plain run and autoremove are told apart.
+        import subprocess
+        from unittest import mock
+
+        def fake_subprocess(args, **kwargs):
+            if "autoremove" in args and "remove" not in args:
+                return subprocess.CompletedProcess(args, 0, "Reading package lists...\n", "")
+            return subprocess.CompletedProcess(
+                args, 100, "Reading package lists...\nThe following packages have unmet dependencies:\n"
+                " libgtk-3-0t64 : Depends: libcups2t64 but it is not going to be installed\n",
+                "E: Error, pkgProblemResolver::Resolve generated breaks, this may be caused by held packages.\n")
+
+        with mock.patch.object(protected.subprocess, "run", side_effect=fake_subprocess):
+            found = rowmodel.entry_removal_plan(
+                entry("deb:cups", "Printing", packages=("cups",)), "", fake=False,
+                rules_file=Path(__file__).resolve().parent.parent / "usr/share/caramos-app-center/protected.json",
+                running_kernel="6.14.0-37-generic", read_packages=lambda: {"cups": lib("cups", "net")})
+        self.assertEqual(("needed", ("libgtk-3-0t64 : Depends: libcups2t64 but it is not going to be installed",)),
+                         (found.error, found.blockers))
+
+
 class DialogTest(unittest.TestCase):
     def setUp(self) -> None:
         self.nginx = entry("deb:nginx", "nginx", kind=Kind.SERVICE, section="background", ram_bytes=12 * MB,

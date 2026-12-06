@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import tempfile
+import subprocess
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from caramos_app_center import protected
@@ -177,6 +179,39 @@ class LockTest(unittest.TestCase):
         self.assertEqual(self.p.package_lock(pkg("dpkg"), ctx()).reason, "core")
         self.assertEqual(self.p.package_lock(pkg("caramos-ota"), ctx()).reason, "caramos")
         self.assertEqual(self.p.service_lock("NetworkManager.service").reason, "core")
+
+
+class AptSimRunTest(unittest.TestCase):
+    """protected.apt_sim_run, the window's removal runner, with subprocess.run faked."""
+
+    def run_with(self, code: int, out: str = "out\n", err: str = "err\n") -> str:
+        done = subprocess.CompletedProcess(["apt-get"], code, out, err)
+        with mock.patch.object(protected.subprocess, "run", return_value=done):
+            return protected.apt_sim_run(["apt-get", "-s", "remove", "--", "cups"])
+
+    def test_exit_100_gives_stdout_and_stderr(self) -> None:
+        text = self.run_with(100, "The following packages have unmet dependencies:\n yelp : Depends: x\n",
+                             "E: Error, pkgProblemResolver::Resolve generated breaks\n")
+        self.assertIn("unmet dependencies", text)
+        self.assertIn("E: Error, pkgProblemResolver", text)
+
+    def test_exit_0_gives_the_output(self) -> None:
+        self.assertTrue(self.run_with(0, "Remv cups [1]\n", "").startswith("Remv cups"))
+
+    def test_any_other_exit_code_gives_nothing(self) -> None:
+        for code in (1, 2, 99, 101, 127):
+            self.assertEqual("", self.run_with(code), code)
+
+    def test_a_missing_program_or_a_timeout_gives_nothing(self) -> None:
+        for error in (OSError("no apt"), subprocess.TimeoutExpired("apt-get", 20)):
+            with mock.patch.object(protected.subprocess, "run", side_effect=error):
+                self.assertEqual("", protected.apt_sim_run(["apt-get"]))
+
+    def test_the_default_removal_runner_is_this_one_and_the_helper_keeps_detect_run(self) -> None:
+        import inspect
+        from caramos_app_center import rowmodel
+        self.assertIs(protected.apt_sim_run, inspect.signature(rowmodel.entry_removal_plan).parameters["run"].default)
+        self.assertIs(protected.detect._run, inspect.signature(protected.check_helper_removal).parameters["run"].default)
 
 
 class LoadTest(unittest.TestCase):
@@ -361,6 +396,32 @@ class PlanTest(unittest.TestCase):
         bare = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), self.table(
             "E: Unable to correct problems, you have held broken packages.\n", remv(), remv()))
         self.assertEqual(("needed", ()), (bare.error, bare.blockers))
+
+    UNMET = ("Reading package lists...\nThe following packages have unmet dependencies:\n"
+             " yelp : Depends: libwebkit2gtk-4.1-0 but it is not going to be installed\n")
+    RESOLVER = "E: Error, pkgProblemResolver::Resolve generated breaks, this may be caused by held packages.\n"
+
+    def test_a_clean_autoremove_with_a_resolver_failure_in_plain_is_needed_with_plains_blockers(self) -> None:
+        other = self.UNMET.replace("yelp", "other") + self.RESOLVER
+        run = self.table(self.UNMET + self.RESOLVER, remv(), other)
+        plan = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), run)
+        self.assertEqual(("needed", ("yelp : Depends: libwebkit2gtk-4.1-0 but it is not going to be installed",)),
+                         (plan.error, plan.blockers))
+
+    def test_a_broken_autoremove_is_simulation_failed_not_needed(self) -> None:
+        broken = (self.UNMET.replace("yelp", "wps-office") +
+                  "E: Unmet dependencies. Try 'apt --fix-broken install' with no packages.\n")
+        run = self.table(self.UNMET + self.RESOLVER, broken, self.UNMET + self.RESOLVER)
+        plan = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), run)
+        self.assertEqual(("simulation-failed", ()), (plan.error, plan.blockers))
+        resolver_only = self.table(self.UNMET + self.RESOLVER, "E: Unable to correct problems\n", remv())
+        self.assertEqual("simulation-failed",
+                         protected.plan_removal(["nginx"], self.packages, self.p, ctx(), resolver_only).error)
+
+    def test_fix_broken_in_plain_is_simulation_failed(self) -> None:
+        plain = self.UNMET + "E: Unmet dependencies. Try 'apt --fix-broken install' with no packages.\n"
+        plan = protected.plan_removal(["nginx"], self.packages, self.p, ctx(), self.table(plain, remv(), remv()))
+        self.assertEqual(("simulation-failed", ()), (plan.error, plan.blockers))
 
     def test_a_busy_lock_stays_simulation_failed(self) -> None:
         busy = "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 1234 (apt)\n"

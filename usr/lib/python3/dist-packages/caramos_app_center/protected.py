@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -233,6 +234,18 @@ def _failed(output: str) -> bool:
     return not output.strip() or _has_error(output)
 
 
+def apt_sim_run(args: list[str]) -> str:
+    """The window's runner for the removal simulation: stdout and stderr when apt exits 0 or 100 (100 is "no way to
+    remove it": its dependency lines go to stdout, its `E:` lines to stderr), "" for any other exit code, a missing
+    program or a timeout. The helper keeps detect._run, so it still fails closed."""
+
+    try:
+        done = subprocess.run(args, check=False, capture_output=True, text=True, timeout=detect.COMMAND_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return done.stdout + done.stderr if done.returncode in (0, 100) else ""
+
+
 def plan_removal(requested: list[str], packages: dict[str, Package], protected: Protected, ctx: LockContext,
                  run: Runner = detect._run) -> RemovalPlan:
     wanted = tuple(requested)
@@ -245,12 +258,16 @@ def plan_removal(requested: list[str], packages: dict[str, Package], protected: 
     plain = run([*APT_SIM, "remove", "--", *wanted])
     auto = run([*APT_SIM, "autoremove"])
     both = run([*APT_SIM, "remove", "--autoremove", "--", *wanted])
-    failures = [out for out in (plain, auto, both) if _failed(out)]
-    if failures:
-        stuck = next((out for out in failures if _unresolvable(out)), None)
-        if stuck is None:
+    if any("fix-broken" in out for out in (plain, auto, both)):
+        return refuse("simulation-failed")   # packages that were broken before this removal
+    if _failed(plain) or _failed(both):
+        # Only a computer whose request-free autoremove runs clean can blame the request itself.
+        stuck = next((out for out in (plain, both) if _failed(out) and _unresolvable(out)), None)
+        if stuck is None or _failed(auto):
             return refuse("simulation-failed")
         return RemovalPlan(wanted, (), (), (), "needed", _blockers(stuck))
+    if _failed(auto):
+        return refuse("simulation-failed")
     removed, existing, with_orphans = parse_removals(plain), parse_removals(auto), parse_removals(both)
     if not set(wanted) <= removed or not removed <= with_orphans:
         return refuse("simulation-failed")

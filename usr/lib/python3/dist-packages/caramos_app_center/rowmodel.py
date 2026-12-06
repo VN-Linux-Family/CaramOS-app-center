@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime
 from pathlib import Path
 
-from . import detect, history, pkgdb, texts, updates
+from . import detect, history, pkgdb, protected, texts, updates
 from .catalog import DEB_RE
 from .detect import Runner
 from .links import is_flathub_id
@@ -573,7 +573,7 @@ def removal_request(entry_packages, packages: dict[str, Package]) -> list[str]:
 
 def entry_removal_plan(entry: Entry, method: str, *, fake: bool, rules_file: Path, running_kernel: str,
                        read_packages: Callable[[], dict[str, Package]] = pkgdb.read_packages,
-                       run: Runner = detect._run) -> RemovalPlan:
+                       run: Runner = protected.apt_sim_run) -> RemovalPlan:
     """What removing the entry takes with it, for its dialog (spec 7.7). It reads the package database and runs
     apt-get -s, so the window calls it in a worker thread. An entry without packages (a Flatpak, an AppImage, a
     website) has nothing to simulate. fake (`make run`): the scan fixture's packages are not on this computer, so the
