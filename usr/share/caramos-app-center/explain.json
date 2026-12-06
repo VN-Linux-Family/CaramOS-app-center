@@ -1,0 +1,909 @@
+{
+  "schema": 1,
+  "entries": {
+    "caramos-ota": {
+      "vi": "Nhận bản sửa lỗi và tính năng mới cho CaramOS.",
+      "en": "Brings CaramOS fixes and new features to this computer."
+    },
+    "caramos-app-center": {
+      "vi": "Ứng dụng bạn đang dùng để cài, cập nhật và gỡ ứng dụng.",
+      "en": "The app you are using to install, update and remove apps."
+    },
+    "fcitx5": {
+      "vi": "Gõ tiếng Việt và các thứ tiếng khác trong mọi ứng dụng.",
+      "en": "Lets you type Vietnamese and other languages in every app."
+    },
+    "fcitx5-lotus": {
+      "vi": "Kiểu gõ tiếng Việt Lotus cho bộ gõ, gõ được Telex và VNI.",
+      "en": "The Lotus Vietnamese input method, with Telex and VNI typing."
+    },
+    "fcitx5-config-qt": {
+      "vi": "Cửa sổ cài đặt của bộ gõ: kiểu gõ, phím tắt và giao diện.",
+      "en": "The input method settings window: input methods, shortcuts and look."
+    },
+    "fcitx5-gtk": {
+      "vi": "Cho bộ gõ chạy trong ứng dụng GTK như Firefox và Tệp.",
+      "en": "Lets the input method work in GTK apps such as Firefox and Files."
+    },
+    "fcitx5-qt": {
+      "vi": "Cho bộ gõ chạy trong ứng dụng Qt như CopyQ và Flameshot.",
+      "en": "Lets the input method work in Qt apps such as CopyQ and Flameshot."
+    },
+    "xfce4-caramos-plugin": {
+      "vi": "Nút Trung tâm điều khiển và dải Hiện màn hình nền trên thanh tác vụ Xfce.",
+      "en": "The Control Center button and the Show desktop strip on the Xfce panel."
+    },
+    "xfce4-docklike-plugin": {
+      "vi": "Thanh tác vụ gọn kiểu dock mà CaramOS dùng trên Xfce.",
+      "en": "The compact dock-style taskbar CaramOS uses on Xfce."
+    },
+    "caramos-theme.desktop": {
+      "vi": "Áp giao diện CaramOS khi bạn đăng nhập.",
+      "en": "Applies the CaramOS look when you log in."
+    },
+    "caramos-fcitx5-lotus-enable.desktop": {
+      "vi": "Bật bộ gõ tiếng Việt Lotus mỗi khi bạn đăng nhập.",
+      "en": "Starts the Lotus Vietnamese input method each time you log in."
+    },
+    "cinnamon-settings-daemon": {
+      "vi": "Áp cài đặt của bạn cho phím tắt, chuột, màn hình, âm thanh và nguồn điện.",
+      "en": "Applies your settings for shortcuts, mouse, screen, sound and power."
+    },
+    "im-config": {
+      "vi": "Khởi động bộ gõ bạn đã chọn khi bạn đăng nhập.",
+      "en": "Starts the input method you chose when you log in."
+    },
+    "policykit-1-gnome": {
+      "vi": "Hiện ô hỏi mật khẩu khi một ứng dụng cần quyền quản trị.",
+      "en": "Shows the password prompt when an app needs administrator rights."
+    },
+    "nvidia-prime-applet": {
+      "vi": "Biểu tượng ở khay hệ thống để chuyển giữa card NVIDIA và card đồ họa tích hợp.",
+      "en": "A tray icon to switch between the NVIDIA card and the built-in graphics."
+    },
+    "xdg-user-dirs": {
+      "vi": "Tạo các thư mục Tài liệu, Ảnh, Nhạc, Tải về theo ngôn ngữ của bạn.",
+      "en": "Creates the Documents, Pictures, Music and Downloads folders in your language."
+    },
+    "xdg-user-dirs-gtk": {
+      "vi": "Hỏi bạn có muốn đổi tên thư mục cá nhân khi bạn đổi ngôn ngữ.",
+      "en": "Asks whether to rename your personal folders when you change the language."
+    },
+    "xapp-sn-watcher.desktop": {
+      "vi": "Giúp biểu tượng của ứng dụng hiện đúng ở khay hệ thống.",
+      "en": "Helps app icons appear in the system tray."
+    },
+    "light-locker": {
+      "vi": "Khóa màn hình khi bạn rời máy, cần mật khẩu để mở lại.",
+      "en": "Locks the screen when you step away and asks for your password to open it again."
+    },
+    "xiccd": {
+      "vi": "Áp hồ sơ màu cho màn hình để màu hiện đúng hơn.",
+      "en": "Applies colour profiles to the screen so colours look right."
+    },
+    "network-manager-applet": {
+      "vi": "Biểu tượng Wi-Fi và mạng ở khay hệ thống, kèm cài đặt mạng nâng cao.",
+      "en": "The Wi-Fi and network icon in the system tray, with advanced network settings."
+    },
+    "blueman": {
+      "vi": "Biểu tượng Bluetooth ở khay hệ thống để ghép và kết nối thiết bị.",
+      "en": "The Bluetooth icon in the system tray, to pair and connect devices."
+    },
+    "accountsservice": {
+      "vi": "Giữ danh sách tài khoản trên máy cho màn hình đăng nhập và Cài đặt.",
+      "en": "Keeps the list of accounts on this computer for the login screen and Settings."
+    },
+    "alsa-utils": {
+      "vi": "Lưu mức âm lượng khi tắt máy và đặt lại khi bật máy.",
+      "en": "Saves the sound level at shutdown and restores it at startup."
+    },
+    "anacron": {
+      "vi": "Chạy bù các việc hằng ngày, hằng tuần mà máy bỏ lỡ lúc đang tắt.",
+      "en": "Runs daily and weekly jobs that were missed while the computer was off."
+    },
+    "apparmor": {
+      "vi": "Giới hạn những gì mỗi ứng dụng được làm, để giữ máy an toàn.",
+      "en": "Limits what each app may do, to keep the computer safe."
+    },
+    "apt": {
+      "vi": "Cài, cập nhật, gỡ phần mềm và tự kiểm tra bản mới mỗi ngày.",
+      "en": "Installs, updates and removes software, and checks for new versions every day."
+    },
+    "at-spi2-core": {
+      "vi": "Cho trình đọc màn hình và công cụ trợ năng đọc được nội dung ứng dụng.",
+      "en": "Lets screen readers and accessibility tools read what apps show."
+    },
+    "avahi": {
+      "vi": "Tìm máy in, máy khác và thiết bị chia sẻ trong mạng nội bộ.",
+      "en": "Finds printers, computers and shared devices on the local network."
+    },
+    "base-files": {
+      "vi": "Các tệp nền của hệ thống, kèm tin ngắn hiện khi đăng nhập ở màn hình chữ hoặc qua SSH.",
+      "en": "Basic system files, and the short news shown when you log in on a text console or over SSH."
+    },
+    "bluez": {
+      "vi": "Kết nối tai nghe, chuột, bàn phím và điện thoại qua Bluetooth.",
+      "en": "Connects headphones, mice, keyboards and phones over Bluetooth."
+    },
+    "bolt": {
+      "vi": "Cho phép và quản lý thiết bị cắm vào cổng Thunderbolt.",
+      "en": "Authorises and manages devices plugged into Thunderbolt ports."
+    },
+    "brltty": {
+      "vi": "Cho người khiếm thị đọc màn hình bằng thiết bị chữ nổi Braille.",
+      "en": "Lets blind people read the screen on a Braille display."
+    },
+    "casper": {
+      "vi": "Chạy CaramOS thẳng từ USB khi bạn dùng thử trước khi cài.",
+      "en": "Runs CaramOS straight from the USB stick when you try it before installing."
+    },
+    "colord": {
+      "vi": "Quản lý hồ sơ màu cho màn hình, máy in và máy quét.",
+      "en": "Manages colour profiles for screens, printers and scanners."
+    },
+    "console-setup": {
+      "vi": "Đặt kiểu bàn phím và phông chữ cho màn hình chữ lúc khởi động.",
+      "en": "Sets the keyboard layout and font of the text console at startup."
+    },
+    "cron": {
+      "vi": "Chạy các việc đã hẹn giờ, như dọn dẹp hay sao lưu.",
+      "en": "Runs scheduled jobs such as clean-ups and backups."
+    },
+    "cups": {
+      "vi": "Nhận lệnh in, gửi tới máy in.",
+      "en": "Takes print jobs and sends them to the printer.",
+      "use_vi": "Mở http://localhost:631 trong trình duyệt để xem máy in và các lệnh in.",
+      "use_en": "Open http://localhost:631 in a web browser to see the printers and print jobs."
+    },
+    "cups-browsed": {
+      "vi": "Tự tìm máy in dùng chung trong mạng và thêm vào máy.",
+      "en": "Finds shared printers on the network and adds them to this computer."
+    },
+    "dbus": {
+      "vi": "Cho các chương trình trên máy gửi tin cho nhau.",
+      "en": "Lets the programs on this computer send messages to each other."
+    },
+    "dconf": {
+      "vi": "Lưu cài đặt của bạn và của các ứng dụng.",
+      "en": "Stores your settings and the settings of apps."
+    },
+    "gnupg": {
+      "vi": "Kiểm tra chữ ký của bản cập nhật, ký và mã hóa tệp.",
+      "en": "Checks the signatures of updates, and signs and encrypts files."
+    },
+    "dpkg": {
+      "vi": "Cài và gỡ phần mềm cho APT và App Center, kèm bản sao lưu danh sách phần mềm mỗi ngày.",
+      "en": "Installs and removes software for APT and the App Center, with a daily backup of the software list."
+    },
+    "e2fsprogs": {
+      "vi": "Kiểm tra và sửa lỗi ổ đĩa định dạng ext4.",
+      "en": "Checks and repairs ext4 disks."
+    },
+    "earlyoom": {
+      "vi": "Đóng ứng dụng tốn RAM nhất khi máy sắp hết RAM, để máy không bị treo.",
+      "en": "Closes the app using the most memory when memory runs out, so the computer does not freeze."
+    },
+    "evolution-data-server": {
+      "vi": "Lưu lịch, việc cần làm và danh bạ cho ứng dụng Lịch và các ứng dụng khác.",
+      "en": "Stores calendars, tasks and contacts for Calendar and other apps."
+    },
+    "finalrd": {
+      "vi": "Giúp máy tháo ổ đĩa đúng cách khi tắt.",
+      "en": "Helps the computer unmount its disks properly at shutdown."
+    },
+    "flatpak": {
+      "vi": "Cài và chạy ứng dụng từ Flathub, tách riêng khỏi phần còn lại của máy.",
+      "en": "Installs and runs apps from Flathub, kept apart from the rest of the system."
+    },
+    "fprintd": {
+      "vi": "Cho bạn đăng nhập bằng vân tay nếu máy có đầu đọc vân tay.",
+      "en": "Lets you log in with your fingerprint if the computer has a reader."
+    },
+    "friendly-recovery": {
+      "vi": "Menu sửa lỗi hiện ra khi bạn chọn chế độ khôi phục lúc khởi động.",
+      "en": "The repair menu you see when you choose recovery mode at startup."
+    },
+    "fwupd": {
+      "vi": "Cập nhật firmware cho máy và thiết bị, lấy từ nhà sản xuất.",
+      "en": "Updates the firmware of the computer and its devices from their makers."
+    },
+    "gamemode": {
+      "vi": "Tạm tăng hiệu năng của máy trong lúc bạn chơi game.",
+      "en": "Boosts the computer's performance while you play games."
+    },
+    "gcr4": {
+      "vi": "Giữ khóa SSH của bạn để khỏi phải gõ mật khẩu khóa nhiều lần.",
+      "en": "Holds your SSH keys so you do not have to type their passphrase again and again."
+    },
+    "geoclue-2.0": {
+      "vi": "Cho ứng dụng biết máy đang ở khu vực nào khi bạn cho phép.",
+      "en": "Tells apps roughly where the computer is, when you allow it."
+    },
+    "glib-networking": {
+      "vi": "Cho ứng dụng kết nối Internet an toàn qua HTTPS và proxy.",
+      "en": "Lets apps connect to the Internet securely over HTTPS and proxies."
+    },
+    "gnome-keyring": {
+      "vi": "Giữ mật khẩu Wi-Fi, tài khoản và trình duyệt, mở khóa khi bạn đăng nhập.",
+      "en": "Keeps Wi-Fi, account and browser passwords, and unlocks them when you log in."
+    },
+    "gnome-settings-daemon": {
+      "vi": "Áp dụng cài đặt trong phiên GNOME; Cinnamon và Xfce có dịch vụ cài đặt riêng.",
+      "en": "Applies settings in a GNOME session; Cinnamon and Xfce have their own settings service."
+    },
+    "grub2": {
+      "vi": "Menu chọn hệ điều hành và khởi động máy.",
+      "en": "The menu that picks the operating system and starts the computer."
+    },
+    "gvfs": {
+      "vi": "Cho Tệp mở thư mục mạng, điện thoại, máy ảnh và Thùng rác.",
+      "en": "Lets Files open network folders, phones, cameras and the Trash."
+    },
+    "ibus": {
+      "vi": "Bộ gõ cũ của hệ thống; CaramOS đã chuyển sang dùng Fcitx 5.",
+      "en": "The system's older input method; CaramOS uses Fcitx 5 instead."
+    },
+    "iio-sensor-proxy": {
+      "vi": "Đọc cảm biến xoay màn hình và cảm biến ánh sáng trên laptop, máy tính bảng.",
+      "en": "Reads the screen rotation and light sensors on laptops and tablets."
+    },
+    "indicator-sound": {
+      "vi": "Biểu tượng âm lượng ở khay hệ thống.",
+      "en": "The sound level icon in the system tray."
+    },
+    "ipp-usb": {
+      "vi": "Cho máy in, máy quét USB đời mới chạy mà không cần driver.",
+      "en": "Lets newer USB printers and scanners work without a driver."
+    },
+    "irqbalance": {
+      "vi": "Chia đều việc xử lý thiết bị cho các nhân của CPU.",
+      "en": "Spreads device work evenly across the processor cores."
+    },
+    "kerneloops": {
+      "vi": "Ghi lại lỗi của nhân Linux để gửi báo cáo.",
+      "en": "Records Linux kernel errors so they can be reported."
+    },
+    "network-manager": {
+      "vi": "Kết nối Wi-Fi, mạng dây và VPN.",
+      "en": "Connects to Wi-Fi, wired networks and VPNs."
+    },
+    "pam": {
+      "vi": "Kiểm tra mật khẩu khi bạn đăng nhập, mở khóa màn hình hay dùng sudo.",
+      "en": "Checks your password when you log in, unlock the screen or use sudo."
+    },
+    "sane-backends": {
+      "vi": "Cho ứng dụng quét tài liệu làm việc với máy quét.",
+      "en": "Lets scanning apps work with scanners."
+    },
+    "lightdm": {
+      "vi": "Hiện màn hình đăng nhập và mở phiên làm việc của bạn.",
+      "en": "Shows the login screen and starts your session."
+    },
+    "lm-sensors": {
+      "vi": "Đọc nhiệt độ, điện áp và tốc độ quạt của máy.",
+      "en": "Reads the computer's temperatures, voltages and fan speeds."
+    },
+    "logrotate": {
+      "vi": "Nén và xóa nhật ký cũ để chúng không làm đầy ổ đĩa.",
+      "en": "Compresses and deletes old logs so they do not fill the disk."
+    },
+    "lvm2": {
+      "vi": "Quản lý ổ đĩa ghép từ nhiều phân vùng theo kiểu LVM.",
+      "en": "Manages disks built from several partitions with LVM."
+    },
+    "man-db": {
+      "vi": "Trang hướng dẫn cho các lệnh trong Terminal, mở bằng lệnh man.",
+      "en": "Help pages for terminal commands, opened with the man command."
+    },
+    "mdadm": {
+      "vi": "Quản lý và theo dõi các ổ đĩa ghép RAID.",
+      "en": "Manages and watches RAID disk arrays."
+    },
+    "mintsystem": {
+      "vi": "Các cấu hình nền mà CaramOS nhận từ Linux Mint.",
+      "en": "The base configuration CaramOS takes over from Linux Mint."
+    },
+    "modemmanager": {
+      "vi": "Kết nối Internet qua USB 3G, 4G hay modem gắn trong máy.",
+      "en": "Connects to the Internet through 3G or 4G USB sticks and built-in modems."
+    },
+    "networkd-dispatcher": {
+      "vi": "Chạy các việc đặt sẵn khi kết nối mạng thay đổi.",
+      "en": "Runs prepared actions when the network connection changes."
+    },
+    "nftables": {
+      "vi": "Lệnh nft để đặt luật lọc kết nối mạng.",
+      "en": "The nft command for setting rules that filter network connections."
+    },
+    "openvpn": {
+      "vi": "Kết nối vào mạng riêng ảo OpenVPN của công ty hay trường học.",
+      "en": "Connects to OpenVPN virtual private networks at work or school."
+    },
+    "packagekit": {
+      "vi": "Cho ứng dụng cài và cập nhật phần mềm thay bạn.",
+      "en": "Lets apps install and update software for you."
+    },
+    "pipewire": {
+      "vi": "Phát và thu âm thanh, ghi hình màn hình cho mọi ứng dụng.",
+      "en": "Plays and records sound, and captures the screen, for every app."
+    },
+    "plocate": {
+      "vi": "Lập danh mục tệp mỗi ngày để tìm tệp thật nhanh.",
+      "en": "Indexes your files every day so they can be found quickly."
+    },
+    "plymouth": {
+      "vi": "Hiện logo trong lúc máy khởi động và tắt.",
+      "en": "Shows the logo while the computer starts and shuts down."
+    },
+    "policykit-1": {
+      "vi": "Quyết định ứng dụng nào được làm những việc cần quyền quản trị.",
+      "en": "Decides which apps may do things that need administrator rights."
+    },
+    "power-profiles-daemon": {
+      "vi": "Cho bạn chọn chế độ tiết kiệm pin, cân bằng hay hiệu năng cao.",
+      "en": "Lets you choose a power saving, balanced or performance mode."
+    },
+    "python3-launchpadlib": {
+      "vi": "Dọn bộ nhớ đệm của công cụ kết nối Launchpad.",
+      "en": "Cleans the cache of the Launchpad client."
+    },
+    "rsync": {
+      "vi": "Chép và đồng bộ tệp, cả sang máy khác qua mạng.",
+      "en": "Copies and syncs files, also to other computers over the network."
+    },
+    "rsyslog": {
+      "vi": "Ghi nhật ký của hệ thống vào thư mục /var/log.",
+      "en": "Writes the system logs to the /var/log folder."
+    },
+    "rtkit": {
+      "vi": "Cho âm thanh và video được ưu tiên chạy trước để không bị giật.",
+      "en": "Gives sound and video priority so they do not stutter."
+    },
+    "secureboot-db": {
+      "vi": "Cập nhật danh sách khóa Secure Boot của máy.",
+      "en": "Updates the computer's list of Secure Boot keys."
+    },
+    "session-migration": {
+      "vi": "Chuyển cài đặt cũ của bạn sang dạng mới sau khi cập nhật.",
+      "en": "Moves your old settings to their new form after an update."
+    },
+    "smartmontools": {
+      "vi": "Theo dõi sức khỏe ổ đĩa và báo trước khi ổ sắp hỏng.",
+      "en": "Watches the health of your disks and warns before one fails."
+    },
+    "speech-dispatcher": {
+      "vi": "Đọc chữ thành tiếng cho trình đọc màn hình.",
+      "en": "Reads text aloud for the screen reader."
+    },
+    "ssl-cert": {
+      "vi": "Tạo chứng chỉ SSL tự ký cho các máy chủ trên máy này.",
+      "en": "Creates a self-signed SSL certificate for servers on this computer."
+    },
+    "sudo": {
+      "vi": "Cho bạn chạy lệnh với quyền quản trị sau khi gõ mật khẩu.",
+      "en": "Lets you run commands as administrator after typing your password."
+    },
+    "switcheroo-control": {
+      "vi": "Cho ứng dụng chạy bằng card đồ họa rời trên máy có hai card.",
+      "en": "Lets apps run on the dedicated graphics card of computers that have two."
+    },
+    "systemd": {
+      "vi": "Khởi động máy, rồi chạy và theo dõi mọi dịch vụ chạy ngầm.",
+      "en": "Starts the computer, then runs and watches every background service."
+    },
+    "systemd-zram-generator": {
+      "vi": "Nén một phần RAM để máy chạy được nhiều ứng dụng hơn.",
+      "en": "Compresses part of the memory so the computer can run more apps."
+    },
+    "thermald": {
+      "vi": "Giữ cho CPU Intel không bị quá nóng.",
+      "en": "Keeps Intel processors from overheating."
+    },
+    "tlp": {
+      "vi": "Tiết kiệm pin cho máy tính xách tay.",
+      "en": "Saves battery power on laptops."
+    },
+    "touchegg": {
+      "vi": "Nhận cử chỉ nhiều ngón trên bàn di chuột và màn hình cảm ứng.",
+      "en": "Recognises multi-finger gestures on touchpads and touch screens."
+    },
+    "tpm-udev": {
+      "vi": "Cho phép dùng chip bảo mật TPM của máy.",
+      "en": "Gives access to the computer's TPM security chip."
+    },
+    "tumbler": {
+      "vi": "Tạo ảnh thu nhỏ của tệp cho trình quản lý tệp.",
+      "en": "Makes thumbnails of files for the file manager."
+    },
+    "ubuntu-drivers-common": {
+      "vi": "Tìm driver phù hợp cho card đồ họa và các thiết bị khác.",
+      "en": "Finds suitable drivers for the graphics card and other devices."
+    },
+    "ubuntu-system-adjustments": {
+      "vi": "Các tinh chỉnh nhỏ cho phần nền Ubuntu bên dưới CaramOS.",
+      "en": "Small adjustments to the Ubuntu base under CaramOS."
+    },
+    "udisks2": {
+      "vi": "Gắn và tháo ổ đĩa, USB khi bạn cắm vào hay rút ra.",
+      "en": "Mounts and unmounts disks and USB drives as you plug them in and out."
+    },
+    "ufw": {
+      "vi": "Chặn kết nối từ mạng vào máy, trừ những gì bạn cho phép.",
+      "en": "Blocks connections from the network to this computer, except those you allow."
+    },
+    "upower": {
+      "vi": "Theo dõi pin, việc sạc và nguồn điện của máy.",
+      "en": "Watches the battery, charging and power supply."
+    },
+    "usbmuxd": {
+      "vi": "Cho máy kết nối với iPhone, iPad qua cáp USB.",
+      "en": "Connects the computer to iPhones and iPads over USB."
+    },
+    "util-linux": {
+      "vi": "Các lệnh hệ thống cơ bản, kèm việc tối ưu ổ SSD mỗi tuần.",
+      "en": "Basic system commands, with weekly upkeep of SSD drives."
+    },
+    "wireplumber": {
+      "vi": "Chọn loa, tai nghe, micro nào được dùng và nhớ âm lượng của từng cái.",
+      "en": "Chooses which speakers, headphones and microphones to use and remembers their levels."
+    },
+    "wpasupplicant": {
+      "vi": "Kết nối và đăng nhập vào mạng Wi-Fi có mật khẩu.",
+      "en": "Connects to and signs in to password-protected Wi-Fi networks."
+    },
+    "xdg-desktop-portal": {
+      "vi": "Cho ứng dụng Flatpak mở tệp, chụp màn hình và in qua hộp thoại của máy.",
+      "en": "Lets Flatpak apps open files, take screenshots and print through the system dialogs."
+    },
+    "xdg-desktop-portal-gtk": {
+      "vi": "Hộp thoại chọn tệp và in kiểu GTK cho ứng dụng Flatpak.",
+      "en": "GTK file and print dialogs for Flatpak apps."
+    },
+    "xdg-desktop-portal-xapp": {
+      "vi": "Cho ứng dụng Flatpak đặt hình nền và chụp màn hình trong Cinnamon và Xfce.",
+      "en": "Lets Flatpak apps set the wallpaper and take screenshots in Cinnamon and Xfce."
+    },
+    "xfsprogs": {
+      "vi": "Kiểm tra và sửa lỗi ổ đĩa định dạng XFS.",
+      "en": "Checks and repairs XFS disks."
+    },
+    "qemu-guest-agent": {
+      "vi": "Giúp máy chủ ảo hóa điều khiển máy ảo này, như tắt máy hay lấy thông tin.",
+      "en": "Lets the virtualisation host manage this virtual machine, for example to shut it down."
+    },
+    "veyon.service": {
+      "vi": "Cho máy giáo viên trong phòng máy xem và điều khiển máy này.",
+      "en": "Lets the teacher's computer in the computer lab see and control this one."
+    },
+    "cinnamon": {
+      "vi": "Màn hình nền Cinnamon với thanh tác vụ, menu và Cài đặt hệ thống.",
+      "en": "The Cinnamon desktop with its panel, menu and System Settings."
+    },
+    "cinnamon-control-center": {
+      "vi": "Các trang Hiển thị, Màu sắc, Mạng và Bàn vẽ trong Cài đặt hệ thống.",
+      "en": "The Display, Color, Network and Graphics Tablet pages of System Settings."
+    },
+    "mintstick": {
+      "vi": "Ghi tệp ảnh đĩa ra USB và định dạng lại USB.",
+      "en": "Writes disk images to USB sticks and formats them."
+    },
+    "mintlocale": {
+      "vi": "Chọn ngôn ngữ cho máy và cài thêm bộ gõ.",
+      "en": "Chooses the system language and adds input methods."
+    },
+    "gnome-system-tools": {
+      "vi": "Đặt ngày giờ và quản lý tài khoản, nhóm người dùng.",
+      "en": "Sets the time and date and manages user accounts and groups."
+    },
+    "xfce4-appfinder": {
+      "vi": "Tìm và mở ứng dụng, hay chạy một lệnh.",
+      "en": "Finds and opens apps, or runs a command."
+    },
+    "xfce4-session": {
+      "vi": "Mở phiên làm việc Xfce, chọn ứng dụng tự mở và đăng xuất.",
+      "en": "Runs the Xfce session, chooses apps that start at login, and logs out."
+    },
+    "xfce4-settings": {
+      "vi": "Các trang cài đặt của Xfce: giao diện, màn hình, bàn phím và chuột.",
+      "en": "The Xfce settings pages: appearance, display, keyboard and mouse."
+    },
+    "xfwm4": {
+      "vi": "Vẽ khung cửa sổ, lo việc kéo cửa sổ và chuyển vùng làm việc trong Xfce.",
+      "en": "Draws window frames and handles moving windows and switching workspaces in Xfce."
+    },
+    "xfdesktop4": {
+      "vi": "Vẽ hình nền và biểu tượng trên màn hình nền Xfce.",
+      "en": "Draws the wallpaper and the icons on the Xfce desktop."
+    },
+    "xfce4-panel": {
+      "vi": "Thanh tác vụ của Xfce với menu, cửa sổ đang mở và khay hệ thống.",
+      "en": "The Xfce panel with the menu, open windows and the system tray."
+    },
+    "gui-ufw": {
+      "vi": "Bật, tắt tường lửa và chọn kết nối nào được phép.",
+      "en": "Turns the firewall on or off and chooses which connections are allowed."
+    },
+    "system-config-printer": {
+      "vi": "Thêm máy in và chỉnh cài đặt in.",
+      "en": "Adds printers and changes print settings."
+    },
+    "gnome-disk-utility": {
+      "vi": "Xem và định dạng ổ đĩa, USB.",
+      "en": "Shows and formats disks and USB drives."
+    },
+    "pavucontrol": {
+      "vi": "Chỉnh âm lượng riêng cho từng ứng dụng, loa và micro.",
+      "en": "Sets the volume of each app, speaker and microphone."
+    },
+    "file-roller": {
+      "vi": "Mở, tạo và giải nén tệp zip, rar, 7z.",
+      "en": "Opens, creates and extracts zip, rar and 7z archives."
+    },
+    "gnome-calculator": {
+      "vi": "Tính toán thường, khoa học và tài chính.",
+      "en": "Does basic, scientific and financial calculations."
+    },
+    "gnome-calendar": {
+      "vi": "Xem lịch và ghi lịch hẹn.",
+      "en": "Shows your calendar and keeps your appointments."
+    },
+    "baobab": {
+      "vi": "Xem thư mục nào chiếm nhiều chỗ trên ổ đĩa.",
+      "en": "Shows which folders take up the most disk space."
+    },
+    "simple-scan": {
+      "vi": "Quét giấy tờ, ảnh bằng máy quét rồi lưu thành PDF hay ảnh.",
+      "en": "Scans documents and photos and saves them as PDF or images."
+    },
+    "gnome-font-viewer": {
+      "vi": "Xem và cài phông chữ.",
+      "en": "Shows and installs fonts."
+    },
+    "seahorse": {
+      "vi": "Xem mật khẩu đã lưu và quản lý khóa SSH, khóa mã hóa.",
+      "en": "Shows saved passwords and manages SSH and encryption keys."
+    },
+    "gnome-screenshot": {
+      "vi": "Chụp cả màn hình, một cửa sổ hay một vùng.",
+      "en": "Takes a picture of the whole screen, a window or an area."
+    },
+    "xfce4-screenshooter": {
+      "vi": "Chụp cả màn hình, một cửa sổ hay một vùng.",
+      "en": "Takes a picture of the whole screen, a window or an area."
+    },
+    "gnome-system-monitor": {
+      "vi": "Xem chương trình đang chạy và mức dùng CPU, RAM, ổ đĩa.",
+      "en": "Shows running programs and how much processor, memory and disk they use."
+    },
+    "xfce4-taskmanager": {
+      "vi": "Xem và tắt chương trình đang chạy, theo dõi CPU và RAM.",
+      "en": "Shows and stops running programs and watches processor and memory use."
+    },
+    "xfce4-dict": {
+      "vi": "Tra từ trong từ điển trên Internet.",
+      "en": "Looks up words in online dictionaries."
+    },
+    "xviewer": {
+      "vi": "Xem và xoay ảnh.",
+      "en": "Browses and rotates pictures."
+    },
+    "timeshift": {
+      "vi": "Chụp lại hệ thống định kỳ để quay về khi máy gặp lỗi.",
+      "en": "Takes regular snapshots of the system so you can go back when something breaks."
+    },
+    "flameshot": {
+      "vi": "Chụp màn hình rồi vẽ, ghi chú ngay trên ảnh.",
+      "en": "Takes screenshots that you can draw and write on."
+    },
+    "gnome-power-manager": {
+      "vi": "Xem mức pin và lượng điện máy dùng theo thời gian.",
+      "en": "Shows the battery level and the power this computer uses over time."
+    },
+    "orca": {
+      "vi": "Đọc to chữ trên màn hình cho người khiếm thị khi bạn bật trình đọc màn hình.",
+      "en": "Reads the screen aloud for blind and low-vision people when you turn the screen reader on."
+    },
+    "onboard": {
+      "vi": "Bàn phím trên màn hình, gõ bằng chuột hay bằng tay trên màn hình cảm ứng.",
+      "en": "An on-screen keyboard you type on with the mouse or by touch."
+    },
+    "warpinator": {
+      "vi": "Gửi và nhận tệp với máy khác trong cùng mạng.",
+      "en": "Sends and receives files with other computers on the same network."
+    },
+    "copyq": {
+      "vi": "Nhớ những gì bạn đã sao chép.",
+      "en": "Remembers what you have copied."
+    },
+    "nemo": {
+      "vi": "Xem và sắp xếp tệp.",
+      "en": "Shows and organises your files."
+    },
+    "thunar": {
+      "vi": "Trình quản lý tệp của Xfce, kèm công cụ đổi tên nhiều tệp một lúc.",
+      "en": "The Xfce file manager, with a tool that renames many files at once."
+    },
+    "gnome-terminal": {
+      "vi": "Cửa sổ để gõ lệnh điều khiển máy.",
+      "en": "A window for typing commands to control the computer."
+    },
+    "xfce4-terminal": {
+      "vi": "Cửa sổ để gõ lệnh điều khiển máy.",
+      "en": "A window for typing commands to control the computer."
+    },
+    "vim": {
+      "vi": "Trình soạn thảo văn bản chạy trong Terminal.",
+      "en": "A text editor that runs in the terminal."
+    },
+    "linux-firmware": {
+      "vi": "Firmware cho Wi-Fi, Bluetooth, card đồ họa và các thiết bị khác.",
+      "en": "Firmware for Wi-Fi, Bluetooth, graphics cards and other devices."
+    },
+    "nvidia-graphics-drivers-470": {
+      "vi": "Driver cho card đồ họa NVIDIA.",
+      "en": "The driver for NVIDIA graphics cards."
+    },
+    "nvidia-graphics-drivers-535": {
+      "vi": "Driver cho card đồ họa NVIDIA.",
+      "en": "The driver for NVIDIA graphics cards."
+    },
+    "nvidia-graphics-drivers-550": {
+      "vi": "Driver cho card đồ họa NVIDIA.",
+      "en": "The driver for NVIDIA graphics cards."
+    },
+    "nvidia-graphics-drivers-570": {
+      "vi": "Driver cho card đồ họa NVIDIA.",
+      "en": "The driver for NVIDIA graphics cards."
+    },
+    "nvidia-graphics-drivers-575": {
+      "vi": "Driver cho card đồ họa NVIDIA.",
+      "en": "The driver for NVIDIA graphics cards."
+    },
+    "nvidia-graphics-drivers-580": {
+      "vi": "Driver cho card đồ họa NVIDIA.",
+      "en": "The driver for NVIDIA graphics cards."
+    },
+    "nvidia-graphics-drivers-590": {
+      "vi": "Driver cho card đồ họa NVIDIA.",
+      "en": "The driver for NVIDIA graphics cards."
+    },
+    "printer-driver-captdriver": {
+      "vi": "Driver cho máy in laser Canon dùng CAPT, như LBP2900.",
+      "en": "A driver for Canon CAPT laser printers such as the LBP2900."
+    },
+    "hplip": {
+      "vi": "Driver và công cụ cho máy in, máy quét HP.",
+      "en": "Drivers and tools for HP printers and scanners."
+    },
+    "nginx": {
+      "vi": "Máy chủ web: đưa trang web tới máy khác trong mạng.",
+      "en": "A web server: it serves web pages to other computers on the network.",
+      "use_vi": "Mở http://localhost trong trình duyệt để xem trang. Tệp cấu hình nằm trong /etc/nginx.",
+      "use_en": "Open http://localhost in a web browser to see the page. Its configuration files are in /etc/nginx."
+    },
+    "apache2": {
+      "vi": "Máy chủ web Apache: đưa trang web tới máy khác trong mạng.",
+      "en": "The Apache web server: it serves web pages to other computers on the network.",
+      "use_vi": "Mở http://localhost trong trình duyệt để xem trang. Tệp cấu hình nằm trong /etc/apache2.",
+      "use_en": "Open http://localhost in a web browser to see the page. Its configuration files are in /etc/apache2."
+    },
+    "mysql-server": {
+      "vi": "Cơ sở dữ liệu MySQL cho trang web và ứng dụng.",
+      "en": "The MySQL database for websites and apps.",
+      "use_vi": "Gõ sudo mysql trong Terminal để vào. Tệp cấu hình nằm trong /etc/mysql.",
+      "use_en": "Type sudo mysql in a terminal to get in. Its configuration files are in /etc/mysql."
+    },
+    "mariadb-server": {
+      "vi": "Cơ sở dữ liệu MariaDB, dùng thay được cho MySQL.",
+      "en": "The MariaDB database, a drop-in replacement for MySQL.",
+      "use_vi": "Gõ sudo mariadb trong Terminal để vào. Tệp cấu hình nằm trong /etc/mysql.",
+      "use_en": "Type sudo mariadb in a terminal to get in. Its configuration files are in /etc/mysql."
+    },
+    "postgresql": {
+      "vi": "Cơ sở dữ liệu PostgreSQL cho trang web và ứng dụng.",
+      "en": "The PostgreSQL database for websites and apps.",
+      "use_vi": "Gõ sudo -u postgres psql trong Terminal để vào. Tệp cấu hình nằm trong /etc/postgresql.",
+      "use_en": "Type sudo -u postgres psql in a terminal to get in. Its configuration files are in /etc/postgresql."
+    },
+    "redis-server": {
+      "vi": "Lưu dữ liệu trong RAM để trang web và ứng dụng chạy nhanh hơn.",
+      "en": "Keeps data in memory so websites and apps run faster.",
+      "use_vi": "Gõ redis-cli trong Terminal để thử. Tệp cấu hình là /etc/redis/redis.conf.",
+      "use_en": "Type redis-cli in a terminal to try it. Its configuration file is /etc/redis/redis.conf."
+    },
+    "docker.io": {
+      "vi": "Chạy ứng dụng trong các container tách riêng khỏi máy.",
+      "en": "Runs apps in containers kept apart from the system.",
+      "use_vi": "Gõ docker ps trong Terminal để xem các container đang chạy. Thêm tài khoản của bạn vào nhóm docker để khỏi gõ sudo.",
+      "use_en": "Type docker ps in a terminal to see the running containers. Add your account to the docker group to skip sudo."
+    },
+    "docker-ce": {
+      "vi": "Chạy ứng dụng trong các container tách riêng khỏi máy.",
+      "en": "Runs apps in containers kept apart from the system.",
+      "use_vi": "Gõ docker ps trong Terminal để xem các container đang chạy. Thêm tài khoản của bạn vào nhóm docker để khỏi gõ sudo.",
+      "use_en": "Type docker ps in a terminal to see the running containers. Add your account to the docker group to skip sudo."
+    },
+    "containerd": {
+      "vi": "Chạy container cho Docker và các công cụ khác.",
+      "en": "Runs containers for Docker and other tools."
+    },
+    "containerd.io": {
+      "vi": "Chạy container cho Docker và các công cụ khác.",
+      "en": "Runs containers for Docker and other tools."
+    },
+    "ssh.service": {
+      "vi": "Cho phép máy khác đăng nhập vào máy này qua SSH.",
+      "en": "Lets other computers log in to this one over SSH.",
+      "use_vi": "Từ máy khác, gõ ssh <tài khoản>@<địa chỉ IP của máy này>. Tệp cấu hình là /etc/ssh/sshd_config.",
+      "use_en": "From another computer, type ssh <account>@<this computer's IP address>. Its configuration file is /etc/ssh/sshd_config."
+    },
+    "openssh-client": {
+      "vi": "Lệnh ssh và scp để đăng nhập và chép tệp sang máy khác.",
+      "en": "The ssh and scp commands to log in to and copy files to other computers."
+    },
+    "smbd.service": {
+      "vi": "Chia sẻ thư mục và máy in với máy Windows trong mạng.",
+      "en": "Shares folders and printers with Windows computers on the network.",
+      "use_vi": "Bấm chuột phải vào một thư mục trong Tệp để chia sẻ, hoặc sửa /etc/samba/smb.conf.",
+      "use_en": "Right-click a folder in Files to share it, or edit /etc/samba/smb.conf."
+    },
+    "vsftpd": {
+      "vi": "Máy chủ FTP để máy khác tải tệp lên và xuống máy này.",
+      "en": "An FTP server so other computers can upload and download files here.",
+      "use_vi": "Tệp cấu hình là /etc/vsftpd.conf.",
+      "use_en": "Its configuration file is /etc/vsftpd.conf."
+    },
+    "php8.3-fpm.service": {
+      "vi": "Chạy mã PHP cho máy chủ web như nginx.",
+      "en": "Runs PHP code for a web server such as nginx.",
+      "use_vi": "Tệp cấu hình nằm trong /etc/php/8.3/fpm.",
+      "use_en": "Its configuration files are in /etc/php/8.3/fpm."
+    },
+    "nodejs": {
+      "vi": "Chạy mã JavaScript ngoài trình duyệt, bằng lệnh node.",
+      "en": "Runs JavaScript outside the browser with the node command.",
+      "use_vi": "Gõ node -v trong Terminal để xem phiên bản.",
+      "use_en": "Type node -v in a terminal to see the version."
+    },
+    "npm": {
+      "vi": "Lệnh npm để cài thư viện JavaScript cho dự án.",
+      "en": "The npm command installs JavaScript libraries for your projects."
+    },
+    "git": {
+      "vi": "Quản lý phiên bản mã nguồn.",
+      "en": "Keeps track of versions of source code."
+    },
+    "curl": {
+      "vi": "Lệnh curl để tải tệp và gọi địa chỉ web từ Terminal.",
+      "en": "The curl command downloads files and calls web addresses from a terminal."
+    },
+    "wget": {
+      "vi": "Lệnh wget để tải tệp từ Internet.",
+      "en": "The wget command downloads files from the Internet."
+    },
+    "htop": {
+      "vi": "Xem chương trình nào đang chạy và tốn bao nhiêu CPU, RAM.",
+      "en": "Shows which programs are running and how much processor and memory they use."
+    },
+    "nano": {
+      "vi": "Trình soạn thảo văn bản đơn giản trong Terminal.",
+      "en": "A simple text editor in the terminal."
+    },
+    "7zip": {
+      "vi": "Lệnh nén và giải nén tệp 7z, zip và nhiều kiểu khác.",
+      "en": "Commands to compress and extract 7z, zip and many other archives."
+    },
+    "p7zip": {
+      "vi": "Lệnh 7z đời cũ để nén và giải nén tệp.",
+      "en": "The older 7z command to compress and extract archives."
+    },
+    "unzip": {
+      "vi": "Lệnh giải nén tệp zip.",
+      "en": "A command to extract zip archives."
+    },
+    "zip": {
+      "vi": "Lệnh nén tệp thành zip.",
+      "en": "A command to compress files into zip archives."
+    },
+    "ffmpeg": {
+      "vi": "Lệnh chuyển đổi, cắt ghép video và âm thanh.",
+      "en": "Commands to convert and edit video and audio."
+    },
+    "python3": {
+      "vi": "Chạy chương trình viết bằng Python 3.",
+      "en": "Runs programs written in Python 3."
+    },
+    "python3-pip": {
+      "vi": "Lệnh pip để cài thư viện Python.",
+      "en": "The pip command installs Python libraries."
+    },
+    "build-essential": {
+      "vi": "Bộ công cụ cần để biên dịch phần mềm từ mã nguồn.",
+      "en": "The tools needed to build software from source code."
+    },
+    "make": {
+      "vi": "Lệnh make để biên dịch phần mềm theo tệp Makefile.",
+      "en": "The make command builds software from a Makefile."
+    },
+    "net-tools": {
+      "vi": "Các lệnh mạng đời cũ như ifconfig và netstat.",
+      "en": "Older network commands such as ifconfig and netstat."
+    },
+    "fastfetch": {
+      "vi": "Hiện thông tin máy và hệ điều hành trong Terminal.",
+      "en": "Shows information about the computer and the system in a terminal."
+    },
+    "neofetch": {
+      "vi": "Hiện thông tin máy và hệ điều hành trong Terminal.",
+      "en": "Shows information about the computer and the system in a terminal."
+    },
+    "xclip": {
+      "vi": "Lệnh chép và dán qua bộ nhớ tạm từ Terminal.",
+      "en": "A command to copy and paste through the clipboard from a terminal."
+    },
+    "xcape": {
+      "vi": "Cho phím Windows mở menu khi bạn bấm riêng nó.",
+      "en": "Lets the Windows key open the menu when you press it on its own."
+    },
+    "ddcutil": {
+      "vi": "Chỉnh độ sáng màn hình rời qua cáp nối.",
+      "en": "Adjusts the brightness of an external monitor over its cable."
+    },
+    "hw-probe": {
+      "vi": "Thu thập thông tin phần cứng để kiểm tra driver.",
+      "en": "Collects hardware details to check drivers."
+    },
+    "pst-utils": {
+      "vi": "Mở tệp thư Outlook dạng PST.",
+      "en": "Opens Outlook mail files in PST format."
+    },
+    "fonts-crosextra-carlito": {
+      "vi": "Phông Carlito, thay cho Calibri để tài liệu Word giữ đúng trang.",
+      "en": "The Carlito font, a stand-in for Calibri so Word documents keep their layout."
+    },
+    "smbclient": {
+      "vi": "Lệnh mở thư mục chia sẻ của máy Windows từ Terminal.",
+      "en": "A command to open Windows shared folders from a terminal."
+    },
+    "cifs-utils": {
+      "vi": "Gắn thư mục chia sẻ của máy Windows vào máy như một ổ đĩa.",
+      "en": "Mounts Windows shared folders on this computer like a disk."
+    },
+    "anydesk": {
+      "vi": "Điều khiển máy khác, hay cho người khác điều khiển máy này qua Internet.",
+      "en": "Controls another computer, or lets someone control this one, over the Internet."
+    },
+    "teamviewer": {
+      "vi": "Điều khiển máy từ xa và hỗ trợ người khác qua Internet.",
+      "en": "Remote control and remote help over the Internet."
+    },
+    "rustdesk": {
+      "vi": "Điều khiển máy từ xa qua Internet, mã nguồn mở.",
+      "en": "Open source remote control over the Internet."
+    },
+    "remmina": {
+      "vi": "Kết nối tới máy khác qua Remote Desktop, VNC hay SSH.",
+      "en": "Connects to other computers over Remote Desktop, VNC or SSH."
+    },
+    "org.freedesktop.Platform": {
+      "vi": "Phần dùng chung mà nhiều ứng dụng Flatpak cần để chạy.",
+      "en": "Shared parts that many Flatpak apps need to run."
+    },
+    "org.freedesktop.Platform.GL.default": {
+      "vi": "Phần đồ họa dùng chung cho ứng dụng Flatpak.",
+      "en": "Shared graphics parts for Flatpak apps."
+    },
+    "org.freedesktop.Platform.codecs-extra": {
+      "vi": "Bộ giải mã video, âm thanh bổ sung cho ứng dụng Flatpak.",
+      "en": "Extra video and audio codecs for Flatpak apps."
+    },
+    "org.gnome.Platform": {
+      "vi": "Phần dùng chung cho ứng dụng Flatpak viết cho GNOME.",
+      "en": "Shared parts for Flatpak apps made for GNOME."
+    },
+    "org.kde.Platform": {
+      "vi": "Phần dùng chung cho ứng dụng Flatpak viết cho KDE.",
+      "en": "Shared parts for Flatpak apps made for KDE."
+    }
+  }
+}

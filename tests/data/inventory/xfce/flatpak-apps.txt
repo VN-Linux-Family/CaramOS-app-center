@@ -1,0 +1,1 @@
+org.onlyoffice.desktopeditors	ONLYOFFICE Desktop Editors	10.0.0	stable	system	flathub	1.1 GB

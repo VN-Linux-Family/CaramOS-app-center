@@ -1,0 +1,15 @@
+[Desktop Entry]
+Name=System Reports
+Name[vi]=Báo cáo hệ thống
+Comment=Troubleshoot problems
+Comment[vi]=Xử lý các vấn đề
+GenericName=Troubleshooting Tool
+GenericName[vi]=Công cụ xử lý sự cố
+Exec=mintreport
+Icon=mintreport
+Terminal=false
+Type=Application
+Encoding=UTF-8
+Categories=Qt;KDE;Settings;
+X-KDE-StartupNotify=false
+OnlyShowIn=KDE;

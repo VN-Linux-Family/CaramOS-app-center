@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-universal-access
+Exec=cinnamon-settings accessibility
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Accessibility
+Name[vi]=Khả năng Truy cập
+Comment=Configure accessibility features
+Comment[vi]=Thiết lập các chức năng truy cập
+Keywords=magnifier;talk;access;zoom;keys;contrast;
+Keywords[vi]=kính phóng đại;nói chuyện;truy cập;thu phóng;phím;tương phản;

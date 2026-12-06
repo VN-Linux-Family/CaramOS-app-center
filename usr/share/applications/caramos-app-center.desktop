@@ -14,3 +14,14 @@ Keywords=apps;install;software;store;office;browser;
 Keywords[vi]=ứng dụng;cài đặt;phần mềm;kho;văn phòng;trình duyệt;
 StartupNotify=true
 StartupWMClass=caramos-app-center
+Actions=installed;updates;
+
+[Desktop Action installed]
+Name=Installed apps
+Name[vi]=Ứng dụng đã cài
+Exec=/usr/bin/caramos-app-center --page installed
+
+[Desktop Action updates]
+Name=App updates
+Name[vi]=Cập nhật ứng dụng
+Exec=/usr/bin/caramos-app-center --page updates

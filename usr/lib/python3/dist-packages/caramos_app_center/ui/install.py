@@ -21,13 +21,18 @@ Results = dict[str, tuple[bool, str]]
 
 class InstallView(Adw.Bin):
     def __init__(self, apps: list[App], *, action: str, on_done: Callable[[Results], None],
-                 on_cancelled: Callable[[], None], helper_action: str = "") -> None:
+                 on_cancelled: Callable[[], None], helper_action: str = "", args: list[str] | None = None,
+                 groups: dict[str, list[str]] | None = None) -> None:
         super().__init__()
         self.apps = apps
         self.action = action
         # What the helper is asked to do: action itself, or flathub-install / flathub-remove for an app from Flathub
         # that the catalog does not have (an install link).
         self.helper_action = helper_action or action
+        # The helper's arguments: the apps' ids, or for a batch (an app list) its verb=value items; and the ids one
+        # run reports as a whole, such as "packages" for the apt-get run that installs several packages.
+        self.args = list(args) if args is not None else [app.id for app in apps]
+        self.groups = groups or {}
         self.on_done = on_done
         self.on_cancelled = on_cancelled
         self.results: Results = {}
@@ -48,6 +53,8 @@ class InstallView(Adw.Bin):
             title = _("Installing %s") % apps[0].name
         else:
             title = ngettext("Installing %d app", "Installing %d apps", len(apps)) % len(apps)
+        # Also what the sidebar says while it runs.
+        self.title = title
         intro.append(page_title(title))
         if installing:
             note = _("You can keep using the computer. Closing this window does not stop the installation.")
@@ -72,7 +79,7 @@ class InstallView(Adw.Bin):
         self.logs = {}
         self.reasons = {}
         self.codes = {}
-        self.run = HelperRun(self.helper_action, [app.id for app in self.apps], self._on_event, self._on_exit)
+        self.run = HelperRun(self.helper_action, self.args, self._on_event, self._on_exit)
 
     def _working_text(self, percent: int | None = None) -> str:
         if self.action == "install":
@@ -86,6 +93,11 @@ class InstallView(Adw.Bin):
         row = self.rows.get(str(event.get("id", "")))
         kind = event["event"]
         if row is None:
+            members = self.groups.get(str(event.get("id", "")), [])
+            if kind in ("start", "progress"):
+                for member in members:
+                    if member in self.rows and member not in self.results:
+                        self.rows[member].busy(self._working_text())
             return
         if kind == "log":
             self.logs.setdefault(str(event["id"]), deque(maxlen=problem.MAX_LINES)).append(str(event.get("line", "")))

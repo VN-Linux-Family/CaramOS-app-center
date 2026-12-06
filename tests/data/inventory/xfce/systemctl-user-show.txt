@@ -1,0 +1,259 @@
+Result=success
+Id=pipewire.service
+Description=PipeWire Multimedia Service
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/pipewire.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:04 +07
+
+Result=success
+Id=gvfs-mtp-volume-monitor.service
+Description=Virtual filesystem service - Media Transfer Protocol monitor
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/gvfs-mtp-volume-monitor.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:29 +07
+
+Result=success
+Id=dbus.service
+Description=D-Bus User Message Bus
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/dbus.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:05 +07
+
+Result=success
+Id=xdg-permission-store.service
+Description=sandboxed app permission store
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/xdg-permission-store.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:36 +07
+
+Result=success
+Id=gnome-keyring-daemon.service
+Description=GNOME Keyring daemon
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/gnome-keyring-daemon.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:09 +07
+
+Result=success
+Id=dconf.service
+Description=User preferences database
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/dconf.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:25 +07
+
+Result=success
+Id=gvfs-udisks2-volume-monitor.service
+Description=Virtual filesystem service - disk device monitor
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/gvfs-udisks2-volume-monitor.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:29 +07
+
+Result=success
+Id=caramos-daily-wallpaper.timer
+Description=Today's photo of Vietnam for System Settings > Backgrounds (CaramOS)
+LoadState=loaded
+ActiveState=active
+SubState=waiting
+FragmentPath=/usr/lib/systemd/user/caramos-daily-wallpaper.timer
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:04 +07
+
+Result=success
+Id=xdg-desktop-portal-xapp.service
+Description=Portal service (XApp implementation)
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/xdg-desktop-portal-xapp.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:38 +07
+
+Result=success
+Id=launchpadlib-cache-clean.timer
+Description=Clean up old files in the Launchpadlib cache
+LoadState=loaded
+ActiveState=active
+SubState=waiting
+FragmentPath=/usr/lib/systemd/user/launchpadlib-cache-clean.timer
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:04 +07
+
+Result=success
+Id=xdg-desktop-portal.service
+Description=Portal service
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/xdg-desktop-portal.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:39 +07
+
+Result=success
+Id=caramos-ota-notices.timer
+Description=CaramOS: notices from the CaramOS team
+LoadState=loaded
+ActiveState=active
+SubState=waiting
+FragmentPath=/usr/lib/systemd/user/caramos-ota-notices.timer
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:04 +07
+
+Result=success
+Id=filter-chain.service
+Description=PipeWire filter chain daemon
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/filter-chain.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:04 +07
+
+Result=success
+Id=gvfs-metadata.service
+Description=Virtual filesystem metadata service
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/gvfs-metadata.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:26 +07
+
+Result=success
+Id=wireplumber.service
+Description=Multimedia Service Session Manager
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/wireplumber.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:04 +07
+
+Result=success
+Id=at-spi-dbus-bus.service
+Description=Accessibility services bus
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/at-spi-dbus-bus.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:11 +07
+
+Result=success
+Id=pipewire-pulse.service
+Description=PipeWire PulseAudio
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/pipewire-pulse.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:04 +07
+
+Result=success
+Id=gvfs-gphoto2-volume-monitor.service
+Description=Virtual filesystem service - digital camera monitor
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/gvfs-gphoto2-volume-monitor.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:29 +07
+
+Result=success
+Id=caramos-sound-level.service
+Description=CaramOS: sound at the level the volume slider shows
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/caramos-sound-level.service
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:05 +07
+
+Result=success
+Id=gvfs-afc-volume-monitor.service
+Description=Virtual filesystem service - Apple File Conduit monitor
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/gvfs-afc-volume-monitor.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:29 +07
+
+Result=success
+Id=caramos-templates.timer
+Description=Put the document templates of Files into the Templates folder once, a minute after login (CaramOS)
+LoadState=loaded
+ActiveState=active
+SubState=elapsed
+FragmentPath=/usr/lib/systemd/user/caramos-templates.timer
+UnitFileState=enabled
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:04 +07
+
+Result=success
+Id=gpg-agent.service
+Description=GnuPG cryptographic agent and passphrase cache
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/gpg-agent.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:11 +07
+
+Result=success
+Id=xdg-document-portal.service
+Description=flatpak document portal service
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/xdg-document-portal.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:37 +07
+
+Result=success
+Id=gvfs-daemon.service
+Description=Virtual filesystem service
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/gvfs-daemon.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:10 +07
+
+Result=success
+Id=xdg-desktop-portal-gtk.service
+Description=Portal service (GTK/GNOME implementation)
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/xdg-desktop-portal-gtk.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:37 +07
+
+Result=success
+Id=xfce4-notifyd.service
+Description=XFCE notifications service
+LoadState=loaded
+ActiveState=active
+SubState=running
+FragmentPath=/usr/lib/systemd/user/xfce4-notifyd.service
+UnitFileState=static
+ActiveEnterTimestamp=Fri 2026-12-04 11:32:24 +07

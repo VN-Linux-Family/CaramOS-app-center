@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-desktop-effects
+Exec=cinnamon-settings effects
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Effects
+Name[vi]=Hiệu ứng
+Comment=Control Cinnamon visual effects.
+Comment[vi]=Điều khiển hiệu ứng trực quan Cinnamon.
+Keywords=effects;window;
+Keywords[vi]=hiệu ứng;cửa sổ;

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-themes
+Exec=cinnamon-settings themes
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Themes
+Name[vi]=Giao diện
+Comment=Manage themes to change how your desktop looks
+Comment[vi]=Quản lý chủ đề để thay đổi giao diện màn hình chính
+Keywords=themes;style;
+Keywords[vi]=chủ đề;kiểu dáng;

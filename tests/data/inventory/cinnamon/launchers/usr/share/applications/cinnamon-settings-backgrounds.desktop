@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-backgrounds
+Exec=cinnamon-settings backgrounds
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Backgrounds
+Name[vi]=Hình nền
+Comment=Change your desktop's background
+Comment[vi]=Đổi hình nền của màn hình chính
+Keywords=background;picture;slideshow;
+Keywords[vi]=ảnh nền;hình ảnh;trình chiếu;

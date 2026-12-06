@@ -1,0 +1,13 @@
+[Desktop Entry]
+Encoding=UTF-8
+Name=System Reports
+Name[vi]=Báo cáo hệ thống
+Comment=Troubleshoot problems
+Comment[vi]=Xử lý các vấn đề
+Exec=mintreport-tray
+Icon=mintreport
+Terminal=false
+Type=Application
+Categories=
+X-GNOME-Autostart-Delay=40
+X-MATE-Autostart-Delay=40

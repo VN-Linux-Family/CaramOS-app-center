@@ -7,6 +7,9 @@ chips: where an app comes from and how big it is reads as a sentence.
 
 from __future__ import annotations
 
+import os
+import threading
+from collections.abc import Callable
 from html import escape
 from pathlib import Path
 
@@ -14,7 +17,8 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, Gtk, Pango  # noqa: E402
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from ..i18n import _  # noqa: E402
 
@@ -25,6 +29,9 @@ SYSTEM_LOGO = Path("/usr/share/pixmaps/caramos-logo.png")
 MORE_APPS_SITE = "apps.vietnamlinuxfamily.net"
 # Content width of the pages: rows stay readable on large screens.
 CONTENT_WIDTH = 720
+# The widest or tallest picture of the apps site the App Center decodes, in pixels: a bigger one takes a lot of memory
+# to decode (a PNG of 20,000 by 20,000 pixels is 1.6 GB), so its header is read first (picture_fits).
+MAX_PICTURE_SIDE = 4096
 
 
 def open_uri(parent: Gtk.Widget, uri: str) -> None:
@@ -94,8 +101,9 @@ def secondary(text: str, *classes: str, wrap: bool = True, xalign: float = 0.0, 
     return label(text, "dim-label", "secondary", *classes, wrap=wrap, xalign=xalign, lines=lines)
 
 
-def link_label(text: str, link_text: str, uri: str, *classes: str, tooltip: str = "") -> Gtk.Label:
-    """A sentence followed by a link; the link opens in the web browser."""
+def link_label(text: str, link_text: str, uri: str, *classes: str, tooltip: str = "",
+               on_open: Callable[[], None] | None = None) -> Gtk.Label:
+    """A sentence followed by a link; the link opens in the web browser, or calls on_open instead."""
 
     markup = escape(text)
     if text:
@@ -106,7 +114,10 @@ def link_label(text: str, link_text: str, uri: str, *classes: str, tooltip: str 
     widget.set_markup(markup)
 
     def activate(widget_: Gtk.Label, target: str) -> bool:
-        open_uri(widget_, target)
+        if on_open is not None:
+            on_open()
+        else:
+            open_uri(widget_, target)
         return True
 
     widget.connect("activate-link", activate)
@@ -133,6 +144,71 @@ def app_icon(app: App, size: int) -> Gtk.Image:
     image.set_valign(Gtk.Align.CENTER)
     image.add_css_class("app-icon")
     return image
+
+
+def generic_icon(size: int) -> Gtk.Image:
+    """The icon of an app whose own icon is missing, still loading or not a picture."""
+
+    image = themed_image("application-x-executable", size=size)
+    image.set_valign(Gtk.Align.CENTER)
+    image.add_css_class("app-icon")
+    return image
+
+
+def picture_fits(path: str) -> bool:
+    """Whether the file is a picture gdk-pixbuf knows, at most MAX_PICTURE_SIDE wide and tall: its header says, before
+    anything decodes it."""
+
+    found, width, height = GdkPixbuf.Pixbuf.get_file_info(path)
+    return found is not None and 0 < width <= MAX_PICTURE_SIDE and 0 < height <= MAX_PICTURE_SIDE
+
+
+def picture_data_fits(data: bytes) -> bool:
+    """picture_fits for a picture in memory (a screenshot): gdk-pixbuf reads the header from a file kept in memory only
+    (memfd), so nothing is written to the disk."""
+
+    try:
+        descriptor = os.memfd_create("caramos-app-center-picture", os.MFD_CLOEXEC)
+    except OSError:
+        return False
+    try:
+        with os.fdopen(descriptor, "wb", closefd=False) as handle:
+            handle.write(data)
+        return picture_fits(f"/proc/self/fd/{descriptor}")
+    finally:
+        os.close(descriptor)
+
+
+def set_icon_file(image: Gtk.Image, path: Path | None) -> bool:
+    """Show the picture in path in image; a file that is not a picture, or one too big to decode (picture_fits), leaves
+    the icon as it is."""
+
+    if path is None or not picture_fits(str(path)):
+        return False
+    try:
+        texture = Gdk.Texture.new_from_filename(str(path))
+    except GLib.Error:
+        return False
+    image.set_from_paintable(texture)
+    return True
+
+
+def background(work: Callable[[], object], done: Callable[[object, Exception | None], None]) -> None:
+    """Run work in a thread, then done(result, error) in the main loop (error is the exception work raised)."""
+
+    def run() -> None:
+        try:
+            result, error = work(), None
+        except Exception as exc:   # whatever the work raised goes to done
+            result, error = None, exc
+
+        def deliver() -> bool:
+            done(result, error)
+            return False
+
+        GLib.idle_add(deliver)
+
+    threading.Thread(target=run, daemon=True).start()
 
 
 def logo(size: int) -> Gtk.Widget:

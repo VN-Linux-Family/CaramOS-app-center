@@ -1,0 +1,253 @@
+"""What the menu's "Export app list…" and "Install from a list…" do, and what double-clicking a .caramos-apps file does
+(spec 7.10). The window owns one AppListActions; it gives the job controller, the scan, the catalog, the pages' stack,
+the toasts and the install flow (_start_install, _ask_then_install).
+
+A file is untrusted input: it is read with a size cap and parsed only by applist.parse_list; a file that does not parse
+gets a status page and nothing more. Nothing is installed until the person presses the button and gives the password:
+the one request is a "batch" (applist.import_step), so the password is asked once.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+
+from gi.repository import Adw
+
+from ..i18n import _
+
+from .. import applist, applist_flow, problem, rowmodel
+from ..flathub import FlathubApp, fetch_app
+from . import applist_page
+
+PAGE = "applist"
+
+
+def _toast(window, text: str) -> None:
+    window.toasts.add_toast(Adw.Toast(title=text, timeout=6))
+
+
+@dataclass(frozen=True)
+class Backend:
+    """What a list is checked with, all of it read-only: apt's simulation, what Flathub says about an app, and what apt
+    would download. Tests and `make run` give stand-ins (fake_helper.py)."""
+
+    simulate: Callable[[list[str]], dict[str, str]]
+    flathub: Callable[[str], FlathubApp]
+    apt_sizes: Callable[[list[str]], dict[str, int] | None]
+
+
+def real_backend() -> Backend:
+    return Backend(simulate=applist.simulate_install, flathub=fetch_app,
+                   apt_sizes=applist_flow.apt_sizes)
+
+
+def fake_backend() -> Backend:
+    from .. import fake_helper
+
+    return Backend(simulate=fake_helper.fake_simulate, flathub=fake_helper.fake_flathub,
+                   apt_sizes=fake_helper.fake_apt_sizes)
+
+
+class AppListActions:
+    def __init__(self, window) -> None:
+        """window: the MainWindow."""
+
+        self.window = window
+        # Each look at a file gets a number: only the newest one's answers are shown, and leaving the page ends them.
+        self.token = 0
+        # A list waiting for the first scan of the computer; an export waiting for it.
+        self.waiting: tuple[int, applist.AppList] | None = None
+        self.exporting = False
+        self.page: applist_page.ImportPage | None = None
+
+    @staticmethod
+    def backend() -> Backend:
+        return fake_backend() if os.environ.get("CARAMOS_APP_CENTER_FAKE_HELPER") == "1" else real_backend()
+
+    # Export ----------------------------------------------------------------------------------
+
+    def export(self) -> None:
+        """Export app list…: the scan says what is installed, so a scan that has not finished is waited for."""
+
+        inventory = self.window.inventory
+        if inventory.inventory is None:
+            self.exporting = True
+            if not inventory.loading:
+                inventory.load()
+            return
+        applist_page.export_dialog(self.window, list(inventory.inventory.entries))
+
+    def choose(self) -> None:
+        """Install from a list…: ask for the file."""
+
+        applist_page.ask_open_path(self.window, self.window.open_app_list)
+
+    # A file ----------------------------------------------------------------------------------
+
+    def open(self, path: str) -> None:
+        """Show what the file would do here. A file that comes while the apps are being checked or installed waits."""
+
+        window = self.window
+        installing = window.install_view is not None and window.install_view.running
+        if not window.detected or installing:
+            if installing:
+                _toast(window, _("The file opens once the installation is done."))
+            window.pending_app_list = path
+            return
+        self.token += 1
+        self.waiting = None
+        token = self.token
+        window._set_page(PAGE, applist_page.loading_page())
+        window.show_section("suggest")
+        from .common import background
+
+        background(lambda: applist_flow.read_file(path), lambda app_list, error: self._read(token, app_list, error))
+
+    def back(self) -> None:
+        """Leave the page: whatever is still being checked is dropped."""
+
+        self.token += 1
+        self.waiting = None
+        self.window.show_wizard(keep_choices=True)
+
+    def _problem(self, kind: str) -> None:
+        self.window._set_page(PAGE, applist_page.status_page(kind, on_back=self.back))
+
+    def _read(self, token: int, app_list: applist.AppList | None, error: Exception | None) -> None:
+        if token != self.token:
+            return
+        if error is not None:
+            # A file that is not a list, and one that cannot be read: a plain sentence, never a traceback.
+            self._problem("unreadable" if isinstance(error, OSError) else "invalid")
+            return
+        inventory = self.window.inventory
+        if inventory.inventory is not None:
+            self._plan(token, app_list)
+            return
+        self.waiting = (token, app_list)
+        if not inventory.loading:
+            inventory.load()
+
+    def on_inventory(self) -> None:
+        """The scan changed: go on with what waited for it."""
+
+        window = self.window
+        inventory = window.inventory
+        if inventory.loading:
+            return
+        if self.exporting:
+            self.exporting = False
+            if inventory.inventory is None:
+                _toast(window, applist_flow.scan_failed_text())
+            else:
+                applist_page.export_dialog(window, list(inventory.inventory.entries))
+        if self.waiting is not None:
+            token, app_list = self.waiting
+            self.waiting = None
+            if token != self.token:
+                return
+            if inventory.inventory is None:
+                self._problem("failed")
+            else:
+                self._plan(token, app_list)
+
+    def _plan(self, token: int, app_list: applist.AppList) -> None:
+        """What the list would do here: the simulations take up to two minutes, so in a worker thread."""
+
+        from .common import background
+
+        entries = list(self.window.inventory.inventory.entries)
+        backend = self.backend()
+        background(lambda: applist.plan_import(app_list, entries, self.window.catalog, simulate=backend.simulate),
+                   lambda plan, error: self._planned(token, app_list, entries, backend, plan, error))
+
+    def _planned(self, token: int, app_list: applist.AppList, entries, backend: Backend,
+                 plan: applist.ImportPlan | None, error: Exception | None) -> None:
+        if token != self.token:
+            return
+        if error is not None:
+            self._problem("failed")
+            return
+        window = self.window
+        names = applist_flow.present_names(plan, entries, window.catalog)
+        self.page = applist_page.ImportPage(plan, app_list, window.catalog, names=names, on_install=self.install,
+                                            on_cancel=self.back)
+        window._set_page(PAGE, self.page)
+        if plan.flathub or plan.apt:
+            self._fetch_sizes(token, plan, backend, self.page)
+
+    def _fetch_sizes(self, token: int, plan: applist.ImportPlan, backend: Backend, page) -> None:
+        """Flathub's answers and apt's sizes, in the background: the page shows the total once it has them all."""
+
+        from .common import background
+
+        def work():
+            flathub = applist_flow.fetch_flathub(plan.flathub, backend.flathub)
+            return flathub, backend.apt_sizes(plan.apt) if plan.apt else {}
+
+        def done(result, error: Exception | None) -> None:
+            if token != self.token or self.page is not page:
+                return
+            flathub, apt = result if error is None else ({}, None)
+            page.set_details(flathub, apt)
+
+        background(work, done)
+
+    # Installing ------------------------------------------------------------------------------
+
+    def install(self, plan: applist.ImportPlan) -> None:
+        """The button: first the apps with a warning are asked about, one after the other (an app the person declines
+        leaves the list), then everything goes as one batch."""
+
+        window = self.window
+        if window._busy():
+            return
+        ids = list(plan.catalog)
+
+        def ask(index: int, kept: list[str]) -> None:
+            if index == len(ids):
+                self._run(replace(plan, catalog=kept))
+                return
+            app = window.catalog.app(ids[index])
+            window._ask_then_install(app, lambda: ask(index + 1, [*kept, app.id]),
+                                     declined=lambda: ask(index + 1, kept))
+
+        ask(0, [])
+
+    def _run(self, plan: applist.ImportPlan) -> None:
+        window = self.window
+        action, args = applist.import_step(plan)
+        if len(args) == 0:   # never an empty batch
+            _toast(window, applist_flow.nothing_chosen_text())
+            return
+        names = dict(self.page.flathub_names) if self.page is not None else {}
+        apps = applist_flow.install_apps(plan, window.catalog, names)
+
+        def after(results) -> None:
+            if results is None:   # the password was not given: back to the list, nothing changed
+                window.stack.set_visible_child_name(PAGE)
+                return
+            # A Flatpak that was just installed: ask the remote again (rowmodel.updates_mode_after).
+            # Only the items that worked count: a Flatpak that failed to install changed nothing.
+            worked = [item for item in args if results.get(item.partition("=")[2], (False, ""))[0]]
+            mode = rowmodel.updates_mode_after([(action, worked)], ok=bool(worked),
+                                               flatpak_catalog_ids=window.flatpak_catalog_ids())
+            window.inventory.load(ram=False, updates=mode)
+            window._refresh_installed()
+            self._show_done(results, apps, plan)
+
+        window._start_install(apps, "install", after, helper_action=action, helper_args=args,
+                              groups={"packages": plan.apt})
+
+    def _show_done(self, results, apps, plan: applist.ImportPlan) -> None:
+        window = self.window
+        failed_ids = {app_id for app_id, (ok, _error) in results.items() if not ok}
+        failed = [app for app in apps if app.id in failed_ids]
+        page = applist_page.done_page(
+            len(results) - len(failed_ids), len(failed_ids),
+            failed_list=window._failed_list(failed, results) if failed else None, on_close=window.close,
+            on_retry=lambda: self._run(applist_flow.retry_plan(plan, failed_ids)), has_packages=bool(plan.apt),
+            on_help=(lambda: window._ask_for_help("install", results)) if problem.help_available() else None)
+        window._set_page("done", page)

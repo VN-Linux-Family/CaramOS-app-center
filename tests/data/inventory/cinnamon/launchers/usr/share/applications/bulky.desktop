@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=File Renamer
+Name[vi]=Trình đổi tên tệp
+Comment=Rename files and directories
+Comment[vi]=Đổi tên tệp và thư mục
+Exec=bulky
+Icon=bulky
+Terminal=false
+Type=Application
+Encoding=UTF-8
+Categories=GTK;Utility;Core;
+Keywords=rename;bulk;
+StartupNotify=false

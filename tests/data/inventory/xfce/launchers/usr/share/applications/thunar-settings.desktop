@@ -1,0 +1,15 @@
+[Desktop Entry]
+Version=1.0
+Name=File Manager Settings
+Name[vi]=Cài đặt  trình quản lý tập tin
+Comment=Configure the Thunar file manager
+Comment[vi]=Cấu hình trình quản lí tập tin Thunar
+Keywords=thunar;settings;preferences;configure;thumbnails;file size;date format;shortcuts pane;tree view;tabs;
+Exec=thunar-settings
+Icon=org.xfce.thunar
+Terminal=false
+Type=Application
+Categories=XFCE;GTK;Settings;DesktopSettings;X-XFCE-SettingsDialog;X-XFCE-PersonalSettings;
+StartupNotify=true
+
+NoDisplay=true

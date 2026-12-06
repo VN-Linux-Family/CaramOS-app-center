@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-actions
+Exec=cinnamon-settings actions
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Actions
+Name[vi]=Hành động
+Comment=Manage your actions
+Comment[vi]=Quản lý hành động của bạn
+Keywords=action;
+Keywords[vi]=hành động;

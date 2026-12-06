@@ -10,10 +10,14 @@ The flathub- actions are for an app the catalog does not have, opened from an in
 
 It reads the root-owned catalog from its fixed path (never from the environment or arguments),
 installs each app with the method the catalog names and writes progress as JSON lines on stdout.
+
+The verbs for packages, several Flathub apps, recipes, services and the apt lists, and batch, are read and checked in
+helper_actions.py; Helper runs them here. Every command adds one line to history.HISTORY_FILE.
 """
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import os
 import re
@@ -22,9 +26,10 @@ import sys
 import threading
 import time
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
-from . import detect, flatpak_ops, package_scripts, webapp
+from . import detect, flatpak_ops, helper_actions, history, package_scripts, pkgdb, protected, webapp
 from .catalog import CATALOG_FILE, ID_RE, RECIPE_DIR, App, Catalog, CatalogError, flathub_app, load_catalog
 from .events import emit
 from .links import is_flathub_id
@@ -33,11 +38,27 @@ LOCK_FILE = Path("/run/caramos-app-center.lock")
 MAX_APPS = 40
 RECIPE_TIMEOUT = 3600
 RECIPE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8", "HOME": "/root", "DEBIAN_FRONTEND": "noninteractive"}
+# apt-get and apt-mark wait up to 10 minutes for another program's apt or dpkg run (Update Manager, the OTA).
+APT_LOCK_WAIT = ("-o", "DPkg::Lock::Timeout=600")
+# pkg-remove waits for the lock itself, before its last simulation (Helper._wait_for_dpkg_lock), and then removes at
+# once: a program that took the lock in between fails the run, which removes nothing (spec 7.7 step 4).
+APT_NO_LOCK_WAIT = ("-o", "DPkg::Lock::Timeout=0")
+# The orphans that were there before stay (spec 7.7), whatever apt.conf says; protected.APT_SIM simulates the same.
+APT_KEEP_ORPHANS = ("-o", "APT::Get::AutomaticRemove=false")
 # dpkg asks nothing about configuration files, as in the recipes (recipes/lib/common.sh): nobody can answer it here,
 # and at its question it read end-of-file and failed (CaramOS ticket H-1207). A configuration file someone changed
 # stays as it is; any other takes the package's version.
-APT_BASE = ["apt-get", "-o", "DPkg::Lock::Timeout=600", "-o", "APT::Status-Fd=1",
-            "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "-y"]
+_APT_OPTIONS = ("-o", "APT::Status-Fd=1", "-o", "Dpkg::Options::=--force-confdef", "-o",
+                "Dpkg::Options::=--force-confold", "-y")
+APT_BASE = ["apt-get", *APT_LOCK_WAIT, *_APT_OPTIONS]
+APT_REMOVE_BASE = ["apt-get", *APT_NO_LOCK_WAIT, *APT_KEEP_ORPHANS, *_APT_OPTIONS]
+# The lock apt and dpkg hold for a whole run (an fcntl lock, which flock does not see), and how pkg-remove waits for
+# it: as long as APT_LOCK_WAIT, with apt's own words, so the window says it is waiting (ui/jobs.LOCK_LINES).
+DPKG_FRONTEND_LOCK = Path("/var/lib/dpkg/lock-frontend")
+DPKG_LOCK_WAIT = 600
+DPKG_LOCK_POLL = 1
+DPKG_LOCK_WAITING = f"Waiting for cache lock: Could not get lock {DPKG_FRONTEND_LOCK}. It is held by another program."
+APT_UPDATE = ["apt-get", *APT_LOCK_WAIT, "update"]
 PROGRESS_RE = re.compile(r"^PROGRESS\s+(\d{1,3})\s*$")
 REASON_MAX = 300
 # debconf's database, which a running installer keeps locked (ubiquity on the live USB, Update Manager): a
@@ -67,6 +88,10 @@ class UsageError(ValueError):
     pass
 
 
+class AptFailed(RuntimeError):
+    """An apt-get run of the package verbs that exited with an error."""
+
+
 class InstallError(RuntimeError):
     """A failure the App Center explains in the user's language (code), with the packages it is about. system: packages
     of the system itself (not apps of the catalog) that it is about too."""
@@ -90,6 +115,26 @@ def debconf_locked(path: Path = DEBCONF_DB) -> bool:
     except OSError:
         return False
     return False
+
+
+def dpkg_locked(path: Path = DPKG_FRONTEND_LOCK) -> bool:
+    """Whether another program holds the dpkg frontend lock. apt and dpkg take it with fcntl (POSIX) locks, so this asks
+    with one too, and lets it go at once. A lock file that cannot be opened counts as free: the removal then runs
+    without waiting for the lock (APT_NO_LOCK_WAIT), and fails if it is taken."""
+
+    try:
+        descriptor = os.open(path, os.O_RDWR | os.O_CLOEXEC)
+    except OSError:
+        return False
+    try:
+        try:
+            fcntl.lockf(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:   # EAGAIN or EACCES: another process holds it (or it cannot be asked: waited for too)
+            return True
+        fcntl.lockf(descriptor, fcntl.LOCK_UN)
+        return False
+    finally:
+        os.close(descriptor)
 
 
 class DpkgErrors:
@@ -194,6 +239,8 @@ class Helper:
         self.dpkg_errors = DpkgErrors()
         self.debconf_locked = debconf_locked
         self.debconf_wait = DEBCONF_WAIT
+        self.dpkg_locked = dpkg_locked
+        self.dpkg_lock_wait = DPKG_LOCK_WAIT
         self.installed_apps = detect.installed_apps
         self.installed_debs = detect.installed_debs
         self.launcher_dir = webapp.LAUNCHER_DIR
@@ -203,6 +250,16 @@ class Helper:
         self.removed_along = removed_along
         self.repair_scripts = package_scripts.repair
         self.scripts_repaired = False
+        # The verbs of helper_actions read the computer themselves, as root: the package database, protected.json from
+        # its fixed path, the running kernel, the system's Flatpak apps. Their commands run through query, with the
+        # recipes' fixed environment.
+        self.query = helper_actions.query
+        self.read_packages = lambda: pkgdb.read_packages(self.query)
+        self.load_protected = protected.load_protected
+        self.kernel_release = lambda: os.uname().release
+        self.flatpak_apps = lambda: helper_actions.installed_flatpaks(self.query)
+        self.history_file = history.HISTORY_FILE
+        self.extended_states = helper_actions.EXTENDED_STATES
 
     def emit(self, event: str, **fields) -> None:
         emit(event, self.stream, **fields)
@@ -240,24 +297,40 @@ class Helper:
         self._apt_packages(app, action, app.apt_packages)
         self._progress(app, 100)
 
+    def _apt_line(self, app: App, line: str) -> bool:
+        """One line of an apt-get run with APT::Status-Fd=1: a status line is the app's progress, any other line its
+        log, which dpkg_errors reads too. True for the other lines."""
+
+        percent = apt_progress(line)
+        if percent is not None:
+            self._progress(app, percent)
+            return False
+        if line.startswith(("dlstatus:", "pmstatus:", "media-change:")):
+            return False
+        self._log(app, line)
+        self.dpkg_errors.feed(line)
+        return True
+
+    def _update_lists_once(self, app: App) -> None:
+        """apt-get update before the first apt-get run that downloads."""
+
+        if self.apt_updated:
+            return
+        self._log(app, "apt-get update")
+        # A source that no longer works (another program's repository, the CD-ROM line the installer adds
+        # on the live USB) fails apt-get update as a whole, though the other lists are fresh.
+        if _stream(list(APT_UPDATE), lambda line: self._log(app, line), env=dict(RECIPE_ENV)) != 0:
+            self._log(app, "apt-get update reported errors; installing from the lists it has")
+        self.apt_updated = True
+
     def _apt_packages(self, app: App, action: str, packages: tuple[str, ...]) -> None:
         env = dict(RECIPE_ENV)
 
         def on_line(line: str) -> None:
-            percent = apt_progress(line)
-            if percent is not None:
-                self._progress(app, percent)
-            elif not line.startswith(("dlstatus:", "pmstatus:", "media-change:")):
-                self._log(app, line)
-                self.dpkg_errors.feed(line)
+            self._apt_line(app, line)
 
-        if action == "install" and not self.apt_updated:
-            self._log(app, "apt-get update")
-            # A source that no longer works (another program's repository, the CD-ROM line the installer adds
-            # on the live USB) fails apt-get update as a whole, though the other lists are fresh.
-            if _stream(["apt-get", "-o", "DPkg::Lock::Timeout=600", "update"], lambda line: self._log(app, line), env=env) != 0:
-                self._log(app, "apt-get update reported errors; installing from the lists it has")
-            self.apt_updated = True
+        if action == "install":
+            self._update_lists_once(app)
         verb = "install" if action == "install" else "remove"
         if action == "remove":
             apps, system = self._needed_by(self.removed_along(packages))
@@ -331,6 +404,18 @@ class Helper:
                 raise InstallError("another program is installing software and keeps debconf locked", code="busy")
             time.sleep(DEBCONF_POLL)
 
+    def _wait_for_dpkg_lock(self, job: App) -> None:
+        """Until no other program holds the dpkg lock, at most dpkg_lock_wait seconds; then "busy"."""
+
+        if not self.dpkg_locked():
+            return
+        self._log(job, DPKG_LOCK_WAITING)
+        deadline = time.monotonic() + self.dpkg_lock_wait
+        while self.dpkg_locked():
+            if time.monotonic() > deadline:
+                raise InstallError("another program is installing software and keeps the dpkg lock", code="busy")
+            time.sleep(DPKG_LOCK_POLL)
+
     def _repair_package_scripts(self, app: App) -> None:
         """Once, the scripts of outside packages that stop apt-get (package_scripts.py): with WPS half-configured,
         every install and removal failed."""
@@ -354,6 +439,23 @@ class Helper:
         if _stream(DPKG_CONFIGURE, lambda line: self._log(app, line), env=dict(RECIPE_ENV)) != 0:
             self._log(app, "dpkg could not finish the interrupted install; the install may fail")
 
+    def _with_debconf_retry(self, app: App, work: Callable[[], None], installs: bool) -> None:
+        """work(); when it installs and failed while another program kept debconf's database locked, work() once more
+        after waiting for it."""
+
+        try:
+            work()
+        except Exception:
+            # A package that asks a debconf question (the Microsoft fonts) fails while another program keeps
+            # debconf's database locked; most apps install meanwhile, so only a failure that says so waits
+            # for it, and tries once more.
+            if not installs or not self.dpkg_errors.debconf_locked:
+                raise
+            self._wait_for_debconf(app)
+            self._log(app, "debconf is free again; trying once more")
+            self.dpkg_errors = DpkgErrors()
+            work()
+
     def _installed_now(self, app: App) -> bool:
         try:
             return app.id in self.installed_apps(self.catalog)
@@ -369,18 +471,7 @@ class Helper:
             if app.method != "flatpak" or action == "install":
                 self._repair_package_scripts(app)
                 self._finish_interrupted_dpkg(app)
-            try:
-                method(app, action)
-            except Exception:
-                # A package that asks a debconf question (the Microsoft fonts) fails while another program keeps
-                # debconf's database locked; most apps install meanwhile, so only a failure that says so waits
-                # for it, and tries once more.
-                if action != "install" or not self.dpkg_errors.debconf_locked:
-                    raise
-                self._wait_for_debconf(app)
-                self._log(app, "debconf is free again; trying once more")
-                self.dpkg_errors = DpkgErrors()
-                method(app, action)
+            self._with_debconf_retry(app, lambda: method(app, action), action == "install")
         except Exception as exc:  # report and carry on with the next app
             broken = tuple(self.dpkg_errors.packages)
             # apt-get also configures every package dpkg left unfinished; one that keeps failing (an NVIDIA
@@ -389,14 +480,7 @@ class Helper:
                 self._log(app, f"{app.name} is installed; dpkg could not finish other packages: {', '.join(broken)}")
                 self.emit("done", id=app.id, ok=True)
                 return True
-            fields = {}
-            if isinstance(exc, InstallError) and exc.code:
-                fields = {"code": exc.code, "packages": list(exc.packages)}
-                if exc.system:
-                    fields["system"] = list(exc.system)
-            elif broken:
-                fields = {"code": "broken-packages", "packages": list(broken)}
-            self.emit("done", id=app.id, ok=False, error=str(exc), **fields)
+            self.emit("done", id=app.id, **self._failure_fields(exc))
             return False
         self.emit("done", id=app.id, ok=True)
         return True
@@ -414,6 +498,14 @@ class Helper:
         return EXIT_OK if ok else EXIT_FAILED
 
     def run(self, action: str, ids: list[str]) -> int:
+        failed = self._run_ids(action, ids)
+        self.emit("finished", ok=not failed, failed=failed)
+        return EXIT_FAILED if failed else EXIT_OK
+
+    def _run_ids(self, action: str, ids: list[str]) -> list[str]:
+        """install or remove of these catalog apps, one after the other, without the finished event (run and batch
+        write it): the ids that failed."""
+
         failed = []
         for index, app_id in enumerate(ids, 1):
             app = self.catalog.apps.get(app_id)
@@ -424,14 +516,373 @@ class Helper:
             self.emit("start", id=app_id, index=index, total=len(ids), action=action)
             if not self.run_one(app, action):
                 failed.append(app_id)
+        return failed
+
+    def dispatch(self, request: helper_actions.Request) -> int:
+        """Runs a request of helper_actions.parse_request. install, remove and flathub-install or flathub-remove of
+        one app run as they always did, and their history record is written once they return."""
+
+        action, args = request.action, list(request.args)
+        if action in ("install", "remove") or (action in FLATHUB_ACTIONS and len(args) == 1):
+            code = self.run(action, args) if action in ("install", "remove") else self.run_flathub(action, args[0])
+            self._record(action, args, code == EXIT_OK)
+            return code
+        if action in helper_actions.PACKAGE_VERBS:
+            return self.run_packages(action, args)
+        if action in helper_actions.FLATHUB_VERBS:
+            return self.run_flathub_many(action, args)
+        if action == "recipe-reinstall" and len(args) == 1:
+            return self.run_recipe_reinstall(args[0])
+        if action == "service" and len(args) == 2:
+            return self.run_service(args[0], args[1])
+        if action == "service-log" and len(args) == 1:
+            return self.run_service_log(args[0])
+        if action == "apt-refresh" and not args:
+            return self.run_apt_refresh()
+        if action == "batch":
+            return self.run_batch(helper_actions.batch_items(args))
+        raise UsageError(helper_actions.USAGE)
+
+    def _finish(self, failed: list[str]) -> int:
         self.emit("finished", ok=not failed, failed=failed)
         return EXIT_FAILED if failed else EXIT_OK
+
+    def _record(self, action: str, items: list[str], ok: bool, log_id: str = "") -> None:
+        """The command's line in history.jsonl (history.py lists the updates from it). A line that cannot be written
+        is only logged: it never changes what the command did or reports."""
+
+        record = {"time": datetime.now().astimezone().isoformat(timespec="seconds"), "action": action,
+                  "items": list(items), "ok": ok}
+        try:
+            history.append_record(record, self.history_file)
+        except OSError as exc:
+            self.emit("log", id=log_id or (items[0] if items else "packages"),
+                      line=f"Could not write {self.history_file}: {exc}")
+
+    def _failure_fields(self, exc: Exception) -> dict:
+        """The fields of the done event of a failure: its reason, and the code and packages the App Center explains it
+        with (an InstallError's, or the packages dpkg could not configure)."""
+
+        fields: dict = {"ok": False, "error": str(exc)}
+        if isinstance(exc, InstallError) and exc.code:
+            fields.update(code=exc.code, packages=list(exc.packages))
+            if exc.system:
+                fields["system"] = list(exc.system)
+        elif self.dpkg_errors.packages:
+            fields.update(code="broken-packages", packages=list(self.dpkg_errors.packages))
+        return fields
+
+    def _attempt(self, app: App, work: Callable[[], None]) -> bool:
+        """work() for app; a failure is the app's done event, with run_one's fields."""
+
+        self.dpkg_errors = DpkgErrors()
+        try:
+            work()
+        except Exception as exc:  # noqa: BLE001 - reported, and the run goes on
+            self.emit("done", id=app.id, **self._failure_fields(exc))
+            return False
+        return True
+
+    def _single(self, app: App, action: str, work: Callable[[], None]) -> bool:
+        """One item: its start, work() and its done event."""
+
+        self.emit("start", id=app.id, index=1, total=1, action=action)
+        ok = self._attempt(app, work)
+        if ok:
+            self.emit("done", id=app.id, ok=True)
+        return ok
+
+    # pkg-upgrade, pkg-reinstall, pkg-remove, pkg-install
+
+    def run_packages(self, verb: str, pkgs: list[str]) -> int:
+        """Exactly these packages, in one apt-get run; the events have the id "packages", each package its done."""
+
+        if verb not in helper_actions.PACKAGE_VERBS:
+            raise UsageError(f"unknown package verb {verb!r}")
+        helper_actions.check_values(verb, pkgs)
+        return self._finish(self._packages_group(verb, list(pkgs)))
+
+    def _packages_group(self, verb: str, pkgs: list[str]) -> list[str]:
+        job = helper_actions.stand_in("packages")
+        self.emit("start", id=job.id, index=1, total=1, action=verb)
+        results = self._package_results(job, verb, pkgs)
+        for name in pkgs:
+            self.emit("done", id=name, **results[name])
+        failed = [name for name in pkgs if not results[name]["ok"]]
+        self._record(verb, pkgs, not failed, job.id)
+        return failed
+
+    def _package_results(self, job: App, verb: str, pkgs: list[str]) -> dict[str, dict]:
+        """The done fields of each package. Checked again as root once dpkg is in order (helper_actions.
+        validate_packages), so a request that no longer fits the computer, or that the window would never send,
+        runs nothing."""
+
+        self.dpkg_errors = DpkgErrors()
+        try:
+            self._repair_package_scripts(job)
+            self._finish_interrupted_dpkg(job)
+            if verb == "pkg-remove":
+                # Spec 7.7 step 4: the last check runs right before the removal. Once the lock is free, the package
+                # database is read, the removal simulated again, and run at once without waiting for the lock again
+                # (helper_actions.apt_command): what another program changed meanwhile is never removed unchecked.
+                self._wait_for_dpkg_lock(job)
+            packages = self.read_packages()
+            locks = self.load_protected()
+            ctx = helper_actions.lock_context(packages, locks, self.kernel_release())
+            # Before apt-get update: a request the helper refuses runs nothing.
+            code = helper_actions.validate_packages(verb, pkgs, packages, locks, ctx, self.query)
+            if code:
+                return {name: helper_actions.refusal(code) for name in pkgs}
+            if verb != "pkg-remove":
+                self._update_lists_once(job)
+            # On the fresh lists, as the run itself: what apt would remove, or install or upgrade along (R42b).
+            kept, refused = (helper_actions.split_no_remove(
+                verb, pkgs, self.query, blocked=lambda name: helper_actions.upgrade_blocked(locks, name))
+                if verb in helper_actions.NO_REMOVE_VERBS else (list(pkgs), {}))
+            results = {name: helper_actions.refusal(code) for name, code in refused.items()}
+            if kept:
+                before = (helper_actions.read_auto_marks(self.extended_states)
+                          if verb in helper_actions.KEEP_AUTO_VERBS else set())
+                try:
+                    results.update(self._apt_run(job, verb, kept, packages))
+                finally:  # also after a failed run: part of it may have gone through
+                    self._restore_auto_marks(job, kept, before)
+            return results
+        except Exception as exc:  # noqa: BLE001 - every package of the run fails with the reason
+            fields = self._failure_fields(exc)
+            return {name: dict(fields) for name in pkgs}
+
+    def _apt_run(self, job: App, verb: str, pkgs: list[str], before: dict[str, pkgdb.Package]) -> dict[str, dict]:
+        lines: list[str] = []
+        code = 0
+
+        def on_line(line: str) -> None:
+            if self._apt_line(job, line):
+                lines.append(line)
+
+        # A reinstall names the installed versions: without them apt-get takes a newer one (ruling R49).
+        args = helper_actions.pinned(pkgs, before) if verb == "pkg-reinstall" else pkgs
+        command = helper_actions.apt_command(verb, args)
+
+        def attempt() -> None:
+            nonlocal code
+            lines.clear()
+            code = _stream(command, on_line, env=dict(RECIPE_ENV))
+            if code != 0:
+                raise AptFailed(f"apt-get exited with {code}")
+
+        with contextlib.suppress(AptFailed):  # the results below tell what a failed run still did
+            self._with_debconf_retry(job, attempt, verb != "pkg-remove")
+        self._progress(job, 100)
+        # apt-get says so of an installed version it cannot download again, and goes on (exit 0).
+        unavailable = helper_actions.reinstall_unavailable(lines, pkgs) if verb == "pkg-reinstall" else []
+        if code == 0:
+            return {name: helper_actions.refusal("reinstall-unavailable") if name in unavailable else {"ok": True}
+                    for name in pkgs}
+        # dpkg goes on with the other packages when one cannot be configured (ticket H-1094): what apt-get still did
+        # is done.
+        after = self.read_packages()
+        broken = list(self.dpkg_errors.packages)
+        results: dict[str, dict] = {}
+        failure = RuntimeError(f"apt-get {verb.removeprefix('pkg-')} failed")
+        for name in pkgs:
+            if name in unavailable:
+                results[name] = helper_actions.refusal("reinstall-unavailable")
+            elif helper_actions.action_done(verb, name, before, after, broken):
+                results[name] = {"ok": True}
+            else:
+                results[name] = self._failure_fields(failure)
+        if broken and any(result["ok"] for result in results.values()):
+            self._log(job, f"dpkg could not finish other packages: {', '.join(broken)}")
+        return results
+
+    def _restore_auto_marks(self, job: App, pkgs: list[str], before: set[str]) -> None:
+        """apt-mark auto for the packages that lost apt's automatic mark in the run (helper_actions.KEEP_AUTO_VERBS).
+        No command when none did. A failure is one log line: the packages' results stay as they are."""
+
+        if not before:
+            return
+        lost = helper_actions.lost_auto_marks(pkgs, before, helper_actions.read_auto_marks(self.extended_states))
+        if not lost:
+            return
+        output: list[str] = []
+        try:
+            code = _stream(helper_actions.apt_mark_auto_command(lost), output.append, env=dict(RECIPE_ENV))
+        except OSError as exc:
+            code, output = -1, [str(exc)]
+        if code == 0:
+            for line in output:
+                self._log(job, line)
+            return
+        reason = next((line.strip() for line in reversed(output) if line.strip()), f"exit code {code}")
+        self._log(job, f"apt-mark could not mark {', '.join(lost)} as automatically installed again: {reason}")
+
+    # flathub-install, flathub-remove, flathub-update, flathub-reinstall of several apps
+
+    def run_flathub_many(self, verb: str, ids: list[str]) -> int:
+        """Apps of the system Flatpak installation, from Flathub; the events have each app's id."""
+
+        if verb not in helper_actions.FLATHUB_VERBS:
+            raise UsageError(f"unknown Flathub verb {verb!r}")
+        helper_actions.check_values(verb, ids, MAX_APPS)
+        return self._finish(self._flathub_group(verb, list(ids)))
+
+    def _flathub_group(self, verb: str, ids: list[str]) -> list[str]:
+        installed = self.flatpak_apps() if verb not in FLATHUB_ACTIONS else set()
+        failed = []
+        for index, app_id in enumerate(ids, 1):
+            app = flathub_app(app_id, name=app_id, summary="", size_mb=1)
+            self.emit("start", id=app_id, index=index, total=len(ids), action=verb)
+            if verb in FLATHUB_ACTIONS:
+                ok = self.run_one(app, FLATHUB_ACTIONS[verb])
+            elif app_id not in installed:
+                self.emit("done", id=app_id, **helper_actions.refusal("not-installed"))
+                ok = False
+            else:
+                ok = self._attempt(app, lambda: self._flatpak_again(app, verb))
+                if ok:
+                    self.emit("done", id=app_id, ok=True)
+            if not ok:
+                failed.append(app_id)
+        self._record(verb, ids, not failed, ids[0])
+        return failed
+
+    def _flatpak_again(self, app: App, verb: str) -> None:
+        """flathub-update or flathub-reinstall of an app the system installation has."""
+
+        if verb == "flathub-reinstall":
+            self._ensure_flathub(app)  # it reinstalls from Flathub
+        if _stream(helper_actions.flatpak_command(verb, app.id), lambda line: self._log(app, line),
+                   env=dict(RECIPE_ENV)) != 0:
+            raise RuntimeError(f"flatpak could not {verb.removeprefix('flathub-')} {app.id}")
+        self._progress(app, 100)
+
+    # recipe-reinstall
+
+    def run_recipe_reinstall(self, app_id: str) -> int:
+        """A recipe's install again (helper_actions.REINSTALL_STEPS)."""
+
+        helper_actions.check_values("recipe-reinstall", [app_id], 1)
+        return self._finish(self._recipe_group([app_id]))
+
+    def _recipe_group(self, ids: list[str]) -> list[str]:
+        failed = [app_id for index, app_id in enumerate(ids, 1)
+                  if not self._reinstall_recipe(app_id, index, len(ids))]
+        self._record("recipe-reinstall", ids, not failed, ids[0])
+        return failed
+
+    def _reinstall_recipe(self, app_id: str, index: int, total: int) -> bool:
+        app = self.catalog.apps.get(app_id)
+        if app is None:
+            self.emit("done", id=app_id, ok=False, error="unknown app")
+            return False
+        if app.method != "recipe":
+            self.emit("done", id=app_id, ok=False, error=f"{app.name} is not installed by a recipe")
+            return False
+        self.emit("start", id=app_id, index=index, total=total, action="recipe-reinstall")
+        if helper_actions.reinstall_steps(app.recipe)[0] == "remove" and not self._attempt(
+                app, lambda: self._recipe_remove_first(app)):
+            return False
+        return self.run_one(app, "install")
+
+    def _recipe_remove_first(self, app: App) -> None:
+        self._repair_package_scripts(app)
+        self._finish_interrupted_dpkg(app)
+        self._log(app, f"{app.name} cannot be installed twice: removing it first")
+        self._recipe(app, "remove")
+
+    # service, service-log
+
+    def run_service(self, verb: str, unit: str) -> int:
+        """systemctl start, stop, restart, enable or disable of a loaded unit that is installed to be enabled or
+        disabled. A unit of protected.json's lock list (by the name asked for or its own name, never by its other
+        aliases) is only started, when it is meant to run (helper_actions.service_allowed)."""
+
+        if verb not in helper_actions.SERVICE_VERBS or not helper_actions.is_unit_name(unit):
+            raise UsageError(f"invalid service verb or unit: {verb} {unit!r}")
+        job = helper_actions.stand_in(unit)
+        ok = self._single(job, f"service-{verb}", lambda: self._service(job, verb, unit))
+        self._record(f"service-{verb}", [unit], ok, unit)
+        return self._finish([] if ok else [unit])
+
+    def _check_unit(self, unit: str) -> None:
+        if self.query(helper_actions.load_state_command(unit)).rstrip("\n") != "loaded":
+            raise InstallError(f"systemd has not loaded {unit}", code="unknown-unit")
+
+    def _service(self, job: App, verb: str, unit: str) -> None:
+        self._check_unit(unit)
+        unit_id = self.query(helper_actions.id_command(unit)).strip()
+        if not helper_actions.is_unit_name(unit_id):   # empty or garbled: the Id half of the lock check fails closed
+            raise InstallError(f"systemd could not say what {unit} is", code="unknown-unit")
+        file_state = self.query(helper_actions.unit_file_state_command(unit)).strip()
+        locks = self.load_protected()
+        locked = any(locks.service_lock(name) for name in {unit, unit_id})
+        if not helper_actions.service_allowed(verb, file_state, locked):
+            if locked:
+                raise InstallError(f"the system needs {unit}: it can only be started, when it is enabled",
+                                   code="locked")
+            raise InstallError(f"{unit} is not a unit people start or stop (its unit file state is "
+                               f"{file_state or 'empty'})", code="locked")
+        if _stream(helper_actions.service_command(verb, unit), lambda line: self._log(job, line),
+                   env=dict(RECIPE_ENV)) != 0:
+            raise RuntimeError(f"systemctl {verb} {unit} failed")
+
+    def run_service_log(self, unit: str) -> int:
+        """The unit's last 200 journal lines, one log event each."""
+
+        if not helper_actions.is_unit_name(unit):
+            raise UsageError(f"invalid unit: {unit!r}")
+        job = helper_actions.stand_in(unit)
+        ok = self._single(job, "service-log", lambda: self._service_log(job, unit))
+        self._record("service-log", [unit], ok, unit)
+        return self._finish([] if ok else [unit])
+
+    def _service_log(self, job: App, unit: str) -> None:
+        self._check_unit(unit)
+        if _stream(helper_actions.journal_command(unit), lambda line: self._log(job, line), env=dict(RECIPE_ENV)) != 0:
+            raise RuntimeError(f"journalctl could not read the journal of {unit}")
+
+    # apt-refresh
+
+    def run_apt_refresh(self) -> int:
+        """apt-get update; the events have the id "packages"."""
+
+        job = helper_actions.stand_in("packages")
+        ok = self._single(job, "apt-refresh", lambda: self._apt_refresh(job))
+        self._record("apt-refresh", [], ok, job.id)
+        return self._finish([] if ok else [job.id])
+
+    def _apt_refresh(self, job: App) -> None:
+        if _stream(list(APT_UPDATE), lambda line: self._log(job, line), env=dict(RECIPE_ENV)) != 0:
+            raise InstallError("apt-get update reported errors", code="refresh-errors")
+        self.apt_updated = True
+
+    # batch
+
+    def run_batch(self, items: list[tuple[str, str]]) -> int:
+        """Several groups for one password (polkit keeps it about 5 minutes): the groups in BATCH_VERBS order, each run
+        and recorded as the verb alone, then one finished event."""
+
+        groups = helper_actions.batch_groups(items)
+        failed: list[str] = []
+        for verb, values in groups:
+            if verb == "install":
+                group_failed = self._run_ids("install", values)
+                self._record("install", values, not group_failed)
+            elif verb in helper_actions.FLATHUB_VERBS:
+                group_failed = self._flathub_group(verb, values)
+            elif verb in helper_actions.PACKAGE_VERBS:
+                group_failed = self._packages_group(verb, values)
+            else:
+                group_failed = self._recipe_group(values)
+            failed.extend(group_failed)
+        return self._finish(failed)
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     try:
-        action, ids = parse_args(argv)
+        request = helper_actions.parse_request(argv)
     except UsageError as exc:
         print(exc, file=sys.stderr)
         return EXIT_USAGE
@@ -449,6 +900,4 @@ def main(argv: list[str] | None = None) -> int:
         except OSError:
             print("another App Center installation is running", file=sys.stderr)
             return EXIT_FAILED
-        if action in FLATHUB_ACTIONS:
-            return Helper(catalog).run_flathub(action, ids[0])
-        return Helper(catalog).run(action, ids)
+        return Helper(catalog).dispatch(request)

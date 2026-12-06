@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=Library
+Name[vi]=Thư viện
+Comment=Recent and favorite documents
+Comment[vi]=Các tệp tin gần đây và yêu thích
+Exec=thingy
+Icon=thingy
+Terminal=false
+Type=Application
+Encoding=UTF-8
+Categories=GTK;Office;
+Keywords=files;collection;documents;recent;favorite
+StartupNotify=false

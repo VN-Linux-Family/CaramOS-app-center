@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-fonts
+Exec=cinnamon-settings fonts
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Font Selection
+Name[vi]=Chọn Kiểu chữ
+Comment=Configure system fonts
+Comment[vi]=Cấu hình kiểu chữ hệ thống
+Keywords=font;size;small;large;
+Keywords[vi]=phông;cỡ;nhỏ;to;

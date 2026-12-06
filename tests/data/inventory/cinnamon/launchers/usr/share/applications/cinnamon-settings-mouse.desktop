@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-mouse
+Exec=cinnamon-settings mouse
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Mouse and Touchpad
+Name[vi]=Chuột và Bàn chạm chuột
+Comment=Control mouse and touchpad settings
+Comment[vi]=Kiểm soát cài đặt chuột và bàn di chuột
+Keywords=mouse;touchpad;synaptic;double-click;
+Keywords[vi]=chuột;bàn chạm chuột;synaptic;nhấp đúp;

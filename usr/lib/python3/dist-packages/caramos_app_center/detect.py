@@ -65,6 +65,12 @@ def flatpak_app_installed(app_id: str, run: Runner = _run) -> bool:
     return app_id in parse_flatpak_list(run(["flatpak", "list", "--system", "--app", "--columns=application"]))
 
 
+def installed_flatpaks(run: Runner = _run) -> set[str]:
+    """The Flatpak apps of the system installation."""
+
+    return parse_flatpak_list(run(["flatpak", "list", "--system", "--app", "--columns=application"]))
+
+
 def flatpak_runtime_installed(runtime: str, run: Runner = _run) -> bool:
     """Whether a runtime such as org.gnome.Platform/x86_64/49 is installed, for the user or the system."""
 

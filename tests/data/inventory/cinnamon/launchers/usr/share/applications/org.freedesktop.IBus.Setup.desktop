@@ -1,0 +1,15 @@
+[Desktop Entry]
+Name=IBus Preferences
+Comment=Set IBus Preferences
+Exec=ibus-setup
+Icon=ibus-setup
+Terminal=false
+Type=Application
+StartupNotify=true
+Categories=Settings;
+# GNOME uses its own "input source" settings instead
+NotShowIn=GNOME;Unity;X-Cinnamon;
+X-AppStream-Ignore=true
+Keywords=keyboard;input;
+X-Desktop-File-Install-Version=0.27
+X-Ubuntu-Gettext-Domain=ibus10

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=Software Sources
+Name[vi]=Nguồn Phần mềm
+Comment=Configure the sources for installable software and updates
+Comment[vi]=Cấu hình các nguồn cài đặt phần mềm và cập nhật
+Exec=pkexec mintsources
+Icon=mintsources
+Terminal=false
+X-MultipleArgs=false
+Type=Application
+Categories=GNOME;GTK;System;Settings;X-GNOME-SystemSettings;X-GNOME-Settings-Panel;XFCE;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;
+X-GNOME-Settings-Panel=software-properties
+MimeType=text/x-apt-sources-list;

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-desklets
+Exec=cinnamon-settings desklets
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Desklets
+Name[vi]=Desklet
+Comment=Manage your Cinnamon desklets
+Comment[vi]=Quản lý các Desklet Cinnamon
+Keywords=desklet;desktop;slideshow;
+Keywords[vi]=desklet;màn hình chính;trình chiếu;

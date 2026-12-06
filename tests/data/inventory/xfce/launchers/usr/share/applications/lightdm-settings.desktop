@@ -1,0 +1,13 @@
+[Desktop Entry]
+Encoding=UTF-8
+Name=Login Window
+Name[vi]=Màn hình đăng nhập
+Comment=Configure the login window
+Comment[vi]=Cấu hình màn hình đăng nhập
+Exec=pkexec lightdm-settings
+Icon=lightdm-settings
+StartupNotify=true
+Terminal=false
+Type=Application
+Categories=GNOME;GTK;Settings;System;XFCE;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;
+X-KDE-SubstituteUID=true

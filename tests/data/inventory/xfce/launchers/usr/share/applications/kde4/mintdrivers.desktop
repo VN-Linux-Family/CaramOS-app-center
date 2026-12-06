@@ -1,0 +1,15 @@
+[Desktop Entry]
+Name=Driver Manager
+Name[vi]=Quản lý Trình điều khiển
+Comment=Additional and proprietary drivers
+Comment[vi]=Trình điều khiển bổ sung và độc quyền
+GenericName=Manage the drivers for your devices
+GenericName[vi]=Quản lý trình điều khiển cho các thiết bị của bạn
+Exec=driver-manager
+Icon=mintdrivers
+Terminal=false
+Type=Application
+Encoding=UTF-8
+Categories=Qt;KDE;System;
+X-KDE-StartupNotify=false
+OnlyShowIn=KDE;

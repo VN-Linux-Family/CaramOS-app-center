@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Terminal=false
+Icon=system-run
+Exec=mintstick -m format
+Categories=System;
+OnlyShowIn=KDE;
+Name=USB Stick Formatter
+Name[vi]=Trình Định dạng Thanh USB
+Comment=Format a USB stick
+Comment[vi]=Định dạng đĩa USB
+GenericName=Format a USB stick
+GenericName[vi]=Định dạng đĩa USB

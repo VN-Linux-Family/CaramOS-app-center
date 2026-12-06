@@ -34,6 +34,13 @@ class PackagingTests(unittest.TestCase):
         control = (ROOT / "debian/control").read_text(encoding="utf-8")
         for package in ("gir1.2-gtk-4.0", "gir1.2-adw-1", "gir1.2-flatpak-1.0", "flatpak", "curl", "gnupg", "pkexec"):
             self.assertRegex(control, rf"(?m)^ {re.escape(package)},?$")
+        # python3-apt ships apt_pkg, which the scan reads apt's cache with (aptview.py): a dependency while a module
+        # imports it.
+        package = ROOT / "usr/lib/python3/dist-packages/caramos_app_center"
+        pattern = re.compile(r"(?m)^\s*(import apt(_pkg)?\b|from apt(_pkg)? import)")
+        imports_apt = [path.name for path in sorted(package.rglob("*.py"))
+                       if pattern.search(path.read_text(encoding="utf-8"))]
+        self.assertEqual(bool(imports_apt), bool(re.search(r"(?m)^ python3-apt,?$", control)), imports_apt)
 
     def test_polkit_action_points_at_the_helper(self) -> None:
         policy = (ROOT / "usr/share/polkit-1/actions/net.vietnamlinuxfamily.caramos-app-center.policy").read_text(encoding="utf-8")

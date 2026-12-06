@@ -1,0 +1,16 @@
+[Desktop Entry]
+Version=1.0
+Name=Time and Date
+Name[vi]=Ngày và Giờ
+Comment=Change system time, date, and timezone
+Comment[vi]=Sửa đổi thời gian, ngày và múi giờ trong hệ thống
+Exec=time-admin
+Icon=time-admin
+Terminal=false
+Type=Application
+Categories=GNOME;GTK;System;Settings;
+X-GNOME-Bugzilla-Bugzilla=GNOME
+X-GNOME-Bugzilla-Product=gnome-system-tools
+X-GNOME-Bugzilla-Component=time-admin
+X-GNOME-Bugzilla-Version=3.0.0
+StartupNotify=true

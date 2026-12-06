@@ -1,0 +1,15 @@
+[Desktop Entry]
+Name=Backup Tool
+Name[vi]=Công cụ Sao lưu
+Comment=Backup apps and files
+Comment[vi]=Sao lưu ứng dụng và tập tin
+GenericName=Backup apps and files
+GenericName[vi]=Sao lưu ứng dụng và tập tin
+Exec=mintBackup
+Icon=mintbackup
+Terminal=false
+Type=Application
+Encoding=UTF-8
+Categories=Qt;KDE;System;
+X-KDE-StartupNotify=false
+OnlyShowIn=KDE;

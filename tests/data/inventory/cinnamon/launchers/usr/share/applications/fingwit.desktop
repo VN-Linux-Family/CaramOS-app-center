@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name[vi]=Dấu vân tay
+Name=Fingerprints
+Comment[vi]=Công cụ cài đặt vân tay
+Comment=Fingerprint configuration tool
+Exec=fingwit
+Icon=fingwit
+Terminal=false
+Type=Application
+Encoding=UTF-8
+Categories=System;Settings;
+Keywords[vi]=vân tay;xác thực;bảo mật;sinh trắc học;
+Keywords=fingerprint;authentication;security;biometric;
+StartupNotify=false

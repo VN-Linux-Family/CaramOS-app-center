@@ -1,9 +1,11 @@
 """Application entry point.
 
-    caramos-app-center              open the app picker (the store list is hidden for now)
+    caramos-app-center              open the window on Suggestions, the app picker
+    caramos-app-center --page installed
+                                    open it on a section: suggest, search, installed or updates (the launcher's
+                                    right-click items). A running App Center shows the section in its own window.
     caramos-app-center --first-run  autostart: open the app picker once, only where first run applies
-    caramos-app-center --store      developers: open the store list, which needs the VNLF app site API
-                                    before it ships again
+    caramos-app-center --store      what developers used for the old store list: now --page search
     caramos-app-center caramos-app://install/<Flathub app id>
                                     an install link of the VNLF app site (caramos-app-center-link.desktop hands it
                                     over): the app's page. A running App Center takes it, in its own window.
@@ -11,6 +13,10 @@
                                     a Windows installer (.exe, .msi) that was double-clicked
                                     (caramos-app-center-windows.desktop): the apps that do its job on CaramOS. A
                                     running App Center takes it too.
+    caramos-app-center --app-list <file>
+                                    an app list (.caramos-apps) that was double-clicked
+                                    (caramos-app-center-app-list.desktop): what it would install here. A running App
+                                    Center takes it too.
 """
 
 from __future__ import annotations
@@ -24,17 +30,28 @@ from .. import firstrun, renderer
 from ..catalog import CatalogError, data_dir, load_catalog
 
 APP_ID = "net.vietnamlinuxfamily.CaramOSAppCenter"
+# The window's sections (window.SECTIONS), here too: the arguments are read before GTK is loaded.
+PAGES = ("suggest", "search", "installed", "updates")
 
 
-def main(argv: list[str] | None = None) -> int:
+def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="caramos-app-center")
     # --wizard was the picker's flag while the store was the default; still accepted.
     parser.add_argument("--wizard", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--first-run", action="store_true", help="autostart mode: picker once per user")
+    parser.add_argument("--page", choices=PAGES, help="the section to open")
     parser.add_argument("--store", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--windows-file", metavar="FILE", help="a Windows installer: the apps that do its job")
+    parser.add_argument("--app-list", metavar="FILE", help="an app list: what it would install on this computer")
     parser.add_argument("link", nargs="?", help="an install link, caramos-app://install/<Flathub app id>")
-    args = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    args = parser.parse_args(argv)
+    if args.store and args.page is None:
+        args.page = "search"
+    return args
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(sys.argv[1:] if argv is None else argv)
 
     if args.first_run and not firstrun.should_run():
         return 0
@@ -61,12 +78,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.windows_file and windows_file is None:
         print(f"not a local file: {args.windows_file}", file=sys.stderr)
         return 1
+    app_list = Gio.File.new_for_commandline_arg(args.app_list).get_path() if args.app_list else None
+    if args.app_list and app_list is None:
+        print(f"not a local file: {args.app_list}", file=sys.stderr)
+        return 1
 
     GLib.set_prgname("caramos-app-center")
     GLib.set_application_name(_("CaramOS App Center"))
     application = Adw.Application(application_id=APP_ID)
-    # The link to open when this process makes the window (the window checks it; an invalid one gets an error page).
-    pending = {"link": args.link, "windows_file": windows_file}
+    # The link to open when this process makes the window (the window checks it; an invalid one gets an error page),
+    # and the section to open on.
+    pending = {"link": args.link, "windows_file": windows_file, "app_list": app_list, "page": args.page}
 
     def activate(app) -> None:
         if app.get_active_window() is not None:
@@ -75,9 +97,11 @@ def main(argv: list[str] | None = None) -> int:
         load_css()
         link, pending["link"] = pending["link"], None
         path, pending["windows_file"] = pending["windows_file"], None
-        direct = link is None and path is None
-        window = MainWindow(app, catalog, store=args.store and not args.first_run and direct,
-                            first_run=args.first_run and direct, link=link, windows_file=path)
+        listing, pending["app_list"] = pending["app_list"], None
+        page, pending["page"] = pending["page"], None
+        direct = link is None and path is None and listing is None
+        window = MainWindow(app, catalog, page=page or "suggest", first_run=args.first_run and direct, link=link,
+                            windows_file=path, app_list=listing)
         window.present()
 
     def open_link(_action, parameter) -> None:
@@ -98,14 +122,37 @@ def main(argv: list[str] | None = None) -> int:
             window.open_windows_file(parameter.get_string())
             window.present()
 
-    # Install links and Windows files reach the App Center that is already running through these actions
+    def open_app_list(_action, parameter) -> None:
+        window = application.get_active_window()
+        if window is None:
+            pending["app_list"] = parameter.get_string()
+            application.activate()
+        else:
+            window.open_app_list(parameter.get_string())
+            window.present()
+
+    def show_page(_action, parameter) -> None:
+        page = parameter.get_string()
+        if page not in PAGES:   # the action comes over D-Bus: not only from this program's own arguments
+            return
+        window = application.get_active_window()
+        if window is None:
+            pending["page"] = page
+            application.activate()
+        else:
+            window.show_section(page)
+            window.present()
+
+    # Install links, Windows files, app lists and sections reach the App Center that is already running through these actions
     # (GApplication forwards them over D-Bus), so they never open a second window.
-    for name, callback in (("open-link", open_link), ("open-windows-file", open_windows_file)):
+    for name, callback in (("open-link", open_link), ("open-windows-file", open_windows_file),
+                           ("open-app-list", open_app_list), ("show-page", show_page)):
         action = Gio.SimpleAction.new(name, GLib.VariantType.new("s"))
         action.connect("activate", callback)
         application.add_action(action)
     application.connect("activate", activate)
-    if args.link is not None or windows_file is not None:
+    if args.link is not None or windows_file is not None or app_list is not None or \
+            (args.page is not None and not args.first_run):
         try:
             application.register(None)
         except GLib.Error as exc:
@@ -114,8 +161,12 @@ def main(argv: list[str] | None = None) -> int:
         if application.get_is_remote():
             if args.link is not None:
                 application.activate_action("open-link", GLib.Variant("s", args.link))
-            else:
+            elif windows_file is not None:
                 application.activate_action("open-windows-file", GLib.Variant("s", windows_file))
+            elif app_list is not None:
+                application.activate_action("open-app-list", GLib.Variant("s", app_list))
+            else:
+                application.activate_action("show-page", GLib.Variant("s", args.page))
             connection = application.get_dbus_connection()
             if connection is not None:
                 connection.flush_sync(None)

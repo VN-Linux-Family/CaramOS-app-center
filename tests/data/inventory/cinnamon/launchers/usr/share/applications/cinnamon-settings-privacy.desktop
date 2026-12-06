@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-privacy
+Exec=cinnamon-settings privacy
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Privacy
+Name[vi]=Riêng tư
+Comment=Cinnamon privacy settings
+Comment[vi]=Cài đặt riêng tư Cinnamon
+Keywords=privacy;recent;gtk;private;
+Keywords[vi]=riêng tư;gần đây;gtk;riêng tư;

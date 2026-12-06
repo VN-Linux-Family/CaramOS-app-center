@@ -1,0 +1,12 @@
+# sample
+[Desktop Entry]
+Type=Application
+Name=Files
+Name[vi]=Tệp
+GenericName=File Manager
+Comment=Browse files
+Icon=system-file-manager
+Exec=nemo %U
+Categories=Utility;FileManager;
+[Desktop Action new]
+Name=New window

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name[vi]=Nhập ảnh với Pix
+Name=Import with Pix
+Comment[vi]=Nhập ảnh từ thẻ máy ảnh
+Comment=Import the photos on your camera card
+Categories=GNOME;GTK;Graphics;Viewer;RasterGraphics;2DGraphics;Photography;
+Exec=pix --import-photos %U
+Icon=pix
+MimeType=x-content/image-dcf;x-content/image-picturecd;
+NoDisplay=true
+StartupNotify=true
+Terminal=false
+Type=Application

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Create Launcher on the panel
+Name[vi]=Tạo launcher trên thanh panel
+Comment=Add a new launcher to the panel based on the information of this desktop file
+Comment[vi]=Thêm một launcher mới trên thanh panel dựa vào thông tin của tệp tin desktop
+Exec=xfce4-panel --add=launcher %u
+Icon=application-x-executable
+OnlyShowIn=XFCE;
+Terminal=false
+NoDisplay=true
+StartupNotify=false
+MimeType=application/x-desktop;

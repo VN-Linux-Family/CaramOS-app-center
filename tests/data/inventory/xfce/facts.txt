@@ -1,0 +1,13 @@
+uname -r: 6.14.0-37-generic
+locale: LANG=en_US.UTF-8 LC_NUMERIC="en_US.UTF-8" LC_TIME="en_US.UTF-8" LC_MESSAGES="en_US.UTF-8" 
+XDG_CURRENT_DESKTOP: XFCE
+groups: user adm cdrom sudo dip plugdev users lpadmin sambashare
+mode: 644 root root /var/log/installer/initial-status.gz
+mode: 644 root root /var/log/apt/history.log
+mode: 644 root root /var/log/dpkg.log
+journal readable as this user: yes
+systemctl show glob: 78 system units, 26 user units
+apt-mark showmanual: 1848
+installed packages: 1950
+version: caramos-app-center 0.7.1
+version: caramos-ota 1.5.4-0caramos1

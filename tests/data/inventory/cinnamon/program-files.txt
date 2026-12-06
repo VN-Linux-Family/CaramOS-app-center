@@ -1,0 +1,12 @@
+git	/usr/bin/git
+git	/usr/bin/git-shell
+git	/usr/bin/scalar
+git	/usr/bin/git-receive-pack
+git	/usr/bin/git-upload-archive
+git	/usr/bin/git-upload-pack
+nginx	/usr/sbin/nginx
+openssh-server	/usr/sbin/sshd
+qemu-guest-agent	/usr/sbin/qemu-ga
+ssh-import-id	/usr/bin/ssh-import-id
+ssh-import-id	/usr/bin/ssh-import-id-gh
+ssh-import-id	/usr/bin/ssh-import-id-lp

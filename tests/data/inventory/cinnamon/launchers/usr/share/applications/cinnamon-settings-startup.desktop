@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-startup-programs
+Exec=cinnamon-settings startup
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Startup Applications
+Name[vi]=Ứng dụng Khởi chạy
+Comment=Manage your startup applications
+Comment[vi]=Quản lý ứng dụng khởi chạy của bạn
+Keywords=startup;programs;boot;init;session;autostart;apps;
+Keywords[vi]=khởi tạo;chương trình;khởi động;init;session;tự khởi động;ứng dụng;

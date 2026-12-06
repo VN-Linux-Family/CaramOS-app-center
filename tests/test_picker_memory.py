@@ -213,7 +213,7 @@ class PickerTests(TempHome):
         from caramos_app_center.ui import window
 
         removed, shown = [], []
-        stub = SimpleNamespace(catalog=CATALOG, picker_memory=PickerMemory(self.file))
+        stub = SimpleNamespace(catalog=CATALOG, picker_memory=PickerMemory(self.file), _busy=lambda: False)
         stub._remember_removed = lambda app: window.MainWindow._remember_removed(stub, app)
         with mock.patch.object(Adw.AlertDialog, "present", lambda dialog, parent: shown.append(dialog)):
             for app_id, response in (("zalo-full", "cancel"), ("google-chrome", "remove"), ("telegram", "remove")):

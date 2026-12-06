@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=Desktop Settings
+Name[vi]=Thiết lập Màn hình làm việc
+Comment=Fine-tune desktop settings
+Comment[vi]=Tinh chỉnh thiết đặt Bàn làm việc
+Exec=mintdesktop
+Icon=user-desktop
+Terminal=false
+Type=Application
+Encoding=UTF-8
+Categories=GNOME;GTK;Settings;DesktopSettings;XFCE;X-XFCE-SettingsDialog;X-XFCE-PersonalSettings;
+StartupNotify=false
+OnlyShowIn=MATE;XFCE;

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-notifications
+Exec=cinnamon-settings notifications
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Notifications
+Name[vi]=Thông báo
+Comment=Notification preferences
+Comment[vi]=Tùy thích thông báo
+Keywords=notifications;
+Keywords[vi]=thông báo;

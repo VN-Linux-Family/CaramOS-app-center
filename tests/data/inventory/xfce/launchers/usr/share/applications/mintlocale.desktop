@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Languages
+Name[vi]=Ngôn ngữ
+Comment=Language settings
+Comment[vi]=Thiết lập ngôn ngữ
+Exec=mintlocale
+Icon=preferences-desktop-locale
+Terminal=false
+Type=Application
+Encoding=UTF-8
+Categories=GNOME;GTK;Settings;DesktopSettings;XFCE;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;
+StartupNotify=false

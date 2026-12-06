@@ -1,0 +1,279 @@
+"""The page of an app of the VNLF apps site: what it is, its screenshots, who makes it, how people rate it, its links.
+
+The site's text is typed by the community, so it is shown as plain text only. An app with a Flathub id installs from
+Flathub through the App Center's own flow (on_action("install")); any other app gets the developer's download page,
+which the App Center never installs from. Screenshots are fetched one by one in a thread, shrunk, and kept in memory
+only; one that is not a picture, or is too big to decode, is skipped.
+"""
+
+from __future__ import annotations
+
+import re
+import threading
+import urllib.parse
+from collections.abc import Callable
+from html import unescape
+
+import gi
+
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Adw, Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
+
+from ..i18n import _, ngettext, prefers_vietnamese  # noqa: E402
+
+from ..apps_api import SITE_APP_URL, SiteApp, SiteAppDetail  # noqa: E402
+from ..plan import format_size  # noqa: E402
+from .common import (boxed_list, clamp, generic_icon, label, open_uri, page_box, page_title,  # noqa: E402
+                     picture_data_fits, scrolled, secondary, section, set_icon_file, themed_image)
+from .detail import display_url  # noqa: E402
+
+MB = 1000 * 1000
+SHOT_WIDTH, SHOT_HEIGHT = 720, 420
+MAX_SHOTS = 8
+MAX_DESCRIPTION = 3000
+
+
+def plain_text(html: str) -> str:
+    """The site's description (a little HTML) as plain text: paragraphs, list items and line breaks kept."""
+
+    text = re.sub(r"(?i)</p\s*>|</ul\s*>|</ol\s*>|</h\d\s*>", "\n\n", html)
+    text = re.sub(r"(?i)<br\s*/?>", "\n", text)
+    text = re.sub(r"(?i)<li[^>]*>", "\n• ", text)
+    text = unescape(re.sub(r"<[^>]*>", "", text))
+    lines = [" ".join(line.split()) for line in text.splitlines()]
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    return text if len(text) <= MAX_DESCRIPTION else text[:MAX_DESCRIPTION].rstrip() + "…"
+
+
+def made_by_sentence(developer: str, licence: str) -> str:
+    """"By KDE, licensed GPL-3.0."; the part the site does not know is left out."""
+
+    licence = licence.removeprefix("LicenseRef-")
+    if developer and licence:
+        return _("By %(developer)s, licensed %(license)s.") % {"developer": developer, "license": licence}
+    if developer:
+        return _("By %s.") % developer
+    if licence:
+        return _("Licensed %s.") % licence
+    return ""
+
+
+def rating_sentence(rating: float | None, count: int) -> str:
+    if rating is None or count <= 0:
+        return ""
+    value = f"{rating:.1f}"
+    if prefers_vietnamese():
+        value = value.replace(".", ",")
+    return ngettext("Rated %(rating)s out of 5 from %(count)d review.",
+                    "Rated %(rating)s out of 5 from %(count)d reviews.", count) % {"rating": value, "count": count}
+
+
+def shrink(data: bytes) -> GdkPixbuf.Pixbuf | None:
+    """The picture in data, no larger than a screenshot slot; None when it is not a picture, or one too big to decode
+    (common.picture_data_fits reads its size first)."""
+
+    if not picture_data_fits(data):
+        return None
+    loader = GdkPixbuf.PixbufLoader()
+
+    def prepared(_loader, width: int, height: int) -> None:
+        if width > SHOT_WIDTH or height > SHOT_HEIGHT:
+            scale = min(SHOT_WIDTH / width, SHOT_HEIGHT / height)
+            loader.set_size(max(1, int(width * scale)), max(1, int(height * scale)))
+
+    loader.connect("size-prepared", prepared)
+    try:
+        loader.write(data)
+        loader.close()
+    except GLib.Error:
+        try:
+            loader.close()
+        except GLib.Error:
+            pass
+        return None
+    return loader.get_pixbuf()
+
+
+class SiteDetailPage(Adw.NavigationPage):
+    def __init__(self, detail: SiteAppDetail, *, installed: bool, on_action: Callable[[str], None],
+                 fetch_size: Callable[[str], object] | None = None,
+                 fetch_shot: Callable[[str], bytes | None] | None = None,
+                 fetch_icon: Callable[[str], object] | None = None) -> None:
+        """on_action gets "install", "open" or "remove". The fetch_* functions block (they run in threads): the size
+        from Flathub, a screenshot's bytes, an icon's file; without them the page asks for nothing."""
+
+        app = detail.app
+        super().__init__(title=app.name, tag="detail")
+        self.app = app
+        self._on_action = on_action
+        self._gone = False
+        self.connect("hidden", self._on_hidden)
+
+        box = page_box()
+        self.size_label = secondary("")
+        self.size_label.set_visible(False)
+        box.append(self._header(app, installed))
+        box.append(self._screenshots())
+        description = plain_text(app.description)
+        if description:
+            box.append(section(_("About"), self._text_row(description)))
+        box.append(section(_("Links"), self._links(app)))
+
+        view = Adw.ToolbarView()
+        view.add_top_bar(Adw.HeaderBar())
+        view.set_content(scrolled(clamp(box)))
+        self.set_child(view)
+
+        if fetch_icon is not None and app.icon_url:
+            self._fetch(lambda: fetch_icon(app.icon_url), self._icon_arrived)
+        if fetch_size is not None and app.flatpak_id:
+            self._fetch(lambda: fetch_size(app.flatpak_id), self._size_arrived)
+        if fetch_shot is not None and detail.screenshots:
+            self._fetch_shots(detail.screenshots[:MAX_SHOTS], fetch_shot)
+
+    # Page parts ------------------------------------------------------------------------------
+
+    def _header(self, app: SiteApp, installed: bool) -> Gtk.Widget:
+        header = Gtk.Box(spacing=16)
+        self.icon = generic_icon(64)
+        self.icon.set_valign(Gtk.Align.START)
+        header.append(self.icon)
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER, hexpand=True)
+        texts.append(page_title(app.name))
+        if app.short_desc:
+            texts.append(label(app.short_desc, "paragraph"))
+        texts.append(self.size_label)
+        for sentence in (made_by_sentence(app.developer, app.license), rating_sentence(app.rating, app.review_count)):
+            if sentence:
+                texts.append(secondary(sentence))
+        if not app.flatpak_id:
+            texts.append(secondary(_("The App Center cannot install this app yet. The developer's page explains how "
+                                     "to install it.")))
+        header.append(texts)
+        buttons = Gtk.Box(spacing=12, valign=Gtk.Align.START)
+        if app.flatpak_id and installed:
+            buttons.append(self._button(_("Open"), lambda: self._on_action("open"), "suggested-action"))
+            buttons.append(self._button(_("Remove"), lambda: self._on_action("remove")))
+        elif app.flatpak_id:
+            buttons.append(self._button(_("Install"), lambda: self._on_action("install"), "suggested-action"))
+        elif app.download_url or app.website_url:
+            url = app.download_url or app.website_url
+            buttons.append(self._button(_("Open the download page"), lambda: open_uri(self, url), "suggested-action"))
+        header.append(buttons)
+        return header
+
+    @staticmethod
+    def _button(text: str, on_clicked: Callable[[], None], *css: str) -> Gtk.Button:
+        button = Gtk.Button(label=text, valign=Gtk.Align.CENTER)
+        button.add_css_class(css[0] if css else "tinted")   # DESIGN.md: the main button forest green, the rest tinted
+        button.connect("clicked", lambda _button: on_clicked())
+        return button
+
+    def _screenshots(self) -> Gtk.Widget:
+        """A carousel that shows itself when its first screenshot arrives."""
+
+        self.carousel = Adw.Carousel(allow_scroll_wheel=True, allow_long_swipes=True)
+        dots = Adw.CarouselIndicatorDots(carousel=self.carousel, visible=False)
+        self.dots = dots
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, visible=False)
+        box.append(self.carousel)
+        box.append(dots)
+        return box
+
+    @staticmethod
+    def _text_row(text: str) -> Gtk.ListBox:
+        listbox = boxed_list()
+        row = Gtk.ListBoxRow(activatable=False)
+        row.add_css_class("text-row")
+        row.set_child(label(text))
+        listbox.append(row)
+        return listbox
+
+    def _links(self, app: SiteApp) -> Gtk.ListBox:
+        listbox = boxed_list()
+        entries = [(_("Website"), app.website_url), (_("Source code"), app.source_code_url),
+                   (_("See it on the VNLF apps site"), SITE_APP_URL.format(slug=urllib.parse.quote(app.slug, safe="")))]
+        for title, url in entries:
+            if not url:
+                continue
+            row = Gtk.ListBoxRow(activatable=True)
+            row.url = url
+            row.add_css_class("text-row")
+            box = Gtk.Box(spacing=12)
+            column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+            column.append(label(title, "row-title"))
+            column.append(secondary(display_url(url), lines=1))
+            box.append(column)
+            arrow = themed_image("adw-external-link-symbolic", "external-link-symbolic")
+            arrow.set_valign(Gtk.Align.CENTER)
+            box.append(arrow)
+            row.set_child(box)
+            row.set_tooltip_text(_("Open %s in the web browser") % display_url(url))
+            listbox.append(row)
+        listbox.connect("row-activated", lambda widget, row: open_uri(widget, row.url))
+        return listbox
+
+    # What arrives later ----------------------------------------------------------------------
+
+    def _on_hidden(self, _page) -> None:
+        self._gone = True
+
+    def _alive(self) -> bool:
+        return not self._gone and self.get_root() is not None
+
+    def _fetch(self, work: Callable[[], object], arrived: Callable[[object], None]) -> None:
+        def run() -> None:
+            try:
+                result = work()
+            except Exception:   # a failed extra (size, icon) only leaves the page without it
+                result = None
+
+            def deliver() -> bool:
+                if self._alive():
+                    arrived(result)
+                return False
+
+            GLib.idle_add(deliver)
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def _icon_arrived(self, path) -> None:
+        set_icon_file(self.icon, path)
+
+    def _size_arrived(self, info) -> None:
+        size = getattr(info, "installed_size", 0)
+        if size:
+            self.size_label.set_label(_("From Flathub, about %s.") % format_size(max(1, round(size / MB))))
+            self.size_label.set_visible(True)
+
+    def _fetch_shots(self, urls: tuple[str, ...], fetch_shot: Callable[[str], bytes | None]) -> None:
+        """One thread, one screenshot after the other, so they stay in the site's order."""
+
+        def run() -> None:
+            for url in urls:
+                if self._gone:
+                    return
+                try:
+                    data = fetch_shot(url)
+                    pixbuf = shrink(data) if data else None
+                except Exception:
+                    pixbuf = None
+                if pixbuf is None:
+                    continue
+
+                def deliver(pixbuf=pixbuf) -> bool:
+                    if self._alive():
+                        self._add_shot(pixbuf)
+                    return False
+
+                GLib.idle_add(deliver)
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def _add_shot(self, pixbuf: GdkPixbuf.Pixbuf) -> None:
+        picture = Gtk.Picture.new_for_paintable(Gdk.Texture.new_for_pixbuf(pixbuf))
+        picture.set_content_fit(Gtk.ContentFit.CONTAIN)
+        picture.set_size_request(-1, min(pixbuf.get_height(), SHOT_HEIGHT))
+        self.carousel.append(picture)
+        self.carousel.get_parent().set_visible(True)
+        self.dots.set_visible(self.carousel.get_n_pages() > 1)

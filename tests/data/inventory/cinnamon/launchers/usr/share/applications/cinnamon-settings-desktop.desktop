@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-desktop
+Exec=cinnamon-settings desktop
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Desktop
+Name[vi]=Màn hình chính
+Comment=Manage your desktop icons
+Comment[vi]=Quản lý các biểu tượng trên màn hình chính
+Keywords=desktop;home;button;trash;
+Keywords[vi]=màn hình chinh;thư mục chính;nút;thùng rác;

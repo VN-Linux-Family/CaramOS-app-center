@@ -125,7 +125,7 @@ class FirstRunTests(unittest.TestCase):
     def test_closing_the_picker_is_enough(self) -> None:
         # Later or the window's close button: the picker does not come back at every login (a lab whose students
         # log in automatically saw it at every start, 2026-11-26). Only the offline page asks again, as it says.
-        for page in ("wizard", "loading", "link", "store", ""):
+        for page in ("wizard", "loading", "link", ""):
             self.assertTrue(firstrun.closing_marks_done(page), page)
         self.assertFalse(firstrun.closing_marks_done("offline"))
 

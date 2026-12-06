@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-keyboard
+Exec=cinnamon-settings keyboard
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Keyboard
+Name[vi]=Bàn phím
+Comment=Manage keyboard settings and shortcuts
+Comment[vi]=Quản lý cài đặt bàn phím và phím tắt
+Keywords=keyboard;shortcut;hotkey;
+Keywords[vi]=bàn phím;phím tắt;phím nóng;

@@ -1,0 +1,723 @@
+{
+  "schema": 1,
+  "names": {
+    "mint-meta": {
+      "vi": "Bộ phần mềm gốc",
+      "en": "Base software set"
+    },
+    "caramos-ota": {
+      "vi": "Cập nhật CaramOS",
+      "en": "CaramOS updates"
+    },
+    "fcitx5": {
+      "vi": "Bộ gõ tiếng Việt",
+      "en": "Vietnamese input"
+    },
+    "fcitx5-lotus": {
+      "vi": "Kiểu gõ Lotus",
+      "en": "Lotus input method"
+    },
+    "fcitx5-configtool": {
+      "vi": "Cài đặt bộ gõ",
+      "en": "Input method settings"
+    },
+    "fcitx5-gtk": {
+      "vi": "Bộ gõ trong ứng dụng GTK",
+      "en": "Input in GTK apps"
+    },
+    "fcitx5-qt": {
+      "vi": "Bộ gõ trong ứng dụng Qt",
+      "en": "Input in Qt apps"
+    },
+    "xfce4-caramos-plugin": {
+      "vi": "Nút CaramOS trên thanh tác vụ",
+      "en": "CaramOS panel buttons"
+    },
+    "caramos-theme.desktop": {
+      "vi": "Giao diện CaramOS",
+      "en": "CaramOS look"
+    },
+    "caramos-fcitx5-lotus-enable.desktop": {
+      "vi": "Bật bộ gõ Lotus",
+      "en": "Lotus input start-up"
+    },
+    "cinnamon-settings-daemon": {
+      "vi": "Dịch vụ cài đặt Cinnamon",
+      "en": "Cinnamon settings service"
+    },
+    "im-config": {
+      "vi": "Khởi động bộ gõ",
+      "en": "Input method launcher"
+    },
+    "policykit-1-gnome": {
+      "vi": "Hỏi mật khẩu quản trị",
+      "en": "Administrator password prompt"
+    },
+    "nvidia-prime-applet": {
+      "vi": "Chuyển card đồ họa NVIDIA",
+      "en": "NVIDIA graphics switch"
+    },
+    "xdg-user-dirs": {
+      "vi": "Thư mục cá nhân",
+      "en": "Personal folders"
+    },
+    "xdg-user-dirs-gtk": {
+      "vi": "Đổi tên thư mục cá nhân",
+      "en": "Personal folder renaming"
+    },
+    "xapp": {
+      "vi": "Biểu tượng ở khay hệ thống",
+      "en": "Tray icon support"
+    },
+    "light-locker": {
+      "vi": "Khóa màn hình",
+      "en": "Screen locker"
+    },
+    "xiccd": {
+      "vi": "Màu màn hình",
+      "en": "Display colours"
+    },
+    "network-manager-applet": {
+      "vi": "Biểu tượng mạng",
+      "en": "Network icon"
+    },
+    "blueman": {
+      "vi": "Biểu tượng Bluetooth",
+      "en": "Bluetooth icon"
+    },
+    "accountsservice": {
+      "vi": "Tài khoản người dùng",
+      "en": "User accounts"
+    },
+    "alsa-utils": {
+      "vi": "Lưu âm lượng",
+      "en": "Saved sound level"
+    },
+    "anacron": {
+      "vi": "Việc định kỳ bị lỡ",
+      "en": "Missed scheduled jobs"
+    },
+    "apparmor": {
+      "vi": "Giới hạn quyền ứng dụng",
+      "en": "App confinement"
+    },
+    "apt": {
+      "vi": "Trình cài phần mềm APT",
+      "en": "APT software installer"
+    },
+    "at-spi2-core": {
+      "vi": "Trợ năng",
+      "en": "Accessibility support"
+    },
+    "avahi": {
+      "vi": "Tìm thiết bị trong mạng",
+      "en": "Network device discovery"
+    },
+    "base-files": {
+      "vi": "Tệp nền của hệ thống",
+      "en": "Base system files"
+    },
+    "bluez": {
+      "vi": "Bluetooth",
+      "en": "Bluetooth"
+    },
+    "bolt": {
+      "vi": "Thiết bị Thunderbolt",
+      "en": "Thunderbolt devices"
+    },
+    "brltty": {
+      "vi": "Màn hình chữ nổi",
+      "en": "Braille display"
+    },
+    "casper": {
+      "vi": "Chạy thử từ USB",
+      "en": "Live USB session"
+    },
+    "colord": {
+      "vi": "Hồ sơ màu",
+      "en": "Colour profiles"
+    },
+    "console-setup": {
+      "vi": "Bàn phím và phông màn hình chữ",
+      "en": "Text console keyboard and font"
+    },
+    "cron": {
+      "vi": "Lịch chạy việc",
+      "en": "Job scheduler"
+    },
+    "cups": {
+      "vi": "In ấn",
+      "en": "Printing"
+    },
+    "cups-browsed": {
+      "vi": "Tìm máy in trong mạng",
+      "en": "Network printer discovery"
+    },
+    "dbus": {
+      "vi": "Kênh trao đổi giữa các chương trình",
+      "en": "Message bus"
+    },
+    "dconf": {
+      "vi": "Kho cài đặt",
+      "en": "Settings store"
+    },
+    "gnupg2": {
+      "vi": "Chữ ký và mã hóa",
+      "en": "Signatures and encryption"
+    },
+    "dpkg": {
+      "vi": "Trình cài phần mềm dpkg",
+      "en": "dpkg software installer"
+    },
+    "e2fsprogs": {
+      "vi": "Công cụ ổ đĩa ext4",
+      "en": "ext4 disk tools"
+    },
+    "earlyoom": {
+      "vi": "Chống treo khi hết RAM",
+      "en": "Out-of-memory guard"
+    },
+    "evolution-data-server": {
+      "vi": "Lịch và danh bạ",
+      "en": "Calendar and contacts data"
+    },
+    "finalrd": {
+      "vi": "Tắt máy gọn gàng",
+      "en": "Clean shutdown"
+    },
+    "flatpak": {
+      "vi": "Flatpak",
+      "en": "Flatpak"
+    },
+    "fprintd": {
+      "vi": "Vân tay",
+      "en": "Fingerprint reader"
+    },
+    "friendly-recovery": {
+      "vi": "Chế độ khôi phục",
+      "en": "Recovery mode"
+    },
+    "fwupd": {
+      "vi": "Cập nhật firmware",
+      "en": "Firmware updates"
+    },
+    "gamemode": {
+      "vi": "Chế độ chơi game",
+      "en": "Game mode"
+    },
+    "gcr4": {
+      "vi": "Khóa SSH",
+      "en": "SSH keys"
+    },
+    "geoclue-2.0": {
+      "vi": "Vị trí",
+      "en": "Location"
+    },
+    "glib-networking": {
+      "vi": "Kết nối an toàn cho ứng dụng",
+      "en": "Secure connections for apps"
+    },
+    "gnome-keyring": {
+      "vi": "Kho mật khẩu",
+      "en": "Password keyring"
+    },
+    "gnome-settings-daemon": {
+      "vi": "Cài đặt của GNOME",
+      "en": "GNOME settings helper"
+    },
+    "grub2": {
+      "vi": "Trình khởi động GRUB",
+      "en": "GRUB boot loader"
+    },
+    "gvfs": {
+      "vi": "Thư mục mạng và thiết bị",
+      "en": "Network folders and devices"
+    },
+    "ibus": {
+      "vi": "Bộ gõ IBus",
+      "en": "IBus input method"
+    },
+    "iio-sensor-proxy": {
+      "vi": "Cảm biến xoay và ánh sáng",
+      "en": "Rotation and light sensors"
+    },
+    "indicator-sound": {
+      "vi": "Biểu tượng âm lượng",
+      "en": "Sound icon"
+    },
+    "ipp-usb": {
+      "vi": "Máy in USB không cần driver",
+      "en": "Driverless USB printers"
+    },
+    "irqbalance": {
+      "vi": "Chia việc cho các nhân CPU",
+      "en": "Processor work balancing"
+    },
+    "kerneloops": {
+      "vi": "Báo lỗi nhân Linux",
+      "en": "Kernel error reports"
+    },
+    "network-manager": {
+      "vi": "Kết nối mạng",
+      "en": "Network connections"
+    },
+    "pam": {
+      "vi": "Kiểm tra mật khẩu",
+      "en": "Password checks"
+    },
+    "sane-backends": {
+      "vi": "Máy quét",
+      "en": "Scanners"
+    },
+    "lightdm": {
+      "vi": "Trình đăng nhập",
+      "en": "Login manager"
+    },
+    "lm-sensors": {
+      "vi": "Cảm biến nhiệt độ",
+      "en": "Temperature sensors"
+    },
+    "logrotate": {
+      "vi": "Dọn nhật ký",
+      "en": "Log clean-up"
+    },
+    "lvm2": {
+      "vi": "Ổ đĩa LVM",
+      "en": "LVM volumes"
+    },
+    "man-db": {
+      "vi": "Trang hướng dẫn lệnh",
+      "en": "Manual pages"
+    },
+    "mdadm": {
+      "vi": "Ổ đĩa RAID",
+      "en": "RAID disks"
+    },
+    "mintsystem": {
+      "vi": "Cấu hình nền của Mint",
+      "en": "Mint system base"
+    },
+    "modemmanager": {
+      "vi": "Modem di động",
+      "en": "Mobile modems"
+    },
+    "networkd-dispatcher": {
+      "vi": "Việc khi đổi mạng",
+      "en": "Network change actions"
+    },
+    "nftables": {
+      "vi": "Bộ lọc mạng",
+      "en": "Network filter"
+    },
+    "openvpn": {
+      "vi": "OpenVPN",
+      "en": "OpenVPN"
+    },
+    "packagekit": {
+      "vi": "Dịch vụ cài phần mềm",
+      "en": "Software install service"
+    },
+    "pipewire": {
+      "vi": "Âm thanh",
+      "en": "Sound"
+    },
+    "plocate": {
+      "vi": "Tìm tệp nhanh",
+      "en": "Fast file search"
+    },
+    "plymouth": {
+      "vi": "Màn hình khởi động",
+      "en": "Boot splash"
+    },
+    "policykit-1": {
+      "vi": "Quyền quản trị",
+      "en": "Administrator rights"
+    },
+    "power-profiles-daemon": {
+      "vi": "Chế độ nguồn điện",
+      "en": "Power modes"
+    },
+    "python-launchpadlib": {
+      "vi": "Dọn bộ nhớ đệm Launchpad",
+      "en": "Launchpad cache clean-up"
+    },
+    "rsync": {
+      "vi": "Đồng bộ tệp",
+      "en": "File sync"
+    },
+    "rsyslog": {
+      "vi": "Nhật ký hệ thống",
+      "en": "System log"
+    },
+    "rtkit": {
+      "vi": "Ưu tiên cho âm thanh",
+      "en": "Real-time priority"
+    },
+    "secureboot-db": {
+      "vi": "Cập nhật Secure Boot",
+      "en": "Secure Boot updates"
+    },
+    "session-migration": {
+      "vi": "Chuyển cài đặt cũ",
+      "en": "Settings upgrade"
+    },
+    "smartmontools": {
+      "vi": "Sức khỏe ổ đĩa",
+      "en": "Disk health"
+    },
+    "speech-dispatcher": {
+      "vi": "Đọc chữ thành tiếng",
+      "en": "Text to speech"
+    },
+    "ssl-cert": {
+      "vi": "Chứng chỉ SSL",
+      "en": "SSL certificate"
+    },
+    "sudo": {
+      "vi": "Lệnh sudo",
+      "en": "sudo command"
+    },
+    "switcheroo-control": {
+      "vi": "Chọn card đồ họa",
+      "en": "Graphics card switch"
+    },
+    "systemd": {
+      "vi": "Khởi động và dịch vụ",
+      "en": "Startup and services"
+    },
+    "systemd-zram-generator": {
+      "vi": "Nén RAM",
+      "en": "Compressed memory"
+    },
+    "thermald": {
+      "vi": "Chống quá nhiệt",
+      "en": "Overheating guard"
+    },
+    "tlp": {
+      "vi": "Tiết kiệm pin",
+      "en": "Battery saver"
+    },
+    "touchegg": {
+      "vi": "Cử chỉ chạm",
+      "en": "Touch gestures"
+    },
+    "tpm-udev": {
+      "vi": "Chip bảo mật TPM",
+      "en": "TPM security chip"
+    },
+    "tumbler": {
+      "vi": "Ảnh thu nhỏ",
+      "en": "Thumbnails"
+    },
+    "ubuntu-drivers-common": {
+      "vi": "Tìm driver",
+      "en": "Driver detection"
+    },
+    "ubuntu-system-adjustments": {
+      "vi": "Tinh chỉnh nền Ubuntu",
+      "en": "Ubuntu base adjustments"
+    },
+    "udisks2": {
+      "vi": "Ổ đĩa và USB",
+      "en": "Disks and USB drives"
+    },
+    "ufw": {
+      "vi": "Tường lửa",
+      "en": "Firewall"
+    },
+    "upower": {
+      "vi": "Pin và nguồn điện",
+      "en": "Battery and power"
+    },
+    "usbmuxd": {
+      "vi": "Kết nối iPhone",
+      "en": "iPhone connection"
+    },
+    "util-linux": {
+      "vi": "Tiện ích hệ thống cơ bản",
+      "en": "Basic system tools"
+    },
+    "wireplumber": {
+      "vi": "Chọn loa và micro",
+      "en": "Speaker and microphone routing"
+    },
+    "wpa": {
+      "vi": "Đăng nhập Wi-Fi",
+      "en": "Wi-Fi sign-in"
+    },
+    "xdg-desktop-portal": {
+      "vi": "Cầu nối cho ứng dụng Flatpak",
+      "en": "App portals"
+    },
+    "xdg-desktop-portal-gtk": {
+      "vi": "Hộp thoại GTK cho ứng dụng",
+      "en": "GTK app dialogs"
+    },
+    "xdg-desktop-portal-xapp": {
+      "vi": "Cầu nối Flatpak cho Cinnamon và Xfce",
+      "en": "App portals for Cinnamon and Xfce"
+    },
+    "xfsprogs": {
+      "vi": "Công cụ ổ đĩa XFS",
+      "en": "XFS disk tools"
+    },
+    "qemu-guest-agent": {
+      "vi": "Hỗ trợ máy ảo QEMU",
+      "en": "QEMU guest agent"
+    },
+    "cinnamon": {
+      "vi": "Màn hình nền Cinnamon",
+      "en": "Cinnamon desktop"
+    },
+    "cinnamon-control-center": {
+      "vi": "Trang cài đặt Cinnamon",
+      "en": "Cinnamon settings pages"
+    },
+    "mintstick": {
+      "vi": "Ghi và định dạng USB",
+      "en": "USB writer and formatter"
+    },
+    "mintlocale": {
+      "vi": "Ngôn ngữ và bộ gõ",
+      "en": "Languages and input methods"
+    },
+    "gnome-system-tools": {
+      "vi": "Ngày giờ và người dùng",
+      "en": "Time, date and users"
+    },
+    "xfce4-appfinder": {
+      "vi": "Tìm ứng dụng",
+      "en": "Application Finder"
+    },
+    "xfce4-session": {
+      "vi": "Phiên làm việc Xfce",
+      "en": "Xfce session"
+    },
+    "xfce4-settings": {
+      "vi": "Cài đặt Xfce",
+      "en": "Xfce settings"
+    },
+    "xfwm4": {
+      "vi": "Quản lý cửa sổ",
+      "en": "Window manager"
+    },
+    "gui-ufw": {
+      "vi": "Cài đặt tường lửa",
+      "en": "Firewall settings"
+    },
+    "system-config-printer": {
+      "vi": "Máy in",
+      "en": "Printers"
+    },
+    "gnome-disk-utility": {
+      "vi": "Ổ đĩa",
+      "en": "Disks"
+    },
+    "pavucontrol": {
+      "vi": "Điều chỉnh âm lượng",
+      "en": "Volume control"
+    },
+    "file-roller": {
+      "vi": "Quản lý tệp nén",
+      "en": "Archive Manager"
+    },
+    "gnome-calculator": {
+      "vi": "Máy tính",
+      "en": "Calculator"
+    },
+    "gnome-calendar": {
+      "vi": "Lịch",
+      "en": "Calendar"
+    },
+    "baobab": {
+      "vi": "Phân tích ổ đĩa",
+      "en": "Disk Usage Analyzer"
+    },
+    "simple-scan": {
+      "vi": "Quét tài liệu",
+      "en": "Document Scanner"
+    },
+    "gnome-font-viewer": {
+      "vi": "Phông chữ",
+      "en": "Fonts"
+    },
+    "seahorse": {
+      "vi": "Mật khẩu và khóa",
+      "en": "Passwords and Keys"
+    },
+    "gnome-screenshot": {
+      "vi": "Chụp màn hình",
+      "en": "Screenshot"
+    },
+    "gnome-system-monitor": {
+      "vi": "Theo dõi hệ thống",
+      "en": "System Monitor"
+    },
+    "gnome-power-manager": {
+      "vi": "Thống kê điện năng",
+      "en": "Power Statistics"
+    },
+    "nemo": {
+      "vi": "Tệp",
+      "en": "Files"
+    },
+    "thunar": {
+      "vi": "Thunar",
+      "en": "Thunar"
+    },
+    "onboard": {
+      "vi": "Bàn phím ảo Onboard",
+      "en": "Onboard"
+    },
+    "orca": {
+      "vi": "Trình đọc màn hình Orca",
+      "en": "Orca screen reader"
+    },
+    "webapp-manager": {
+      "vi": "Ứng dụng web",
+      "en": "Web Apps"
+    },
+    "thingy": {
+      "vi": "Thư viện tài liệu",
+      "en": "Document library"
+    },
+    "linux-firmware": {
+      "vi": "Firmware thiết bị",
+      "en": "Device firmware"
+    },
+    "nvidia-graphics-drivers-470": {
+      "vi": "Driver NVIDIA 470",
+      "en": "NVIDIA driver 470"
+    },
+    "nvidia-graphics-drivers-535": {
+      "vi": "Driver NVIDIA 535",
+      "en": "NVIDIA driver 535"
+    },
+    "nvidia-graphics-drivers-550": {
+      "vi": "Driver NVIDIA 550",
+      "en": "NVIDIA driver 550"
+    },
+    "nvidia-graphics-drivers-570": {
+      "vi": "Driver NVIDIA 570",
+      "en": "NVIDIA driver 570"
+    },
+    "nvidia-graphics-drivers-575": {
+      "vi": "Driver NVIDIA 575",
+      "en": "NVIDIA driver 575"
+    },
+    "nvidia-graphics-drivers-580": {
+      "vi": "Driver NVIDIA 580",
+      "en": "NVIDIA driver 580"
+    },
+    "nvidia-graphics-drivers-590": {
+      "vi": "Driver NVIDIA 590",
+      "en": "NVIDIA driver 590"
+    },
+    "printer-driver-captdriver": {
+      "vi": "Driver máy in Canon CAPT",
+      "en": "Canon CAPT printer driver"
+    },
+    "openssh-client": {
+      "vi": "Kết nối SSH",
+      "en": "SSH connections"
+    },
+    "apache2": {
+      "vi": "Apache",
+      "en": "Apache"
+    },
+    "mysql-server": {
+      "vi": "MySQL",
+      "en": "MySQL"
+    },
+    "mariadb-server": {
+      "vi": "MariaDB",
+      "en": "MariaDB"
+    },
+    "postgresql": {
+      "vi": "PostgreSQL",
+      "en": "PostgreSQL"
+    },
+    "redis-server": {
+      "vi": "Redis",
+      "en": "Redis"
+    },
+    "docker.io": {
+      "vi": "Docker",
+      "en": "Docker"
+    },
+    "docker-ce": {
+      "vi": "Docker",
+      "en": "Docker"
+    },
+    "nodejs": {
+      "vi": "Node.js",
+      "en": "Node.js"
+    },
+    "nginx": {
+      "vi": "Máy chủ web nginx",
+      "en": "nginx web server"
+    },
+    "git": {
+      "vi": "Quản lý mã nguồn Git",
+      "en": "Git version control"
+    },
+    "php8.3": {
+      "vi": "PHP 8.3",
+      "en": "PHP 8.3"
+    }
+  },
+  "sections": {
+    "caramos-*": "caramos",
+    "fcitx5*": "caramos",
+    "xfce4-caramos-plugin": "caramos",
+    "network-manager-applet": "session",
+    "blueman": "session"
+  },
+  "everyday_apps": [
+    "nemo",
+    "thunar",
+    "gnome-terminal",
+    "xfce4-terminal",
+    "xed",
+    "gnome-calculator",
+    "xviewer",
+    "xreader",
+    "celluloid",
+    "simple-scan",
+    "gnome-screenshot",
+    "xfce4-screenshooter",
+    "xfce4-taskmanager",
+    "xfce4-dict",
+    "firefox"
+  ],
+  "desktop_environment_sources": [
+    "cinnamon*",
+    "nemo*",
+    "xfce4*",
+    "thunar*",
+    "mint*",
+    "xapp*",
+    "lightdm*",
+    "caramos*"
+  ],
+  "caramos_update_added": [
+    "copyq",
+    "copyq-plugins",
+    "xcape",
+    "xclip",
+    "systemd-zram-generator",
+    "fastfetch",
+    "fonts-crosextra-carlito",
+    "ddcutil",
+    "hw-probe",
+    "pst-utils",
+    "xfce4-caramos-plugin",
+    "libcanberra-gtk3-module",
+    "libcanberra-pulse",
+    "sound-theme-freedesktop"
+  ],
+  "tools": {
+    "caramos-ota": "update-center",
+    "nvidia-driver-*": "driver-check"
+  }
+}

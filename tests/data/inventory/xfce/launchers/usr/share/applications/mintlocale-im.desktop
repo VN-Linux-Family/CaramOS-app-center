@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Input method
+Name[vi]=Phương thức nhập
+Comment=Language settings
+Comment[vi]=Thiết lập ngôn ngữ
+Exec=mintlocale-im
+Icon=mintlocale-im
+Terminal=false
+Type=Application
+Encoding=UTF-8
+Categories=GNOME;GTK;Settings;DesktopSettings;XFCE;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;
+StartupNotify=false

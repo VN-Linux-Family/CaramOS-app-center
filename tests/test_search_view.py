@@ -1,0 +1,934 @@
+"""Find apps: the search page and the site app's page (ui/search.py, ui/site_detail.py), with a fake apps API.
+GTK tests skip without a display. Tests run without a .mo file, so they assert the English msgids."""
+
+from __future__ import annotations
+
+import os
+import tempfile
+import threading
+import time
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from unittest.mock import patch
+
+from caramos_app_center import apps_api
+from caramos_app_center.apps_api import ApiError, SearchPage, SiteApp, SiteAppDetail, SiteCategory
+from caramos_app_center.catalog import load_catalog
+
+ROOT = Path(__file__).parents[1]
+DIST = ROOT / "usr/lib/python3/dist-packages"
+DATA = ROOT / "usr/share/caramos-app-center"
+CATALOG = load_catalog(DATA / "catalog.json", DATA / "recipes")
+NEEDS_DISPLAY = unittest.skipUnless(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"), "needs a display")
+
+
+def site_app(slug: str, name: str, **kwargs) -> SiteApp:
+    values = dict(slug=slug, name=name, short_desc=f"About {name}.", description="", icon_url="", flatpak_id="",
+                  download_url="", website_url="", source_code_url="", license="", developer="", rating=None,
+                  review_count=0, category_slug="graphics", category_name="Graphics", featured=False, verified=False)
+    values.update(kwargs)
+    return SiteApp(**values)
+
+
+KRITA = site_app("org.kde.krita", "Krita", flatpak_id="org.kde.krita", developer="KDE", license="GPL-3.0",
+                 website_url="https://krita.org", source_code_url="https://invent.kde.org/graphics/krita",
+                 rating=4.6, review_count=12, icon_url="https://dl.flathub.org/icon.png")
+FOTO = site_app("fotollection", "Fotollection", download_url="https://foto.example/download",
+                website_url="https://foto.example")
+
+
+class FakeApi:
+    """Answers like AppsApi; a search for a query in `hold` waits until the test sets its event."""
+
+    def __init__(self) -> None:
+        self.apps = {"krita": [KRITA, FOTO]}
+        self.hold: dict[str, threading.Event] = {}
+        self.error: ApiError | None = None
+        self.calls: list[tuple] = []
+        self.pages = 1
+        self.page2 = [site_app("second", "Second page app")]
+        self.detail_hold: threading.Event | None = None
+        self.shots: dict[str, bytes | None] = {}
+        self.icons: dict[str, Path | None] = {}
+
+    def search(self, query, category="", page=1):
+        self.calls.append(("search", query, category, page))
+        event = self.hold.get(query)
+        if event is not None:
+            event.wait(10)
+        if self.error is not None:
+            raise self.error
+        apps = self.apps.get(query, [])
+        if page > 1:
+            apps = self.page2
+        return SearchPage(apps, page, self.pages, len(apps))
+
+    def featured(self):
+        self.calls.append(("featured",))
+        if self.error is not None:
+            raise self.error
+        return [KRITA]
+
+    def categories(self):
+        self.calls.append(("categories",))
+        if self.error is not None:
+            raise self.error
+        return [SiteCategory("graphics", "Do hoa"), SiteCategory("office", "Van phong")]
+
+    def category_count(self, slug):
+        self.calls.append(("count", slug))
+        return {"graphics": 7, "office": 3}[slug]
+
+    def detail(self, slug):
+        self.calls.append(("detail", slug))
+        if self.detail_hold is not None:
+            self.detail_hold.wait(10)
+        if self.error is not None:
+            raise self.error
+        app = {a.slug: a for a in (KRITA, FOTO)}[slug]
+        return SiteAppDetail(app, ("https://dl.flathub.org/shot1.png",))
+
+    def icon_file(self, url):
+        return self.icons.get(url)
+
+    def screenshot(self, url):
+        return self.shots.get(url)
+
+
+def wait_for(condition, seconds: float = 10.0) -> None:
+    from gi.repository import GLib
+
+    context = GLib.MainContext.default()
+    deadline = time.monotonic() + seconds
+    while not condition():
+        if time.monotonic() > deadline:
+            raise AssertionError("timed out")
+        if not context.iteration(False):
+            time.sleep(0.01)
+
+
+def settle(seconds: float = 0.4) -> None:
+    """Run the main loop for a while (what a debounce or a late answer needs)."""
+
+    from gi.repository import GLib
+
+    context = GLib.MainContext.default()
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if not context.iteration(False):
+            time.sleep(0.01)
+
+
+def png_bytes(width: int = 40, height: int = 30) -> bytes:
+    from gi.repository import GdkPixbuf
+
+    pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, width, height)
+    pixbuf.fill(0x2B6A44FF)
+    return pixbuf.save_to_bufferv("png", [], [])[1]
+
+
+class GtkCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        import gi
+
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, Gtk
+
+        if not Gtk.init_check():
+            raise unittest.SkipTest("no display")
+        Adw.init()
+        cls.Adw, cls.Gtk = Adw, Gtk
+
+    def setUp(self) -> None:
+        env = patch.dict(os.environ, {"LANGUAGE": "en_US:en", "PYTHONPATH": str(DIST)})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def widgets(self, widget, kind) -> list:
+        found = [widget] if isinstance(widget, kind) else []
+        child = widget.get_first_child()
+        while child is not None:
+            found += self.widgets(child, kind)
+            child = child.get_next_sibling()
+        return found
+
+    def labels(self, widget) -> list[str]:
+        return [label.get_label() for label in self.widgets(widget, self.Gtk.Label)]
+
+    def buttons(self, widget) -> list[str]:
+        return [button.get_label() for button in self.widgets(widget, self.Gtk.Button) if button.get_label()]
+
+    def click(self, widget, label: str) -> None:
+        for button in self.widgets(widget, self.Gtk.Button):
+            if button.get_label() == label:
+                button.emit("clicked")
+                return
+        raise AssertionError(f"no button {label!r} in {self.buttons(widget)}")
+
+
+@NEEDS_DISPLAY
+class SearchViewTests(GtkCase):
+    def view(self, api=None, **kwargs):
+        from caramos_app_center.ui.search import SearchView
+
+        self.api = api or FakeApi()
+        self.catalog_actions: list = []
+        self.flathub_actions: list = []
+        self.installed_ids: set[str] = set()
+        self.flatpaks: set[str] = set()
+        view = SearchView(CATALOG, self.api, installed=lambda: self.installed_ids,
+                          installed_flatpaks=lambda: self.flatpaks,
+                          on_catalog_action=lambda app, action: self.catalog_actions.append((app.id, action)),
+                          on_flathub=lambda app, action: self.flathub_actions.append((app.slug, action)), **kwargs)
+        window = self.Gtk.Window()
+        window.set_child(view)
+        self.addCleanup(window.destroy)
+        return view
+
+    def test_results_show_catalog_first(self) -> None:
+        api = FakeApi()
+        api.apps["zalo"] = [site_app("zalo-site", "Zalo (site)", flatpak_id="org.example.Zalo"), FOTO]
+        view = self.view(api)
+        view.search("zalo")
+        wait_for(lambda: "On the VNLF apps site" in self.labels(view))
+        titles = [text for text in self.labels(view) if text in ("Available in App Center", "On the VNLF apps site")]
+        self.assertEqual(["Available in App Center", "On the VNLF apps site"], titles)
+        rows = [row for row in self.widgets(view, self.Gtk.ListBoxRow) if hasattr(row, "app")]
+        self.assertEqual("zalo-full", rows[0].app.id)
+        self.assertIn("Zalo (site)", self.labels(view))
+        self.assertIn("Fotollection", self.labels(view))
+
+    def test_site_app_the_catalog_has_is_not_shown_twice(self) -> None:
+        api = FakeApi()
+        api.apps["telegram"] = [site_app("tg", "Telegram duplicate", flatpak_id="org.telegram.desktop"), FOTO]
+        view = self.view(api)
+        view.search("telegram")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        self.assertNotIn("Telegram duplicate", self.labels(view))
+        self.assertIn("Telegram", self.labels(view))   # the catalog's own row stays
+
+    def test_site_result_with_a_catalog_alias_shows_only_the_catalog_row(self) -> None:
+        api = FakeApi()
+        # com.google.Chrome is the Flathub alias of the catalog's Google Chrome (installed from Google's package).
+        api.apps["chrome"] = [site_app("chrome", "Chrome from the site", flatpak_id="com.google.Chrome"), FOTO]
+        api.apps["browserx"] = [site_app("chrome", "Chrome from the site", flatpak_id="com.google.Chrome")]
+        view = self.view(api)
+        view.search("chrome")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        self.assertNotIn("Chrome from the site", self.labels(view))
+        self.assertEqual(1, self.labels(view).count("Google Chrome"))
+        self.click(view, "Install")   # the catalog row's button
+        self.assertEqual([("google-chrome", "install")], self.catalog_actions[:1])
+        self.assertEqual([], self.flathub_actions)
+        # A query that only the site's text matches still shows the catalog app, once.
+        view.search("browserx")
+        wait_for(lambda: "Fotollection" not in self.labels(view))
+        self.assertEqual(1, self.labels(view).count("Google Chrome"))
+        self.assertNotIn("Chrome from the site", self.labels(view))
+        self.assertNotIn("On the VNLF apps site", self.labels(view))
+
+    def test_older_response_is_ignored(self) -> None:
+        api = FakeApi()
+        api.apps["a"] = [site_app("old", "Old answer")]
+        api.apps["ab"] = [site_app("new", "New answer")]
+        api.hold["a"] = threading.Event()
+        view = self.view(api)
+        view.search("a")       # token 1: waits
+        view.search("ab")      # token 2: answers first
+        wait_for(lambda: "New answer" in self.labels(view))
+        api.hold["a"].set()    # token 1 answers last
+        wait_for(lambda: ("search", "a", "", 1) in api.calls)
+        settle()
+        self.assertIn("New answer", self.labels(view))
+        self.assertNotIn("Old answer", self.labels(view))
+
+    def test_offline_shows_status_page(self) -> None:
+        api = FakeApi()
+        api.error = ApiError("offline")
+        view = self.view(api)
+        view.search("krita")
+        wait_for(lambda: "No Internet connection" in [p.get_title() for p in self.widgets(view, self.Adw.StatusPage)])
+        titles = [page.get_title() for page in self.widgets(view, self.Adw.StatusPage)]
+        self.assertIn("No Internet connection", titles)
+        self.assertIn("Try again", self.buttons(view))
+        # Try again asks again, and the site answers this time.
+        api.error = None
+        self.click(view, "Try again")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+
+    class FakeMonitor:
+        """What SearchView and the window ask of Gio.NetworkMonitor: connect(), and the test's own "network-changed"."""
+
+        def __init__(self) -> None:
+            self.handlers: list = []
+
+        def connect(self, signal, handler) -> None:
+            assert signal == "network-changed"
+            self.handlers.append(handler)
+
+        def change(self) -> None:
+            for handler in list(self.handlers):
+                handler(self, True)
+
+    def test_the_network_coming_back_retries_once_while_the_offline_page_shows(self) -> None:
+        api = FakeApi()
+        api.error = ApiError("offline")
+        monitor, online = self.FakeMonitor(), [False]
+        view = self.view(api, monitor=monitor, online=lambda: online[0])
+        view.search("krita")
+        wait_for(lambda: "No Internet connection" in [p.get_title() for p in self.widgets(view, self.Adw.StatusPage)])
+        self.assertEqual(1, len(monitor.handlers))   # one handler for the view
+        asked = len(api.calls)
+        monitor.change()                             # the monitor fires, still offline: nothing
+        settle(0.1)
+        self.assertEqual(asked, len(api.calls))
+        api.error, online[0] = None, True
+        monitor.change()
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        retried = len(api.calls)
+        self.assertGreater(retried, asked)
+        monitor.change()                             # online again: no second retry, the page is gone
+        settle(0.1)
+        self.assertEqual(retried, len(api.calls))
+
+    def test_each_offline_page_does_not_add_a_handler_and_a_visible_page_is_needed(self) -> None:
+        api = FakeApi()
+        api.error = ApiError("offline")
+        monitor, online = self.FakeMonitor(), [True]
+        view = self.view(api, monitor=monitor, online=lambda: online[0])
+        view.search("krita")
+        wait_for(lambda: "No Internet connection" in [p.get_title() for p in self.widgets(view, self.Adw.StatusPage)])
+        self.click(view, "Try again")
+        wait_for(lambda: "No Internet connection" in [p.get_title() for p in self.widgets(view, self.Adw.StatusPage)])
+        self.assertEqual(1, len(monitor.handlers))
+        api.error = ApiError("server")                # another kind of error is not the offline page
+        self.click(view, "Try again")
+        wait_for(lambda: "The apps site is not answering" in
+                 [p.get_title() for p in self.widgets(view, self.Adw.StatusPage)])
+        asked = len(api.calls)
+        monitor.change()
+        settle(0.1)
+        self.assertEqual(asked, len(api.calls))
+
+    def test_server_error_says_the_site_is_not_answering(self) -> None:
+        api = FakeApi()
+        api.error = ApiError("server")
+        view = self.view(api)
+        view.search("krita")
+        wait_for(lambda: "The apps site is not answering" in
+                 [page.get_title() for page in self.widgets(view, self.Adw.StatusPage)])
+
+    def test_no_results_says_so(self) -> None:
+        view = self.view()
+        view.search("qqqq")
+        wait_for(lambda: "Nothing found" in [p.get_title() for p in self.widgets(view, self.Adw.StatusPage)])
+
+    def test_empty_query_shows_categories(self) -> None:
+        view = self.view()
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        self.assertIn("Van phong", self.labels(view))
+        self.assertIn("Categories", self.labels(view))
+        self.assertIn("Featured apps", self.labels(view))
+        self.assertIn("Krita", self.labels(view))
+        # The counts come after, one question per category.
+        wait_for(lambda: "7 apps" in self.labels(view) and "3 apps" in self.labels(view))
+
+    def test_a_category_without_apps_is_not_listed(self) -> None:
+        # Final review F13: the site lists categories nobody filled yet ("Security 0 apps").
+        class Api(FakeApi):
+            def categories(self):
+                return [*super().categories(), SiteCategory("security", "Bao mat")]
+
+            def category_count(self, slug):
+                self.calls.append(("count", slug))
+                return {"graphics": 7, "office": 3, "security": 0}[slug]
+
+        def rows() -> list[str]:
+            return [row.category for row in self.widgets(view, self.Gtk.ListBoxRow) if getattr(row, "category", "")]
+
+        view = self.view(Api())
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        self.assertEqual(["graphics", "office", "security"], rows())   # until its count says it is empty
+        wait_for(lambda: rows() == ["graphics", "office"])
+        wait_for(lambda: "7 apps" in self.labels(view) and "3 apps" in self.labels(view))
+        self.assertNotIn("0 apps", self.labels(view))
+        view.refresh_installed()   # drawn again from the counts it knows: still not listed
+        self.assertEqual(["graphics", "office"], rows())
+        self.assertIn("7 apps", self.labels(view))
+
+    def test_choosing_a_category_searches_it(self) -> None:
+        api = FakeApi()
+        api.apps[""] = [FOTO]
+        view = self.view(api)
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        rows = [row for row in self.widgets(view, self.Gtk.ListBoxRow) if getattr(row, "category", None)]
+        view.open_category(rows[0].category)
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        self.assertIn(("search", "", "graphics", 1), api.calls)
+        # The catalog's own apps are not mixed into a category of the site.
+        self.assertNotIn("Available in App Center", self.labels(view))
+
+    def test_open_category_before_the_first_look_does_not_load_the_start_page(self) -> None:
+        api = FakeApi()
+        api.apps[""] = [FOTO]
+        view = self.view(api)
+        view.open_category("graphics")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        settle()
+        self.assertNotIn(("featured",), api.calls)
+        selected = self.widgets(view, self.Gtk.DropDown)[0].get_selected_item()
+        self.assertEqual("Do hoa", selected.get_string())
+
+    def test_typing_asks_once_after_300_ms(self) -> None:
+        api = FakeApi()
+        view = self.view(api)
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        entry = self.widgets(view, self.Gtk.SearchEntry)[0]
+        for text in ("k", "kr", "kri"):
+            entry.set_text(text)
+        settle(0.1)
+        self.assertEqual([], [call for call in api.calls if call[0] == "search"])
+        wait_for(lambda: any(call[0] == "search" for call in api.calls))
+        settle()
+        self.assertEqual([("search", "kri", "", 1)], [call for call in api.calls if call[0] == "search"])
+
+    def test_clearing_the_entry_shows_the_start_page_again(self) -> None:
+        view = self.view()
+        view.search("krita")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        view.search("")
+        wait_for(lambda: "Categories" in self.labels(view))
+
+    def test_see_more_adds_the_next_page(self) -> None:
+        api = FakeApi()
+        api.pages = 2
+        view = self.view(api)
+        view.search("krita")
+        wait_for(lambda: "See more" in self.buttons(view))
+        self.click(view, "See more")
+        wait_for(lambda: ("search", "krita", "", 2) in api.calls)
+        settle()
+        self.assertIn("Second page app", self.labels(view))
+        self.assertIn("Krita", self.labels(view))
+
+    def test_see_more_shows_a_catalog_app_once_too(self) -> None:
+        api = FakeApi()
+        api.pages = 2
+        # Page 1 has the site's Chrome (alias of the catalog's); page 2 has the site's Telegram and Chrome again.
+        api.apps["chrome"] = [FOTO]
+        api.page2 = [site_app("tg", "Telegram from the site", flatpak_id="org.telegram.desktop"),
+                     site_app("chrome", "Chrome from the site", flatpak_id="com.google.Chrome"),
+                     site_app("other", "Other page 2 app")]
+        view = self.view(api)
+        view.search("chrome")
+        wait_for(lambda: "See more" in self.buttons(view))
+        self.assertEqual(1, self.labels(view).count("Google Chrome"))
+        self.click(view, "See more")
+        wait_for(lambda: "Other page 2 app" in self.labels(view))
+        self.assertNotIn("Telegram from the site", self.labels(view))
+        self.assertNotIn("Chrome from the site", self.labels(view))
+        self.assertEqual(1, self.labels(view).count("Google Chrome"))   # already shown on page 1: not again
+        self.assertEqual(1, self.labels(view).count("Telegram"))        # new catalog app from page 2: once
+
+    def test_rows_buttons(self) -> None:
+        view = self.view()
+        view.search("krita")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        self.assertIn("Open the download page", self.buttons(view))
+        self.click(view, "Install")
+        self.assertEqual([("org.kde.krita", "install")], self.flathub_actions)
+
+    def test_installed_flatpak_says_installed(self) -> None:
+        view = self.view()
+        self.flatpaks = {"org.kde.krita"}
+        view.search("krita")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        self.assertIn("Installed", self.labels(view))
+        self.assertNotIn("Install", self.buttons(view))
+
+    def test_garbage_icon_keeps_the_generic_icon(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "icon"
+            bad.write_bytes(b"<html>not an image</html>")
+            api = FakeApi()
+            api.icons["https://dl.flathub.org/icon.png"] = bad
+            view = self.view(api)
+            view.search("krita")
+            wait_for(lambda: "Fotollection" in self.labels(view))
+            settle()
+            images = self.widgets(view, self.Gtk.Image)
+            self.assertTrue(images)
+            self.assertFalse([i for i in images if i.get_storage_type() == self.Gtk.ImageType.PAINTABLE])
+
+    def test_good_icon_is_shown(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            good = Path(tmp) / "icon"
+            good.write_bytes(png_bytes())
+            api = FakeApi()
+            api.icons["https://dl.flathub.org/icon.png"] = good
+            view = self.view(api)
+            view.search("krita")
+            wait_for(lambda: any(i.get_storage_type() == self.Gtk.ImageType.PAINTABLE
+                                 for i in self.widgets(view, self.Gtk.Image)))
+
+    def test_opening_a_site_app_shows_its_page_and_back_returns(self) -> None:
+        view = self.view()
+        view.search("krita")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        view.open_app(KRITA)
+        wait_for(lambda: "Rated 4.6 out of 5 from 12 reviews." in self.labels(view))
+        self.assertEqual("detail", view.navigation.get_visible_page().get_tag())
+        self.assertIn(("detail", "org.kde.krita"), self.api.calls)
+        view.navigation.pop()
+        settle(0.5)
+        self.assertEqual("search", view.navigation.get_visible_page().get_tag())
+
+    def test_the_page_uses_the_icon_of_the_list_when_the_answer_has_none(self) -> None:
+        from caramos_app_center.ui import search
+
+        asked: list[str] = []
+        api = FakeApi()
+        api.detail = lambda slug: SiteAppDetail(replace(KRITA, icon_url=""), ())
+        api.icon_file = lambda url: asked.append(url)
+        view = self.view(api)
+        view.open_app(KRITA)
+        wait_for(lambda: asked)
+        self.assertEqual([KRITA.icon_url], asked)
+
+    def test_detail_answer_after_leaving_is_dropped(self) -> None:
+        api = FakeApi()
+        api.detail_hold = threading.Event()
+        view = self.view(api)
+        view.open_app(KRITA)
+        wait_for(lambda: ("detail", "org.kde.krita") in api.calls)
+        view.navigation.pop()
+        settle(0.5)
+        api.detail_hold.set()
+        settle(0.5)
+        self.assertEqual("search", view.navigation.get_visible_page().get_tag())
+        self.assertNotIn("Rated 4.6 out of 5 from 12 reviews.", self.labels(view))
+
+    def test_detail_error_shows_try_again(self) -> None:
+        api = FakeApi()
+        api.error = ApiError("offline")
+        view = self.view(api)
+        view.open_app(KRITA)
+        wait_for(lambda: "Try again" in self.buttons(view.navigation.get_visible_page()))
+        api.error = None
+        self.click(view.navigation.get_visible_page(), "Try again")
+        wait_for(lambda: "Rated 4.6 out of 5 from 12 reviews." in self.labels(view))
+
+    def test_catalog_app_opens_the_catalog_page(self) -> None:
+        api = FakeApi()
+        view = self.view(api)
+        view.search("zalo")
+        wait_for(lambda: "Available in App Center" in self.labels(view))
+        row = next(row for row in self.widgets(view, self.Gtk.ListBoxRow) if hasattr(row, "app"))
+        view.open_catalog_app(row.app)
+        page = view.navigation.get_visible_page()
+        self.assertEqual("detail", page.get_tag())
+        self.assertIn("Strengths", self.labels(page))
+        self.click(page, "Install")
+        self.assertEqual([("zalo-full", "install")], self.catalog_actions)
+
+    def test_refresh_installed_rebuilds_the_open_page(self) -> None:
+        view = self.view()
+        view.open_app(KRITA)
+        wait_for(lambda: "Install" in self.buttons(view.navigation.get_visible_page()))
+        self.flatpaks = {"org.kde.krita"}
+        view.refresh_installed()
+        wait_for(lambda: "Remove" in self.buttons(view.navigation.get_visible_page()))
+
+    def test_refresh_without_a_change_keeps_the_open_page(self) -> None:
+        shots: list[str] = []
+        api = FakeApi()
+        api.screenshot = lambda url: shots.append(url)
+        view = self.view(api)
+        view.open_app(KRITA)
+        wait_for(lambda: "Install" in self.buttons(view.navigation.get_visible_page()))
+        wait_for(lambda: shots)
+        page = view.navigation.get_visible_page()
+        view.refresh_installed()
+        view.refresh_installed()
+        settle(0.3)
+        self.assertIs(page, view.navigation.get_visible_page())
+        self.assertEqual(1, len(shots))
+        # The installed state changes: the page is built again with the other buttons.
+        self.flatpaks = {"org.kde.krita"}
+        view.refresh_installed()
+        wait_for(lambda: "Remove" in self.buttons(view.navigation.get_visible_page()))
+        self.assertIsNot(page, view.navigation.get_visible_page())
+
+    def test_refresh_without_a_change_keeps_a_catalog_page(self) -> None:
+        view = self.view()
+        app = CATALOG.apps["telegram"]
+        view.open_catalog_app(app)
+        page = view.navigation.get_visible_page()
+        view.refresh_installed()
+        self.assertIs(page, view.navigation.get_visible_page())
+        self.installed_ids = {"telegram"}
+        view.refresh_installed()
+        self.assertIsNot(page, view.navigation.get_visible_page())
+        self.assertIn("Remove", self.buttons(view.navigation.get_visible_page()))
+
+
+@NEEDS_DISPLAY
+class SiteDetailTests(GtkCase):
+    def page(self, app, *, installed=False, **kwargs):
+        from caramos_app_center.ui import site_detail
+
+        self.actions: list[str] = []
+        page = site_detail.SiteDetailPage(SiteAppDetail(app, kwargs.pop("shots", ())), installed=installed,
+                                          on_action=self.actions.append, **kwargs)
+        window = self.Gtk.Window()
+        window.set_child(self.Adw.NavigationView())
+        window.get_child().add(page)
+        self.addCleanup(window.destroy)
+        return page
+
+    def test_no_flatpak_id_offers_download_page(self) -> None:
+        from caramos_app_center.ui import site_detail
+
+        opened: list[str] = []
+        with patch.object(site_detail, "open_uri", lambda widget, uri: opened.append(uri)):
+            page = self.page(FOTO)
+            self.assertIn("Open the download page", self.buttons(page))
+            self.assertNotIn("Install", self.buttons(page))
+            self.assertIn("The App Center cannot install this app yet. The developer's page explains how to "
+                          "install it.", self.labels(page))
+            self.click(page, "Open the download page")
+        self.assertEqual(["https://foto.example/download"], opened)
+        self.assertEqual([], self.actions)
+
+    def test_download_page_falls_back_to_the_website(self) -> None:
+        from caramos_app_center.ui import site_detail
+
+        opened: list[str] = []
+        app = replace(FOTO, download_url="")
+        with patch.object(site_detail, "open_uri", lambda widget, uri: opened.append(uri)):
+            self.click(self.page(app), "Open the download page")
+        self.assertEqual(["https://foto.example"], opened)
+
+    def test_app_without_any_page_has_no_button(self) -> None:
+        page = self.page(site_app("x", "X"))
+        self.assertNotIn("Open the download page", self.buttons(page))
+
+    def test_flatpak_app_installs_from_flathub(self) -> None:
+        page = self.page(KRITA)
+        self.assertIn("Install", self.buttons(page))
+        self.assertNotIn("Open the download page", self.buttons(page))
+        self.click(page, "Install")
+        self.assertEqual(["install"], self.actions)
+
+    def test_installed_app_opens_and_removes(self) -> None:
+        page = self.page(KRITA, installed=True)
+        self.assertNotIn("Install", self.buttons(page))
+        self.click(page, "Open")
+        self.click(page, "Remove")
+        self.assertEqual(["open", "remove"], self.actions)
+
+    def test_developer_license_rating_sentences(self) -> None:
+        page = self.page(KRITA)
+        self.assertIn("By KDE, licensed GPL-3.0.", self.labels(page))
+        self.assertIn("Rated 4.6 out of 5 from 12 reviews.", self.labels(page))
+        only_license = self.page(replace(KRITA, developer=""))
+        self.assertIn("Licensed GPL-3.0.", self.labels(only_license))
+        only_developer = self.page(replace(KRITA, license=""))
+        self.assertIn("By KDE.", self.labels(only_developer))
+        neither = self.page(replace(KRITA, license="", developer="", rating=None, review_count=0))
+        self.assertFalse([text for text in self.labels(neither) if text.startswith(("By", "Licensed", "Rated"))])
+        one = self.page(replace(KRITA, rating=5.0, review_count=1))
+        self.assertIn("Rated 5.0 out of 5 from 1 review.", self.labels(one))
+
+    def test_size_comes_from_flathub_in_a_thread(self) -> None:
+        from caramos_app_center.flathub import FlathubApp
+
+        gate = threading.Event()
+
+        def fetch(app_id):
+            gate.wait(10)
+            return FlathubApp(id=app_id, name="Krita", summary="", developer="", licence="", free=True, icon_url="",
+                              homepage="", download_size=0, installed_size=300_000_000, runtime="", verified=True,
+                              end_of_life=False)
+
+        page = self.page(KRITA, fetch_size=fetch)
+        self.assertNotIn("From Flathub, about 300 MB.", self.labels(page))   # the page is already usable
+        gate.set()
+        wait_for(lambda: "From Flathub, about 300 MB." in self.labels(page))
+
+    def test_size_failure_says_nothing(self) -> None:
+        from caramos_app_center.flathub import FlathubError
+
+        def fetch(app_id):
+            raise FlathubError("network")
+
+        page = self.page(KRITA, fetch_size=fetch)
+        settle()
+        self.assertFalse([text for text in self.labels(page) if text.startswith("From Flathub")])
+
+    def test_links(self) -> None:
+        from caramos_app_center.ui import site_detail
+
+        opened: list[str] = []
+        page = self.page(KRITA)
+        self.assertEqual(["Website", "Source code", "See it on the VNLF apps site"],
+                         [text for text in self.labels(page) if text in ("Website", "Source code",
+                                                                         "See it on the VNLF apps site")])
+        rows = [row for row in self.widgets(page, self.Gtk.ListBoxRow) if row.get_activatable()]
+        with patch.object(site_detail, "open_uri", lambda widget, uri: opened.append(uri)):
+            for row in rows:
+                row.activate()
+        self.assertEqual(["https://krita.org", "https://invent.kde.org/graphics/krita",
+                          apps_api.SITE_APP_URL.format(slug="org.kde.krita")], opened)
+        # An app without a website or source code has only the site link.
+        bare = self.page(site_app("bare", "Bare"))
+        self.assertNotIn("Website", self.labels(bare))
+        self.assertNotIn("Source code", self.labels(bare))
+        self.assertIn("See it on the VNLF apps site", self.labels(bare))
+
+    def test_description_is_plain_text(self) -> None:
+        page = self.page(replace(KRITA, description="<p>First &amp; best.</p><p>Second <b>line</b>.</p>"))
+        texts = self.labels(page)
+        self.assertIn("About", texts)
+        self.assertIn("First & best.\n\nSecond line.", texts)
+        self.assertFalse([text for text in texts if "<" in text])
+
+    def test_screenshots_in_a_carousel_garbage_is_skipped(self) -> None:
+        shots = {"https://dl.flathub.org/a.png": b"<html>nope</html>", "https://dl.flathub.org/b.png": png_bytes(),
+                 "https://dl.flathub.org/c.png": None}
+        page = self.page(KRITA, shots=tuple(shots), fetch_shot=shots.get)
+        carousel = self.widgets(page, self.Adw.Carousel)[0]
+        wait_for(lambda: carousel.get_n_pages() == 1)
+        settle()
+        self.assertEqual(1, carousel.get_n_pages())
+        self.assertTrue(carousel.get_parent().get_visible())
+
+    def test_no_screenshots_hides_the_carousel(self) -> None:
+        page = self.page(KRITA, shots=("https://dl.flathub.org/a.png",), fetch_shot=lambda url: b"garbage")
+        settle()
+        carousel = self.widgets(page, self.Adw.Carousel)[0]
+        self.assertEqual(0, carousel.get_n_pages())
+        self.assertFalse(carousel.get_parent().get_visible())
+
+    def test_garbage_icon_keeps_the_generic_icon(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "icon"
+            bad.write_bytes(b"\x00\x01garbage")
+            page = self.page(KRITA, fetch_icon=lambda url: bad)
+            settle()
+            images = self.widgets(page, self.Gtk.Image)
+            self.assertTrue(images)
+            self.assertFalse([i for i in images if i.get_storage_type() == self.Gtk.ImageType.PAINTABLE])
+
+    def test_page_title_is_the_app_name(self) -> None:
+        self.assertEqual("Krita", self.page(KRITA).get_title())
+
+
+@NEEDS_DISPLAY
+class WindowSearchTests(GtkCase):
+    """The window's side: the section, the picker's links, the install of a site app."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        from gi.repository import Adw, Gio
+
+        cls.application = Adw.Application(application_id=f"net.vietnamlinuxfamily.CaramOSAppCenterSearch{os.getpid()}",
+                                          flags=Gio.ApplicationFlags.NON_UNIQUE)
+        cls.application.register(None)
+
+    def setUp(self) -> None:
+        super().setUp()
+        from caramos_app_center.ui import window as window_module
+
+        self._original_apps_api = window_module.MainWindow._apps_api
+        self.window_module = window_module
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        self.api = FakeApi()
+        self.api.apps[""] = [FOTO]
+        for patcher in (patch.dict(os.environ, {"HOME": home.name}),
+                        patch.object(window_module.MainWindow, "_detect_installed", lambda self: None),
+                        patch.object(window_module.MainWindow, "_online", lambda self: True),
+                        patch.object(window_module.MainWindow, "_apps_api", lambda _window: self.api),
+                        patch.object(window_module, "installed_flatpaks", lambda: {"org.kde.krita"})):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        window = window_module.MainWindow(self.application, CATALOG, first_run=False)
+        self.addCleanup(window.destroy)
+        self.window = window
+
+    def test_the_section_is_built_when_first_opened(self) -> None:
+        self.assertIsNone(self.window.search_view)
+        self.assertEqual([], self.api.calls)
+        self.window.show_section("search")
+        self.assertIs(self.window.search_view, self.window.sections.get_visible_child())
+        wait_for(lambda: ("featured",) in self.api.calls)
+        wait_for(lambda: self.window.flatpaks == {"org.kde.krita"})
+
+    def test_the_pickers_see_more_opens_find_apps_on_that_category(self) -> None:
+        self.window._on_detected(set())
+        self.assertEqual("wizard", self.window.stack.get_visible_child_name())
+        self.window.wizard.on_more("office")
+        self.assertEqual("search", self.window.section)
+        wait_for(lambda: "Fotollection" in self.labels(self.window.search_view))
+        self.assertIn(("search", "", "office", 1), self.api.calls)
+        self.assertNotIn(("featured",), self.api.calls)
+        # The link at the top of the picker opens the whole site.
+        self.window.show_section("suggest")
+        self.window.wizard.on_more("")
+        wait_for(lambda: ("featured",) in self.api.calls or ("search", "", "", 1) in self.api.calls)
+
+    def test_a_site_app_installs_from_flathub(self) -> None:
+        calls: list = []
+        with patch.object(self.window, "_start_install", lambda *args, **kwargs: calls.append((args, kwargs))):
+            self.window._site_app_action(KRITA, "install")
+        (apps, action, _after), kwargs = calls[0]
+        self.assertEqual((["org.kde.krita"], "install", "flathub-install"),
+                         ([app.id for app in apps], action, kwargs["helper_action"]))
+        self.assertEqual("flatpak", apps[0].method)
+
+    def test_a_site_app_the_catalog_has_uses_the_catalogs_flow(self) -> None:
+        telegram = site_app("tg", "Telegram", flatpak_id="org.telegram.desktop")
+        calls: list = []
+        with patch.object(self.window, "_store_action", lambda app, action: calls.append((app.id, action))):
+            self.window._site_app_action(telegram, "install")
+        self.assertEqual([("telegram", "install")], calls)
+
+    def test_open_never_launches_a_flathub_launcher_for_a_catalog_app(self) -> None:
+        chrome = site_app("chrome", "Chrome", flatpak_id="com.google.Chrome")
+        launched: list[str] = []
+        with patch.object(self.window, "_launch", launched.append):
+            self.window._site_app_action(chrome, "open")
+        self.assertEqual([], launched)
+
+    def test_search_header_has_one_back_button_only_when_the_window_is_folded(self) -> None:
+        # libadwaita puts the window's back-to-sidebar button on the root page of the section's own NavigationView.
+        self.window.show_section("search")
+        header = self.widgets(self.window.search_view.root_page, self.Adw.HeaderBar)[0]
+
+        def backs():
+            return [b for b in self.widgets(header, self.Gtk.Button)
+                    if b.get_icon_name() == "go-previous-symbolic" and b.get_mapped()]
+
+        self.window.set_default_size(1080, 760)
+        self.window.present()
+        settle(0.5)
+        self.assertFalse(self.window.split.get_collapsed())
+        self.assertEqual([], backs())
+        self.window.set_default_size(600, 720)
+        settle(0.8)
+        self.assertTrue(self.window.split.get_collapsed())
+        self.assertEqual(1, len(backs()))
+        backs()[0].emit("clicked")
+        self.assertFalse(self.window.split.get_show_content())
+
+    def test_open_launches_the_flatpak(self) -> None:
+        launched: list[str] = []
+        with patch.object(self.window, "_launch", launched.append):
+            self.window._site_app_action(KRITA, "open")
+        self.assertEqual(["org.kde.krita.desktop"], launched)
+
+    def test_the_api_caches_in_the_api_folder_of_the_app_centers_cache(self) -> None:
+        with patch.object(self.window_module.MainWindow, "_apps_api", self._original_apps_api):
+            api = self.window._apps_api()
+        self.assertEqual("caramos-app-center/api", "/".join(api.cache.directory.parts[-2:]))
+
+
+@NEEDS_DISPLAY
+class PictureSizeTests(GtkCase):
+    """Final review F11: an icon or a screenshot of the apps site wider or taller than 4096 pixels is never decoded."""
+
+    def test_a_picture_above_the_limit_is_refused(self) -> None:
+        from caramos_app_center.ui import common, site_detail
+
+        self.assertEqual(4096, common.MAX_PICTURE_SIDE)
+        for width, height in ((4097, 2), (2, 4097)):
+            self.assertIsNone(site_detail.shrink(png_bytes(width, height)), (width, height))
+        self.assertIsNotNone(site_detail.shrink(png_bytes(4096, 2)))
+        self.assertIsNone(site_detail.shrink(b"not a picture"))
+        with tempfile.TemporaryDirectory() as folder:
+            big, small = Path(folder) / "big", Path(folder) / "small"
+            big.write_bytes(png_bytes(2, 4097))
+            small.write_bytes(png_bytes(64, 64))
+            image = self.Gtk.Image()
+            self.assertFalse(common.set_icon_file(image, big))
+            self.assertIsNone(image.get_paintable())   # the placeholder stays
+            self.assertTrue(common.set_icon_file(image, small))
+            self.assertIsNotNone(image.get_paintable())
+
+    def test_the_size_comes_from_the_header_before_anything_decodes(self) -> None:
+        from gi.repository import Gdk, GdkPixbuf
+
+        from caramos_app_center.ui import common, site_detail
+
+        asked = []
+
+        def info(path):   # a small PNG whose header would say 5000 pixels wide
+            asked.append(path)
+            return "png", 5000, 10
+
+        def never(*_args):
+            raise AssertionError("decoded")
+
+        with tempfile.TemporaryDirectory() as folder:
+            icon = Path(folder) / "icon"
+            icon.write_bytes(png_bytes())
+            with patch.object(GdkPixbuf.Pixbuf, "get_file_info", info), \
+                    patch.object(GdkPixbuf, "PixbufLoader", never), \
+                    patch.object(Gdk.Texture, "new_from_filename", never):
+                self.assertIsNone(site_detail.shrink(png_bytes()))
+                self.assertFalse(common.set_icon_file(self.Gtk.Image(), icon))
+        self.assertEqual(2, len(asked))
+        self.assertTrue(asked[0].startswith("/proc/self/fd/"))   # the screenshot, from memory
+        self.assertEqual(str(icon), asked[1])
+
+
+class ScreenshotApiTests(unittest.TestCase):
+    """AppsApi.screenshot: bytes in memory only."""
+
+    def test_screenshot_is_fetched_from_allowed_hosts_and_never_cached(self) -> None:
+        import io
+        import urllib.parse
+
+        requests = []
+
+        class Response(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                self.close()
+
+        def opener(request, timeout=None):
+            requests.append(request)
+            return Response(b"PNGDATA")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = apps_api.ApiCache(Path(tmp))
+            api = apps_api.AppsApi(cache, lang="vi", opener=opener, version="1.0.0")
+            self.assertEqual(b"PNGDATA", api.screenshot("https://dl.flathub.org/s.png"))
+            self.assertEqual([], list(Path(tmp).iterdir()))
+            self.assertEqual("GET", requests[0].get_method())
+            self.assertEqual("CaramOS-App-Center/1.0.0", requests[0].get_header("User-agent"))
+            self.assertIsNone(api.screenshot("https://evil.example/s.png"))
+            self.assertIsNone(api.screenshot("http://dl.flathub.org/s.png"))
+            self.assertEqual(1, len(requests))
+            self.assertEqual("dl.flathub.org", urllib.parse.urlsplit(requests[0].full_url).hostname)
+
+    def test_screenshot_failure_is_none(self) -> None:
+        import urllib.error
+
+        def opener(request, timeout=None):
+            raise urllib.error.URLError("down")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            api = apps_api.AppsApi(apps_api.ApiCache(Path(tmp)), lang="vi", opener=opener, version="1")
+            self.assertIsNone(api.screenshot("https://dl.flathub.org/s.png"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,8 +1,8 @@
 /* CaramOS App Center, after CaramOS's design rules (DESIGN.md in the CaramOS repository): libadwaita's own
  * header bars, surfaces and lists, with CaramOS's colours used lightly: forest green for the main button, a light
  * green for the other buttons, and the orange of the CaramOS logo for the short mark before a section title and the
- * chosen category. The font is the system's (Be Vietnam Pro): this file only sets sizes and the two weights, 400
- * and 600.
+ * chosen row of a sidebar. The font is the system's (Be Vietnam Pro): this file only sets sizes and the two weights,
+ * 400 and 600.
  * style-dark.css has the dark values and is loaded on top when the system uses a dark style.
  * The rules here win over libadwaita's whatever their selectors, so they stay narrow. */
 
@@ -64,13 +64,14 @@ list.boxed-list > row.expander row.header,
 row.expander list.nested > row {
   border-color: @caramos_line_color;
 }
+scrolledwindow.card {
+  box-shadow: 0 0 0 1px @caramos_line_color;
+}
+/* Rows the App Center draws itself: 12px above and below, 14px at the sides (DESIGN.md). libadwaita's own rows
+   (ActionRow, SwitchRow, an expander's header) have the same 14px already: 2px of padding and a 12px margin. */
 row.app-row,
 row.text-row {
   padding: 12px 14px;
-}
-list.boxed-list > row.expander row.header > box.header {
-  margin-left: 14px;
-  margin-right: 14px;
 }
 
 /* Status pages (done, nothing to show, offline): a 64px icon and the page title size. */
@@ -85,15 +86,6 @@ statuspage > scrolledwindow > viewport > box > clamp > box > .title {
 /* The picker's bar at the bottom: the totals at the left, the install button at the right. */
 .action-bar {
   padding: 12px 24px;
-}
-
-/* "Find more apps" at the bottom of the store's sidebar */
-.sidebar-footer {
-  padding: 6px;
-}
-button.more-apps {
-  padding: 8px 10px;
-  font-weight: inherit;
 }
 
 /* The info button of each picker row: quiet until pointed at. */
@@ -135,7 +127,7 @@ button.tinted:disabled {
   color: alpha(@window_fg_color, 0.5);
 }
 
-/* The chosen category of the store's sidebar: a light orange instead of grey. */
+/* The chosen row of a sidebar (the window's sections): a light orange instead of grey. */
 .navigation-sidebar > row:selected,
 .navigation-sidebar > row:selected:hover {
   background-color: @caramos_chosen;

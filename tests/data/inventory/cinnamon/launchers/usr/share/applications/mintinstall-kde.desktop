@@ -1,0 +1,15 @@
+[Desktop Entry]
+Name=Software Manager
+Name[vi]=Trình Quản lý Phần mềm
+Comment=Install new applications
+Comment[vi]=Cài đặt ứng dụng mới
+Keywords=program;software;store;repository;package;add;install;uninstall;remove;apps;applications;games;flatpak;
+GenericName=Install new applications
+GenericName[vi]=Cài đặt ứng dụng mới
+Exec=mintinstall
+Icon=software-properties-mint
+Terminal=false
+Type=Application
+Encoding=UTF-8
+Categories=System;
+OnlyShowIn=KDE;

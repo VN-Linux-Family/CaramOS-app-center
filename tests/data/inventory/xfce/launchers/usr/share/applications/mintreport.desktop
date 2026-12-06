@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=System Information
+Name[vi]=Thông tin hệ thống
+Comment=Troubleshoot problems
+Comment[vi]=Xử lý các vấn đề
+Exec=mintreport
+Icon=mintreport
+Terminal=false
+Type=Application
+Encoding=UTF-8
+Categories=Application;System;Settings;
+StartupNotify=false
+NotShowIn=KDE;
+Keywords=system;information;details;graphic;kernel;version;about;gpu;bios;pci;usb;

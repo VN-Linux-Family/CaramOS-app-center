@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Flameshot
+Comment=Screenshot tool
+# Flameshot paints with QPainter; Qt's OpenGL integration would load Mesa and LLVM (~22 MiB).
+Exec=env QT_XCB_GL_INTEGRATION=none /usr/bin/flameshot
+Terminal=false
+Type=Application
+X-GNOME-Autostart-enabled=true
+# CaramOS Xfce (caramos-ota): Flameshot does not wait in the background from login (~26 MiB). Print Screen
+# starts it when it is needed. Session and Startup can turn this on again.
+Hidden=true

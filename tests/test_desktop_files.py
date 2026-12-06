@@ -1,0 +1,196 @@
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from caramos_app_center import desktop_files as df
+
+DATA = Path(__file__).parent / "data" / "desktop"
+CINNAMON = ["X-Cinnamon"]
+XFCE = ["XFCE"]
+
+
+class DesktopFilesTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.system = self.tmp / "system"
+        self.user = self.tmp / "user"
+        self.system.mkdir()
+        self.user.mkdir()
+
+    def put(self, directory, name, text=None):
+        path = directory / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if text is None:
+            shutil.copy(DATA / name, path)
+        else:
+            path.write_text(text, encoding="utf-8")
+        return path
+
+    def scan(self, names=CINNAMON, lang="vi"):
+        return df.scan_launchers([self.user, self.system], names, lang)
+
+    def test_localized_name_prefers_vi(self):
+        self.put(self.system, "files.desktop")
+        (launcher,) = self.scan()
+        self.assertEqual(launcher.name, "Tệp")
+        self.assertEqual(launcher.generic_name, "File Manager")
+        self.assertEqual(launcher.categories, ("Utility", "FileManager"))
+        self.assertEqual(self.scan(lang="en")[0].name, "Files")
+
+    def test_only_show_in_and_not_show_in(self):
+        only = df.parse_desktop((DATA / "xfce-only.desktop").read_text())
+        self.assertFalse(df.shown_in(only, CINNAMON))
+        self.assertTrue(df.shown_in(only, XFCE))
+        not_in = df.parse_desktop((DATA / "not-xfce.desktop").read_text())
+        self.assertTrue(df.shown_in(not_in, CINNAMON))
+        self.assertFalse(df.shown_in(not_in, ["xfce"]))
+
+    def test_desktop_names_splits_list(self):
+        self.assertEqual(df.desktop_names({"XDG_CURRENT_DESKTOP": "ubuntu:GNOME"}), ["ubuntu", "GNOME"])
+        self.assertEqual(df.desktop_names({}), [])
+
+    def test_cinnamon_shows_launchers_made_for_gnome(self):
+        # Mint's Cinnamon menu lists gnome-terminal, whose launcher says OnlyShowIn=GNOME;Unity;
+        cinnamon = df.desktop_names({"XDG_CURRENT_DESKTOP": "X-Cinnamon"})
+        xfce = df.desktop_names({"XDG_CURRENT_DESKTOP": "XFCE"})
+        self.assertEqual(["X-Cinnamon", "GNOME"], cinnamon)
+        self.assertEqual(["XFCE"], xfce)
+        self.assertEqual(["X-Cinnamon", "GNOME"], df.desktop_names({"XDG_CURRENT_DESKTOP": "X-Cinnamon:GNOME"}))
+        self.put(self.system, "terminal.desktop",
+                 "[Desktop Entry]\nType=Application\nName=Terminal\nExec=gnome-terminal\nOnlyShowIn=GNOME;Unity;\n")
+        self.assertEqual([True], [l.visible for l in self.scan(names=cinnamon)])
+        self.assertEqual([False], [l.visible for l in self.scan(names=xfce)])
+
+    def test_cinnamon_keeps_what_gnome_leaves_out(self):
+        # Cinnamon starts nm-applet, whose autostart file says NotShowIn=KDE;GNOME;: cinnamon-session and the
+        # Cinnamon menu take GNOME's OnlyShowIn, not its NotShowIn.
+        cinnamon = df.desktop_names({"XDG_CURRENT_DESKTOP": "X-Cinnamon"})
+        self.put(self.system, "nm-applet.desktop", "[Desktop Entry]\nType=Application\nName=Network\nExec=nm-applet\n"
+                                                   "NotShowIn=KDE;GNOME;\n")
+        self.assertEqual(["nm-applet.desktop"], [item.file_name for item in self.autostart(cinnamon)])
+        self.assertEqual([], self.autostart(["GNOME"]))
+        self.assertFalse(df.shown_in({"NotShowIn": "GNOME;X-Cinnamon;"}, cinnamon))
+
+    def test_application_dirs_order(self):
+        dirs = df.application_dirs(Path("/home/u"), {})
+        self.assertEqual(
+            [str(d) for d in dirs],
+            [
+                "/home/u/.local/share/applications",
+                "/home/u/.local/share/flatpak/exports/share/applications",
+                "/var/lib/flatpak/exports/share/applications",
+                "/usr/local/share/applications",
+                "/usr/share/applications",
+            ],
+        )
+
+    def test_user_launcher_overrides_system(self):
+        self.put(self.system, "files.desktop")
+        self.put(self.user, "files.desktop", "[Desktop Entry]\nType=Application\nName=Mine\nExec=x\n")
+        launchers = self.scan()
+        self.assertEqual([(l.desktop_id, l.name) for l in launchers], [("files.desktop", "Mine")])
+
+    def test_nodisplay_and_tryexec_hide(self):
+        self.put(self.system, "nodisplay.desktop")
+        self.put(self.system, "tryexec.desktop")
+        self.put(self.system, "xfce-only.desktop")
+        launchers = {l.desktop_id: l for l in self.scan()}
+        self.assertEqual(len(launchers), 3)
+        self.assertFalse(launchers["nodisplay.desktop"].visible)
+        self.assertFalse(launchers["tryexec.desktop"].visible)
+        self.assertFalse(launchers["xfce-only.desktop"].visible)
+
+    def test_hidden_user_file_deletes_launcher(self):
+        self.put(self.system, "files.desktop")
+        self.put(self.user, "files.desktop", "[Desktop Entry]\nType=Application\nName=Files\nHidden=true\n")
+        self.assertEqual(self.scan(), [])
+
+    def test_hidden_user_file_without_name_deletes_launcher(self):
+        self.put(self.system, "files.desktop")
+        self.put(self.user, "files.desktop", "[Desktop Entry]\nHidden=true\n")
+        self.assertEqual(self.scan(), [])
+
+    def test_broken_files_are_skipped(self):
+        (self.system / "binary.desktop").write_bytes(b"\xff\xfe")
+        self.put(self.system, "noname.desktop", "[Desktop Entry]\nType=Application\nExec=x\n")
+        self.put(self.system, "link.desktop", "[Desktop Entry]\nType=Link\nName=Web\nURL=http://x\n")
+        self.put(self.system, "files.desktop")
+        self.assertEqual([l.desktop_id for l in self.scan()], ["files.desktop"])
+
+    def test_nested_id_uses_dash(self):
+        self.put(self.system, "files.desktop")
+        self.put(self.system, "kde/files.desktop", (DATA / "files.desktop").read_text())
+        self.assertIn("kde-files.desktop", [l.desktop_id for l in self.scan()])
+
+    def test_flatpak_and_appimage(self):
+        self.put(self.system, "krita.desktop")
+        self.put(self.system, "foo-appimage.desktop")
+        launchers = {l.desktop_id: l for l in self.scan()}
+        self.assertEqual(launchers["krita.desktop"].flatpak_id, "org.kde.krita")
+        self.assertEqual(launchers["foo-appimage.desktop"].appimage, "/home/user/Apps/Foo.AppImage")
+
+    def autostart(self, names=CINNAMON):
+        return df.scan_autostart(self.system, self.user, names, "vi")
+
+    def test_autostart_user_override_disables(self):
+        self.put(self.system, "autostart-sample.desktop")
+        (item,) = self.autostart()
+        self.assertTrue(item.enabled)
+        self.assertEqual(item.name, "Đồng bộ")
+        self.put(self.user, "autostart-sample.desktop", "[Desktop Entry]\nType=Application\nHidden=true\n")
+        (item,) = self.autostart()
+        self.assertFalse(item.enabled)
+        self.assertEqual(item.exec, "synctool --background")
+        self.assertFalse(item.ours)
+
+    def test_autostart_for_other_desktop_not_listed(self):
+        self.put(
+            self.system,
+            "x.desktop",
+            "[Desktop Entry]\nType=Application\nName=X\nExec=x\nOnlyShowIn=KDE;\n",
+        )
+        self.assertEqual(self.autostart(), [])
+
+    def test_set_autostart_off_writes_both_keys_and_marker(self):
+        self.put(self.system, "autostart-sample.desktop")
+        (item,) = self.autostart()
+        target = self.tmp / "config" / "autostart"  # missing directory is created
+        df.set_autostart(item, False, target)
+        text = (target / "autostart-sample.desktop").read_text(encoding="utf-8")
+        self.assertIn("Hidden=true", text)
+        self.assertIn("X-GNOME-Autostart-enabled=false", text)
+        self.assertIn(f"{df.OVERRIDE_KEY}=true", text)
+        self.assertIn("Exec=synctool --background", text)
+        self.assertEqual([p.name for p in target.iterdir()], ["autostart-sample.desktop"])
+        (again,) = df.scan_autostart(self.system, target, CINNAMON, "vi")
+        self.assertFalse(again.enabled)
+        self.assertTrue(again.ours)
+
+    def test_set_autostart_on_removes_only_our_override(self):
+        self.put(self.system, "autostart-sample.desktop")
+        (item,) = self.autostart()
+        df.set_autostart(item, False, self.user)
+        (ours,) = self.autostart()
+        df.set_autostart(ours, True, self.user)
+        self.assertFalse((self.user / "autostart-sample.desktop").exists())
+        self.assertTrue(self.autostart()[0].enabled)
+
+        self.put(
+            self.user,
+            "autostart-sample.desktop",
+            "[Desktop Entry]\nType=Application\nName=Mine\nExec=m\nHidden=true\n",
+        )
+        (theirs,) = self.autostart()
+        self.assertFalse(theirs.ours)
+        df.set_autostart(theirs, True, self.user)
+        text = (self.user / "autostart-sample.desktop").read_text(encoding="utf-8")
+        self.assertIn("Hidden=false", text)
+        self.assertIn("X-GNOME-Autostart-enabled=true", text)
+        self.assertNotIn(df.OVERRIDE_KEY, text)
+        self.assertTrue(self.autostart()[0].enabled)
+
+
+if __name__ == "__main__":
+    unittest.main()

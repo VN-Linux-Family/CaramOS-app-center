@@ -1,0 +1,15 @@
+[Desktop Entry]
+Exec=mintwelcome
+Icon=mintwelcome
+Terminal=false
+Type=Application
+Encoding=UTF-8
+OnlyShowIn=KDE;
+Categories=System;
+StartupNotify=false
+Name=Welcome Screen
+Name[vi]=Màn hình Chào mừng
+Comment=Introduction to Linux Mint
+Comment[vi]=Giới thiệu Linux Mint
+GenericName=Welcome Screen
+GenericName[vi]=Màn hình Chào mừng

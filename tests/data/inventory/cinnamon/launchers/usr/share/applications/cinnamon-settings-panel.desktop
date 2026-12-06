@@ -1,0 +1,12 @@
+[Desktop Entry]
+Icon=cs-panel
+Exec=cinnamon-settings panel
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Panel
+Name[vi]=Bảng Panel
+Comment=Manage Cinnamon panel settings
+Comment[vi]=Quản lý cài đặt bảng Panel Cinnamon
+Keywords=panel;height;bottom;top;autohide;size;layout;
+Keywords[vi]=bảng panel;chiều cao;đáy;đỉnh;tự động ẩn;kích thước;bố trí;

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Icon=cs-applets
+Exec=cinnamon-settings applets
+Type=Application
+OnlyShowIn=X-Cinnamon;
+Categories=Settings;
+Name=Applets
+Name[vi]=Applet
+Comment=Manage Cinnamon applets
+Comment[vi]=Quản lý các Applet Cinnamon
+Keywords=applet;
