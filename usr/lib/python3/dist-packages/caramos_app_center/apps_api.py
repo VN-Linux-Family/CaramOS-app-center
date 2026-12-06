@@ -37,6 +37,8 @@ PAGE_SIZE = 50
 MAX_JSON_BYTES = 4 * 1024 * 1024
 MAX_ICON_BYTES = 1024 * 1024
 MAX_SHOT_BYTES = 10 * 1024 * 1024
+# The site's shell command for an app: taken out of every answer before it is parsed or cached.
+INSTALL_COMMAND = "install_command"
 
 
 class RedirectRefused(urllib.error.URLError):
@@ -219,10 +221,27 @@ def icon_url_ok(url: object) -> bool:
 
 
 def _loads(data: bytes) -> object:
+    """The parsed answer without any `install_command` (_drop_install_commands)."""
+
     try:
-        return json.loads(data)
+        return _drop_install_commands(json.loads(data))
     except (ValueError, RecursionError) as exc:
         raise ApiError("bad-answer", "not JSON") from exc
+
+
+def _drop_install_commands(value: object) -> object:
+    """value, a parsed answer, with every `install_command` key taken out, at any depth (in place): the site's install
+    command is never read, kept or run (the App Center installs from the Flatpak id)."""
+
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            item.pop(INSTALL_COMMAND, None)
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+    return value
 
 
 def _parse_app(raw: object, lang: str) -> SiteApp:
@@ -297,7 +316,8 @@ class AppsApi:
 
     def _get_json(self, path: str, parse: Callable[[object], object], params: Mapping[str, object] | None = None):
         """The parsed answer. parse checks the shape (raising ApiError) before anything is cached, so a wrong answer is
-        never served again from the cache."""
+        never served again from the cache. The cache keeps the answer as parsed, without its `install_command` keys;
+        an answer that is not JSON is never kept."""
 
         url = API_BASE + path
         if params:
@@ -308,9 +328,14 @@ class AppsApi:
                 return parse(_loads(cached))
             except ApiError:
                 pass   # a bad file in the cache: ask the site again
-        data = self._fetch(url, MAX_JSON_BYTES)
-        result = parse(_loads(data))
-        self.cache.put(url, data)
+        answer = _loads(self._fetch(url, MAX_JSON_BYTES))
+        result = parse(answer)
+        try:
+            # ASCII escapes: a lone surrogate the site may send (as "\ud800") still writes.
+            kept = json.dumps(answer).encode("ascii")
+        except (ValueError, RecursionError):
+            return result   # not kept: the site is asked again next time
+        self.cache.put(url, kept)
         self.cache.evict()
         return result
 

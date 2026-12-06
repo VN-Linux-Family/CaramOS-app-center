@@ -308,6 +308,51 @@ class CacheTests(Base):
             api.search("x")
         self.assertEqual(list(self.dir.iterdir()), [])
 
+    def cached_files(self) -> list[bytes]:
+        return [path.read_bytes() for path in sorted(self.dir.iterdir()) if not path.name.startswith(".tmp-")]
+
+    def test_the_cache_keeps_no_install_command(self):
+        # Final review F5: the site's answers carry `install_command`; the cache keeps the answer without it, at the
+        # top level and inside each app, and the parsed model has none either.
+        raw = fixture("search-krita.json")
+        raw["install_command"] = INJECTED
+        raw["apps"][0]["install_command"] = INJECTED
+        raw["apps"][1]["links"] = {"install_command": INJECTED, "more": [{"install_command": INJECTED}]}
+        api = self.api({"/api/apps": raw})
+        page = api.search("krita")
+        files = self.cached_files()
+        self.assertEqual(1, len(files))
+        self.assertNotIn(b"install_command", files[0])
+        self.assertNotIn(b"example.invalid", files[0])
+        cached = json.loads(files[0])
+        self.assertEqual("Krita", cached["apps"][0]["name"])
+        self.assertEqual({"more": [{}]}, cached["apps"][1]["links"])
+        self.assertNotIn(INJECTED, repr(page))
+        # The kept answer is what the next search reads: the same apps, from the cache.
+        self.assertEqual(page, api.search("krita"))
+        self.assertEqual(1, len(self.opener.requests))
+        detail = fixture("detail-discord.json")
+        detail["install_command"] = INJECTED
+        got = self.api({"/api/apps/discord": detail}).detail("discord")
+        self.assertNotIn(INJECTED, repr(got))
+        self.assertFalse(any(b"install_command" in data for data in self.cached_files()))
+
+    def test_an_old_cache_file_with_an_install_command_is_read_without_it(self):
+        raw = fixture("search-krita.json")
+        raw["apps"][0]["install_command"] = INJECTED
+        url = apps_api.API_BASE + "/api/apps?" + urllib.parse.urlencode({"limit": 50, "page": 1, "q": "k", "lang": "vi"})
+        self.cache.put(url, json.dumps(raw).encode())
+        page = self.api({}).search("k")
+        self.assertEqual(2, len(page.apps))
+        self.assertNotIn(INJECTED, repr(page))
+
+    def test_an_answer_that_is_not_json_is_not_cached(self):
+        for body in (b"<html>proxy</html>", b'{"apps": [', b"\xff\xfe"):
+            api = self.api({"/api/apps": body})
+            with self.assertRaises(apps_api.ApiError):
+                api.search("x")
+            self.assertEqual([], list(self.dir.iterdir()), body)
+
     def test_cache_keys_are_hashed(self):
         self.cache.put("https://x/y?z", b"1")
         names = [p.name for p in self.dir.iterdir()]
