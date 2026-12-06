@@ -33,6 +33,9 @@ NEW_WARNINGS = {
     "bluetooth": "This computer could no longer use Bluetooth.",
     "modem": "USB 3G/4G sticks would stop working on this computer.",
     "discovery": "This computer would no longer find printers and other computers on the network by itself.",
+    "memory": "A computer with little memory could freeze when many apps are open.",
+    "keyring": "Apps would no longer remember saved passwords and logins.",
+    "screen-lock": "This computer would no longer lock the screen when you step away.",
 }
 
 
@@ -277,10 +280,10 @@ class SentenceTest(unittest.TestCase):
                          rowmodel.service_warning(veyon, "stop"))
         self.assertEqual("", rowmodel.service_warning(entry(), "stop"))
 
-    def test_service_warning_for_printing_bluetooth_modem_and_discovery(self) -> None:
-        sentences = NEW_WARNINGS
-        self.assertEqual({"firewall", "veyon", *sentences}, protected.WARNINGS)
-        for kind, sentence in sentences.items():
+    def test_service_warning_for_the_other_kinds(self) -> None:
+        # Printing, Bluetooth, modems, discovery and (final review F9) earlyoom, gnome-keyring and light-locker.
+        self.assertEqual({"firewall", "veyon", *NEW_WARNINGS}, protected.WARNINGS)
+        for kind, sentence in NEW_WARNINGS.items():
             warned = entry(f"deb:{kind}", kind, warning=kind)
             self.assertEqual(sentence, rowmodel.service_warning(warned, "stop"), kind)
             self.assertEqual(sentence, rowmodel.service_warning(warned, "disable"), kind)
@@ -363,8 +366,9 @@ class RemovalRequestTest(unittest.TestCase):
         seen: list[list[str]] = []
 
         def run(args: list[str]) -> str:
-            seen.append(args[4:])
-            return "Reading package lists...\nRemv cups [1]\n" if args[4:6] != ["autoremove"] else \
+            self.assertEqual(protected.APT_SIM, args[:len(protected.APT_SIM)])
+            seen.append(args[len(protected.APT_SIM):])
+            return "Reading package lists...\nRemv cups [1]\n" if seen[-1] != ["autoremove"] else \
                 "Reading package lists...\n"
 
         found = rowmodel.entry_removal_plan(
@@ -375,6 +379,29 @@ class RemovalRequestTest(unittest.TestCase):
         self.assertEqual("", found.error)
         self.assertIn(["remove", "--", "cups"], seen)
         self.assertNotIn("libcups2t64", " ".join(" ".join(a) for a in seen))
+
+
+    def test_a_catalog_removal_warns_only_about_what_it_removes(self) -> None:
+        # The catalog's own removal (a recipe) leaves the orphans, so their warnings go too (final review F8).
+        packages = {"printer-app": lib("printer-app", "net"), "cups": lib("cups", "net"),
+                    "avahi-daemon": lib("avahi-daemon", "net")}
+
+        def run(args: list[str]) -> str:
+            tail = args[len(protected.APT_SIM):]
+            if tail == ["autoremove"]:
+                return "Reading package lists...\n"
+            orphans = "Remv avahi-daemon [1]\n" if "--autoremove" in tail else ""
+            return "Reading package lists...\nRemv printer-app [1]\nRemv cups [1]\n" + orphans
+
+        def plan_for(method: str) -> RemovalPlan:
+            return rowmodel.entry_removal_plan(
+                entry("deb:printer-app", "Printer app", packages=("printer-app",)), method, fake=False,
+                rules_file=Path(__file__).resolve().parent.parent / "usr/share/caramos-app-center/protected.json",
+                running_kernel="6.14.0-37-generic", read_packages=lambda: packages, run=run)
+
+        self.assertEqual(("discovery", "printing"), plan_for("").warnings)
+        recipe = plan_for("recipe")
+        self.assertEqual(((), ("printing",)), (recipe.orphans, recipe.warnings))
 
 
 class RealRunnerShapeTest(unittest.TestCase):
@@ -501,6 +528,19 @@ class DialogTest(unittest.TestCase):
         for kind, sentence in NEW_WARNINGS.items():
             warned = entry(f"deb:{kind}", kind, packages=(kind,), warning=kind)
             self.assertIn(sentence, self.dialog(warned, plan((kind,), (kind,))).body, kind)
+
+    def test_what_goes_along_warns_too_and_each_sentence_once(self) -> None:
+        # Final review F8: removing an entry that takes cups along (plan.warnings) warns about printing, though the
+        # entry itself has no warning; the entry's own warning and the plan's say each sentence once.
+        app = entry("deb:printer-app", "Printer app", packages=("printer-app",))
+        takes_cups = replace(plan(("printer-app",), ("cups", "printer-app")), warnings=("printing",))
+        body = self.dialog(app, takes_cups).body
+        self.assertIn("This computer could no longer print.", body)
+        cups = entry("deb:cups", "Printing", packages=("cups",), warning="printing")
+        both = replace(plan(("cups",), ("cups", "bluez-cups")), warnings=("printing", "bluetooth", "printing"))
+        body = self.dialog(cups, both).body
+        self.assertEqual(1, body.count("This computer could no longer print."))
+        self.assertIn("This computer could no longer use Bluetooth.", body)
 
     def test_flatpak_and_appimage_details(self) -> None:
         flat = entry("flatpak:org.kde.krita", "Krita", packages=(), flatpak_id="org.kde.krita")

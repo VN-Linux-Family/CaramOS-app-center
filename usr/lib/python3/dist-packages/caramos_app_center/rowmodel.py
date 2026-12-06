@@ -6,12 +6,12 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from pathlib import Path
 
-from . import detect, history, pkgdb, protected, texts, updates
+from . import history, pkgdb, protected, texts, updates
 from .catalog import DEB_RE
 from .detect import Runner
 from .links import is_flathub_id
@@ -291,24 +291,28 @@ def lock_sentence(reason: str) -> str:
     return sentences.get(reason) or _("The computer needs it to work.")
 
 
+def warning_sentence(kind: str) -> str:
+    """What stopping, switching off or removing something of this warning kind (protected.json "warn",
+    protected.WARNINGS) does to the computer; empty for no kind or one the App Center does not know."""
+
+    sentences = {
+        "firewall": _("This computer would have no firewall."),
+        "veyon": _("The teacher's computer would no longer see this computer."),
+        "printing": _("This computer could no longer print."),
+        "bluetooth": _("This computer could no longer use Bluetooth."),
+        "modem": _("USB 3G/4G sticks would stop working on this computer."),
+        "discovery": _("This computer would no longer find printers and other computers on the network by itself."),
+        "memory": _("A computer with little memory could freeze when many apps are open."),
+        "keyring": _("Apps would no longer remember saved passwords and logins."),
+        "screen-lock": _("This computer would no longer lock the screen when you step away."),
+    }
+    return sentences.get(kind, "")
+
+
 def service_warning(entry: Entry, verb: str) -> str:
     """The sentence to confirm before `stop` or `disable`; empty when there is nothing to warn about."""
 
-    if verb not in ("stop", "disable"):
-        return ""
-    if entry.warning == "firewall":
-        return _("This computer would have no firewall.")
-    if entry.warning == "veyon":
-        return _("The teacher's computer would no longer see this computer.")
-    if entry.warning == "printing":
-        return _("This computer could no longer print.")
-    if entry.warning == "bluetooth":
-        return _("This computer could no longer use Bluetooth.")
-    if entry.warning == "modem":
-        return _("USB 3G/4G sticks would stop working on this computer.")
-    if entry.warning == "discovery":
-        return _("This computer would no longer find printers and other computers on the network by itself.")
-    return ""
+    return warning_sentence(entry.warning) if verb in ("stop", "disable") else ""
 
 
 @dataclass(frozen=True)
@@ -534,9 +538,8 @@ def removal_dialog(entry: Entry, plan: RemovalPlan, entries: list[Entry], names:
         body.append(_("Also removed: %s, which cannot work without %s.") % (listed, entry.name))
     if entry.origin is Origin.UPDATE_ADDED:
         body.append(_("%s was added by a CaramOS update. A later update may install it again.") % entry.name)
-    warning = service_warning(entry, "disable")
-    if warning:
-        body.append(warning)
+    # The entry's own warning, and one for each package the removal takes that has one (plan.warnings), each once.
+    body.extend(dict.fromkeys(s for kind in (entry.warning, *plan.warnings) if (s := warning_sentence(kind))))
     if "WebBrowser" in entry.categories and not _remains(entry, entries, plan, "WebBrowser"):
         body.append(_("This computer would have no web browser left."))
     if "WordProcessor" in entry.categories and not _remains(entry, entries, plan, "WordProcessor"):
@@ -560,7 +563,7 @@ def removal_dialog(entry: Entry, plan: RemovalPlan, entries: list[Entry], names:
 _LIBRARY_SECTIONS = frozenset({"libs", "oldlibs"})
 
 
-def removal_request(entry_packages, packages: dict[str, Package]) -> list[str]:
+def removal_request(entry_packages: Sequence[str], packages: dict[str, Package]) -> list[str]:
     """The packages a removal asks apt for: the entry's own, without its shared libraries (section libs or oldlibs,
     with or without a component/ prefix), which other software uses. The libraries leave only as orphans of the
     removal. When every package is a library, or one is not in the database, it stays in the request."""
@@ -589,8 +592,11 @@ def entry_removal_plan(entry: Entry, method: str, *, fake: bool, rules_file: Pat
         return RemovalPlan(entry.packages, entry.packages, (), (), "")
     packages = read_packages()
     rules = load_protected(rules_file)
-    plan = plan_removal(removal_request(entry.packages, packages), packages, rules, lock_context(packages, rules, running_kernel), run)
-    return replace(plan, orphans=()) if method in CATALOG_REMOVALS else plan
+    plan = plan_removal(removal_request(entry.packages, packages), packages, rules,
+                        lock_context(packages, rules, running_kernel), run)
+    if method in CATALOG_REMOVALS:
+        plan = replace(plan, orphans=(), warnings=rules.warnings(plan.removed))
+    return plan
 
 
 def entry_upgrade_packages(entry: Entry, apt_updates: dict[str, UpdateInfo]) -> list[str]:

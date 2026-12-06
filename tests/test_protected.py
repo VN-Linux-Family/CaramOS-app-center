@@ -26,12 +26,16 @@ def ctx(running: str = "6.14.0-37-generic", newest: str = "6.14.0-37-generic",
     return LockContext(running, newest, metas)
 
 
+# Every simulation, the window's and the helper's (protected.APT_SIM).
+SIM = ["apt-get", "-s", "-o", "Debug::NoLocking=1", "-o", "APT::Get::AutomaticRemove=false"]
+
+
 def fake_run(table: dict[tuple[str, ...], str]):
-    """A runner keyed by the apt-get arguments after `Debug::NoLocking=1`."""
+    """A runner keyed by the apt-get arguments after SIM."""
 
     def run(args: list[str]) -> str:
-        assert args[:4] == ["apt-get", "-s", "-o", "Debug::NoLocking=1"], args
-        return table.get(tuple(args[4:]), "")
+        assert args[:len(SIM)] == SIM, args
+        return table.get(tuple(args[len(SIM):]), "")
     return run
 
 
@@ -158,9 +162,21 @@ class LockTest(unittest.TestCase):
         self.assertEqual(self.p.warning("ufw"), "firewall")
         self.assertEqual(self.p.warning("veyon-service"), "veyon")
         for name, kind in (("cups", "printing"), ("bluez", "bluetooth"), ("modemmanager", "modem"),
-                           ("avahi-daemon", "discovery")):
+                           ("avahi-daemon", "discovery"), ("earlyoom", "memory"), ("gnome-keyring", "keyring"),
+                           ("light-locker", "screen-lock")):
             self.assertEqual(self.p.warning(name), kind, name)
         self.assertEqual(self.p.warning("firefox"), "")
+        # The kinds of several packages, in their order, each once.
+        self.assertEqual(("printing", "bluetooth"), self.p.warnings(["firefox", "cups", "bluez", "cups"]))
+        self.assertEqual((), self.p.warnings([]))
+
+    def test_the_desktop_parts_the_lock_list_already_calls_needed_are_locked(self) -> None:
+        # Final review F1: the Xfce power manager and notifications (their autostart files are locked), the login
+        # screens, sound and gvfs (USB sticks, the Trash and network folders in Thunar), which nothing locked needs on
+        # Xfce.
+        for name in ("xfce4-power-manager", "xfce4-notifyd", "slick-greeter", "lightdm-gtk-greeter", "pipewire",
+                     "pipewire-pulse", "wireplumber", "gvfs", "gvfs-daemons", "gvfs-backends"):
+            self.assertEqual("session", self.p.package_lock(pkg(name), ctx(metas=())).reason, name)
 
     def test_what_the_computer_needs_to_start_and_show_its_desktop_is_locked(self) -> None:
         for name in ("cryptsetup", "cryptsetup-initramfs", "cryptsetup-bin", "lvm2", "dmsetup", "mdadm",
@@ -210,6 +226,15 @@ class AptSimRunTest(unittest.TestCase):
     def test_any_other_exit_code_gives_nothing(self) -> None:
         for code in (1, 2, 99, 101, 127):
             self.assertEqual("", self.run_with(code), code)
+
+    def test_the_simulations_keep_the_old_orphans_and_wait_two_minutes(self) -> None:
+        # Final review F6: a plain `remove` never takes the orphans that were there before, whatever apt.conf says.
+        # F10: three simulations run in a row before the dialog, each slow on a hard disk.
+        self.assertEqual(SIM, protected.APT_SIM)
+        done = subprocess.CompletedProcess(["apt-get"], 0, "", "")
+        with mock.patch.object(protected.subprocess, "run", return_value=done) as run:
+            protected.apt_sim_run([*protected.APT_SIM, "autoremove"])
+        self.assertEqual(120, run.call_args.kwargs["timeout"])
 
     def test_a_missing_program_or_a_timeout_gives_nothing(self) -> None:
         for error in (OSError("no apt"), subprocess.TimeoutExpired("apt-get", 20)):
@@ -297,6 +322,27 @@ class PlanTest(unittest.TestCase):
         self.assertFalse(plan.ok)
         self.assertEqual("locked", plan.error)
         self.assertIn(("xfce4-panel", "session"), plan.locked)
+
+    def test_a_removal_that_takes_the_xfce_notifications_is_locked(self) -> None:
+        self.packages.update({n: pkg(n) for n in ("xfce4-notifyd", "xfce4-notifyd-extras")})
+        run = self.table(remv("xfce4-notifyd-extras", "xfce4-notifyd"), remv(),
+                         remv("xfce4-notifyd-extras", "xfce4-notifyd"), pkgs=("xfce4-notifyd-extras",))
+        plan = protected.plan_removal(["xfce4-notifyd-extras"], self.packages, self.p,
+                                      protected.lock_context(self.packages, self.p, "6.14.0-37-generic"), run)
+        self.assertEqual("locked", plan.error)
+        self.assertEqual((("xfce4-notifyd", "session"),), plan.locked)
+
+    def test_the_plan_names_the_warnings_of_everything_it_takes(self) -> None:
+        # Final review F8: a removal that takes cups along, as a dependent or an orphan, warns about printing.
+        self.packages.update({n: pkg(n) for n in ("cups", "printer-app", "avahi-daemon")})
+        run = self.table(remv("printer-app", "cups"), remv(), remv("printer-app", "cups", "avahi-daemon"),
+                         pkgs=("printer-app",))
+        plan = protected.plan_removal(["printer-app"], self.packages, self.p, ctx(), run)
+        self.assertTrue(plan.ok)
+        self.assertEqual(("discovery", "printing"), plan.warnings)   # avahi-daemon, cups: the package order
+        quiet = protected.plan_removal(["nginx"], self.packages, self.p, ctx(),
+                                       self.table(remv("nginx"), remv(), remv("nginx")))
+        self.assertEqual((), quiet.warnings)
 
     def test_plan_removal_refuses_when_orphan_is_locked(self) -> None:
         run = self.table(remv("nginx"), remv(), remv("nginx", "linux-image-6.14.0-37-generic"))

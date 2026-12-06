@@ -9,6 +9,7 @@ import json
 import os
 import re
 import subprocess
+from collections.abc import Iterable
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -21,8 +22,13 @@ from .pkgdb import Package
 PROTECTED_FILE = DATA_DIR / "protected.json"
 REASONS = frozenset({"essential", "core", "kernel", "driver", "session", "caramos", "service", "autostart",
                      "kernel-updates"})
-WARNINGS = frozenset({"firewall", "veyon", "printing", "bluetooth", "modem", "discovery"})
-APT_SIM = ["apt-get", "-s", "-o", "Debug::NoLocking=1"]
+WARNINGS = frozenset({"firewall", "veyon", "printing", "bluetooth", "modem", "discovery", "memory", "keyring",
+                      "screen-lock"})
+# AutomaticRemove=false: a plain `remove` never takes the orphans that were there before (spec 7.7), whatever apt.conf
+# says; `autoremove` and `remove --autoremove` still do, as the plan asks them.
+APT_SIM = ["apt-get", "-s", "-o", "Debug::NoLocking=1", "-o", "APT::Get::AutomaticRemove=false"]
+# The window runs three simulations in a row before a removal dialog; each can take a while on a hard disk.
+SIM_TIMEOUT = 120
 # The desktops of protected.json's "session". pkexec gives the helper no desktop session to ask which one runs, so the
 # session packages of every desktop stay locked (fail closed); the window and the scan lock them too (lock_context).
 SESSION_DESKTOPS = ("X-Cinnamon", "XFCE")
@@ -111,6 +117,11 @@ class Protected:
     def warning(self, name: str) -> str:
         return self._data["warn"].get(name, "")
 
+    def warnings(self, names: Iterable[str]) -> tuple[str, ...]:
+        """The warning kinds of these packages, in their order, each once."""
+
+        return tuple(dict.fromkeys(kind for name in names if (kind := self.warning(name))))
+
     def session_metas(self, desktop_names: list[str]) -> tuple[str, ...]:
         metas: list[str] = []
         for desktop in desktop_names:
@@ -167,6 +178,7 @@ class RemovalPlan:
     locked: tuple[tuple[str, str], ...]
     error: str
     blockers: tuple[str, ...] = ()   # apt's own dependency lines when error is "needed" (for Details)
+    warnings: tuple[str, ...] = ()   # the warning kinds (protected.json "warn") of what the removal takes
 
     @property
     def ok(self) -> bool:
@@ -238,13 +250,12 @@ def _failed(output: str) -> bool:
 def apt_sim_run(args: list[str]) -> str:
     """The window's runner for the removal simulation: stdout and stderr when apt exits 0 or 100 (100 is "no way to
     remove it": its dependency lines go to stdout, its `E:` lines to stderr), "" for any other exit code, a missing
-    program or a timeout. apt answers in English whatever the session's language (LC_ALL), because the plan reads its
-    words. The helper keeps detect._run, so it still fails closed."""
+    program or a timeout (SIM_TIMEOUT). apt answers in English whatever the session's language (LC_ALL), because the
+    plan reads its words. The helper keeps detect._run, so it still fails closed."""
 
     env = {**os.environ, "LC_ALL": "C.UTF-8"}
     try:
-        done = subprocess.run(args, check=False, capture_output=True, text=True, timeout=detect.COMMAND_TIMEOUT,
-                              env=env)
+        done = subprocess.run(args, check=False, capture_output=True, text=True, timeout=SIM_TIMEOUT, env=env)
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return done.stdout + done.stderr if done.returncode in (0, 100) else ""
@@ -279,7 +290,9 @@ def plan_removal(requested: list[str], packages: dict[str, Package], protected: 
     if any(name not in packages for name in removed | orphans):
         return refuse("changed")
     locked = _locks(removed | orphans, packages, protected, ctx)
-    return RemovalPlan(wanted, tuple(sorted(removed)), tuple(sorted(orphans)), locked, "locked" if locked else "")
+    going = sorted(removed | orphans)
+    return RemovalPlan(wanted, tuple(sorted(removed)), tuple(sorted(orphans)), locked, "locked" if locked else "",
+                       warnings=protected.warnings(going))
 
 
 def check_helper_removal(args: list[str], packages: dict[str, Package], protected: Protected, ctx: LockContext,

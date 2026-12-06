@@ -35,6 +35,16 @@
     "xserver-xorg-input-libinput": "core",
     "xserver-xorg-input-all": "core",
     "linux-firmware": "core",
+    "xfce4-power-manager": "session",
+    "xfce4-notifyd": "session",
+    "slick-greeter": "session",
+    "lightdm-gtk-greeter": "session",
+    "pipewire": "session",
+    "pipewire-pulse": "session",
+    "wireplumber": "session",
+    "gvfs": "session",
+    "gvfs-daemons": "session",
+    "gvfs-backends": "session",
     "caramos-ota": "caramos",
     "caramos-app-center": "caramos",
     "fcitx5": "caramos",
@@ -164,6 +174,9 @@
     "cups": "printing",
     "bluez": "bluetooth",
     "modemmanager": "modem",
-    "avahi-daemon": "discovery"
+    "avahi-daemon": "discovery",
+    "earlyoom": "memory",
+    "gnome-keyring": "keyring",
+    "light-locker": "screen-lock"
   }
 }

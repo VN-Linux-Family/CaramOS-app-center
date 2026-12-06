@@ -2128,7 +2128,7 @@
     "ram_bytes": null,
     "version": "1.0.5-1ubuntu3.2",
     "update": null,
-    "lock": "",
+    "lock": "session",
     "tool": "",
     "warning": ""
    },
@@ -2897,7 +2897,7 @@
     "ram_bytes": null,
     "version": "0.4.17-1ubuntu4.1",
     "update": null,
-    "lock": "",
+    "lock": "session",
     "tool": "",
     "warning": ""
    },
@@ -2967,7 +2967,7 @@
     "update": null,
     "lock": "",
     "tool": "",
-    "warning": ""
+    "warning": "memory"
    },
    {
     "id": "deb:gnupg2",
@@ -3827,7 +3827,7 @@
     "update": null,
     "lock": "",
     "tool": "",
-    "warning": ""
+    "warning": "keyring"
    },
    {
     "id": "deb:gcr4",
@@ -4911,7 +4911,7 @@
     "ram_bytes": null,
     "version": "1.54.4-0ubuntu1~24.04.1",
     "update": null,
-    "lock": "",
+    "lock": "session",
     "tool": "",
     "warning": ""
    },
@@ -37243,7 +37243,7 @@
     "ram_bytes": null,
     "version": "2.2.6+zena",
     "update": null,
-    "lock": "",
+    "lock": "session",
     "tool": "",
     "warning": ""
    },

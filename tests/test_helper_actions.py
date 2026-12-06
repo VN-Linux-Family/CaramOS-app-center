@@ -45,7 +45,7 @@ INSTALLED = {key: pkg(key) for key in (
 def sim(*args: str) -> tuple[str, ...]:
     """An apt-get simulation as the helper asks it (protected.APT_SIM)."""
 
-    return ("apt-get", "-s", "-o", "Debug::NoLocking=1", *args)
+    return ("apt-get", "-s", "-o", "Debug::NoLocking=1", "-o", "APT::Get::AutomaticRemove=false", *args)
 
 
 def load_state(unit: str) -> tuple[str, ...]:
