@@ -117,6 +117,10 @@ class LockTest(unittest.TestCase):
         self.assertIsNone(self.p.service_lock("nginx.service"))
         # dbus-* is for the D-Bus daemon's own units, by their own names; the D-Bus aliases of other services are
         # looked at by nobody (the helper asks for the unit's own name).
+        # display-manager.service is only an alias: the login screen's own name is listed for every display manager.
+        for unit in ("gdm.service", "gdm3.service", "sddm.service", "lxdm.service", "slim.service",
+                     "NetworkManager-dispatcher.service"):
+            self.assertEqual("core", self.p.service_lock(unit).reason, unit)
         for unit in ("dbus.service", "dbus-broker.service", "wpa_supplicant.service"):
             self.assertEqual("core", self.p.service_lock(unit).reason, unit)
         for unit in ("bluetooth.service", "ModemManager.service", "avahi-daemon.service", "cups.service"):

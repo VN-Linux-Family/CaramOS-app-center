@@ -760,7 +760,7 @@ class Helper:
     def _service(self, job: App, verb: str, unit: str) -> None:
         self._check_unit(unit)
         unit_id = self.query(helper_actions.id_command(unit)).strip()
-        if not unit_id:
+        if not helper_actions.is_unit_name(unit_id):   # empty or garbled: the Id half of the lock check fails closed
             raise InstallError(f"systemd could not say what {unit} is", code="unknown-unit")
         file_state = self.query(helper_actions.unit_file_state_command(unit)).strip()
         locks = self.load_protected()

@@ -52,6 +52,10 @@ def load_state(unit: str) -> tuple[str, ...]:
     return ("systemctl", "show", "-p", "LoadState", "--value", "--", unit)
 
 
+def unit_names(unit: str) -> tuple[str, ...]:
+    return ("systemctl", "show", "-p", "Names", "--value", "--", unit)
+
+
 def unit_id(unit: str) -> tuple[str, ...]:
     return ("systemctl", "show", "--property=Id", "--value", "--", unit)
 
@@ -129,11 +133,13 @@ class HelperCase(unittest.TestCase):
         return [{key: value for key, value in record.items() if key != "time"}
                 for record in history.read_records(self.history_file)]
 
-    def answer_unit(self, unit: str, state: str = "loaded", file: str = "enabled", own: str | None = None) -> None:
-        """What systemctl show says of a unit: its LoadState, its Id (the unit itself unless `own` says otherwise) and
-        its UnitFileState."""
+    def answer_unit(self, unit: str, state: str = "loaded", file: str = "enabled", own: str | None = None,
+                    names: str = "") -> None:
+        """What systemctl show says of a unit: its LoadState, its Names (the helper never asks), its Id (the unit
+        itself unless `own` says otherwise) and its UnitFileState."""
 
         self.query.answers[load_state(unit)] = state + "\n"
+        self.query.answers[unit_names(unit)] = (names or unit) + "\n"
         self.query.answers[unit_id(unit)] = (unit if own is None else own) + "\n"
         self.query.answers[file_state(unit)] = file + "\n"
 
@@ -784,11 +790,13 @@ class ServiceVerbTests(HelperCase):
 
     def test_a_dbus_alias_does_not_lock_an_ordinary_service(self) -> None:
         # bluetooth.service is also dbus-org.bluez.service (dbus-*): the lock looks at the unit's own name only.
-        self.answer_unit("bluetooth.service")
+        self.answer_unit("bluetooth.service", names="bluetooth.service dbus-org.bluez.service")
         for verb in ("stop", "disable"):
             self.commands.clear()
             self.assertEqual(helper.EXIT_OK, self.dispatch("service", verb, "bluetooth.service"), verb)
             self.assertEqual([["systemctl", verb, "--", "bluetooth.service"]], self.commands, verb)
+        # Only the Id is asked, never the other names: a regression to any-name would also fail on the answer above.
+        self.assertFalse([call for call in self.query.calls if "Names" in call])
 
     def test_asking_through_an_alias_of_a_locked_unit_stays_locked(self) -> None:
         # The Id of the alias is the locked unit: systemd-networkd.service matches systemd-*.
@@ -813,10 +821,26 @@ class ServiceVerbTests(HelperCase):
         self.assertEqual("locked", self.done("wpa_supplicant.service")["code"])
         self.assertEqual([], self.commands)
 
-    def test_a_unit_without_an_id_is_unknown(self) -> None:
-        self.answer_unit("nginx.service", own="")
-        self.assertEqual(helper.EXIT_FAILED, self.dispatch("service", "stop", "nginx.service"))
-        self.assertEqual("unknown-unit", self.done("nginx.service")["code"])
+    def test_a_unit_without_a_usable_id_is_unknown(self) -> None:
+        for own in ("", "foo bar", "foo\nbar.service", "../x.service", "x" * 300 + ".service"):
+            self.answer_unit("nginx.service", own=own)
+            self.assertEqual(helper.EXIT_FAILED, self.dispatch("service", "stop", "nginx.service"), repr(own))
+            self.assertEqual("unknown-unit", self.done("nginx.service")["code"], repr(own))
+            self.assertEqual([], self.commands, repr(own))
+
+    def test_the_display_manager_is_locked_by_its_own_name(self) -> None:
+        # display-manager.service is only an alias of the one in use: gdm, sddm and the rest are listed by name.
+        for unit in ("gdm.service", "gdm3.service", "sddm.service", "lxdm.service", "slim.service"):
+            self.answer_unit(unit)
+            for verb in ("stop", "disable"):
+                self.assertEqual(helper.EXIT_FAILED, self.dispatch("service", verb, unit), (unit, verb))
+                self.assertEqual("locked", self.done(unit)["code"], (unit, verb))
+        self.assertEqual([], self.commands)
+
+    def test_the_network_dispatcher_is_locked(self) -> None:
+        self.answer_unit("NetworkManager-dispatcher.service")
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("service", "disable", "NetworkManager-dispatcher.service"))
+        self.assertEqual("locked", self.done("NetworkManager-dispatcher.service")["code"])
         self.assertEqual([], self.commands)
 
     def test_the_id_command_asks_for_the_unit_alone(self) -> None:
