@@ -135,7 +135,7 @@ class UnitDetails:
     since: datetime | None
     result: str
     file_state: str
-    names: tuple[str, ...] = ()  # the unit's names, its aliases included (the helper locks a unit by any of them)
+    unit_id: str = ""  # the unit's own name (systemd's Id): the helper locks a unit by it, never by its other aliases
 
 
 def _since(text: str) -> datetime | None:
@@ -158,7 +158,7 @@ def unit_details(unit: str, scope: str, run: Run = run_command) -> UnitDetails:
     if scope not in SCOPES or not _unit_ok(unit):
         return blank
     code, output = run([*_systemctl(scope), "show", "-p",
-                        "ActiveState,SubState,ActiveEnterTimestamp,Result,UnitFileState,Names", "--timestamp=unix",
+                        "ActiveState,SubState,ActiveEnterTimestamp,Result,UnitFileState,Id", "--timestamp=unix",
                         "--", unit])
     if code != 0:
         return blank
@@ -169,7 +169,7 @@ def unit_details(unit: str, scope: str, run: Run = run_command) -> UnitDetails:
             values[key] = value.strip()
     return UnitDetails(values.get("ActiveState", ""), values.get("SubState", ""),
                        _since(values.get("ActiveEnterTimestamp", "")), values.get("Result", ""),
-                       values.get("UnitFileState", ""), tuple(values.get("Names", "").split()))
+                       values.get("UnitFileState", ""), values.get("Id", ""))
 
 
 # --- files in the person's home

@@ -210,27 +210,29 @@ class EntryDetailPage(Adw.NavigationPage):
         unit = self._units.get(name)
         return unit.scope if unit is not None and unit.scope in useractions.SCOPES else "system"
 
-    def _state(self, name: str) -> tuple[str, str, datetime | None, str, tuple[str, ...]]:
-        """A unit's ActiveState, UnitFileState, since when it runs, Result and names: systemctl's answer when the page
-        got one, else the scan's."""
+    def _state(self, name: str) -> tuple[str, str, datetime | None, str, str]:
+        """A unit's ActiveState, UnitFileState, since when it runs, Result and own name (Id): systemctl's answer when
+        the page got one, else the scan's."""
 
         details = self._details.get(name)
         if details is not None and (details.active or details.file_state):
-            return details.active, details.file_state, details.since, details.result, details.names
+            return details.active, details.file_state, details.since, details.result, details.unit_id
         scanned = self._units.get(name)
         if scanned is not None:
-            return scanned.active, scanned.file_state, scanned.since, scanned.result, ()
-        return "", "", None, "", ()
+            return scanned.active, scanned.file_state, scanned.since, scanned.result, ""
+        return "", "", None, "", ""
 
-    def _lock(self, unit: str, names: tuple[str, ...]) -> str:
-        """The unit's lock: the entry's own, or protected.json's for any of the unit's names, as the helper finds it;
-        "" when it has none."""
+    def _lock(self, unit: str, unit_id: str) -> str:
+        """The unit's lock: the entry's own, or protected.json's for the unit's name or its own name (systemd's Id),
+        as the helper finds it; "" when it has none. Its other aliases do not count."""
 
         if self.entry.lock:
             return self.entry.lock
         if self._protected is None:
             return UNREADABLE
-        for name in (unit, *names):
+        for name in (unit, unit_id):
+            if not name:
+                continue
             lock = self._protected.service_lock(name)
             if lock is not None:
                 return lock.reason
@@ -319,8 +321,8 @@ class EntryDetailPage(Adw.NavigationPage):
         scope = self._scope(name)
         # What screen readers hear a button is about: the entry, and which of its units when it has several.
         about = self.entry.name if len(self.entry.units) == 1 else f"{self.entry.name}, {title}"
-        active, file_state, since, result, names = self._state(name)
-        controls = rowmodel.service_controls(active, file_state, self._lock(name, names)) if self.units_read \
+        active, file_state, since, result, unit_id = self._state(name)
+        controls = rowmodel.service_controls(active, file_state, self._lock(name, unit_id)) if self.units_read \
             else None
         listbox = boxed_list()
         row = Gtk.ListBoxRow(activatable=False)

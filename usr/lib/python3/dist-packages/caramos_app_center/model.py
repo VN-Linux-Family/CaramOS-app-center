@@ -104,7 +104,7 @@ class Entry:
     version: str = ""
     update: UpdateInfo | None = None
     # safety and tools: lock is a protected.Lock reason or ""; tool is "", "update-center" or "driver-check";
-    # warning is "", "firewall" or "veyon"
+    # warning is "" or one of protected.WARNINGS: "firewall", "veyon", "printing", "bluetooth", "modem", "discovery"
     lock: str = ""
     tool: str = ""
     warning: str = ""

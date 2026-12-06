@@ -462,10 +462,10 @@ def service_allowed(verb: str, file_state: str, locked: bool) -> bool:
     return not locked or (verb == "start" and file_state in LOCKED_START_FILE_STATES)
 
 
-def names_command(unit: str) -> list[str]:
-    """Every name of the unit: display-manager.service is another name of lightdm.service."""
+def id_command(unit: str) -> list[str]:
+    """The unit's own name: the Id of dbus-org.bluez.service is bluetooth.service."""
 
-    return ["systemctl", "show", "-p", "Names", "--value", "--", unit]
+    return ["systemctl", "show", "--property=Id", "--value", "--", unit]
 
 
 def journal_command(unit: str) -> list[str]:

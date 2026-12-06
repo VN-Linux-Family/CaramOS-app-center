@@ -743,8 +743,8 @@ class Helper:
 
     def run_service(self, verb: str, unit: str) -> int:
         """systemctl start, stop, restart, enable or disable of a loaded unit that is installed to be enabled or
-        disabled. A unit of protected.json's lock list (by any of its names) is only started, when it is meant to run
-        (helper_actions.service_allowed)."""
+        disabled. A unit of protected.json's lock list (by the name asked for or its own name, never by its other
+        aliases) is only started, when it is meant to run (helper_actions.service_allowed)."""
 
         if verb not in helper_actions.SERVICE_VERBS or not helper_actions.is_unit_name(unit):
             raise UsageError(f"invalid service verb or unit: {verb} {unit!r}")
@@ -759,12 +759,12 @@ class Helper:
 
     def _service(self, job: App, verb: str, unit: str) -> None:
         self._check_unit(unit)
-        names = self.query(helper_actions.names_command(unit)).split()
-        if not names:
+        unit_id = self.query(helper_actions.id_command(unit)).strip()
+        if not unit_id:
             raise InstallError(f"systemd could not say what {unit} is", code="unknown-unit")
         file_state = self.query(helper_actions.unit_file_state_command(unit)).strip()
         locks = self.load_protected()
-        locked = any(locks.service_lock(name) for name in {unit, *names})
+        locked = any(locks.service_lock(name) for name in {unit, unit_id})
         if not helper_actions.service_allowed(verb, file_state, locked):
             if locked:
                 raise InstallError(f"the system needs {unit}: it can only be started, when it is enabled",

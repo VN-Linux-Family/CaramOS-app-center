@@ -2241,7 +2241,7 @@
     "update": null,
     "lock": "",
     "tool": "",
-    "warning": ""
+    "warning": "bluetooth"
    },
    {
     "id": "deb:ibus",
@@ -3222,7 +3222,7 @@
     "ram_bytes": null,
     "version": "2:2.10-21ubuntu0.3",
     "update": null,
-    "lock": "",
+    "lock": "core",
     "tool": "",
     "warning": ""
    },
@@ -3599,7 +3599,7 @@
     "update": null,
     "lock": "",
     "tool": "",
-    "warning": ""
+    "warning": "printing"
    },
    {
     "id": "deb:dbus",
@@ -4399,7 +4399,7 @@
     "update": null,
     "lock": "",
     "tool": "",
-    "warning": ""
+    "warning": "modem"
    },
    {
     "id": "deb:rust-zram-generator",
@@ -5105,7 +5105,7 @@
     "update": null,
     "lock": "",
     "tool": "",
-    "warning": ""
+    "warning": "discovery"
    },
    {
     "id": "deb:ubuntu-system-adjustments",
@@ -30717,7 +30717,7 @@
     "ram_bytes": null,
     "version": "6.14.0-37.37~24.04.1",
     "update": null,
-    "lock": "",
+    "lock": "kernel-updates",
     "tool": "",
     "warning": ""
    },

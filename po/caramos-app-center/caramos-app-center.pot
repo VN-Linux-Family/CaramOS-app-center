@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-07 00:51+0700\n"
+"POT-Creation-Date: 2026-12-07 01:04+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -196,7 +196,7 @@ msgid "From the Ubuntu software archive, about %s."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:208
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:380
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:389
 msgid "Comes with CaramOS."
 msgstr ""
 
@@ -237,7 +237,7 @@ msgid "Open %s in the web browser"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:24
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:432
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:434
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:547
 msgid "Details"
 msgstr ""
@@ -340,7 +340,7 @@ msgid "Start"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:62
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:388
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:390
 msgid "Stop"
 msgstr ""
 
@@ -348,66 +348,66 @@ msgstr ""
 msgid "Restart"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:292
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:294
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:427
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:296
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:436
 msgid "Last updated"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:294
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:425
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:296
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:434
 msgid "RAM"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:302
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:304
 msgid "On this computer"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:313
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:315
 msgid "Service"
 msgid_plural "Services"
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:342
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:344
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:28
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:351
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:146
 msgid "Wait until the current job is done"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:354
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:356
 msgid "Start with the computer"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:375
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:377
 msgid "Logs"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:376
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:378
 msgid "View logs"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:388
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:390
 #, python-format
 msgid "Stop %s?"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:390
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:392
 #, python-format
 msgid "Do not start %s with the computer?"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:390
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:392
 msgid "Turn off"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:415
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:417
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:150
 msgid "Needed by the system"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:421
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:423
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:34
 msgid "Starts at login"
 msgstr ""
@@ -520,7 +520,7 @@ msgid "Name"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:38
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:423
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:432
 msgid "Disk space"
 msgstr ""
 
@@ -1014,7 +1014,7 @@ msgid "Connect to Wi-Fi or a network cable to download apps."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:445
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:544
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:553
 #, python-format
 msgid "Remove %s?"
 msgstr ""
@@ -1708,270 +1708,292 @@ msgid "This is the Linux kernel the computer uses now, or the newest one."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:283
+msgid "The computer gets new Linux kernels through it."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:284
 msgid "This is the graphics driver in use. Manage it in Driver Check."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:285
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:286
 msgid "A CaramOS desktop needs it to run."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:286
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:287
 msgid "CaramOS needs it to run and to keep itself up to date."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:287
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:288
 msgid "The computer needs this service to work."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:288
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:289
 msgid "A CaramOS desktop needs it when you log in."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:290
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:291
 msgid "The computer needs it to work."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:299
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:300
 msgid "This computer would have no firewall."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:301
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:302
 msgid "The teacher's computer would no longer see this computer."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:333
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:304
+msgid "This computer could no longer print."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:306
+msgid "This computer could no longer use Bluetooth."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:308
+msgid "USB 3G/4G sticks would stop working on this computer."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:310
+msgid ""
+"This computer would no longer find printers and other computers on the "
+"network by itself."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:342
 msgid "The computer starts this service when it is needed."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:335
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:344
 msgid "This service is switched off for good on this computer."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:337
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:346
 msgid "The computer cannot read this service's settings."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:345
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:354
 #, python-format
 msgid "Running since %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:355
-msgid "Status"
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:356
-#, python-format
-msgid "%s (schedule)"
-msgstr ""
-
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:364
-#, python-format
-msgid "Logs of %(name)s: %(part)s"
+msgid "Status"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:365
 #, python-format
+msgid "%s (schedule)"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:373
+#, python-format
+msgid "Logs of %(name)s: %(part)s"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:374
+#, python-format
 msgid "Logs of %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:382
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:391
 msgid "Added by a CaramOS update."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:384
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:393
 msgid "On this computer."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:386
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:395
 msgid "another software archive"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:388
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:397
 #, python-format
 msgid "You installed it from the App Center catalog on %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:389
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:398
 msgid "You installed it from the App Center catalog."
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:391
-#, python-format
-msgid "You installed it from Flathub on %s."
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:391
-msgid "You installed it from Flathub."
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:393
-#, python-format
-msgid "You installed it from the Ubuntu software archive on %s."
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:394
-msgid "You installed it from the Ubuntu software archive."
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:396
-#, python-format
-msgid "You installed it from the CaramOS software archive on %s."
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:397
-msgid "You installed it from the CaramOS software archive."
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:399
-#, python-format
-msgid "You installed it from %s on %s."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:400
 #, python-format
-msgid "You installed it from %s."
+msgid "You installed it from Flathub on %s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:400
+msgid "You installed it from Flathub."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:402
+#, python-format
+msgid "You installed it from the Ubuntu software archive on %s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:403
+msgid "You installed it from the Ubuntu software archive."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:405
+#, python-format
+msgid "You installed it from the CaramOS software archive on %s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:406
+msgid "You installed it from the CaramOS software archive."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:408
+#, python-format
+msgid "You installed it from %s on %s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:409
+#, python-format
+msgid "You installed it from %s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:411
 #, python-format
 msgid "You added this AppImage file on %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:402
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:411
 msgid "You added this AppImage file."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:403
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:412
 #, python-format
 msgid "You added this website on %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:403
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:412
 msgid "You added this website."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:414
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:423
 msgid "Source"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:417
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:426
 msgid "Version"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:421
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:430
 msgid "Shared parts used by several apps are counted separately."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:425
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:434
 #, python-format
 msgid "Using %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:426
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:435
 msgid "Not updated yet."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:434
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:443
 msgid "Your data"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:443
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:537
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:452
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:546
 #, python-format
 msgid "Packages: %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:446
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:539
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:455
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:548
 #, python-format
 msgid "Flatpak: %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:448
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:541
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:457
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:550
 #, python-format
 msgid "AppImage file: %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:450
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:459
 #, python-format
 msgid "Units: %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:452
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:461
 #, python-format
 msgid "Autostart files: %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:458
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:467
 #, python-format
 msgid "%s and %d more"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:484
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:493
 #, python-format
 msgid ""
 "Removing %s would also remove %s, which CaramOS needs to run. The App Center "
 "removes nothing, and the computer stays as it is."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:487
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:496
 #, python-format
 msgid "%s cannot be removed"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:488
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:497
 #, python-format
 msgid ""
 "The App Center cannot tell yet what removing %s would take with it, so it "
 "removes nothing. Try again later."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:490
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:499
 #, python-format
 msgid "%s cannot be removed right now"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:509
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:518
 #, python-format
 msgid "%s is running and will stop when you remove it."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:516
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:525
 #, python-format
 msgid "Also removed: %(parts)s. Only %(name)s uses this part."
 msgid_plural "Also removed: %(parts)s. Only %(name)s uses these parts."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:521
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:530
 #, python-format
 msgid "Also removed: %s, which cannot work without %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:523
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:532
 #, python-format
 msgid "%s was added by a CaramOS update. A later update may install it again."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:528
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:537
 msgid "This computer would have no web browser left."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:530
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:539
 msgid "This computer would have no office suite left."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:532
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:541
 msgid "Configuration files in /etc and your data in your home folder stay."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:534
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:543
 msgid "Your data in your home folder stays."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:543
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:552
 #, python-format
 msgid "Menu launcher: %s"
 msgid_plural "Menu launchers: %s"

@@ -27,6 +27,14 @@ def unit(name: str, active: str = "inactive", file_state: str = "disabled", resu
     return Unit(name, "system", "", "loaded", active, "dead", file_state, "", result, None)
 
 
+NEW_WARNINGS = {
+    "printing": "This computer could no longer print.",
+    "bluetooth": "This computer could no longer use Bluetooth.",
+    "modem": "USB 3G/4G sticks would stop working on this computer.",
+    "discovery": "This computer would no longer find printers and other computers on the network by itself.",
+}
+
+
 def plan(requested=("nginx",), removed=("nginx", "nginx-common"), orphans=(), locked=(), error="") -> RemovalPlan:
     return RemovalPlan(tuple(requested), tuple(removed), tuple(orphans), tuple(locked), error)
 
@@ -268,6 +276,18 @@ class SentenceTest(unittest.TestCase):
                          rowmodel.service_warning(veyon, "stop"))
         self.assertEqual("", rowmodel.service_warning(entry(), "stop"))
 
+    def test_service_warning_for_printing_bluetooth_modem_and_discovery(self) -> None:
+        sentences = NEW_WARNINGS
+        self.assertEqual({"firewall", "veyon", *sentences}, protected.WARNINGS)
+        for kind, sentence in sentences.items():
+            warned = entry(f"deb:{kind}", kind, warning=kind)
+            self.assertEqual(sentence, rowmodel.service_warning(warned, "stop"), kind)
+            self.assertEqual(sentence, rowmodel.service_warning(warned, "disable"), kind)
+            self.assertEqual("", rowmodel.service_warning(warned, "start"), kind)
+
+    def test_the_kernel_updates_lock_has_a_sentence(self) -> None:
+        self.assertEqual("The computer gets new Linux kernels through it.", rowmodel.lock_sentence("kernel-updates"))
+
 
 class FactsTest(unittest.TestCase):
     def facts(self, e: Entry, last_update=None) -> dict[str, str]:
@@ -402,6 +422,11 @@ class DialogTest(unittest.TestCase):
     def test_firewall_entry_warns_in_the_dialog(self) -> None:
         ufw = entry("deb:ufw", "Firewall", packages=("ufw",), warning="firewall")
         self.assertIn("This computer would have no firewall.", self.dialog(ufw, plan(("ufw",), ("ufw",))).body)
+
+    def test_the_other_warnings_show_in_the_dialog_too(self) -> None:
+        for kind, sentence in NEW_WARNINGS.items():
+            warned = entry(f"deb:{kind}", kind, packages=(kind,), warning=kind)
+            self.assertIn(sentence, self.dialog(warned, plan((kind,), (kind,))).body, kind)
 
     def test_flatpak_and_appimage_details(self) -> None:
         flat = entry("flatpak:org.kde.krita", "Krita", packages=(), flatpak_id="org.kde.krita")

@@ -17,8 +17,9 @@ from .detect import Runner
 from .pkgdb import Package
 
 PROTECTED_FILE = DATA_DIR / "protected.json"
-REASONS = frozenset({"essential", "core", "kernel", "driver", "session", "caramos", "service", "autostart"})
-WARNINGS = frozenset({"firewall", "veyon"})
+REASONS = frozenset({"essential", "core", "kernel", "driver", "session", "caramos", "service", "autostart",
+                     "kernel-updates"})
+WARNINGS = frozenset({"firewall", "veyon", "printing", "bluetooth", "modem", "discovery"})
 APT_SIM = ["apt-get", "-s", "-o", "Debug::NoLocking=1"]
 # The desktops of protected.json's "session". pkexec gives the helper no desktop session to ask which one runs, so the
 # session packages of every desktop stay locked (fail closed); the window and the scan lock them too (lock_context).

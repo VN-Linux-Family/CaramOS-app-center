@@ -35,7 +35,10 @@
     "grub*": "core",
     "nvidia-driver-*": "driver",
     "libnvidia-*": "driver",
-    "xserver-xorg-video-nvidia*": "driver"
+    "xserver-xorg-video-nvidia*": "driver",
+    "linux-generic*": "kernel-updates",
+    "linux-image-generic*": "kernel-updates",
+    "linux-headers-generic*": "kernel-updates"
   },
   "services": {
     "dbus.service": "core",
@@ -46,6 +49,7 @@
     "udisks2.service": "core",
     "accounts-daemon.service": "core",
     "apparmor.service": "core",
+    "wpa_supplicant.service": "core",
     "debug-shell.service": "core",
     "rescue.service": "core",
     "emergency.service": "core",
@@ -132,6 +136,10 @@
   ],
   "warn": {
     "ufw": "firewall",
-    "veyon-service": "veyon"
+    "veyon-service": "veyon",
+    "cups": "printing",
+    "bluez": "bluetooth",
+    "modemmanager": "modem",
+    "avahi-daemon": "discovery"
   }
 }

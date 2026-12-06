@@ -52,8 +52,8 @@ def load_state(unit: str) -> tuple[str, ...]:
     return ("systemctl", "show", "-p", "LoadState", "--value", "--", unit)
 
 
-def unit_names(unit: str) -> tuple[str, ...]:
-    return ("systemctl", "show", "-p", "Names", "--value", "--", unit)
+def unit_id(unit: str) -> tuple[str, ...]:
+    return ("systemctl", "show", "--property=Id", "--value", "--", unit)
 
 
 def file_state(unit: str) -> tuple[str, ...]:
@@ -129,11 +129,12 @@ class HelperCase(unittest.TestCase):
         return [{key: value for key, value in record.items() if key != "time"}
                 for record in history.read_records(self.history_file)]
 
-    def answer_unit(self, unit: str, state: str = "loaded", names: str = "", file: str = "enabled") -> None:
-        """What systemctl show says of a unit: its LoadState, its names and its UnitFileState."""
+    def answer_unit(self, unit: str, state: str = "loaded", file: str = "enabled", own: str | None = None) -> None:
+        """What systemctl show says of a unit: its LoadState, its Id (the unit itself unless `own` says otherwise) and
+        its UnitFileState."""
 
         self.query.answers[load_state(unit)] = state + "\n"
-        self.query.answers[unit_names(unit)] = (names or unit) + "\n"
+        self.query.answers[unit_id(unit)] = (unit if own is None else own) + "\n"
         self.query.answers[file_state(unit)] = file + "\n"
 
 
@@ -590,6 +591,18 @@ class PackageVerbTests(HelperCase):
         self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-remove", "xfce4-panel"))
         self.assertEqual("locked", self.done("xfce4-panel")["code"])
 
+    def test_remove_refuses_what_takes_the_kernel_metapackage(self) -> None:
+        # Without it the computer gets no new kernels: removing it, or anything that takes it along, is refused.
+        self.packages["linux-generic-hwe-24.04"] = pkg("linux-generic-hwe-24.04")
+        self.query.answers[sim("remove", "--", "htop")] = (
+            SIM_OK + "Remv htop [1.0-1]\nRemv linux-generic-hwe-24.04 [6.14.0.37.37]\n")
+        self.query.answers[sim("remove", "--", "linux-generic-hwe-24.04")] = (
+            SIM_OK + "Remv linux-generic-hwe-24.04 [6.14.0.37.37]\n")
+        for name in ("htop", "linux-generic-hwe-24.04"):
+            self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-remove", name), name)
+            self.assertEqual("locked", self.done(name)["code"], name)
+        self.assertEqual([], self.commands)
+
     def test_remove_runs_exact_list(self) -> None:
         self.query.answers[sim("remove", "--", "nginx", "nginx-common")] = (
             SIM_OK + "Remv nginx [1.0-1]\nRemv nginx-common [1.0-1]\n")
@@ -760,7 +773,7 @@ class ServiceVerbTests(HelperCase):
         self.answer_unit("NetworkManager.service")
         self.assertEqual(helper.EXIT_OK, self.dispatch("service", "start", "NetworkManager.service"))
         self.assertEqual([["systemctl", "start", "--", "NetworkManager.service"]], self.commands)
-        self.answer_unit("lightdm.service", names="lightdm.service display-manager.service")
+        self.answer_unit("lightdm.service")
         for verb, unit in (("stop", "NetworkManager.service"), ("restart", "NetworkManager.service"),
                            ("disable", "NetworkManager.service"), ("enable", "NetworkManager.service"),
                            ("restart", "lightdm.service")):
@@ -769,11 +782,46 @@ class ServiceVerbTests(HelperCase):
             self.assertEqual(("locked", False), (self.done(unit)["code"], self.done(unit)["ok"]), verb)
             self.assertEqual([], self.commands, verb)
 
-    def test_service_lock_follows_other_names_of_the_unit(self) -> None:
-        self.answer_unit("dm.service", names="lightdm.service dm.service")
-        self.assertEqual(helper.EXIT_FAILED, self.dispatch("service", "stop", "dm.service"))
+    def test_a_dbus_alias_does_not_lock_an_ordinary_service(self) -> None:
+        # bluetooth.service is also dbus-org.bluez.service (dbus-*): the lock looks at the unit's own name only.
+        self.answer_unit("bluetooth.service")
+        for verb in ("stop", "disable"):
+            self.commands.clear()
+            self.assertEqual(helper.EXIT_OK, self.dispatch("service", verb, "bluetooth.service"), verb)
+            self.assertEqual([["systemctl", verb, "--", "bluetooth.service"]], self.commands, verb)
+
+    def test_asking_through_an_alias_of_a_locked_unit_stays_locked(self) -> None:
+        # The Id of the alias is the locked unit: systemd-networkd.service matches systemd-*.
+        self.answer_unit("dbus-org.freedesktop.network1.service", own="systemd-networkd.service")
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("service", "stop", "dbus-org.freedesktop.network1.service"))
+        self.assertEqual("locked", self.done("dbus-org.freedesktop.network1.service")["code"])
+        self.assertEqual([], self.commands)
+
+    def test_a_name_that_is_itself_listed_stays_locked(self) -> None:
+        # display-manager.service is on the list, whatever its Id (lightdm.service) says too.
+        self.answer_unit("display-manager.service", own="lightdm.service")
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("service", "stop", "display-manager.service"))
+        self.assertEqual("locked", self.done("display-manager.service")["code"])
+        self.answer_unit("dm.service", own="lightdm.service")
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("service", "disable", "dm.service"))
         self.assertEqual("locked", self.done("dm.service")["code"])
         self.assertEqual([], self.commands)
+
+    def test_wpa_supplicant_is_locked(self) -> None:
+        self.answer_unit("wpa_supplicant.service")
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("service", "stop", "wpa_supplicant.service"))
+        self.assertEqual("locked", self.done("wpa_supplicant.service")["code"])
+        self.assertEqual([], self.commands)
+
+    def test_a_unit_without_an_id_is_unknown(self) -> None:
+        self.answer_unit("nginx.service", own="")
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("service", "stop", "nginx.service"))
+        self.assertEqual("unknown-unit", self.done("nginx.service")["code"])
+        self.assertEqual([], self.commands)
+
+    def test_the_id_command_asks_for_the_unit_alone(self) -> None:
+        self.assertEqual(["systemctl", "show", "--property=Id", "--value", "--", "a.service"],
+                         helper_actions.id_command("a.service"))
 
     def test_start_refuses_units_people_do_not_start(self) -> None:
         # R50: a static unit has no [Install] section (other units or D-Bus start it): the shutdown and sleep units,

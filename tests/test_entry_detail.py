@@ -24,9 +24,9 @@ TODAY_9_02 = datetime.now().replace(hour=9, minute=2, second=0, microsecond=0)
 VERSIONS = {"nginx": "1.24.0-2ubuntu7", "nginx-common": "1.24.0-2ubuntu7"}
 
 
-def details(active: str, file_state: str, *names: str, result: str = "success") -> UnitDetails:
+def details(active: str, file_state: str, unit_id: str = "", result: str = "success") -> UnitDetails:
     sub = "running" if active == "active" else "dead"
-    return UnitDetails(active, sub, TODAY_9_02 if active == "active" else None, result, file_state, tuple(names))
+    return UnitDetails(active, sub, TODAY_9_02 if active == "active" else None, result, file_state, unit_id)
 
 
 def respond(dialog, response: str) -> None:
@@ -148,16 +148,34 @@ class EntryDetailPageTests(PageCase):
         self.assertNotIn("Reinstall", buttons)
         self.assertIn("Needed by the system", self.labels(page))
 
-    def test_a_unit_locked_by_another_of_its_names_is_locked_too(self) -> None:
-        # bluetooth.service is also dbus-org.bluez.service, which protected.json locks (dbus-*); so does the helper.
-        self.units.update({"bluetooth.service": details("active", "enabled", "bluetooth.service",
-                                                        "dbus-org.bluez.service"),
+    def test_a_dbus_alias_of_a_unit_does_not_lock_it(self) -> None:
+        # bluetooth.service is also dbus-org.bluez.service (dbus-*), but the helper and the page look at the unit's own
+        # name only, so Bluetooth can be stopped and switched off.
+        self.units.update({"bluetooth.service": details("active", "enabled", "bluetooth.service"),
                            "obex.service": details("inactive", "disabled", "obex.service")})
         page = self.page("deb:bluez")
-        self.assertNotIn("Stop", self.buttons(page))
+        self.assertIn("Stop", self.buttons(page))
         switches = [row.get_title() for row in self.widgets(page, self.Adw.SwitchRow)]
-        self.assertEqual(["Start with the computer"], switches)   # obex.service's only
-        self.assertIn("Needed by the system. The computer needs it to start and to work.", self.labels(page))
+        self.assertEqual(["Start with the computer"] * 2, switches)
+        self.assertNotIn("Needed by the system. The computer needs it to start and to work.", self.labels(page))
+
+    def test_the_page_locks_by_the_name_asked_for_or_the_units_own_name(self) -> None:
+        # The helper's rule (helper._service): the unit's own name (systemd's Id) or the name that was asked for.
+        from types import SimpleNamespace
+
+        from caramos_app_center.protected import load_protected
+
+        page = SimpleNamespace(entry=SimpleNamespace(lock=""), _protected=load_protected(DATA / "protected.json"))
+        lock = lambda unit, unit_id: self.entry_detail.EntryDetailPage._lock(page, unit, unit_id)  # noqa: E731
+        self.assertEqual("", lock("bluetooth.service", "bluetooth.service"))
+        self.assertEqual("core", lock("dbus-org.freedesktop.network1.service", "systemd-networkd.service"))
+        self.assertEqual("core", lock("display-manager.service", "lightdm.service"))
+        self.assertEqual("core", lock("wpa_supplicant.service", "wpa_supplicant.service"))
+        self.assertEqual("core", lock("dbus.service", "dbus.service"))
+        self.assertEqual("core", lock("dbus-broker.service", ""))
+        self.assertEqual("", lock("nginx.service", ""))   # no Id read: the helper refuses it, the page adds no lock
+        page._protected = None
+        self.assertEqual(self.entry_detail.UNREADABLE, lock("nginx.service", "nginx.service"))
 
     def test_several_units_are_told_apart_without_their_unit_names(self) -> None:
         page = self.page("deb:anacron")

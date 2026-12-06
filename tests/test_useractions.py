@@ -74,15 +74,16 @@ class JournalTests(unittest.TestCase):
 class UnitTests(unittest.TestCase):
     def test_unit_details_parse(self):
         out = ("ActiveState=active\nSubState=running\nActiveEnterTimestamp=@1764900000\nResult=success\n"
-               "UnitFileState=enabled\nNames=a.service dbus-org.example.A.service\n")
+               "UnitFileState=enabled\nId=a.service\n")
         run = Fake(default=(0, out))
         d = useractions.unit_details("a.service", "user", run)
         self.assertEqual((d.active, d.sub, d.result, d.file_state), ("active", "running", "success", "enabled"))
         self.assertEqual(d.since, datetime.fromtimestamp(1764900000))
-        # The helper locks a unit by any of its names (bluetooth.service is also dbus-org.bluez.service).
-        self.assertEqual(("a.service", "dbus-org.example.A.service"), d.names)
+        # The helper locks a unit by its own name, whatever it was asked through (dbus-org.bluez.service is
+        # bluetooth.service).
+        self.assertEqual("a.service", d.unit_id)
         self.assertEqual(run.calls, [["systemctl", "--user", "show", "-p",
-                                      "ActiveState,SubState,ActiveEnterTimestamp,Result,UnitFileState,Names",
+                                      "ActiveState,SubState,ActiveEnterTimestamp,Result,UnitFileState,Id",
                                       "--timestamp=unix", "--", "a.service"]])
 
     def test_since_none_when_empty_or_zero(self):

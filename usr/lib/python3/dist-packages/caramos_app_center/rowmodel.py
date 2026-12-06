@@ -280,6 +280,7 @@ def lock_sentence(reason: str) -> str:
         "essential": _("The computer cannot run without it."),
         "core": _("The computer needs it to start and to work."),
         "kernel": _("This is the Linux kernel the computer uses now, or the newest one."),
+        "kernel-updates": _("The computer gets new Linux kernels through it."),
         "driver": _("This is the graphics driver in use. Manage it in Driver Check."),
         # Ruling R62 locks the session packages of every desktop, so the sentence fits either one.
         "session": _("A CaramOS desktop needs it to run."),
@@ -299,6 +300,14 @@ def service_warning(entry: Entry, verb: str) -> str:
         return _("This computer would have no firewall.")
     if entry.warning == "veyon":
         return _("The teacher's computer would no longer see this computer.")
+    if entry.warning == "printing":
+        return _("This computer could no longer print.")
+    if entry.warning == "bluetooth":
+        return _("This computer could no longer use Bluetooth.")
+    if entry.warning == "modem":
+        return _("USB 3G/4G sticks would stop working on this computer.")
+    if entry.warning == "discovery":
+        return _("This computer would no longer find printers and other computers on the network by itself.")
     return ""
 
 

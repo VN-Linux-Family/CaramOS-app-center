@@ -820,6 +820,18 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual("update-center", by_id["deb:caramos-ota"].tool)
         self.assertEqual("kernel", by_id[f"kernel:{context.running_kernel}"].lock)
         self.assertEqual("core", by_id["deb:accountsservice"].lock)   # R64: accounts-daemon.service is locked
+        # Lock list fixes: the entry that holds one of the warned packages asks before its service is stopped, and the
+        # kernel metapackages and wpa_supplicant (Wi-Fi) are locked.
+        for package, kind in (("ufw", "firewall"), ("cups", "printing"), ("bluez", "bluetooth"),
+                              ("modemmanager", "modem"), ("avahi-daemon", "discovery")):
+            with self.subTest(edition=edition, warned=package):
+                holder = next(e for e in found if package in e.packages)
+                self.assertEqual(kind, holder.warning)
+        self.assertEqual("printing", by_id["deb:cups"].warning)
+        self.assertEqual("", by_id["deb:bluez"].lock)   # bluetooth.service is also dbus-org.bluez.service: no lock
+        locked = {p: e.lock for e in found for p in e.packages}
+        self.assertEqual("kernel-updates", locked["linux-generic-hwe-24.04"])
+        self.assertEqual("core", next(e.lock for e in found if "wpasupplicant" in e.packages))
         network_icon = by_id["deb:network-manager-applet"]  # spec 7.4: the network icon runs with the session
         self.assertEqual(("session", "autostart"), (network_icon.section, network_icon.lock))
         for e in found:

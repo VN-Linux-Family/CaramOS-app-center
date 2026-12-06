@@ -115,6 +115,12 @@ class LockTest(unittest.TestCase):
         self.assertEqual(self.p.service_lock("caramos-ota-check.timer").reason, "caramos")
         self.assertIsNone(self.p.service_lock("caramos-daily-wallpaper.timer"))
         self.assertIsNone(self.p.service_lock("nginx.service"))
+        # dbus-* is for the D-Bus daemon's own units, by their own names; the D-Bus aliases of other services are
+        # looked at by nobody (the helper asks for the unit's own name).
+        for unit in ("dbus.service", "dbus-broker.service", "wpa_supplicant.service"):
+            self.assertEqual("core", self.p.service_lock(unit).reason, unit)
+        for unit in ("bluetooth.service", "ModemManager.service", "avahi-daemon.service", "cups.service"):
+            self.assertIsNone(self.p.service_lock(unit), unit)
         self.assertIsNotNone(self.p.autostart_lock("nm-applet.desktop"))
         self.assertIsNotNone(self.p.autostart_lock("polkit-gnome-authentication-agent-1.desktop"))
         self.assertIsNotNone(self.p.autostart_lock("cinnamon-settings-daemon-power.desktop"))
@@ -130,9 +136,24 @@ class LockTest(unittest.TestCase):
         self.assertTrue(self.p.update_center("caramos-ota"))
         self.assertFalse(self.p.update_center("firefox"))
 
+    def test_kernel_metapackages_are_locked_but_versioned_kernels_are_not_by_pattern(self) -> None:
+        for name in ("linux-generic-hwe-24.04", "linux-image-generic-hwe-24.04", "linux-headers-generic-hwe-24.04",
+                     "linux-generic", "linux-image-generic", "linux-headers-generic"):
+            self.assertEqual("kernel-updates", self.p.package_lock(pkg(name), ctx()).reason, name)
+        # A kernel that is neither the running nor the newest one stays removable; the pattern never matches it.
+        old = ctx(running="6.14.0-37-generic", newest="6.14.0-37-generic")
+        for name in ("linux-image-6.8.0-90-generic", "linux-headers-6.8.0-90-generic", "linux-headers-6.8.0-90",
+                     "linux-modules-6.8.0-90-generic"):
+            self.assertIsNone(self.p.package_lock(pkg(name), old), name)
+        for name in ("linux-image-6.14.0-37-generic", "linux-headers-6.14.0-37-generic"):
+            self.assertEqual("kernel", self.p.package_lock(pkg(name), old).reason, name)
+
     def test_warnings(self) -> None:
         self.assertEqual(self.p.warning("ufw"), "firewall")
         self.assertEqual(self.p.warning("veyon-service"), "veyon")
+        for name, kind in (("cups", "printing"), ("bluez", "bluetooth"), ("modemmanager", "modem"),
+                           ("avahi-daemon", "discovery")):
+            self.assertEqual(self.p.warning(name), kind, name)
         self.assertEqual(self.p.warning("firefox"), "")
 
     def test_shipped_protected_json_loads_and_locks_core(self) -> None:
@@ -281,6 +302,17 @@ class PlanTest(unittest.TestCase):
     def test_arch_suffix_dropped_other_arch_kept(self) -> None:
         sim = "Remv nginx:amd64 [1.0]\nRemv libc6:i386 [1.0]\n"
         self.assertEqual(protected.parse_removals(sim), {"nginx", "libc6:i386"})
+
+    def test_removal_that_takes_a_kernel_metapackage_is_locked(self) -> None:
+        self.packages["linux-generic-hwe-24.04"] = pkg("linux-generic-hwe-24.04")
+        run = self.table(remv("thunderbird", "linux-generic-hwe-24.04"), remv(),
+                         remv("thunderbird", "linux-generic-hwe-24.04"), pkgs=("thunderbird",))
+        plan = protected.plan_removal(["thunderbird"], self.packages, self.p, ctx(), run)
+        self.assertEqual("locked", plan.error)
+        self.assertIn(("linux-generic-hwe-24.04", "kernel-updates"), plan.locked)
+        self.assertEqual("locked", protected.check_helper_removal(
+            ["thunderbird"], self.packages, self.p, ctx(),
+            self.table(remv("thunderbird", "linux-generic-hwe-24.04"), remv(), remv(), pkgs=("thunderbird",))))
 
     def test_helper_check_detects_change(self) -> None:
         run = self.table(remv("nginx", "nginx-common", "libfoo"), remv(), remv(), pkgs=("nginx", "nginx-common"))
