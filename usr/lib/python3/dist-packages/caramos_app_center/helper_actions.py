@@ -255,9 +255,11 @@ def stand_in(job_id: str) -> App:
 
 def apt_command(verb: str, packages: Sequence[str]) -> list[str]:
     """The apt-get run of a package verb. helper.APT_BASE waits up to 600 s for the dpkg lock (Mint's Update
-    Manager)."""
+    Manager). pkg-remove waited for it before its last simulation, so it does not wait again, and it removes no orphan
+    that was there before (helper.APT_REMOVE_BASE)."""
 
-    return [*helper.APT_BASE, *_APT_ARGS[verb], "--", *packages]
+    base = helper.APT_REMOVE_BASE if verb == "pkg-remove" else helper.APT_BASE
+    return [*base, *_APT_ARGS[verb], "--", *packages]
 
 
 def simulation(verb: str, packages: Sequence[str]) -> list[str]:
@@ -334,7 +336,8 @@ def validate_packages(verb: str, pkgs: Sequence[str], packages: dict[str, Packag
     - pkg-remove: protected.check_helper_removal simulates again: locked, changed or simulation-failed.
     - pkg-upgrade and pkg-reinstall: every package is installed (not-installed); apt-get install --reinstall would
       install one that is not.
-    - pkg-upgrade and pkg-install: no kernel, graphics driver or package of the Update Center (no-upgrade).
+    - pkg-upgrade, pkg-install and pkg-reinstall: no kernel, graphics driver or package of the Update Center
+      (no-upgrade).
     - pkg-install: apt has a candidate for every package (not-available)."""
 
     if verb == "pkg-remove":
@@ -342,7 +345,7 @@ def validate_packages(verb: str, pkgs: Sequence[str], packages: dict[str, Packag
     for name in pkgs:
         if verb in ("pkg-upgrade", "pkg-reinstall") and name not in packages:
             return "not-installed"
-        if verb in NO_REMOVE_VERBS and upgrade_blocked(protected, name):
+        if verb in (*NO_REMOVE_VERBS, "pkg-reinstall") and upgrade_blocked(protected, name):
             return "no-upgrade"
     if verb == "pkg-install":
         found = installable(pkgs, run)
@@ -454,8 +457,8 @@ def unit_file_state_command(unit: str) -> list[str]:
 
 def service_allowed(verb: str, file_state: str, locked: bool) -> bool:
     """Whether a person may run verb on a loaded unit (ruling R50): a unit installed to be enabled or disabled (not
-    static, masked, generated or transient), and of the lock list only a start of one meant to run. locked: a name of
-    the unit is in protected.json's lock list."""
+    static, masked, generated or transient), and of the lock list only a start of one meant to run. locked: the name
+    asked for, or the unit's own name (Id), is in the lock list."""
 
     if file_state not in SERVICE_FILE_STATES:
         return False

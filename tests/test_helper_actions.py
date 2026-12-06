@@ -10,6 +10,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -28,6 +29,8 @@ POLICY = ROOT / "usr/share/polkit-1/actions/net.vietnamlinuxfamily.caramos-app-c
 CATALOG = load_catalog(DATA / "catalog.json", DATA / "recipes")
 KERNEL = "6.8.0-50-generic"
 LOCK = "DPkg::Lock::Timeout=600"
+NO_LOCK_WAIT = "DPkg::Lock::Timeout=0"
+KEEP_ORPHANS = "APT::Get::AutomaticRemove=false"
 SIM_OK = "Reading package lists...\nBuilding dependency tree...\nReading state information...\n"
 XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 
@@ -112,6 +115,7 @@ class HelperCase(unittest.TestCase):
         run.history_file = self.history_file
         run.extended_states = self.extended_states
         run.dpkg_interrupted = lambda: False
+        run.dpkg_locked = lambda: False
         run.repair_scripts = lambda: []
         run.installed_apps = lambda catalog: set()
         run.flathub_state = lambda: flatpak_ops.READY
@@ -225,7 +229,21 @@ class CommandTests(unittest.TestCase):
                          helper_actions.apt_command("pkg-reinstall", ["htop"]))
         self.assertEqual([*base, "install", "--no-remove", "--", "htop"],
                          helper_actions.apt_command("pkg-install", ["htop"]))
-        self.assertEqual([*base, "remove", "--", "htop"], helper_actions.apt_command("pkg-remove", ["htop"]))
+        self.assertEqual([*helper.APT_REMOVE_BASE, "remove", "--", "htop"],
+                         helper_actions.apt_command("pkg-remove", ["htop"]))
+
+    def test_the_removal_waits_for_no_lock_and_keeps_old_orphans(self) -> None:
+        # Final review F2 and F6: pkg-remove waited for the lock before its last simulation, so its run takes the lock
+        # at once or fails; and a plain remove never takes the orphans that were there before, whatever apt.conf says.
+        command = helper_actions.apt_command("pkg-remove", ["htop"])
+        self.assertEqual(["-o", NO_LOCK_WAIT], command[command.index(NO_LOCK_WAIT) - 1:command.index(NO_LOCK_WAIT) + 1])
+        self.assertIn(KEEP_ORPHANS, command)
+        self.assertNotIn(LOCK, command)
+        self.assertEqual(helper.APT_BASE[helper.APT_BASE.index(LOCK) + 1:],
+                         helper.APT_REMOVE_BASE[helper.APT_REMOVE_BASE.index(KEEP_ORPHANS) + 1:])
+        for verb in ("pkg-upgrade", "pkg-reinstall", "pkg-install"):
+            self.assertNotIn(NO_LOCK_WAIT, helper_actions.apt_command(verb, ["htop"]), verb)
+        self.assertIn(KEEP_ORPHANS, protected.APT_SIM)
 
     def test_service_and_journal_commands(self) -> None:
         self.assertEqual(["systemctl", "stop", "--", "nginx.service"],
@@ -321,8 +339,9 @@ class CommandTests(unittest.TestCase):
 
 class PackageVerbTests(HelperCase):
     def test_every_apt_command_waits_for_the_lock(self) -> None:
+        # pkg-remove waits before its last simulation instead (test_remove_waits_for_the_lock_then_checks_then_removes).
         for verb in helper_actions.PACKAGE_VERBS:
-            self.assertIn(LOCK, helper_actions.apt_command(verb, ["htop"]))
+            self.assertIn(NO_LOCK_WAIT if verb == "pkg-remove" else LOCK, helper_actions.apt_command(verb, ["htop"]))
         self.query.answers[sim("install", "--only-upgrade", "--no-remove", "--", "htop")] = SIM_OK
         self.query.answers[sim("install", "--no-remove", "--", "htop")] = SIM_OK
         self.query.answers[("apt-cache", "policy", "--", "htop")] = "htop:\n  Installed: 1\n  Candidate: 2\n"
@@ -343,7 +362,7 @@ class PackageVerbTests(HelperCase):
         marks = [command for command in self.commands if command[0] == "apt-mark"]
         self.assertEqual(1, len(marks))
         for command in apt + marks:
-            self.assertIn(LOCK, command)
+            self.assertIn(NO_LOCK_WAIT if "remove" in command else LOCK, command)
 
     def test_upgrade_runs_the_command_and_reports_each_package(self) -> None:
         self.query.answers[sim("install", "--only-upgrade", "--no-remove", "--", "htop", "wine32:i386")] = SIM_OK
@@ -436,7 +455,7 @@ class PackageVerbTests(HelperCase):
         self.assertEqual("simulation-failed", self.done("wine32")["code"])
         self.assertEqual([], self.commands)
         self.assertEqual(helper.EXIT_OK, self.dispatch("pkg-remove", "wine32:i386"))
-        self.assertEqual([[*helper.APT_BASE, "remove", "--", "wine32:i386"]], self.commands)
+        self.assertEqual([[*helper.APT_REMOVE_BASE, "remove", "--", "wine32:i386"]], self.commands)
 
     def test_upgrade_of_a_package_that_is_gone_is_refused(self) -> None:
         self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-upgrade", "htop", "gone"))
@@ -613,8 +632,112 @@ class PackageVerbTests(HelperCase):
         self.query.answers[sim("remove", "--", "nginx", "nginx-common")] = (
             SIM_OK + "Remv nginx [1.0-1]\nRemv nginx-common [1.0-1]\n")
         self.assertEqual(helper.EXIT_OK, self.dispatch("pkg-remove", "nginx", "nginx-common"))
-        self.assertEqual([[*helper.APT_BASE, "remove", "--", "nginx", "nginx-common"]], self.commands)
+        self.assertEqual([[*helper.APT_REMOVE_BASE, "remove", "--", "nginx", "nginx-common"]], self.commands)
         self.assertEqual({"event": "done", "id": "nginx-common", "ok": True}, self.done("nginx-common"))
+
+    def ordered_helper(self, order: list[str], locked: list[bool]) -> helper.Helper:
+        """A Helper that writes down, in order, each look at the dpkg lock ("lock", while `locked` gives True), each
+        read of the package database ("read"), each simulation ("simulate") and each command it runs ("run")."""
+
+        run = self.make_helper()
+        answers = iter(locked)
+
+        def dpkg_locked() -> bool:
+            order.append("lock")
+            return next(answers, False)
+
+        def read_packages() -> dict:
+            order.append("read")
+            return dict(self.packages)
+
+        def query(args: list[str]) -> str:
+            order.append("simulate")
+            return self.query(args)
+
+        def command(args: list[str]):
+            order.append("run")
+            return [], 0
+
+        run.dpkg_locked, run.read_packages, run.query = dpkg_locked, read_packages, query
+        self.on_command = command
+        return run
+
+    def test_remove_waits_for_the_lock_then_checks_then_removes(self) -> None:
+        # Final review F2 (spec 7.7 step 4): another program holds the dpkg lock; the helper waits for it, then reads
+        # the package database, simulates, and removes at once without waiting for the lock again.
+        self.query.answers[sim("remove", "--", "nginx")] = SIM_OK + "Remv nginx [1.0-1]\n"
+        order: list[str] = []
+        run = self.ordered_helper(order, [True, True, False])
+        with patch.object(helper, "DPKG_LOCK_POLL", 0.01):
+            self.assertEqual(helper.EXIT_OK, run.dispatch(parse_request(["pkg-remove", "nginx"])))
+        self.assertEqual(["lock", "lock", "lock", "read", "simulate", "run"], order)
+        self.assertEqual([[*helper.APT_REMOVE_BASE, "remove", "--", "nginx"]], self.commands)
+        self.assertIn(NO_LOCK_WAIT, self.commands[0])
+        self.assertEqual([helper.DPKG_LOCK_WAITING], self.logs("packages"))
+        self.assertTrue(helper.DPKG_LOCK_WAITING.startswith("Waiting for cache lock"))   # the window's waiting words
+
+    def test_what_changed_while_the_helper_waited_is_refused(self) -> None:
+        # The other program installed something meanwhile: the simulation after the wait no longer matches the
+        # window's plan, so nothing runs.
+        self.query.answers[sim("remove", "--", "nginx")] = SIM_OK + "Remv nginx [1.0-1]\nRemv nginx-common [1.0-1]\n"
+        order: list[str] = []
+        run = self.ordered_helper(order, [True, False])
+        with patch.object(helper, "DPKG_LOCK_POLL", 0.01):
+            self.assertEqual(helper.EXIT_FAILED, run.dispatch(parse_request(["pkg-remove", "nginx"])))
+        self.assertEqual(("changed", False), (self.done("nginx")["code"], self.done("nginx")["ok"]))
+        self.assertEqual(["lock", "lock", "read", "simulate"], order)
+        self.assertEqual([], self.commands)
+
+    def test_a_lock_that_stays_taken_is_busy_and_runs_nothing(self) -> None:
+        order: list[str] = []
+        run = self.ordered_helper(order, [True] * 1000)
+        run.dpkg_lock_wait = 0.05
+        with patch.object(helper, "DPKG_LOCK_POLL", 0.01):
+            self.assertEqual(helper.EXIT_FAILED, run.dispatch(parse_request(["pkg-remove", "nginx"])))
+        self.assertEqual(("busy", False), (self.done("nginx")["code"], self.done("nginx")["ok"]))
+        self.assertEqual({"lock"}, set(order))
+        self.assertEqual([], self.commands)
+
+    def test_the_other_verbs_do_not_look_at_the_lock(self) -> None:
+        # apt-get waits for the lock itself there (APT_LOCK_WAIT).
+        self.query.answers[sim("install", "--only-upgrade", "--no-remove", "--", "htop")] = SIM_OK
+        order: list[str] = []
+        run = self.ordered_helper(order, [True])
+        self.assertEqual(helper.EXIT_OK, run.dispatch(parse_request(["pkg-upgrade", "htop"])))
+        self.assertNotIn("lock", order)
+
+    def test_reinstall_refuses_kernels_drivers_and_update_center_packages(self) -> None:
+        # Final review F7: the same check as pkg-upgrade (no_upgrade_patterns, update_center), before anything runs.
+        for name in (f"linux-image-{KERNEL}", "nvidia-driver-535", "caramos-ota"):
+            self.commands.clear()
+            self.assertEqual(helper.EXIT_FAILED, self.dispatch("pkg-reinstall", name), name)
+            self.assertEqual(("no-upgrade", False), (self.done(name)["code"], self.done(name)["ok"]), name)
+            self.assertEqual([], self.commands, name)
+        self.assertEqual(helper.EXIT_OK, self.dispatch("pkg-reinstall", "htop"))
+
+
+class DpkgLockTests(unittest.TestCase):
+    """helper.dpkg_locked against a real lock file, held by another process the way apt holds it (fcntl)."""
+
+    def test_a_lock_another_process_holds_is_seen_and_left_alone(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "lock-frontend"
+            path.write_bytes(b"")
+            self.assertFalse(helper.dpkg_locked(path))
+            holder = ("import fcntl, os, sys\nfd = os.open(sys.argv[1], os.O_RDWR)\nfcntl.lockf(fd, fcntl.LOCK_EX)\n"
+                      "print('held', flush=True)\nsys.stdin.read()\n")
+            with subprocess.Popen([sys.executable, "-c", holder, str(path)], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, text=True) as process:
+                self.assertEqual("held\n", process.stdout.readline())
+                self.assertTrue(helper.dpkg_locked(path))
+                self.assertTrue(helper.dpkg_locked(path))   # asking took nothing away from the holder
+                process.stdin.close()
+                process.wait(10)
+                process.stdout.close()
+            self.assertFalse(helper.dpkg_locked(path))
+
+    def test_a_missing_lock_file_is_free(self) -> None:
+        self.assertFalse(helper.dpkg_locked(Path("/nonexistent/caramos/lock-frontend")))
 
 
 class AutoMarkTests(HelperCase):

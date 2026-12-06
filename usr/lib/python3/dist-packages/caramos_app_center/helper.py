@@ -40,11 +40,24 @@ RECIPE_TIMEOUT = 3600
 RECIPE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8", "HOME": "/root", "DEBIAN_FRONTEND": "noninteractive"}
 # apt-get and apt-mark wait up to 10 minutes for another program's apt or dpkg run (Update Manager, the OTA).
 APT_LOCK_WAIT = ("-o", "DPkg::Lock::Timeout=600")
+# pkg-remove waits for the lock itself, before its last simulation (Helper._wait_for_dpkg_lock), and then removes at
+# once: a program that took the lock in between fails the run, which removes nothing (spec 7.7 step 4).
+APT_NO_LOCK_WAIT = ("-o", "DPkg::Lock::Timeout=0")
+# The orphans that were there before stay (spec 7.7), whatever apt.conf says; protected.APT_SIM simulates the same.
+APT_KEEP_ORPHANS = ("-o", "APT::Get::AutomaticRemove=false")
 # dpkg asks nothing about configuration files, as in the recipes (recipes/lib/common.sh): nobody can answer it here,
 # and at its question it read end-of-file and failed (CaramOS ticket H-1207). A configuration file someone changed
 # stays as it is; any other takes the package's version.
-APT_BASE = ["apt-get", *APT_LOCK_WAIT, "-o", "APT::Status-Fd=1",
-            "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "-y"]
+_APT_OPTIONS = ("-o", "APT::Status-Fd=1", "-o", "Dpkg::Options::=--force-confdef", "-o",
+                "Dpkg::Options::=--force-confold", "-y")
+APT_BASE = ["apt-get", *APT_LOCK_WAIT, *_APT_OPTIONS]
+APT_REMOVE_BASE = ["apt-get", *APT_NO_LOCK_WAIT, *APT_KEEP_ORPHANS, *_APT_OPTIONS]
+# The lock apt and dpkg hold for a whole run (an fcntl lock, which flock does not see), and how pkg-remove waits for
+# it: as long as APT_LOCK_WAIT, with apt's own words, so the window says it is waiting (ui/jobs.LOCK_LINES).
+DPKG_FRONTEND_LOCK = Path("/var/lib/dpkg/lock-frontend")
+DPKG_LOCK_WAIT = 600
+DPKG_LOCK_POLL = 1
+DPKG_LOCK_WAITING = f"Waiting for cache lock: Could not get lock {DPKG_FRONTEND_LOCK}. It is held by another program."
 APT_UPDATE = ["apt-get", *APT_LOCK_WAIT, "update"]
 PROGRESS_RE = re.compile(r"^PROGRESS\s+(\d{1,3})\s*$")
 REASON_MAX = 300
@@ -102,6 +115,26 @@ def debconf_locked(path: Path = DEBCONF_DB) -> bool:
     except OSError:
         return False
     return False
+
+
+def dpkg_locked(path: Path = DPKG_FRONTEND_LOCK) -> bool:
+    """Whether another program holds the dpkg frontend lock. apt and dpkg take it with fcntl (POSIX) locks, so this asks
+    with one too, and lets it go at once. A lock file that cannot be opened counts as free: the removal then runs
+    without waiting for the lock (APT_NO_LOCK_WAIT), and fails if it is taken."""
+
+    try:
+        descriptor = os.open(path, os.O_RDWR | os.O_CLOEXEC)
+    except OSError:
+        return False
+    try:
+        try:
+            fcntl.lockf(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:   # EAGAIN or EACCES: another process holds it (or it cannot be asked: waited for too)
+            return True
+        fcntl.lockf(descriptor, fcntl.LOCK_UN)
+        return False
+    finally:
+        os.close(descriptor)
 
 
 class DpkgErrors:
@@ -206,6 +239,8 @@ class Helper:
         self.dpkg_errors = DpkgErrors()
         self.debconf_locked = debconf_locked
         self.debconf_wait = DEBCONF_WAIT
+        self.dpkg_locked = dpkg_locked
+        self.dpkg_lock_wait = DPKG_LOCK_WAIT
         self.installed_apps = detect.installed_apps
         self.installed_debs = detect.installed_debs
         self.launcher_dir = webapp.LAUNCHER_DIR
@@ -368,6 +403,18 @@ class Helper:
             if time.monotonic() > deadline:
                 raise InstallError("another program is installing software and keeps debconf locked", code="busy")
             time.sleep(DEBCONF_POLL)
+
+    def _wait_for_dpkg_lock(self, job: App) -> None:
+        """Until no other program holds the dpkg lock, at most dpkg_lock_wait seconds; then "busy"."""
+
+        if not self.dpkg_locked():
+            return
+        self._log(job, DPKG_LOCK_WAITING)
+        deadline = time.monotonic() + self.dpkg_lock_wait
+        while self.dpkg_locked():
+            if time.monotonic() > deadline:
+                raise InstallError("another program is installing software and keeps the dpkg lock", code="busy")
+            time.sleep(DPKG_LOCK_POLL)
 
     def _repair_package_scripts(self, app: App) -> None:
         """Once, the scripts of outside packages that stop apt-get (package_scripts.py): with WPS half-configured,
@@ -574,6 +621,11 @@ class Helper:
         try:
             self._repair_package_scripts(job)
             self._finish_interrupted_dpkg(job)
+            if verb == "pkg-remove":
+                # Spec 7.7 step 4: the last check runs right before the removal. Once the lock is free, the package
+                # database is read, the removal simulated again, and run at once without waiting for the lock again
+                # (helper_actions.apt_command): what another program changed meanwhile is never removed unchecked.
+                self._wait_for_dpkg_lock(job)
             packages = self.read_packages()
             locks = self.load_protected()
             ctx = helper_actions.lock_context(packages, locks, self.kernel_release())
