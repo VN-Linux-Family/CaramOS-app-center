@@ -20,13 +20,12 @@ from ..apps_api import ApiError, AppsApi, ResponseGate, SearchPage, SiteApp, Sit
 from ..catalog import App, Catalog, flathub_app
 from ..flathub import fetch_app
 from .categories import CategoryGrid, shown_categories
-from .common import (JobProgress, background, boxed_list, clamp, generic_icon, label, open_uri, page_box, scrolled,
-                     secondary, section)
+from .common import FIND_APPS_WIDTH, JobProgress, background, clamp, page_box, scrolled, secondary, section
 from .icons import IconLoader
 from .detail import detail_content
 from .jobs import JobState
-from .rows import ICON_SIZE, StoreRow
 from .site_detail import SiteDetailPage
+from .tiles import TILE_ICON_SIZE, AppTile, TileGrid, catalog_tile, site_tile
 
 DEBOUNCE_MS = 300
 
@@ -64,53 +63,6 @@ def job_app_id(catalog: Catalog, site: SiteApp) -> str:
                        website=site.website_url).id
 
 
-class SiteRow(Gtk.ListBoxRow):
-    """An app of the site: icon, name, one line, and Install, Installed or the download page at the right. Activating
-    the row opens the app's page."""
-
-    def __init__(self, site: SiteApp, *, installed: bool, on_flathub: Callable[[SiteApp, str], None],
-                 job: tuple[str, int] | None = None) -> None:
-        """job: (action, percent) while the app is being installed or removed: its progress takes the button's
-        place."""
-
-        super().__init__(activatable=True)
-        self.site = site
-        self.progress: JobProgress | None = None
-        self.add_css_class("app-row")
-        box = Gtk.Box(spacing=12)
-        self.icon = generic_icon(ICON_SIZE)
-        box.append(self.icon)
-        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER, hexpand=True)
-        column.append(label(site.name, "row-title", lines=1))
-        if site.short_desc:
-            column.append(secondary(site.short_desc, lines=1))
-        box.append(column)
-        if site.flatpak_id and job is not None:
-            self.progress = JobProgress(compact=True)
-            self.progress.set_job(*job)
-            box.append(self.progress)
-        elif site.flatpak_id and installed:
-            status = secondary(_("Installed"), wrap=False, xalign=1.0)
-            status.set_valign(Gtk.Align.CENTER)
-            box.append(status)
-        elif site.flatpak_id:
-            box.append(self._button(_("Install"), lambda: on_flathub(site, "install"),
-                                    _("Install %s") % site.name))
-        elif site.download_url or site.website_url:
-            url = site.download_url or site.website_url
-            box.append(self._button(_("Open the download page"), lambda: open_uri(self, url),
-                                    _("Open the page of %s where it is downloaded") % site.name))
-        self.set_child(box)
-        self.update_property([Gtk.AccessibleProperty.LABEL], [f"{site.name}. {site.short_desc}"])
-
-    @staticmethod
-    def _button(text: str, on_clicked: Callable[[], None], tooltip: str) -> Gtk.Button:
-        button = Gtk.Button(label=text, valign=Gtk.Align.CENTER, tooltip_text=tooltip)
-        button.add_css_class("tinted")
-        button.connect("clicked", lambda _button: on_clicked())
-        return button
-
-
 class SearchView(Adw.Bin):
     def __init__(self, catalog: Catalog, api: AppsApi, *, installed: Callable[[], set[str]],
                  installed_flatpaks: Callable[[], set[str]], on_catalog_action: Callable[[App, str], None],
@@ -142,15 +94,14 @@ class SearchView(Adw.Bin):
         self._installed_now: Callable[[], bool] | None = None
         self._page_installed = False
         self._replacing = False
-        # The job that installs or removes an app, shown on the rows and the open page of that app; the ids it names
-        # (the lists are drawn again when they change, then only the percents move), the progress widgets of the
-        # rows, and what puts the open page back to what the job says.
+        # The job that installs or removes an app, shown on the tiles and the open page of that app; the tiles on the
+        # page (each with the id a job names its app by, and how to tell whether it is installed), which change in
+        # place, and what puts the open page back to what the job says.
         self._job: JobState | None = None
-        self._named: frozenset[str] = frozenset()
         # The apps of the job that ended, with its last (action, percent): they keep showing it until the installed
         # state is read again (refresh_installed), so no "Install" shows between the job's end and that.
         self._ended: dict[str, tuple[str, int]] = {}
-        self._job_widgets: list[tuple[str, JobProgress]] = []
+        self._tiles: list[tuple[AppTile, str, Callable[[], bool]]] = []
         self._detail_apply: Callable[[], None] | None = None
         self._silent = False
         self._timer = 0
@@ -434,38 +385,31 @@ class SearchView(Adw.Bin):
         elif state is not None:
             self._ended = {}
         self._job = state
-        named = frozenset(state.app_ids) if state is not None else frozenset(self._ended)
-        changed = named != self._named
-        self._named = named
-        if changed and self._state is not None:
-            self._draw(keep_scroll=True)
-        else:
-            for app_id, progress in self._job_widgets:
-                job = self._job_for(app_id)
-                if job is not None:
-                    progress.set_job(*job)
+        self._update_tiles()
         if self._detail_apply is not None:
             self._detail_apply()
 
     def refresh_installed(self) -> None:
-        """What is installed changed (an install or removal finished): draw the lists and the open page again."""
+        """What is installed changed (an install or removal finished): the tiles and the open page say it, in place."""
 
         had_ended = bool(self._ended)
         self._ended = {}
-        self._named = frozenset(self._job.app_ids) if self._job is not None else frozenset()
         if had_ended and self._detail_apply is not None:
             self._detail_apply()
-        if self._state is not None:
-            self._draw(keep_scroll=True)
+        self._update_tiles()
         if self._rebuild is not None and self.navigation.get_visible_page().get_tag() == "detail":
             installed = self._installed_now()
             if installed != self._page_installed:   # the same state needs the same page, not new downloads
                 self._page_installed = installed
                 self._replace_detail(self._rebuild())
 
+    def _update_tiles(self) -> None:
+        for tile, app_id, installed in self._tiles:
+            tile.set_state(installed(), self._job_for(app_id))
+
     def _draw(self, keep_scroll: bool = False) -> None:
         old = self.stack.get_child_by_name("page")
-        self._job_widgets = []
+        self._tiles = []
         value = 0.0
         if keep_scroll and old is not None:
             value = old.get_vadjustment().get_value()
@@ -479,7 +423,7 @@ class SearchView(Adw.Bin):
                                       description=GLib.markup_escape_text(_("Try other words, or pick a category."))),
                        "status")
             return
-        scroller = scrolled(clamp(content))
+        scroller = scrolled(clamp(content, FIND_APPS_WIDTH))
         self._show(scroller, "page")
         if value:
             def restore() -> bool:
@@ -493,7 +437,7 @@ class SearchView(Adw.Bin):
         box.append(section(_("Categories"), CategoryGrid(categories, self.open_category)))
         featured = self._one_row_per_app([], featured)[1]   # the catalog's own apps are in the picker
         if featured:
-            box.append(section(_("Featured apps"), self._site_list(featured)))
+            box.append(section(_("Featured apps"), self._site_grid(featured)))
         return box
 
     def _results_content(self, catalog_apps: list[App], site_apps: list[SiteApp], page: SearchPage) -> Gtk.Widget | None:
@@ -501,20 +445,16 @@ class SearchView(Adw.Bin):
             return None
         box = page_box()
         if catalog_apps:
-            installed = self._installed()
-            listbox = boxed_list()
+            grid = TileGrid()
             for app in catalog_apps:
-                row = StoreRow(app, app.id in installed,
-                               on_install=lambda app_: self._on_catalog_action(app_, "install"),
-                               on_remove=lambda app_: self._on_catalog_action(app_, "remove"),
-                               job=self._job_for(app.id))
-                if row.progress is not None:
-                    self._job_widgets.append((app.id, row.progress))
-                listbox.append(row)
-            listbox.connect("row-activated", lambda _list, row: self.open_catalog_app(row.app))
-            box.append(section(_("Available in App Center"), listbox))
+                tile = catalog_tile(app, installed=app.id in self._installed(), job=self._job_for(app.id),
+                                    on_open=self.open_catalog_app,
+                                    on_install=lambda app_: self._on_catalog_action(app_, "install"))
+                self._tiles.append((tile, app.id, lambda app=app: app.preinstalled or app.id in self._installed()))
+                grid.append(tile)
+            box.append(section(_("Available in App Center"), grid))
         if site_apps:
-            box.append(section(_("On the VNLF apps site"), self._site_list(site_apps)))
+            box.append(section(_("On the VNLF apps site"), self._site_grid(site_apps)))
         if page.page < page.total_pages:
             more = Gtk.Button(label=_("See more"), halign=Gtk.Align.CENTER)
             more.add_css_class("tinted")
@@ -528,29 +468,27 @@ class SearchView(Adw.Bin):
         app = self.catalog.app_for_site(site.flatpak_id, site.slug)
         return app is not None and app.id in self._installed()
 
-    def _site_list(self, apps: list[SiteApp]) -> Gtk.ListBox:
-        listbox = boxed_list()
+    def _site_grid(self, apps: list[SiteApp]) -> TileGrid:
+        grid = TileGrid()
         for site in apps:
             app_id = job_app_id(self.catalog, site) if site.flatpak_id else ""
-            row = SiteRow(site, installed=self._site_installed(site), on_flathub=self._on_flathub,
-                          job=self._job_for(app_id))
-            if row.progress is not None:
-                self._job_widgets.append((app_id, row.progress))
-            listbox.append(row)
+            tile = site_tile(site, installed=self._site_installed(site), job=self._job_for(app_id),
+                             on_open=self.open_app, on_flathub=self._on_flathub)
+            self._tiles.append((tile, app_id, lambda site=site: self._site_installed(site)))
+            grid.append(tile)
             if site.icon_url:
-                self._load_icon(row)
-        listbox.connect("row-activated", lambda _list, row: self.open_app(row.site))
-        return listbox
+                self._load_icon(tile)
+        return grid
 
-    def _load_icon(self, row: SiteRow) -> None:
-        loading = True   # a kept icon is given inside the call, before the row is in a window
+    def _load_icon(self, tile: AppTile) -> None:
+        loading = True   # a kept icon is given inside the call, before the tile is in a window
 
         def ready(texture) -> None:
-            if loading or row.get_root() is not None:
-                row.icon.set_from_paintable(texture)
+            if loading or tile.get_root() is not None:
+                tile.icon.set_from_paintable(texture)
 
-        # The scale is the view's own: the new row is not in a window yet.
-        self.icons.load(row.site.icon_url, ICON_SIZE, max(1, self.get_scale_factor()), ready)
+        # The scale is the view's own: the new tile is not in a window yet.
+        self.icons.load(tile.site.icon_url, TILE_ICON_SIZE, max(1, self.get_scale_factor()), ready)
         loading = False
 
     # Pages of apps ---------------------------------------------------------------------------

@@ -31,6 +31,8 @@ MORE_APPS_SITE = "apps.vietnamlinuxfamily.net"
 # TIGHTENING_WIDTH on, so a 1366 px screen still shows the 720 px column it always had, and Full HD shows 1040 px.
 CONTENT_WIDTH = 1040
 TIGHTENING_WIDTH = 720
+# Find apps lays its apps out as tiles in up to 3 columns, so its page is wider than the list pages.
+FIND_APPS_WIDTH = 1240
 # The widest or tallest picture of the apps site the App Center decodes, in pixels: a bigger one takes a lot of memory
 # to decode (a PNG of 20,000 by 20,000 pixels is 1.6 GB), so its header is read first (picture_fits).
 MAX_PICTURE_SIDE = 4096

@@ -138,8 +138,9 @@ class GtkCase(unittest.TestCase):
             raise unittest.SkipTest("no display")
         Adw.init()
         from caramos_app_center.ui.categories import CategoryGrid
+        from caramos_app_center.ui.tiles import AppTile, TileGrid
 
-        cls.Adw, cls.Gtk, cls.CategoryGrid = Adw, Gtk, CategoryGrid
+        cls.Adw, cls.Gtk, cls.CategoryGrid, cls.AppTile, cls.TileGrid = Adw, Gtk, CategoryGrid, AppTile, TileGrid
 
     def setUp(self) -> None:
         env = patch.dict(os.environ, {"LANGUAGE": "en_US:en", "PYTHONPATH": str(DIST)})
@@ -195,8 +196,8 @@ class SearchViewTests(GtkCase):
         wait_for(lambda: "On the VNLF apps site" in self.labels(view))
         titles = [text for text in self.labels(view) if text in ("Available in App Center", "On the VNLF apps site")]
         self.assertEqual(["Available in App Center", "On the VNLF apps site"], titles)
-        rows = [row for row in self.widgets(view, self.Gtk.ListBoxRow) if hasattr(row, "app")]
-        self.assertEqual("zalo-full", rows[0].app.id)
+        tiles = [tile for tile in self.widgets(view, self.AppTile) if hasattr(tile, "app")]
+        self.assertEqual("zalo-full", tiles[0].app.id)
         self.assertIn("Zalo (site)", self.labels(view))
         self.assertIn("Fotollection", self.labels(view))
 
@@ -503,7 +504,74 @@ class SearchViewTests(GtkCase):
         self.assertEqual(1, self.labels(view).count("Google Chrome"))   # already shown on page 1: not again
         self.assertEqual(1, self.labels(view).count("Telegram"))        # new catalog app from page 2: once
 
-    def test_rows_buttons(self) -> None:
+    def test_find_apps_uses_the_width(self) -> None:
+        view = self.view()
+        view.search("krita")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        clamps = self.widgets(view, self.Adw.Clamp)
+        self.assertIn(1240, [clamp.get_maximum_size() for clamp in clamps])
+
+    def test_home_picks_and_results_are_tiles(self) -> None:
+        api = FakeApi()
+        api.apps["zalo"] = [site_app("zalo-site", "Zalo (site)", flatpak_id="org.example.Zalo"), FOTO]
+        view = self.view(api)
+        wait_for(lambda: "Featured apps" in self.labels(view))
+        grids = self.widgets(view, self.TileGrid)
+        self.assertEqual(1, len(grids))
+        self.assertEqual(["Krita"], [t.site.name for t in self.widgets(grids[0], self.AppTile)])
+        self.assertEqual([], self.widgets(view, self.Gtk.ListBox))
+        view.search("zalo")
+        wait_for(lambda: "On the VNLF apps site" in self.labels(view))
+        tiles = self.widgets(view, self.AppTile)
+        self.assertEqual(2, len(self.widgets(view, self.TileGrid)))
+        self.assertEqual("zalo-full", tiles[0].app.id)
+        self.assertEqual(["Zalo (site)", "Fotollection"], [t.site.name for t in tiles if hasattr(t, "site")])
+        self.assertEqual([], self.widgets(view, self.Gtk.ListBox))
+
+    def test_activating_a_tile_opens_its_page(self) -> None:
+        view = self.view()
+        view.search("krita")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        tile = next(t for t in self.widgets(view, self.AppTile) if t.site is KRITA)
+        tile.emit("activate")
+        wait_for(lambda: "Rated 4.6 out of 5 from 12 reviews." in self.labels(view))
+
+    def test_coming_back_to_find_apps_keeps_the_tiles(self) -> None:
+        view = self.view()
+        view.search("krita")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        before = self.widgets(view, self.AppTile)
+        scroller = view.stack.get_child_by_name("page")
+        self.assertIn("Install", self.buttons(before[0]))
+        self.flatpaks = {"org.kde.krita"}
+        view.refresh_installed()
+        after = self.widgets(view, self.AppTile)
+        self.assertEqual(before, after)   # the same tile objects
+        self.assertIs(scroller, view.stack.get_child_by_name("page"))
+        krita = next(t for t in after if t.site is KRITA)
+        self.assertIn("Installed", self.labels(krita))
+        self.assertNotIn("Install", self.buttons(krita))
+
+    def test_a_job_changes_tiles_in_place(self) -> None:
+        from caramos_app_center.ui.search import job_app_id
+
+        view = self.view()
+        view.search("krita")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        before = self.widgets(view, self.AppTile)
+        view.on_job_change(self.job(job_app_id(CATALOG, KRITA), 40))
+        self.assertEqual(before, self.widgets(view, self.AppTile))
+        self.assertIn("Installing… 40%", self.labels(view))
+        view.on_job_change(self.job(job_app_id(CATALOG, KRITA), 70))
+        self.assertIn("Installing… 70%", self.labels(view))
+        view.on_job_change(None)
+        self.assertIn("Installing… 70%", self.labels(view))   # kept until the installed state is read
+        view.refresh_installed()
+        self.assertEqual(before, self.widgets(view, self.AppTile))
+        self.assertFalse([t for t in self.labels(view) if t.startswith("Installing")])
+        self.assertIn("Install", self.buttons(view))
+
+    def test_tile_buttons(self) -> None:
         view = self.view()
         view.search("krita")
         wait_for(lambda: "Fotollection" in self.labels(view))
@@ -561,7 +629,7 @@ class SearchViewTests(GtkCase):
             view = self.view(api)
             view.search("krita")
             wait_for(shown)
-            self.assertEqual(40, shown()[0].get_paintable().get_intrinsic_width())   # decoded at the size shown
+            self.assertEqual(48, shown()[0].get_paintable().get_intrinsic_width())   # decoded at the size shown
             view.search("krita")   # the page is drawn again
             wait_for(lambda: "Fotollection" in self.labels(view))
             wait_for(shown)
@@ -716,8 +784,8 @@ class SearchViewTests(GtkCase):
         view = self.view(api)
         view.search("zalo")
         wait_for(lambda: "Available in App Center" in self.labels(view))
-        row = next(row for row in self.widgets(view, self.Gtk.ListBoxRow) if hasattr(row, "app"))
-        view.open_catalog_app(row.app)
+        tile = next(tile for tile in self.widgets(view, self.AppTile) if hasattr(tile, "app"))
+        view.open_catalog_app(tile.app)
         page = view.navigation.get_visible_page()
         self.assertEqual("detail", page.get_tag())
         self.assertIn("Strengths", self.labels(page))
@@ -984,10 +1052,10 @@ class WindowSearchTests(GtkCase):
         self.assertEqual("flatpak", apps[0].method)
 
     def _zed_row_buttons(self) -> list[str]:
-        rows = [row for row in self.widgets(self.window.search_view, self.Gtk.ListBoxRow)
-                if getattr(row, "site", None) is ZED]
-        self.assertEqual(1, len(rows))
-        return self.buttons(rows[0]) + self.labels(rows[0])
+        tiles = [tile for tile in self.widgets(self.window.search_view, self.AppTile)
+                 if getattr(tile, "site", None) is ZED]
+        self.assertEqual(1, len(tiles))
+        return self.buttons(tiles[0]) + self.labels(tiles[0])
 
     def _install_zed(self):
         """Zed, which only Flathub has, starts installing from Find apps; the helper itself does not run."""
