@@ -81,6 +81,13 @@ class RecipeTests(unittest.TestCase):
             else:
                 self.assertIn('("install", "remove")', source)
 
+    def test_make_compile_checks_every_python_recipe(self) -> None:
+        makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+        scripts = re.search(r"(?ms)^PY_SCRIPTS := (.*?)(?<!\\)\n", makefile).group(1).replace("\\\n", " ").split()
+        for recipe in self.recipes():
+            if recipe.read_text(encoding="utf-8").startswith("#!/usr/bin/python3"):
+                self.assertIn(str(recipe.relative_to(ROOT)), scripts, recipe.name)
+
     def test_zalo_launcher_uses_an_icon_the_package_ships(self) -> None:
         source = (RECIPES / "zalo-full").read_text(encoding="utf-8")
         self.assertIn("Icon=/usr/share/caramos-app-center/icons/zalo.svg", source)
