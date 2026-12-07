@@ -140,12 +140,16 @@ class ResponseGate:
             return token == self._newest
 
 
+EVICT_EVERY = 60   # seconds between two walks of the cache folder
+
+
 class ApiCache:
     """Files named by the sha256 of the key; a file's age is its modification time."""
 
     def __init__(self, directory: Path, clock=time.time) -> None:
         self.directory = Path(directory)
         self.clock = clock
+        self._last_walk: float | None = None
 
     def path(self, key: str) -> Path:
         return self.directory / hashlib.sha256(key.encode()).hexdigest()
@@ -177,6 +181,13 @@ class ApiCache:
             pass   # a cache that cannot be written is only slower
 
     def evict(self, max_bytes: int = CACHE_MAX_BYTES) -> None:
+        """Drop the oldest files above max_bytes. The folder is walked at most once a minute: a page of results
+        writes a file for every icon."""
+
+        now = self.clock()
+        if self._last_walk is not None and now - self._last_walk < EVICT_EVERY:
+            return
+        self._last_walk = now
         try:
             entries = []
             for path in self.directory.iterdir():

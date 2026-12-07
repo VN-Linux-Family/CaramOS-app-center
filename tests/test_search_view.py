@@ -544,6 +544,29 @@ class SearchViewTests(GtkCase):
             wait_for(lambda: any(i.get_storage_type() == self.Gtk.ImageType.PAINTABLE
                                  for i in self.widgets(view, self.Gtk.Image)))
 
+    def test_find_apps_icons_come_from_the_loader(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            good = Path(tmp) / "icon"
+            good.write_bytes(png_bytes(256, 256))
+            api = FakeApi()
+            api.icons["https://dl.flathub.org/icon.png"] = good
+            asked: list[str] = []
+            original = api.icon_file
+            api.icon_file = lambda url: asked.append(url) or original(url)
+
+            def shown() -> list:
+                return [i for i in self.widgets(view, self.Gtk.Image)
+                        if i.get_storage_type() == self.Gtk.ImageType.PAINTABLE]
+
+            view = self.view(api)
+            view.search("krita")
+            wait_for(shown)
+            self.assertEqual(40, shown()[0].get_paintable().get_intrinsic_width())   # decoded at the size shown
+            view.search("krita")   # the page is drawn again
+            wait_for(lambda: "Fotollection" in self.labels(view))
+            wait_for(shown)
+            self.assertEqual(["https://dl.flathub.org/icon.png"], asked)
+
     def test_opening_a_site_app_shows_its_page_and_back_returns(self) -> None:
         view = self.view()
         view.search("krita")

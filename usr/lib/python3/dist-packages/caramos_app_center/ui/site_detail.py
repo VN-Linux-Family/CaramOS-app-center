@@ -24,12 +24,14 @@ from ..i18n import _, ngettext, prefers_vietnamese  # noqa: E402
 from ..apps_api import SITE_APP_URL, SiteApp, SiteAppDetail  # noqa: E402
 from ..plan import format_size  # noqa: E402
 from .common import (JobProgress, boxed_list, clamp, generic_icon, label, open_uri, page_box, page_title,  # noqa: E402
-                     paragraph, picture_data_fits, scrolled, secondary, section, set_icon_file, themed_image)
+                     paragraph, picture_data_fits, scrolled, secondary, section, themed_image)
 from .detail import display_url  # noqa: E402
+from .icons import IconLoader  # noqa: E402
 
 MB = 1000 * 1000
 SHOT_WIDTH, SHOT_HEIGHT = 720, 420
 MAX_SHOTS = 8
+ICON_SIZE = 64   # the large icon of the page
 MAX_DESCRIPTION = 3000
 
 
@@ -98,9 +100,11 @@ class SiteDetailPage(Adw.NavigationPage):
     def __init__(self, detail: SiteAppDetail, *, installed: bool, on_action: Callable[[str], None],
                  fetch_size: Callable[[str], object] | None = None,
                  fetch_shot: Callable[[str], bytes | None] | None = None,
-                 fetch_icon: Callable[[str], object] | None = None, job: tuple[str, int] | None = None) -> None:
+                 fetch_icon: Callable[[str], object] | None = None, icons: IconLoader | None = None,
+                 icon_scale: int = 1, job: tuple[str, int] | None = None) -> None:
         """on_action gets "install", "open" or "remove". The fetch_* functions block (they run in threads): the size
-        from Flathub, a screenshot's bytes, an icon's file; without them the page asks for nothing. job: (action,
+        from Flathub, a screenshot's bytes, an icon's file; without them the page asks for nothing. The icon comes from
+        icons, the window's loader (at icon_scale), or from a loader of its own made over fetch_icon. job: (action,
         percent) while the app is being installed or removed: its progress takes the buttons' place (set_job)."""
 
         app = detail.app
@@ -127,8 +131,10 @@ class SiteDetailPage(Adw.NavigationPage):
         view.set_content(scrolled(clamp(box)))
         self.set_child(view)
 
-        if fetch_icon is not None and app.icon_url:
-            self._fetch(lambda: fetch_icon(app.icon_url), self._icon_arrived)
+        if icons is None and fetch_icon is not None:
+            icons = IconLoader(fetch_icon, workers=1)
+        if icons is not None and app.icon_url:
+            icons.load(app.icon_url, ICON_SIZE, icon_scale, self._icon_arrived)
         if fetch_size is not None and app.flatpak_id:
             self._fetch(lambda: fetch_size(app.flatpak_id), self._size_arrived)
         if fetch_shot is not None and detail.screenshots:
@@ -138,7 +144,7 @@ class SiteDetailPage(Adw.NavigationPage):
 
     def _header(self, app: SiteApp) -> Gtk.Widget:
         header = Gtk.Box(spacing=16)
-        self.icon = generic_icon(64)
+        self.icon = generic_icon(ICON_SIZE)
         self.icon.set_valign(Gtk.Align.START)
         header.append(self.icon)
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER, hexpand=True)
@@ -268,8 +274,9 @@ class SiteDetailPage(Adw.NavigationPage):
 
         threading.Thread(target=run, daemon=True).start()
 
-    def _icon_arrived(self, path) -> None:
-        set_icon_file(self.icon, path)
+    def _icon_arrived(self, texture) -> None:
+        if self._alive():
+            self.icon.set_from_paintable(texture)
 
     def _size_arrived(self, info) -> None:
         size = getattr(info, "installed_size", 0)

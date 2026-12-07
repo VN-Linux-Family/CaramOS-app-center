@@ -180,12 +180,15 @@ class MainWindow(Adw.ApplicationWindow):
         return {"search": self._search_page, "installed": self._installed_page, "updates": self._updates_page}[name]()
 
     def _search_page(self) -> Gtk.Widget:
+        from .icons import IconLoader
         from .search import SearchView   # with the section, not with the window
 
-        self.search_view = SearchView(self.catalog, self._apps_api(), installed=lambda: self.installed,
+        api = self._apps_api()
+        self.icon_loader = IconLoader(api.icon_file)   # one for the window: its icons are decoded once
+        self.search_view = SearchView(self.catalog, api, installed=lambda: self.installed,
                                       installed_flatpaks=lambda: self.flatpaks, on_catalog_action=self._store_action,
                                       on_flathub=self._site_app_action, monitor=self.network,
-                                      online=self._online)
+                                      online=self._online, icons=self.icon_loader)
         self._refresh_flatpaks()
         return self.search_view
 

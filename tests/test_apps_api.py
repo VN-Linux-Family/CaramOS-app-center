@@ -9,6 +9,7 @@ import json
 import os
 import tempfile
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -371,6 +372,22 @@ class CacheTests(Base):
         self.assertIsNone(self.cache.get("k1", 10**9))
         self.assertEqual(self.cache.get("k2", 10**9), b"x" * 100)
         self.assertEqual(self.cache.get("k3", 10**9), b"x" * 100)
+
+    def test_evict_walks_the_folder_at_most_once_a_minute(self):
+        walks = []
+        original = Path.iterdir
+
+        def counting(path):
+            if path == self.dir:
+                walks.append(self.clock.now)
+            return original(path)
+
+        self.dir.mkdir(parents=True, exist_ok=True)
+        with unittest.mock.patch.object(Path, "iterdir", counting):
+            for now in (0, 30, 61):
+                self.clock.now = now
+                self.cache.evict()
+        self.assertEqual([0, 61], walks)
 
     def test_cache_missing_directory_and_expiry(self):
         cache = apps_api.ApiCache(self.dir / "new" / "deep", clock=self.clock)

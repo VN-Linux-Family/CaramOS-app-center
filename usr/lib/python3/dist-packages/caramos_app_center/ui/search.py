@@ -21,7 +21,8 @@ from ..catalog import App, Catalog, flathub_app
 from ..flathub import fetch_app
 from .categories import CategoryGrid, shown_categories
 from .common import (JobProgress, background, boxed_list, clamp, generic_icon, label, open_uri, page_box, scrolled,
-                     secondary, section, set_icon_file)
+                     secondary, section)
+from .icons import IconLoader
 from .detail import detail_content
 from .jobs import JobState
 from .rows import ICON_SIZE, StoreRow
@@ -114,15 +115,17 @@ class SearchView(Adw.Bin):
     def __init__(self, catalog: Catalog, api: AppsApi, *, installed: Callable[[], set[str]],
                  installed_flatpaks: Callable[[], set[str]], on_catalog_action: Callable[[App, str], None],
                  on_flathub: Callable[[SiteApp, str], None], monitor=None,
-                 online: Callable[[], bool] | None = None) -> None:
+                 online: Callable[[], bool] | None = None, icons: IconLoader | None = None) -> None:
         """installed: the catalog's installed app ids; installed_flatpaks: the Flatpak ids on this computer.
         on_catalog_action(app, "install" | "remove"); on_flathub(site app, "install" | "open" | "remove").
         monitor: the network monitor (Gio.NetworkMonitor) and online(): the window's network test. While the page says
-        "No Internet connection", the network coming back asks the site again, as Try again does."""
+        "No Internet connection", the network coming back asks the site again, as Try again does.
+        icons: the window's icon loader; without one the view makes its own."""
 
         super().__init__()
         self.catalog = catalog
         self.api = api
+        self.icons = icons or IconLoader(api.icon_file)
         self._installed = installed
         self._installed_flatpaks = installed_flatpaks
         self._on_catalog_action = on_catalog_action
@@ -540,11 +543,15 @@ class SearchView(Adw.Bin):
         return listbox
 
     def _load_icon(self, row: SiteRow) -> None:
-        def arrived(path, error) -> None:
-            if error is None and row.get_root() is not None:
-                set_icon_file(row.icon, path)
+        loading = True   # a kept icon is given inside the call, before the row is in a window
 
-        background(lambda: self.api.icon_file(row.site.icon_url), arrived)
+        def ready(texture) -> None:
+            if loading or row.get_root() is not None:
+                row.icon.set_from_paintable(texture)
+
+        # The scale is the view's own: the new row is not in a window yet.
+        self.icons.load(row.site.icon_url, ICON_SIZE, max(1, self.get_scale_factor()), ready)
+        loading = False
 
     # Pages of apps ---------------------------------------------------------------------------
 
@@ -593,7 +600,8 @@ class SearchView(Adw.Bin):
                 page = SiteDetailPage(result, installed=self._site_installed(result.app),
                                       on_action=lambda action: self._on_flathub(result.app, action),
                                       fetch_size=fetch_app, fetch_shot=self.api.screenshot,
-                                      fetch_icon=self.api.icon_file, job=self._job_for(app_id))
+                                      icons=self.icons, icon_scale=max(1, self.get_scale_factor()),
+                                      job=self._job_for(app_id))
                 self._detail_apply = lambda: page.set_job(self._job_for(app_id),
                                                           installed=self._site_installed(result.app))
                 return page
