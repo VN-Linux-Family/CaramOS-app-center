@@ -552,6 +552,22 @@ class SearchViewTests(GtkCase):
         self.assertIn("Installed", self.labels(krita))
         self.assertNotIn("Install", self.buttons(krita))
 
+    def test_a_site_tile_without_a_flatpak_keeps_its_download_page_when_the_catalog_app_is_installed(self) -> None:
+        # The page never draws such an app as a site tile (the catalog app takes its place), so build the tile the
+        # way the page does, through _site_grid, and let the in-place update reach it.
+        chitup = site_app("chitup-office", "CHITUP OFFICE", website_url="https://chitup.com/")
+        view = self.view()
+        self.installed_ids.add("chitup-office")
+        grid = view._site_grid([chitup])
+        self.assertTrue(view._site_installed(chitup))
+        tile = self.widgets(grid, self.AppTile)[0]
+        self.assertEqual(["Open the download page"], self.buttons(tile))
+        view.on_job_change(self.job("other", 10))
+        self.assertEqual(["Open the download page"], self.buttons(tile))
+        view.refresh_installed()
+        self.assertEqual(["Open the download page"], self.buttons(tile))
+        self.assertNotIn("Installed", self.labels(tile))
+
     def test_a_job_changes_tiles_in_place(self) -> None:
         from caramos_app_center.ui.search import job_app_id
 

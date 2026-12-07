@@ -468,13 +468,19 @@ class SearchView(Adw.Bin):
         app = self.catalog.app_for_site(site.flatpak_id, site.slug)
         return app is not None and app.id in self._installed()
 
+    def _tile_installed(self, site: SiteApp) -> bool:
+        """A site tile says Installed only for an app it can install (one with a Flatpak id); the others offer their
+        download page."""
+
+        return bool(site.flatpak_id) and self._site_installed(site)
+
     def _site_grid(self, apps: list[SiteApp]) -> TileGrid:
         grid = TileGrid()
         for site in apps:
             app_id = job_app_id(self.catalog, site) if site.flatpak_id else ""
-            tile = site_tile(site, installed=self._site_installed(site), job=self._job_for(app_id),
+            tile = site_tile(site, installed=self._tile_installed(site), job=self._job_for(app_id),
                              on_open=self.open_app, on_flathub=self._on_flathub)
-            self._tiles.append((tile, app_id, lambda site=site: self._site_installed(site)))
+            self._tiles.append((tile, app_id, lambda site=site: self._tile_installed(site)))
             grid.append(tile)
             if site.icon_url:
                 self._load_icon(tile)

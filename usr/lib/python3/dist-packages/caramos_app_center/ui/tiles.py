@@ -100,7 +100,7 @@ def site_tile(site: SiteApp, *, installed: bool, job: tuple[str, int] | None, on
     """An app of the VNLF apps site: Install for a Flatpak, else its download page."""
 
     flatpak = bool(site.flatpak_id)
-    tile = AppTile(site.name, site.short_desc, on_open=lambda: on_open(site), installed=installed and flatpak,
+    tile = AppTile(site.name, site.short_desc, on_open=lambda: on_open(site), installed=installed,
                    job=job if flatpak else None, installable=flatpak, url=site.download_url or site.website_url,
                    on_install=lambda: on_flathub(site, "install"))
     tile.site = site
