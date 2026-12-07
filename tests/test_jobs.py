@@ -205,6 +205,37 @@ class JobControllerTest(unittest.TestCase):
         self.jobs.release_external(updated)
         self.assertIs(updated, self.jobs.last_result)
 
+    def test_attach_external_names_the_apps(self) -> None:
+        self.jobs.attach_external("Installing VS Code", app_ids=("com.visualstudio.code",), action="install")
+        self.assertEqual(("com.visualstudio.code",), self.jobs.state.app_ids)
+        self.assertEqual("install", self.jobs.state.action)
+        self.assertEqual(0, self.jobs.state.steps)
+
+    def test_update_external_sets_a_percent_and_a_bar(self) -> None:
+        self.jobs.attach_external("Installing VS Code", app_ids=("com.visualstudio.code",), action="install")
+        self.jobs.update_external(45)
+        self.assertEqual(45, self.jobs.state.percent)
+        self.assertEqual(1, self.jobs.state.steps)
+        self.assertEqual(self.jobs.state, self.states[-1])
+        self.jobs.update_external(140)
+        self.assertEqual(100, self.jobs.state.percent)
+        self.assertEqual(self.jobs.state, self.states[-1])
+        self.jobs.update_external(-3)
+        self.assertEqual(0, self.jobs.state.percent)
+        self.assertEqual(self.jobs.state, self.states[-1])
+        self.assertEqual(("com.visualstudio.code",), self.jobs.state.app_ids)
+
+    def test_update_external_without_an_external_job_does_nothing(self) -> None:
+        self.jobs.update_external(10)
+        self.assertIsNone(self.jobs.state)
+        self.assertEqual([], self.states)
+
+    def test_start_carries_app_ids(self) -> None:
+        self.assertTrue(self.jobs.start([("remove", ["vlc"])], title="Removing VLC", entry_ids=(),
+                                        on_done=self.results.append, app_ids=("vlc",), action="remove"))
+        self.assertEqual(("vlc",), self.jobs.state.app_ids)
+        self.assertEqual("remove", self.jobs.state.action)
+
     def test_attach_external_blocks_start(self) -> None:
         # The picker's install page runs its own helper; the controller only knows that the helper is taken.
         self.jobs.attach_external("Installing 3 apps")

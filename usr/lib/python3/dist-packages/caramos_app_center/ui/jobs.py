@@ -34,6 +34,10 @@ class JobState:
     step: int
     steps: int  # 0 for the picker's install page, which shows its own progress
     quiet: bool = False  # starting or stopping a service: a spinner where it was asked for, not the sidebar's bar
+    # The apps the job installs or removes, and what it does to them ("install", "remove", "update" or ""): Find apps
+    # shows the progress on those apps' rows and pages.
+    app_ids: tuple[str, ...] = ()
+    action: str = ""
 
 
 @dataclass(frozen=True)
@@ -67,8 +71,11 @@ def finished_text(result: JobResult) -> str:
 
 class _Job:
     def __init__(self, steps: list[Step], title: str, entry_ids: tuple[str, ...],
-                 on_done: Callable[[JobResult], None], quiet: bool) -> None:
+                 on_done: Callable[[JobResult], None], quiet: bool, app_ids: tuple[str, ...] = (),
+                 action: str = "") -> None:
         self.steps = steps
+        self.app_ids = app_ids
+        self.action = action
         self.title = title
         self.entry_ids = entry_ids
         self.on_done = on_done
@@ -108,7 +115,8 @@ class JobController:
         return self._state
 
     def start(self, steps: list[Step], *, title: str, entry_ids: tuple[str, ...],
-              on_done: Callable[[JobResult], None], quiet: bool = False) -> bool:
+              on_done: Callable[[JobResult], None], quiet: bool = False, app_ids: tuple[str, ...] = (),
+              action: str = "") -> bool:
         """Run the steps, (helper action, ids), one after the other; a failed step does not stop the rest. False, and
         nothing runs, while another job runs."""
 
@@ -116,12 +124,14 @@ class JobController:
             return False
         if not steps:
             raise ValueError("a job needs at least one step")
-        self._job = _Job([(action, list(ids)) for action, ids in steps], title, tuple(entry_ids), on_done, quiet)
+        self._job = _Job([(step, list(ids)) for step, ids in steps], title, tuple(entry_ids), on_done, quiet,
+                        tuple(app_ids), action)
         self._hold()
         self._run_step(0)
         return True
 
-    def attach_external(self, title: str, *, entry_ids: tuple[str, ...] = (), quiet: bool = False) -> None:
+    def attach_external(self, title: str, *, entry_ids: tuple[str, ...] = (), quiet: bool = False,
+                        app_ids: tuple[str, ...] = (), action: str = "") -> None:
         """Work that is not a helper job of this controller holds it until release_external(): the picker's install
         page, which runs its own helper, and the entry page's actions of the person's own account (no password)."""
 
@@ -130,7 +140,14 @@ class JobController:
         self._external = True
         self.last_result = None
         self._hold()
-        self._set_state(JobState(title, 0, "", tuple(entry_ids), 0, 0, quiet))
+        self._set_state(JobState(title, 0, "", tuple(entry_ids), 0, 0, quiet, tuple(app_ids), action))
+
+    def update_external(self, percent: int, message: str = "") -> None:
+        """The attached work's overall progress, 0 to 100: the sidebar draws a bar instead of the spinner."""
+
+        if not self._external or self._state is None:
+            return
+        self._set_state(replace(self._state, percent=max(0, min(100, int(percent))), message=message, steps=1))
 
     def release_external(self, result: JobResult | None = None) -> None:
         """result: how the work went, kept as last_result (the window's notification when it was closed meanwhile);
@@ -153,7 +170,7 @@ class JobController:
         job.reported = False
         token = job.token = object()
         self._set_state(JobState(job.title, self._percent(job, 0.0), "", job.entry_ids, index + 1, len(job.steps),
-                                 job.quiet))
+                                 job.quiet, job.app_ids, job.action))
         action, ids = job.steps[index]
         try:
             run = self.run_factory(action, list(ids), lambda event: self._on_event(job, token, event),

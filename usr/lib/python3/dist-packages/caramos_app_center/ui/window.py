@@ -355,9 +355,11 @@ class MainWindow(Adw.ApplicationWindow):
         return self.jobs.busy
 
     def _start_install(self, apps: list[App], action: str, after, helper_action: str = "",
-                       helper_args: list[str] | None = None, groups: dict[str, list[str]] | None = None) -> None:
+                       helper_args: list[str] | None = None, groups: dict[str, list[str]] | None = None, *,
+                       stay: bool = False) -> None:
         """helper_args and groups: for a batch (an app list), the helper's arguments and the ids that one run reports
-        under a name of its own (InstallView)."""
+        under a name of its own (InstallView). stay: the window stays on its section (Find apps shows the progress on
+        the app) instead of moving to the install page of Suggestions."""
 
         if self._busy():
             return
@@ -381,12 +383,14 @@ class MainWindow(Adw.ApplicationWindow):
 
         self.running_action = action
         self.install_view = InstallView(apps, action=action, on_done=done, on_cancelled=cancelled,
-                                        helper_action=helper_action, args=helper_args, groups=groups)
+                                        helper_action=helper_action, args=helper_args, groups=groups,
+                                        on_progress=lambda percent: self.jobs.update_external(percent))
         self._set_page("install", self.install_view)
-        self.show_section("suggest")
+        if not stay:
+            self.show_section("suggest")
         self.install_view.start()
         # The helper is taken until the page's run ends: the controller says so to the other sections.
-        self.jobs.attach_external(self.install_view.title)
+        self.jobs.attach_external(self.install_view.title, app_ids=tuple(app.id for app in apps), action=action)
 
     def _detect_after(self, results: Results, after) -> None:
         def work() -> None:
@@ -558,21 +562,18 @@ class MainWindow(Adw.ApplicationWindow):
         return listbox
 
     def _store_action(self, app: App, action: str) -> None:
-        """Install or Remove of a catalog app outside the picker (Find apps): the progress shows in Suggestions like
-        any install, then the picker with what is installed now, and the section the action came from."""
-
-        back = self.section
+        """Install or Remove of a catalog app outside the picker (Find apps): the window stays where it is and the app
+        shows the progress; the picker is drawn again with what is installed now."""
 
         def after(results: Results | None) -> None:
             self.show_wizard(selection=self.wizard.selection if self.wizard is not None else None)
-            self.show_section(back)
             if results is not None:
                 self._report_change(app, action, results)
 
         if action == "remove":
-            self._confirm_remove(app, lambda: self._start_install([app], action, after))
+            self._confirm_remove(app, lambda: self._start_install([app], action, after, stay=True))
         else:
-            self._ask_then_install(app, lambda: self._start_install([app], action, after))
+            self._ask_then_install(app, lambda: self._start_install([app], action, after, stay=True))
 
     def _site_app_action(self, site, action: str) -> None:
         """Install, Open or Remove of an app of the VNLF apps site (Find apps). The catalog's own app of its Flathub id,
@@ -590,20 +591,18 @@ class MainWindow(Adw.ApplicationWindow):
             return
         flathub = flathub_app(site.flatpak_id, name=site.name, summary=site.short_desc, size_mb=1,
                               website=site.website_url)
-        back = self.section
 
         def after(results: Results | None) -> None:
             self.show_wizard(selection=self.wizard.selection if self.wizard is not None else None)
-            self.show_section(back)
             self._refresh_flatpaks()
             if results is not None:
                 self._report_change(flathub, action, results)
 
         if action == "remove":
             self._confirm_remove(flathub, lambda: self._start_install([flathub], "remove", after,
-                                                                      helper_action="flathub-remove"))
+                                                                      helper_action="flathub-remove", stay=True))
         else:
-            self._start_install([flathub], "install", after, helper_action="flathub-install")
+            self._start_install([flathub], "install", after, helper_action="flathub-install", stay=True)
 
     def _report_change(self, app: App, action: str, results: Results) -> None:
         """How one app's install or removal went: a toast, or, when the removal was refused because other software
@@ -1002,6 +1001,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.job_running = state is not None
         self.sidebar.set_job(state)
         self.entries.on_job_change(state)
+        if self.search_view is not None:
+            self.search_view.on_job_change(state)
         if self.updates_view is not None:
             self.updates_view.on_job_change()
         if state is None and self.hidden_job:

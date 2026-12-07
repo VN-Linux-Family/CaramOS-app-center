@@ -101,6 +101,30 @@ def secondary(text: str, *classes: str, wrap: bool = True, xalign: float = 0.0, 
     return label(text, "dim-label", "secondary", *classes, wrap=wrap, xalign=xalign, lines=lines)
 
 
+class JobProgress(Gtk.Box):
+    """What an install or removal shows where its button was: the words with the percent above a progress bar.
+    compact: for a row of a list; the pages of apps have the wider bar."""
+
+    def __init__(self, *, compact: bool = False) -> None:
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER)
+        self.text = secondary("", wrap=False, xalign=1.0 if compact else 0.0)
+        self.bar = Gtk.ProgressBar(width_request=120 if compact else 240, valign=Gtk.Align.CENTER)
+        self.append(self.text)
+        self.append(self.bar)
+
+    def set_job(self, action: str, percent: int) -> None:
+        """action: "remove" says Removing; anything else Installing."""
+
+        percent = max(0, min(100, int(percent)))
+        if action == "remove":
+            text = _("Removing… %d%%") % percent if percent else _("Removing…")
+        else:
+            text = _("Installing… %d%%") % percent if percent else _("Installing…")
+        self.text.set_label(text)
+        self.bar.set_fraction(percent / 100)
+        self.update_property([Gtk.AccessibleProperty.LABEL], [text])
+
+
 def link_label(text: str, link_text: str, uri: str, *classes: str, tooltip: str = "",
                on_open: Callable[[], None] | None = None) -> Gtk.Label:
     """A sentence followed by a link; the link opens in the web browser, or calls on_open instead."""

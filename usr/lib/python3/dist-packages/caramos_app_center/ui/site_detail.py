@@ -23,7 +23,7 @@ from ..i18n import _, ngettext, prefers_vietnamese  # noqa: E402
 
 from ..apps_api import SITE_APP_URL, SiteApp, SiteAppDetail  # noqa: E402
 from ..plan import format_size  # noqa: E402
-from .common import (boxed_list, clamp, generic_icon, label, open_uri, page_box, page_title,  # noqa: E402
+from .common import (JobProgress, boxed_list, clamp, generic_icon, label, open_uri, page_box, page_title,  # noqa: E402
                      picture_data_fits, scrolled, secondary, section, set_icon_file, themed_image)
 from .detail import display_url  # noqa: E402
 
@@ -98,21 +98,24 @@ class SiteDetailPage(Adw.NavigationPage):
     def __init__(self, detail: SiteAppDetail, *, installed: bool, on_action: Callable[[str], None],
                  fetch_size: Callable[[str], object] | None = None,
                  fetch_shot: Callable[[str], bytes | None] | None = None,
-                 fetch_icon: Callable[[str], object] | None = None) -> None:
+                 fetch_icon: Callable[[str], object] | None = None, job: tuple[str, int] | None = None) -> None:
         """on_action gets "install", "open" or "remove". The fetch_* functions block (they run in threads): the size
-        from Flathub, a screenshot's bytes, an icon's file; without them the page asks for nothing."""
+        from Flathub, a screenshot's bytes, an icon's file; without them the page asks for nothing. job: (action,
+        percent) while the app is being installed or removed: its progress takes the buttons' place (set_job)."""
 
         app = detail.app
         super().__init__(title=app.name, tag="detail")
         self.app = app
         self._on_action = on_action
+        self._installed = installed
+        self._job = job
         self._gone = False
         self.connect("hidden", self._on_hidden)
 
         box = page_box()
         self.size_label = secondary("")
         self.size_label.set_visible(False)
-        box.append(self._header(app, installed))
+        box.append(self._header(app))
         box.append(self._screenshots())
         description = plain_text(app.description)
         if description:
@@ -133,7 +136,7 @@ class SiteDetailPage(Adw.NavigationPage):
 
     # Page parts ------------------------------------------------------------------------------
 
-    def _header(self, app: SiteApp, installed: bool) -> Gtk.Widget:
+    def _header(self, app: SiteApp) -> Gtk.Widget:
         header = Gtk.Box(spacing=16)
         self.icon = generic_icon(64)
         self.icon.set_valign(Gtk.Align.START)
@@ -150,8 +153,29 @@ class SiteDetailPage(Adw.NavigationPage):
             texts.append(secondary(_("The App Center cannot install this app yet. The developer's page explains how "
                                      "to install it.")))
         header.append(texts)
-        buttons = Gtk.Box(spacing=12, valign=Gtk.Align.START)
-        if app.flatpak_id and installed:
+        self.buttons = Gtk.Box(spacing=12, valign=Gtk.Align.START)
+        self._fill_buttons()
+        header.append(self.buttons)
+        return header
+
+    def _fill_buttons(self) -> None:
+        app, buttons = self.app, self.buttons
+        current = buttons.get_first_child()
+        if self._job is not None and app.flatpak_id:
+            if isinstance(current, JobProgress):
+                current.set_job(*self._job)
+                return
+            while current is not None:
+                buttons.remove(current)
+                current = buttons.get_first_child()
+            progress = JobProgress()
+            progress.set_job(*self._job)
+            buttons.append(progress)
+            return
+        while current is not None:
+            buttons.remove(current)
+            current = buttons.get_first_child()
+        if app.flatpak_id and self._installed:
             buttons.append(self._button(_("Open"), lambda: self._on_action("open"), "suggested-action"))
             buttons.append(self._button(_("Remove"), lambda: self._on_action("remove")))
         elif app.flatpak_id:
@@ -159,8 +183,15 @@ class SiteDetailPage(Adw.NavigationPage):
         elif app.download_url or app.website_url:
             url = app.download_url or app.website_url
             buttons.append(self._button(_("Open the download page"), lambda: open_uri(self, url), "suggested-action"))
-        header.append(buttons)
-        return header
+
+    def set_job(self, job: tuple[str, int] | None, *, installed: bool | None = None) -> None:
+        """The app is being installed or removed (job = (action, percent)) or no longer is (None): the buttons or the
+        progress. installed: what is installed now, for the buttons that come back."""
+
+        self._job = job
+        if installed is not None:
+            self._installed = installed
+        self._fill_buttons()
 
     @staticmethod
     def _button(text: str, on_clicked: Callable[[], None], *css: str) -> Gtk.Button:

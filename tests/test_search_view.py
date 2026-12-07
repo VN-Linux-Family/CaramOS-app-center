@@ -34,6 +34,7 @@ def site_app(slug: str, name: str, **kwargs) -> SiteApp:
 KRITA = site_app("org.kde.krita", "Krita", flatpak_id="org.kde.krita", developer="KDE", license="GPL-3.0",
                  website_url="https://krita.org", source_code_url="https://invent.kde.org/graphics/krita",
                  rating=4.6, review_count=12, icon_url="https://dl.flathub.org/icon.png")
+ZED = site_app("zed", "Zed", flatpak_id="org.example.Zed")
 FOTO = site_app("fotollection", "Fotollection", download_url="https://foto.example/download",
                 website_url="https://foto.example")
 
@@ -514,6 +515,73 @@ class SearchViewTests(GtkCase):
         settle(0.5)
         self.assertEqual("search", view.navigation.get_visible_page().get_tag())
 
+    def job(self, app_id: str, percent: int, action: str = "install"):
+        from caramos_app_center.ui.jobs import JobState
+
+        return JobState("Installing Krita", percent, "", (), 0, 1, app_ids=(app_id,), action=action)
+
+    def test_a_site_app_being_installed_shows_progress_on_its_row(self) -> None:
+        from caramos_app_center.ui.search import job_app_id
+
+        view = self.view()
+        view.search("krita")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        view.on_job_change(self.job(job_app_id(CATALOG, KRITA), 40))
+        self.assertIn("Installing… 40%", self.labels(view))
+        self.assertNotIn("Install", self.buttons(view))
+        view.on_job_change(self.job(job_app_id(CATALOG, KRITA), 55))
+        self.assertIn("Installing… 55%", self.labels(view))
+        self.assertNotIn("Installing… 40%", self.labels(view))
+        view.on_job_change(None)
+        self.assertIn("Install", self.buttons(view))
+        self.assertFalse([label for label in self.labels(view) if label.startswith("Installing")])
+
+    def test_job_progress_ignores_other_apps(self) -> None:
+        view = self.view()
+        view.search("krita")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        view.on_job_change(self.job("other", 40))
+        self.assertIn("Install", self.buttons(view))
+        self.assertFalse([label for label in self.labels(view) if label.startswith("Installing")])
+
+    def test_a_site_app_page_shows_progress_while_it_installs(self) -> None:
+        from caramos_app_center.ui.search import job_app_id
+
+        view = self.view()
+        view.search("krita")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        view.open_app(KRITA)
+        wait_for(lambda: "Rated 4.6 out of 5 from 12 reviews." in self.labels(view))
+        page = view.navigation.get_visible_page()
+        view.on_job_change(self.job(job_app_id(CATALOG, KRITA), 40))
+        self.assertIn("Installing… 40%", self.labels(page))
+        self.assertNotIn("Install", self.buttons(page))
+        view.on_job_change(None)
+        self.assertIn("Install", self.buttons(page))
+        self.assertNotIn("Installing… 40%", self.labels(page))
+
+    def test_a_site_app_page_opened_during_the_job_shows_progress(self) -> None:
+        from caramos_app_center.ui.search import job_app_id
+
+        view = self.view()
+        view.search("krita")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        view.on_job_change(self.job(job_app_id(CATALOG, KRITA), 70, "remove"))
+        view.open_app(KRITA)
+        wait_for(lambda: "Rated 4.6 out of 5 from 12 reviews." in self.labels(view))
+        self.assertIn("Removing… 70%", self.labels(view.navigation.get_visible_page()))
+
+    def test_a_catalog_app_page_shows_progress(self) -> None:
+        view = self.view()
+        view.open_catalog_app(CATALOG.app("vlc"))
+        page = view.navigation.get_visible_page()
+        self.assertIn("Install", self.buttons(page))
+        view.on_job_change(self.job("vlc", 10))
+        self.assertIn("Installing… 10%", self.labels(page))
+        self.assertNotIn("Install", self.buttons(page))
+        view.on_job_change(None)
+        self.assertIn("Install", self.buttons(page))
+
     def test_the_page_uses_the_icon_of_the_list_when_the_answer_has_none(self) -> None:
         from caramos_app_center.ui import search
 
@@ -818,6 +886,62 @@ class WindowSearchTests(GtkCase):
         self.assertEqual((["org.kde.krita"], "install", "flathub-install"),
                          ([app.id for app in apps], action, kwargs["helper_action"]))
         self.assertEqual("flatpak", apps[0].method)
+
+    def _zed_row_buttons(self) -> list[str]:
+        rows = [row for row in self.widgets(self.window.search_view, self.Gtk.ListBoxRow)
+                if getattr(row, "site", None) is ZED]
+        self.assertEqual(1, len(rows))
+        return self.buttons(rows[0]) + self.labels(rows[0])
+
+    def _install_zed(self):
+        """Zed, which only Flathub has, starts installing from Find apps; the helper itself does not run."""
+
+        self.api.apps["zed"] = [ZED]
+        self.window.show_section("search")
+        self.window.search_view.search("zed")
+        wait_for(lambda: "Zed" in self.labels(self.window.search_view))
+        with patch.object(self.window_module.InstallView, "start", lambda view: None):
+            self.window._site_app_action(ZED, "install")
+        return self.window.install_view
+
+    def test_installing_from_find_apps_stays_on_find_apps(self) -> None:
+        from caramos_app_center.ui.search import job_app_id
+
+        self._install_zed()
+        self.assertEqual("search", self.window.section)
+        self.assertEqual((job_app_id(self.window.catalog, ZED),), self.window.jobs.state.app_ids)
+        self.assertEqual("install", self.window.jobs.state.action)
+        self.assertIn("Installing…", self._zed_row_buttons())
+        self.assertNotIn("Install", self._zed_row_buttons())
+        # The install page is still the one of Suggestions, with its own progress.
+        self.assertEqual("install", self.window.stack.get_visible_child_name())
+        self.window.install_view._on_event({"event": "progress", "id": "org.example.Zed", "percent": 50})
+        self.assertEqual(50, self.window.jobs.state.percent)
+        self.assertIn("Installing… 50%", self._zed_row_buttons())
+
+    def test_cancelled_install_from_find_apps_puts_install_back(self) -> None:
+        view = self._install_zed()
+        view._on_exit(126, True)
+        self.assertFalse(self.window.jobs.busy)
+        self.assertEqual("search", self.window.section)
+        self.assertIn("Install", self._zed_row_buttons())
+
+    def test_job_end_while_hidden_restores_rows(self) -> None:
+        view = self._install_zed()
+        self.window.present()
+        wait_for(self.window.get_mapped)
+        self.window.close()   # the job goes on in the background
+        self.assertFalse(self.window.get_visible())
+        self.assertTrue(self.window.hidden_job)
+        with patch.object(self.window_module.MainWindow, "_detect_after", lambda win, results, after: after(results)), \
+                patch.object(self.window_module.MainWindow, "_finish_hidden_job", lambda win: False):
+            view._on_event({"event": "done", "id": "org.example.Zed", "ok": True})
+            view._on_exit(0, False)
+        self.window.present()
+        wait_for(self.window.get_mapped)
+        texts = self._zed_row_buttons()
+        self.assertFalse([text for text in texts if text.startswith("Installing")])
+        self.assertTrue("Install" in texts or "Installed" in texts)
 
     def test_a_site_app_the_catalog_has_uses_the_catalogs_flow(self) -> None:
         telegram = site_app("tg", "Telegram", flatpak_id="org.telegram.desktop")

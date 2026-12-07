@@ -469,6 +469,18 @@ class WindowShellTests(unittest.TestCase):
         self.assertFalse(window.jobs.busy)
         self.assertFalse(window.sidebar.job_button.get_visible())
 
+    def test_install_view_reports_overall_percent(self) -> None:
+        reported: list[int] = []
+        view = self.window_module.InstallView([CATALOG.app("vlc"), CATALOG.app("firefox")], action="install",
+                                              on_done=lambda results: None, on_cancelled=lambda: None,
+                                              on_progress=reported.append)
+        view._on_event({"event": "start", "id": "vlc", "index": 1, "total": 2})
+        view._on_event({"event": "progress", "id": "vlc", "percent": 50})
+        view._on_event({"event": "done", "id": "vlc", "ok": True})
+        view._on_event({"event": "progress", "id": "firefox", "percent": 50})
+        view._on_event({"event": "done", "id": "firefox", "ok": False, "error": "no space"})
+        self.assertEqual([0, 25, 50, 75, 100], reported)
+
     def test_sidebar_job_bar_and_update_count(self) -> None:
         from caramos_app_center.ui.jobs import JobState
 
