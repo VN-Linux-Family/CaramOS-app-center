@@ -17,7 +17,7 @@ from ..i18n import _, ngettext
 from .. import applist, applist_flow
 from ..catalog import Catalog
 from ..flathub import FlathubApp
-from .common import app_icon, background, boxed_list, clamp, generic_icon, label, page_box, page_title, scrolled, \
+from .common import app_icon, background, boxed_list, clamp, generic_icon, label, page_box, page_title, paragraph, scrolled, \
     secondary, section
 
 ICON_SIZE = 40
@@ -129,12 +129,12 @@ class ImportPage(Adw.Bin):
         column = page_box()
         head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         head.append(page_title(_("Install from a list")))
-        head.append(label(applist_flow.intro_text(app_list), "paragraph"))
+        head.append(paragraph(label(applist_flow.intro_text(app_list), "paragraph")))
         column.append(head)
         names = names or {}
         keys = [applist_flow.item_key(kind, name) for kind, name in applist_flow.item_pairs(plan)]
         if not keys and not plan.impossible:
-            column.append(label(_("Everything in this list is already on this computer."), "paragraph"))
+            column.append(paragraph(label(_("Everything in this list is already on this computer."), "paragraph")))
         self._hint: Gtk.Label | None = None
         if keys:
             column.append(self._install_section())

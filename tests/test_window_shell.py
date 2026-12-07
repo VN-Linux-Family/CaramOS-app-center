@@ -299,13 +299,20 @@ class WindowShellTests(unittest.TestCase):
             child = child.get_next_sibling()
         return None
 
+    def test_window_opens_to_fit_the_monitor(self) -> None:
+        with patch.object(self.window_module, "monitor_size", return_value=(1920, 1080)):
+            self.assertEqual((1536, 918), self.window().get_default_size())
+        with patch.object(self.window_module, "monitor_size", return_value=None):
+            self.assertEqual((1080, 760), self.window().get_default_size())
+
     def test_window_has_four_sections_and_opens_on_suggest(self) -> None:
         from caramos_app_center.ui.inventory_store import InventoryStore
         from caramos_app_center.ui.jobs import JobController
 
         from caramos_app_center.ui import app
 
-        window = self.window()
+        with patch.object(self.window_module, "monitor_size", return_value=None):
+            window = self.window()
         self.assertEqual(("suggest", "search", "installed", "updates"), self.window_module.SECTIONS)
         self.assertEqual(self.window_module.SECTIONS, app.PAGES)   # --page reads them before GTK loads
         sidebar = window.sidebar

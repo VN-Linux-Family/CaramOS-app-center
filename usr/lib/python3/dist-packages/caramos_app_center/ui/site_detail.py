@@ -24,7 +24,7 @@ from ..i18n import _, ngettext, prefers_vietnamese  # noqa: E402
 from ..apps_api import SITE_APP_URL, SiteApp, SiteAppDetail  # noqa: E402
 from ..plan import format_size  # noqa: E402
 from .common import (JobProgress, boxed_list, clamp, generic_icon, label, open_uri, page_box, page_title,  # noqa: E402
-                     picture_data_fits, scrolled, secondary, section, set_icon_file, themed_image)
+                     paragraph, picture_data_fits, scrolled, secondary, section, set_icon_file, themed_image)
 from .detail import display_url  # noqa: E402
 
 MB = 1000 * 1000
@@ -144,7 +144,7 @@ class SiteDetailPage(Adw.NavigationPage):
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER, hexpand=True)
         texts.append(page_title(app.name))
         if app.short_desc:
-            texts.append(label(app.short_desc, "paragraph"))
+            texts.append(paragraph(label(app.short_desc, "paragraph")))
         texts.append(self.size_label)
         for sentence in (made_by_sentence(app.developer, app.license), rating_sentence(app.rating, app.review_count)):
             if sentence:

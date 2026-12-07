@@ -25,7 +25,7 @@ from .. import firstrun
 from ..catalog import App, Catalog, Step, localized
 from ..picker_memory import PickerMemory
 from ..plan import Plan, default_selection, format_size, group_summary, make_plan, suggested_ids
-from .common import boxed_list, clamp, label, link_label, logo, page_box, page_title, scrolled, secondary
+from .common import boxed_list, clamp, label, link_label, logo, page_box, page_title, paragraph, scrolled, secondary
 from .detail import detail_dialog
 from .rows import ChoiceRow, InstalledRow, NoneRow
 from .warning import ask_before_install, needs_asking
@@ -113,8 +113,8 @@ class WizardView(Adw.Bin):
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
         texts.append(page_title(_("Pick the apps you need")))
         if firstrun.is_live_session():
-            texts.append(secondary(_("You are trying CaramOS from the USB: apps installed now are lost when the "
-                                     "computer turns off. Install CaramOS to keep them."), "paragraph"))
+            texts.append(paragraph(secondary(_("You are trying CaramOS from the USB: apps installed now are lost when the "
+                                     "computer turns off. Install CaramOS to keep them."), "paragraph")))
         # Untick all, to clear every tick at once, and a link to Find apps for someone who knows the app they want
         # (ticket H-1253).
         actions = Gtk.Box(spacing=16, margin_top=8)

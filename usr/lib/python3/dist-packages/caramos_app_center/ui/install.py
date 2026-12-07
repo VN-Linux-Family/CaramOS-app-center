@@ -13,7 +13,7 @@ from ..i18n import _, ngettext
 from .. import problem
 from ..catalog import App
 from ..runner import HelperRun
-from .common import boxed_list, clamp, label, page_box, page_title, scrolled
+from .common import boxed_list, clamp, label, page_box, page_title, paragraph, scrolled
 from .rows import ProgressRow
 
 Results = dict[str, tuple[bool, str]]
@@ -66,7 +66,7 @@ class InstallView(Adw.Bin):
             note = _("You can keep using the computer. Closing this window does not stop the installation.")
         else:
             note = _("You can keep using the computer. Closing this window does not stop the removal.")
-        intro.append(label(note, "paragraph"))
+        intro.append(paragraph(label(note, "paragraph")))
         column.append(intro)
 
         listbox = boxed_list()

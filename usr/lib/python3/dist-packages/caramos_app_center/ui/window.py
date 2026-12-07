@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from ..i18n import _, ngettext
 
@@ -28,7 +28,8 @@ from ..detect import flatpak_app_installed, flatpak_runtime_installed, installed
 from ..flathub import FlathubApp, FlathubError, fetch_app, fetch_icon
 from ..picker_memory import PickerMemory, memory_file
 from ..plan import suggested_ids
-from .common import MORE_APPS_SITE, app_icon, boxed_list, clamp, label, open_uri, secondary
+from .common import (MORE_APPS_SITE, app_icon, boxed_list, clamp, default_window_size, label, monitor_size, open_uri,
+                     secondary)
 from .applist_actions import AppListActions
 from .entry_actions import EntryActions
 from .install import InstallView, Results
@@ -45,11 +46,20 @@ MB = 1000 * 1000
 MAX_FLATHUB_CHOICES = 6
 
 
+def first_window_size() -> tuple[int, int]:
+    """What the window opens at: fitted to the display's first monitor, 1080x760 when there is none."""
+
+    display = Gdk.Display.get_default()
+    size = monitor_size(display.get_monitors() if display is not None else None)
+    return default_window_size(*size) if size else (1080, 760)
+
+
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, application: Adw.Application, catalog: Catalog, *, page: str = "suggest", first_run: bool,
                  link: str | None = None, windows_file: str | None = None, app_list: str | None = None) -> None:
-        super().__init__(application=application, title=_("CaramOS App Center"), default_width=1080,
-                         default_height=760)
+        width, height = first_window_size()
+        super().__init__(application=application, title=_("CaramOS App Center"), default_width=width,
+                         default_height=height)
         self.set_size_request(360, 480)
         self.catalog = catalog
         self.first_run = first_run

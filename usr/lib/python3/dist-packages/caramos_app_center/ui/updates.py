@@ -18,7 +18,7 @@ from ..i18n import _
 
 from .. import problem, rowmodel, texts, updates, updates_text
 from ..model import Entry
-from .common import boxed_list, clamp, label, logo, page_box, scrolled, secondary, section, themed_image
+from .common import boxed_list, clamp, label, logo, page_box, paragraph, scrolled, secondary, section, themed_image
 from .entry_actions import run_external
 from .installed import COMPACT_WIDTH, ICON_SIZE, entry_icon
 from .jobs import JobResult
@@ -153,7 +153,7 @@ class SystemUpdatesPage(Adw.NavigationPage):
         self.buttons, self.rows = [], []
         page = page_box()
         page.set_spacing(16)
-        page.append(secondary(updates_text.system_sentence(self.view)))
+        page.append(paragraph(secondary(updates_text.system_sentence(self.view))))
         listbox = boxed_list()
         names: list[str] = []
         for name, current, new in self.view.system:
@@ -295,14 +295,14 @@ class UpdatesPage(Adw.Bin):
         apt_updates = updates.upgrade_packages(view)
         page = page_box()
         head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        head.append(secondary(updates_text.intro_sentence()))
+        head.append(paragraph(secondary(updates_text.intro_sentence())))
         checked = updates_text.checked_sentence(view.checked_at, datetime.now())
         if checked:
-            head.append(secondary(checked))
+            head.append(paragraph(secondary(checked)))
         if view.online_failed:
-            head.append(secondary(updates_text.online_failed_sentence()))
+            head.append(paragraph(secondary(updates_text.online_failed_sentence())))
         if updates.refresh_needed(view.apt_lists_age_hours):
-            head.append(secondary(updates_text.stale_sentence()))
+            head.append(paragraph(secondary(updates_text.stale_sentence())))
         page.append(head)
         page.append(self._available(view, apt_updates))
         page.append(self._recent())
@@ -335,7 +335,7 @@ class UpdatesPage(Adw.Bin):
             self.update_all_button = self._track(_button(_("Update all"), "suggested-action", "", self.update_all))
             _with_button(block, self.update_all_button)
         if view.excluded:
-            note = secondary(updates_text.kernel_sentence())
+            note = paragraph(secondary(updates_text.kernel_sentence()))
             note.set_margin_top(8)
             block.append(note)
         return block

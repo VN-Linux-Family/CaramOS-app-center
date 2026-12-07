@@ -556,7 +556,7 @@ class InstalledView(Adw.Bin):
                 if folds is not None:
                     folds.append(self._fold(name, rows[name], stopped if name == "services" else 0))
                 else:
-                    page.append(self._section(name, rows[name], context))
+                    page.append(self._section(name, rows[name]))
         if folds is not None and folds.get_first_child() is not None:
             page.append(folds)
         self._rows[tab] = rows
@@ -620,12 +620,12 @@ class InstalledView(Adw.Bin):
         self.stopped_button.connect("clicked", lambda _button: self._show_stopped())
         return Gtk.ListBoxRow(child=self.stopped_button, activatable=False)
 
-    def _section(self, name: str, rows: list[EntryRow], context: _Context) -> Gtk.Widget:
+    def _section(self, name: str, rows: list[EntryRow]) -> Gtk.Widget:
         listbox = boxed_list()
         for row in rows:
             listbox.append(row)
         listbox.connect("row-activated", self._open_row)
-        return section(rowmodel.section_title(name), listbox, hint=self._count(name, rows, context))
+        return section(rowmodel.section_title(name), listbox, hint=self._count(name, rows))
 
     def _fold(self, name: str, rows: list[EntryRow], stopped: int) -> Adw.ExpanderRow:
         """One section of the System tab: a row that folds its entries, with how many there are."""
@@ -652,13 +652,9 @@ class InstalledView(Adw.Bin):
         (self._open.add if fold.get_expanded() else self._open.discard)(name)
 
     @staticmethod
-    def _count(name: str, rows: list[EntryRow], context: _Context) -> str:
+    def _count(name: str, rows: list[EntryRow]) -> str:
         if name == "windows":
             return ngettext("%d app", "%d apps", len(rows)) % len(rows)
-        if name == "services":
-            running = sum(1 for row in rows if row.entry.id in context.running)
-            if running:
-                return ngettext("%d service running", "%d services running", running) % running
         return ""
 
     def _libraries_section(self, libraries: list[Entry]) -> Gtk.ListBoxRow:

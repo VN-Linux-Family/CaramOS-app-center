@@ -27,8 +27,10 @@ from ..plan import format_size  # noqa: E402
 
 SYSTEM_LOGO = Path("/usr/share/pixmaps/caramos-logo.png")
 MORE_APPS_SITE = "apps.vietnamlinuxfamily.net"
-# Content width of the pages: rows stay readable on large screens.
-CONTENT_WIDTH = 720
+# Content width of the list pages. It is reached only when the screen has room: below it the content narrows from
+# TIGHTENING_WIDTH on, so a 1366 px screen still shows the 720 px column it always had, and Full HD shows 1040 px.
+CONTENT_WIDTH = 1040
+TIGHTENING_WIDTH = 720
 # The widest or tallest picture of the apps site the App Center decodes, in pixels: a bigger one takes a lot of memory
 # to decode (a PNG of 20,000 by 20,000 pixels is 1.6 GB), so its header is read first (picture_fits).
 MAX_PICTURE_SIDE = 4096
@@ -307,7 +309,7 @@ def section(title: str, listbox: Gtk.Widget, *, hint: str = "", description: str
         head.append(hint_label)
     box.append(head)
     if description:
-        text = secondary(description) if isinstance(description, str) else description
+        text = paragraph(secondary(description)) if isinstance(description, str) else description
         text.set_margin_top(2)
         box.append(text)
     listbox.set_margin_top(8)
@@ -326,10 +328,43 @@ def page_box() -> Gtk.Box:
     return box
 
 
-def clamp(child: Gtk.Widget, width: int = CONTENT_WIDTH) -> Adw.Clamp:
-    widget = Adw.Clamp(maximum_size=width, tightening_threshold=width)
+def clamp(child: Gtk.Widget, width: int = CONTENT_WIDTH, threshold: int | None = None) -> Adw.Clamp:
+    """child no wider than width; it starts to narrow below threshold (default: width, but at most TIGHTENING_WIDTH)."""
+
+    if threshold is None:
+        threshold = min(width, TIGHTENING_WIDTH)
+    widget = Adw.Clamp(maximum_size=width, tightening_threshold=threshold)
     widget.set_child(child)
     return widget
+
+
+def paragraph(text: Gtk.Label) -> Gtk.Label:
+    """A label of sentences: it wraps and its lines stay about 80 characters, even in a 1040 px column."""
+
+    text.set_wrap(True)
+    text.set_xalign(0)
+    text.set_max_width_chars(80)
+    text.set_halign(Gtk.Align.START)
+    return text
+
+
+def default_window_size(monitor_width: int, monitor_height: int) -> tuple[int, int]:
+    """The window's first size on a monitor: 80% by 85% of it, between 1080x760 and 1600x1000, and never so big that
+    it leaves no room for the panel and the title bar."""
+
+    width = min(min(max(round(0.8 * monitor_width), 1080), 1600), monitor_width - 48)
+    height = min(min(max(round(0.85 * monitor_height), 760), 1000), monitor_height - 64)
+    return width, height
+
+
+def monitor_size(monitors: Gio.ListModel | None) -> tuple[int, int] | None:
+    """The width and height of the first of the display's monitors; None when there is none."""
+
+    monitor = monitors.get_item(0) if monitors is not None else None
+    if monitor is None:
+        return None
+    geometry = monitor.get_geometry()
+    return geometry.width, geometry.height
 
 
 def scrolled(child: Gtk.Widget) -> Gtk.ScrolledWindow:

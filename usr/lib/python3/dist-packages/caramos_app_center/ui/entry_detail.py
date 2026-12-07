@@ -26,7 +26,7 @@ from ..model import Entry
 from ..protected import Protected, ProtectedError, load_protected
 from ..useractions import UnitDetails
 from . import dialogs
-from .common import background, boxed_list, clamp, label, page_box, page_title, scrolled, secondary, section
+from .common import background, boxed_list, clamp, label, page_box, page_title, paragraph, scrolled, secondary, section
 from .installed import entry_icon
 
 ICON_SIZE = 64
@@ -270,7 +270,7 @@ class EntryDetailPage(Adw.NavigationPage):
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER, hexpand=True)
         texts.append(page_title(entry.name))
         if entry.explanation:
-            texts.append(label(entry.explanation, "paragraph"))
+            texts.append(paragraph(label(entry.explanation, "paragraph")))
         kind = rowmodel.kind_sentence(entry)
         if kind:
             texts.append(secondary(kind))
@@ -433,7 +433,7 @@ class EntryDetailPage(Adw.NavigationPage):
         expanded = self._expander.get_expanded() if self._expander is not None else False
         self._expander = Adw.ExpanderRow(title=_("Details"), use_markup=False, expanded=expanded)
         if self.entry.usage:
-            self._expander.add_row(self._text_row(label(self.entry.usage, "paragraph")))
+            self._expander.add_row(self._text_row(paragraph(label(self.entry.usage, "paragraph"))))
         if lines:
             text = label("\n".join(lines), "monospace", "details-text")
             text.set_selectable(True)

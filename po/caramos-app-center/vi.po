@@ -620,12 +620,6 @@ msgid "%d app"
 msgid_plural "%d apps"
 msgstr[0] "%d ứng dụng"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:661
-#, python-format
-msgid "%d service running"
-msgid_plural "%d services running"
-msgstr[0] "%d dịch vụ đang chạy"
-
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:668
 #, python-format
 msgid "%(count)s part, %(size)s"

@@ -16,7 +16,7 @@ from ..i18n import _, ngettext
 
 from ..catalog import App
 from ..windows_files import Look, ReportAnswer, Suggestion
-from .common import app_icon, boxed_list, clamp, label, page_box, page_title, scrolled, secondary, section, \
+from .common import app_icon, boxed_list, clamp, label, page_box, page_title, paragraph, scrolled, secondary, section, \
     themed_image
 from .detail import display_url
 
@@ -207,17 +207,17 @@ def windows_page(look: Look, choices: list[Choice], *, always_send: bool, asking
     column.append(head)
 
     if not look.installer:
-        column.append(label(_("This file is part of a program for Windows. CaramOS does not open it."), "paragraph"))
+        column.append(paragraph(label(_("This file is part of a program for Windows. CaramOS does not open it."), "paragraph")))
     elif look.vietnamese_input:
-        column.append(label(_("This is an installer for Windows, and there is no need for it: CaramOS types "
-                              "Vietnamese out of the box, with the Lotus input method, in Telex or VNI."), "paragraph"))
+        column.append(paragraph(label(_("This is an installer for Windows, and there is no need for it: CaramOS types "
+                              "Vietnamese out of the box, with the Lotus input method, in Telex or VNI."), "paragraph")))
         column.append(_link_row(_("How to type Vietnamese on CaramOS"), TYPING_HELP,
                                 _("Open the page in the web browser"), on_open))
     elif choices:
-        column.append(label(intro(look, choices), "paragraph"))
+        column.append(paragraph(label(intro(look, choices), "paragraph")))
         column.append(section(_("Use on CaramOS"), _choices(choices, on_choice, on_launch)))
     else:
-        column.append(label(_("This is an installer for Windows, and CaramOS does not install it."), "paragraph"))
+        column.append(paragraph(label(_("This is an installer for Windows, and CaramOS does not install it."), "paragraph")))
 
     if look.installer and not look.vietnamese_input and look.software is not None:
         column.append(_link_row(_("Vote, or suggest another app"), look.software.url,
