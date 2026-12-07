@@ -313,10 +313,13 @@ class MainWindow(Adw.ApplicationWindow):
         if keep_choices and self.wizard is not None:
             self.stack.set_visible_child_name("wizard")
             return
+        # A page built again with the same choices keeps the groups that were open.
+        expanded = self.wizard.expanded_steps() if selection is not None and self.wizard is not None else None
         self.wizard = WizardView(self.catalog, self.installed, on_install=self._install_from_wizard,
                                  on_remove=self._remove_from_wizard, on_finish=self._finish_wizard,
                                  on_later=self.close if self.first_run else None, selection=selection,
-                                 agreed=self.agreed, memory=self.picker_memory, on_more=self._open_search)
+                                 agreed=self.agreed, memory=self.picker_memory, on_more=self._open_search,
+                                 expanded=expanded)
         self._set_page("wizard", self.wizard)
 
     def _show_offline(self) -> None:
@@ -517,7 +520,7 @@ class MainWindow(Adw.ApplicationWindow):
                                   title=ngettext("Installed %d app", "Installed %d apps", done) % done,
                                   description=ngettext("You can find it in the Start menu.",
                                                        "You can find them in the Start menu.", done))
-            # Nothing ticked: the recommended apps were ticked once, at the first run, and are not wanted again.
+            # Choose more apps: the picker again, with nothing ticked.
             buttons.append(_pill(_("Choose more apps"), lambda: self.show_wizard(selection={})))
         buttons.append(_pill(_("Close"), self.close, suggested=True))
         content.append(buttons)
@@ -572,10 +575,11 @@ class MainWindow(Adw.ApplicationWindow):
             self._ask_then_install(app, lambda: self._start_install([app], action, after))
 
     def _site_app_action(self, site, action: str) -> None:
-        """Install, Open or Remove of an app of the VNLF apps site that has a Flathub id (Find apps). The catalog's own
-        app of that id goes through its own flow; any other installs from Flathub like an install link does."""
+        """Install, Open or Remove of an app of the VNLF apps site (Find apps). The catalog's own app of its Flathub id,
+        or of its slug when it has none, goes through its own flow; any other installs from Flathub like an install
+        link does."""
 
-        app = self.catalog.app_for_flathub_id(site.flatpak_id)
+        app = self.catalog.app_for_site(site.flatpak_id, site.slug)
         if app is not None:
             # The same app as one the catalog installs (maybe not from Flathub): never start its Flathub launcher.
             if action != "open":

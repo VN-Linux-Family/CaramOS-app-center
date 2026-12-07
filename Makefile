@@ -10,12 +10,14 @@ PY_SCRIPTS := usr/bin/caramos-app-center usr/lib/caramos-app-center/caramos-app-
 	usr/lib/caramos-app-center/caramos-web-app usr/share/caramos-app-center/recipes/zalo-full \
 	usr/share/caramos-app-center/recipes/exelearning usr/share/caramos-app-center/recipes/anydesk \
 	usr/share/caramos-app-center/recipes/vgca-xeonline usr/share/caramos-app-center/recipes/ky-so-da-nang \
+	usr/share/caramos-app-center/recipes/chitup-office \
 	usr/share/caramos-app-center/recipes/veyon-4-7 usr/share/caramos-app-center/recipes/veyon-4-11 \
 	usr/share/caramos-app-center/recipes/lib/veyon_versions.py
 UI_SOURCES := $(sort $(wildcard usr/lib/python3/dist-packages/caramos_app_center/ui/*.py)) \
 	usr/lib/python3/dist-packages/caramos_app_center/problem.py usr/lib/python3/dist-packages/caramos_app_center/webview.py \
 	usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py \
-	usr/lib/python3/dist-packages/caramos_app_center/updates_text.py usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py
+	usr/lib/python3/dist-packages/caramos_app_center/updates_text.py usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py \
+	usr/lib/python3/dist-packages/caramos_app_center/plan.py
 DOMAIN := caramos-app-center
 CURRENT_VERSION = $(shell dpkg-parsechangelog -S Version)
 

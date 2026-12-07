@@ -6,13 +6,12 @@
       "web_category": "office",
       "title": {"vi": "Bộ ứng dụng văn phòng", "en": "Office suite"},
       "subtitle": {
-        "vi": "Soạn văn bản, bảng tính và trình chiếu. Chọn một bộ, cài thêm bộ khác sau trong App Center.",
-        "en": "Documents, spreadsheets and presentations. Pick one; you can add another later in the App Center."
+        "vi": "Soạn văn bản, bảng tính và trình chiếu. Chọn bộ bạn muốn, sau này cài thêm bộ khác cũng được.",
+        "en": "Documents, spreadsheets and presentations. Pick the suites you want; you can add others later."
       },
-      "choice": "single",
-      "allow_none": true,
-      "apps": ["onlyoffice", "wps-office", "libreoffice"],
-      "default": ["onlyoffice"]
+      "choice": "multi",
+      "apps": ["onlyoffice", "chitup-office", "wps-office", "libreoffice"],
+      "default": []
     },
     {
       "id": "browser",
@@ -24,19 +23,19 @@
       },
       "choice": "multi",
       "apps": ["google-chrome", "coccoc", "microsoft-edge", "brave", "firefox"],
-      "default": ["google-chrome"]
+      "default": []
     },
     {
       "id": "chat",
       "web_category": "communication",
       "title": {"vi": "Liên lạc và họp trực tuyến", "en": "Chat and meetings"},
       "subtitle": {
-        "vi": "Nhắn tin, gọi thoại, gọi video và họp trực tuyến. Zalo đã được chọn sẵn.",
-        "en": "Messages, voice and video calls, and online meetings. Zalo is selected for you."
+        "vi": "Nhắn tin, gọi thoại, gọi video và họp trực tuyến.",
+        "en": "Messages, voice and video calls, and online meetings."
       },
       "choice": "multi",
       "apps": ["zalo-full", "telegram", "zoom", "teams", "discord"],
-      "default": ["zalo-full"]
+      "default": []
     },
     {
       "id": "extras",
@@ -48,7 +47,7 @@
       },
       "choice": "multi",
       "apps": ["ms-fonts", "thunderbird", "obsidian", "rustdesk", "anydesk", "openconnect", "chinese-input"],
-      "default": ["ms-fonts"]
+      "default": []
     },
     {
       "id": "media",
@@ -60,7 +59,7 @@
       },
       "choice": "multi",
       "apps": ["vlc", "spotify", "obs-studio", "kdenlive", "gimp", "inkscape"],
-      "default": ["vlc"]
+      "default": []
     },
     {
       "id": "education",
@@ -71,7 +70,6 @@
         "en": "Mouse practice, touch typing, drawing, colouring and shape puzzles for primary school computer lessons, in place of Clickomania, Rapid Typing and Paint on Windows. For school computers or your children's."
       },
       "choice": "multi",
-      "allow_none": true,
       "apps": ["gcompris", "minimouse", "klickety", "tuxpaint", "kolourpaint", "thecolor", "tuxtype", "ktouch", "klavaro", "polypad-tangram"],
       "default": []
     },
@@ -84,7 +82,6 @@
         "en": "Scratch and Python, geometry, the night sky, LEGO models for STEM lessons, e-lessons for teachers to make, and Veyon for Computer Lab, the new version or the old one."
       },
       "choice": "multi",
-      "allow_none": true,
       "apps": ["turbowarp", "kturtle", "thonny", "geogebra", "stellarium", "leocad", "exelearning", "veyon-4-11", "veyon-4-7"],
       "default": []
     },
@@ -97,7 +94,6 @@
         "en": "Manage staff computers from one computer in the office, and use the office's Windows computers from CaramOS. Skip this step on a home computer."
       },
       "choice": "multi",
-      "allow_none": true,
       "apps": ["caramos-business", "remmina"],
       "default": []
     },
@@ -114,7 +110,6 @@
         "label": {"vi": "Tìm hiểu về chữ ký số trên CaramOS", "en": "About digital signatures on CaramOS"}
       },
       "choice": "multi",
-      "allow_none": true,
       "apps": ["caramos-ky-so", "vgca-xeonline", "ky-so-da-nang"],
       "default": []
     }
@@ -150,6 +145,26 @@
       "website": "https://www.onlyoffice.com/",
       "install": {"flatpak": "org.onlyoffice.desktopeditors"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+    },
+    {
+      "id": "chitup-office",
+      "name": "CHITUP Office",
+      "category": "office",
+      "icon": "chitup-office.svg",
+      "summary": {"vi": "Bộ văn phòng của người Việt: văn bản, bảng tính, trình chiếu và PDF", "en": "An office suite made in Vietnam: documents, spreadsheets, slides and PDF"},
+      "pros": {
+        "vi": ["Của người Việt làm, chạy không cần mạng, không cần tài khoản", "Văn bản, bảng tính, trình chiếu và PDF trong một ứng dụng", "Mở được tệp DOC, DOCX, XLSX, PPTX"],
+        "en": ["Made in Vietnam, works offline, no account needed", "Documents, spreadsheets, slides and PDF in one app", "Opens DOC, DOCX, XLSX and PPTX files"]
+      },
+      "cons": {
+        "vi": ["Còn mới: bản cho Linux 0.8.0 ra ngày 27/11/2026", "Mã nguồn đóng; mỗi máy kích hoạt miễn phí cho cá nhân", "Chưa công bố giá cho doanh nghiệp"],
+        "en": ["New: the Linux version 0.8.0 came out on 27/11/2026", "Closed source; free activation for personal use, per computer", "No price for companies announced yet"]
+      },
+      "size_mb": 180,
+      "website": "https://chitup.com/",
+      "install": {"recipe": "chitup-office"},
+      "detect": {"appimage": "/opt/chitup-office/CHITUP-Office.AppImage"},
+      "licence": {"class": "freeware", "note": {"vi": "Của người Việt làm. Miễn phí cho cá nhân, kích hoạt cho 1 máy. Mã nguồn đóng; giá cho doanh nghiệp chưa công bố.", "en": "Made in Vietnam. Free for personal use, activated on 1 computer. Closed source; the price for companies is not announced yet."}}
     },
     {
       "id": "wps-office",

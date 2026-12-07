@@ -348,13 +348,14 @@ class SearchView(Adw.Bin):
         self._draw(keep_scroll=page.page > 1)
 
     def _one_row_per_app(self, catalog_apps: list[App], site_apps: list[SiteApp]) -> tuple[list[App], list[SiteApp]]:
-        """A site app that is one of the catalog's apps (its Flatpak id is the catalog app's id or alias) shows once,
-        as the catalog app: its row goes, the catalog app takes its place when it is not listed already."""
+        """A site app that is one of the catalog's apps (its Flatpak id is the catalog app's id or alias, or without a
+        Flatpak id its slug is the catalog app's id) shows once, as the catalog app: its row goes, the catalog app
+        takes its place when it is not listed already."""
 
         catalog_apps = list(catalog_apps)
         rest = []
         for site in site_apps:
-            app = self.catalog.app_for_flathub_id(site.flatpak_id)
+            app = self.catalog.app_for_site(site.flatpak_id, site.slug)
             if app is None:
                 rest.append(site)
             elif app not in catalog_apps:
@@ -485,11 +486,9 @@ class SearchView(Adw.Bin):
         return box
 
     def _site_installed(self, site: SiteApp) -> bool:
-        if not site.flatpak_id:
-            return False
-        if site.flatpak_id in self._installed_flatpaks():
+        if site.flatpak_id and site.flatpak_id in self._installed_flatpaks():
             return True
-        app = self.catalog.app_for_flathub_id(site.flatpak_id)
+        app = self.catalog.app_for_site(site.flatpak_id, site.slug)
         return app is not None and app.id in self._installed()
 
     def _site_list(self, apps: list[SiteApp]) -> Gtk.ListBox:

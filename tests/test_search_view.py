@@ -230,6 +230,34 @@ class SearchViewTests(GtkCase):
         self.assertNotIn("Chrome from the site", self.labels(view))
         self.assertNotIn("On the VNLF apps site", self.labels(view))
 
+    def test_a_site_app_without_a_flathub_id_shows_as_the_catalog_app_of_its_slug(self) -> None:
+        # The site's CHITUP Office has no Flathub id; its slug is the catalog's id. One row, the catalog's.
+        chitup = site_app("chitup-office", "CHITUP OFFICE from the site", category_slug="office",
+                          website_url="https://chitup.com/")
+        api = FakeApi()
+        api.apps["chitup"] = [chitup, FOTO]
+        api.apps[""] = [chitup]
+        view = self.view(api)
+        view.search("chitup")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        self.assertNotIn("CHITUP OFFICE from the site", self.labels(view))
+        self.assertEqual(1, self.labels(view).count("CHITUP Office"))
+        self.click(view, "Install")   # the catalog row's button
+        self.assertEqual([("chitup-office", "install")], self.catalog_actions)
+        self.assertEqual([], self.flathub_actions)
+        # In a category, where the catalog is not searched, the site's row is the catalog's too.
+        view.open_category("office")
+        wait_for(lambda: ("search", "", "office", 1) in self.api.calls and "Fotollection" not in self.labels(view))
+        wait_for(lambda: "CHITUP Office" in self.labels(view))
+        self.assertNotIn("CHITUP OFFICE from the site", self.labels(view))
+        self.assertIn("Available in App Center", self.labels(view))
+        # Installed or not comes from the catalog, the same way the merge drops it.
+        self.assertFalse(view._site_installed(chitup))
+        self.installed_ids.add("chitup-office")
+        self.assertTrue(view._site_installed(chitup))
+        self.assertFalse(view._site_installed(FOTO))
+        self.assertEqual([FOTO], apps_api.merge_with_catalog([chitup, FOTO], CATALOG, "zzzz")[1])
+
     def test_older_response_is_ignored(self) -> None:
         api = FakeApi()
         api.apps["a"] = [site_app("old", "Old answer")]
@@ -797,6 +825,14 @@ class WindowSearchTests(GtkCase):
         with patch.object(self.window, "_store_action", lambda app, action: calls.append((app.id, action))):
             self.window._site_app_action(telegram, "install")
         self.assertEqual([("telegram", "install")], calls)
+
+    def test_a_site_app_without_a_flathub_id_that_the_catalog_has_uses_the_catalogs_flow(self) -> None:
+        chitup = site_app("chitup-office", "CHITUP OFFICE", category_slug="office")
+        calls: list = []
+        with patch.object(self.window, "_store_action", lambda app, action: calls.append((app.id, action))), \
+                patch.object(self.window, "_start_install", lambda *args, **kwargs: calls.append("flathub")):
+            self.window._site_app_action(chitup, "install")
+        self.assertEqual([("chitup-office", "install")], calls)
 
     def test_open_never_launches_a_flathub_launcher_for_a_catalog_app(self) -> None:
         chrome = site_app("chrome", "Chrome", flatpak_id="com.google.Chrome")

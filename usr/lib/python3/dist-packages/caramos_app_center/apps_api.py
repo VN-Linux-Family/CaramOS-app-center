@@ -454,5 +454,5 @@ def catalog_matches(catalog: Catalog, query: str) -> list[App]:
 def merge_with_catalog(apps: list[SiteApp], catalog: Catalog, query: str) -> tuple[list[App], list[SiteApp]]:
     """The catalog's own matches first, then the site's apps without the ones the catalog already has."""
 
-    rest = [app for app in apps if not catalog.app_for_flathub_id(app.flatpak_id)]
+    rest = [app for app in apps if not catalog.app_for_site(app.flatpak_id, app.slug)]
     return catalog_matches(catalog, query), rest

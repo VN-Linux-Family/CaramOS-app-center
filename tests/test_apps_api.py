@@ -424,6 +424,30 @@ class MergeTests(Base):
         _, rest = apps_api.merge_with_catalog(site, CATALOG, "zzzz")
         self.assertEqual(rest, [])
 
+    def site_app(self, slug, flatpak_id):
+        raw = copy.deepcopy(fixture("search-krita.json")["apps"][0])
+        raw["slug"], raw["flatpak_id"] = slug, flatpak_id
+        return self.api({"/api/apps": {"apps": [raw]}}).search("x").apps
+
+    def test_a_site_app_without_a_flathub_id_is_the_catalog_app_of_its_slug(self):
+        # The site's CHITUP Office is an AppImage: no Flathub id, and the catalog's id as its slug.
+        site = self.site_app("chitup-office", "")
+        self.assertEqual("chitup-office", CATALOG.app_for_site("", "chitup-office").id)
+        self.assertEqual(([], []), apps_api.merge_with_catalog(site, CATALOG, "zzzz"))
+
+    def test_a_site_app_without_a_flathub_id_or_a_catalog_slug_stays_a_site_app(self):
+        site = self.site_app("fotollection", "")
+        self.assertIsNone(CATALOG.app_for_site("", "fotollection"))
+        self.assertEqual(site, apps_api.merge_with_catalog(site, CATALOG, "zzzz")[1])
+
+    def test_a_flathub_site_app_is_matched_by_its_id_only(self):
+        self.assertEqual("klickety", CATALOG.app_for_site("org.kde.klickety", "whatever").id)
+        self.assertEqual("google-chrome", CATALOG.app_for_site("com.google.Chrome", "chrome").id)   # an alias
+        # A Flathub id the catalog does not have is another app, whatever its slug says.
+        self.assertIsNone(CATALOG.app_for_site("org.gnome.Calculator", "chitup-office"))
+        site = self.site_app("chitup-office", "org.gnome.Calculator")
+        self.assertEqual(site, apps_api.merge_with_catalog(site, CATALOG, "zzzz")[1])
+
     def test_catalog_matches(self):
         self.assertEqual([a.id for a in apps_api.catalog_matches(CATALOG, "DISCORD")], ["discord"])
         self.assertEqual(apps_api.catalog_matches(CATALOG, ""), [])

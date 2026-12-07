@@ -95,6 +95,8 @@ REINSTALL_STEPS: dict[str, tuple[str, ...]] = {
     # The same key and source file again, then apt-get install: nothing to do, or the newer version. (Its remove purges
     # /etc/anydesk, the computer's AnyDesk ID and password: never removed first.)
     "anydesk": ("install",),
+    # Downloads the AppImage again and moves it over the installed one in one step, then writes the same launcher.
+    "chitup-office": ("install",),
     # Not repeatable: the package's postinst rewrites coccoc-browser.list as coccoc-browser.sources, and a second
     # install writes the .list again next to it (one source twice, or two Signed-By values, which stops apt). Its
     # remove takes both away; the browser profile stays in the home folder.

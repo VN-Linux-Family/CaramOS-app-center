@@ -1,0 +1,354 @@
+#!/usr/bin/python3 -I
+"""Install CHITUP Office, the Vietnamese office suite, whose Linux build is an AppImage.
+
+install: download the AppImage from the vendor's HTTPS address to /opt/chitup-office/ and add a menu launcher.
+         The vendor publishes no SHA-256, so the download is trusted the way the Chrome and Zoom recipes trust their
+         vendor's HTTPS download, and is checked only for size and for being an ELF AppImage of type 2 (an HTML
+         error page or a cut-off file is refused). CaramOS ships libfuse2t64, so the file runs as it is.
+         A connection cut in the middle goes on from the bytes already there, up to 5 tries in all, like the Chrome,
+         Zoom and WPS recipes (tickets H-1091, H-1096). /opt/chitup-office must be a real folder of root's, mode 0755.
+remove:  delete the AppImage and the launcher, also when only one of them is left. CHITUP Office also adds itself to
+         the menu of each user who opens it (~/.local/share/applications/chitup-office.desktop, which hides our
+         launcher, and its icons under ~/.local/share/icons/hicolor). remove deletes that launcher when it is a file
+         that runs our AppImage, then those icons when no other launcher of that name stays, never through a link.
+         The user's own data (~/.local/share/chitup-office) and GIO's mimeinfo.cache stay.
+
+Both start by deleting what a killed run leaves behind: a part of the download (.download.* beside the AppImage) and
+a launcher not yet moved in place (chitup-office.desktop.new).
+
+The new file is written beside the old one and moved over it in one step, so a running CHITUP Office keeps working
+and a failed download never touches the installed copy. The launcher is written last, so a failure never leaves a
+launcher without its AppImage.
+"""
+
+from __future__ import annotations
+
+import errno
+import http.client
+import os
+import pwd
+import stat
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from pathlib import Path
+from typing import BinaryIO
+
+URL = "https://office-s1.chitup.com/CHITUP-OFFICE-LINUX.AppImage"
+APPIMAGE = Path("/opt/chitup-office/CHITUP-Office.AppImage")
+LAUNCHER = Path("/usr/share/applications/chitup-office.desktop")
+ICON = "/usr/share/caramos-app-center/icons/chitup-office.svg"
+MIN_BYTES = 50 * 1024 * 1024
+MAX_BYTES = 1024 * 1024 * 1024
+TIMEOUT = 60
+EXPECTED_BYTES = 180 * 1024 * 1024  # only for the progress bar
+CHUNK = 1024 * 1024
+ATTEMPTS = 5
+RETRY_PAUSE = 3  # seconds, times the number of the try that failed
+OWNER = (0, 0)  # of /opt/chitup-office
+# What CHITUP Office adds to the menu of a user who opens it.
+USER_LAUNCHER = "chitup-office.desktop"
+USER_ICONS = ("chitup-office.png", "chitup-office.svg")
+MAX_LAUNCHER_BYTES = 64 * 1024
+DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+
+
+class RecipeError(Exception):
+    pass
+
+
+def say(line: str) -> None:
+    print(line, flush=True)
+
+
+def _content_range(value: str | None) -> tuple[int, int] | None:
+    """(first byte, whole length) of a Content-Range like "bytes 30-74/75", or None."""
+
+    unit, _, rest = (value or "").partition(" ")
+    span, _, whole = rest.partition("/")
+    first = span.partition("-")[0]
+    if unit != "bytes" or not first.isdigit() or not whole.isdigit():
+        return None
+    return int(first), int(whole)
+
+
+def download(url: str, out: BinaryIO) -> None:
+    """Fetch url into out (5-90 %), never more than MAX_BYTES. A connection cut in the middle (slow lines, tickets
+    H-1091 and H-1096) is tried again from the bytes already there, up to ATTEMPTS tries in all; a server that sends
+    the whole file again instead starts it over."""
+
+    done = 0
+    total: int | None = None  # the whole file's length, as the server announced it
+    validator = ""  # the first answer's ETag, else its Last-Modified: a resumed part must be of the same file
+    last = -1
+    for attempt in range(1, ATTEMPTS + 1):
+        if attempt > 1:
+            say(f"Download interrupted, trying again ({attempt} of {ATTEMPTS})")
+            time.sleep(RETRY_PAUSE * (attempt - 1))
+        headers = {"User-Agent": "caramos-app-center"}
+        if done:
+            headers["Range"] = f"bytes={done}-"
+            if validator:
+                headers["If-Range"] = validator
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=TIMEOUT) as response:
+                if done and response.status == 206:
+                    part = _content_range(response.headers.get("Content-Range"))
+                    if part is None or part[0] != done:
+                        raise RecipeError("the server sent the wrong part of the file")
+                    total = part[1]
+                else:
+                    # The whole file, from its first byte: a first answer, or a server that does not resume.
+                    done = 0
+                    out.seek(0)
+                    out.truncate()
+                    length = response.headers.get("Content-Length")
+                    total = int(length) if length is not None and length.isdigit() else None
+                    validator = response.headers.get("ETag") or response.headers.get("Last-Modified") or ""
+                while chunk := response.read(CHUNK):
+                    try:
+                        out.write(chunk)
+                    except OSError as error:  # a full disk is not worth another try
+                        raise RecipeError(f"cannot save the download: {error}") from error
+                    done += len(chunk)
+                    if done > MAX_BYTES:
+                        raise RecipeError("the download is bigger than CHITUP Office should be")
+                    percent = min(90, 5 + done * 85 // EXPECTED_BYTES)
+                    if percent != last:
+                        say(f"PROGRESS {percent}")
+                        last = percent
+        except (OSError, http.client.HTTPException) as error:
+            if isinstance(error, urllib.error.HTTPError) and error.code == 416:
+                done = 0  # the server cannot give that range: start over
+            if attempt == ATTEMPTS:
+                raise
+            continue
+        # A dropped connection can read as the end of the file, so the length the server announced is the only proof.
+        if total is None or done == total:
+            return
+        if done > total:
+            raise RecipeError("the download is longer than the server said")
+    raise RecipeError(f"the download stopped early at {done // 1048576} of {total // 1048576} MB")
+
+
+def check_appimage(path: Path) -> None:
+    size = path.stat().st_size
+    if not MIN_BYTES <= size <= MAX_BYTES:
+        raise RecipeError(f"the download is {size} bytes, which is not a CHITUP Office AppImage")
+    with path.open("rb") as handle:
+        head = handle.read(11)
+    if head[:4] != b"\x7fELF" or head[8:11] != b"AI\x02":
+        raise RecipeError("the download is not an AppImage")
+
+
+def launcher_text() -> str:
+    return ("[Desktop Entry]\nType=Application\nName=CHITUP Office\n"
+            "Comment=Documents, spreadsheets, slides and PDF\n"
+            "Comment[vi]=Văn bản, bảng tính, trình chiếu và PDF\n"
+            f"Exec={APPIMAGE} %F\nIcon={ICON}\nTerminal=false\nCategories=Office;\nStartupWMClass=chitup-office\n")
+
+
+def _own_folder() -> None:
+    """Make /opt/chitup-office a real folder of root's, mode 0755: nobody else may put a file where the launcher
+    points. A link or a file in its place is refused."""
+
+    folder = APPIMAGE.parent
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.mkdir(folder, 0o755)
+    except FileExistsError:
+        pass
+    try:
+        fd = os.open(folder, DIR_FLAGS)
+    except OSError as error:
+        if error.errno in (errno.ELOOP, errno.ENOTDIR):
+            raise RecipeError(f"{folder} is not a folder (a link or a file is there); remove it and try again") \
+                from error
+        raise
+    try:
+        info = os.fstat(fd)
+        if (info.st_uid, info.st_gid) != OWNER:
+            os.fchown(fd, *OWNER)
+        os.fchmod(fd, 0o755)
+    finally:
+        os.close(fd)
+
+
+def _remove_leftovers() -> None:
+    """Delete what a run killed in the middle leaves: a part of the download (up to 176 MB) and a launcher not yet
+    moved in place."""
+
+    folder = APPIMAGE.parent
+    if folder.is_dir() and not folder.is_symlink():
+        for path in folder.glob(".download.*"):
+            path.unlink(missing_ok=True)
+    LAUNCHER.with_name(LAUNCHER.name + ".new").unlink(missing_ok=True)
+
+
+def install(fetch: Callable[[str, BinaryIO], None] | None = None) -> None:
+    fetch = fetch or download
+    say("PROGRESS 5")
+    _own_folder()
+    _remove_leftovers()
+    say("Downloading CHITUP Office")
+    handle, name = tempfile.mkstemp(prefix=".download.", dir=APPIMAGE.parent)
+    temp = Path(name)
+    try:
+        with os.fdopen(handle, "wb") as out:
+            fetch(URL, out)
+            os.fchmod(out.fileno(), 0o755)
+        check_appimage(temp)
+        os.replace(temp, APPIMAGE)
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        if not APPIMAGE.exists():
+            _remove_dir()
+        raise
+    say("PROGRESS 95")
+    LAUNCHER.parent.mkdir(parents=True, exist_ok=True)
+    launcher_temp = LAUNCHER.with_name(LAUNCHER.name + ".new")
+    launcher_temp.write_text(launcher_text(), encoding="utf-8")
+    os.replace(launcher_temp, LAUNCHER)
+    say("PROGRESS 100")
+    say("CHITUP Office is installed.")
+
+
+def _remove_dir() -> None:
+    try:
+        APPIMAGE.parent.rmdir()
+    except OSError:
+        pass
+
+
+def user_homes() -> list[str]:
+    """The homes of the people with an account on this computer: uid 1000 and up, without nobody."""
+
+    return [entry.pw_dir for entry in pwd.getpwall()
+            if entry.pw_uid >= 1000 and entry.pw_uid != 65534 and os.path.isdir(entry.pw_dir)]
+
+
+def _open_dirs(parts: tuple[str, ...], dir_fd: int | None = None) -> int:
+    """The fd of parts[0], then parts[1] inside it, and so on, opened one at a time and never through a link
+    (OSError when one is missing or a link). The caller closes it; dir_fd stays open."""
+
+    fd = dir_fd
+    try:
+        for part in parts:
+            child = os.open(part, DIR_FLAGS, dir_fd=fd)
+            fd, parent = child, fd
+            if parent != dir_fd:
+                os.close(parent)
+    except BaseException:
+        if fd is not None and fd != dir_fd:
+            os.close(fd)
+        raise
+    assert fd is not None
+    return fd
+
+
+def _remove_user_launcher(home: int) -> bool:
+    """Delete the user's chitup-office.desktop when it is a file that runs our AppImage. True when no launcher of
+    that name is left; False when one stays (another copy of CHITUP Office, or one this cannot read)."""
+
+    try:
+        folder = _open_dirs((".local", "share", "applications"), home)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    try:
+        try:
+            fd = os.open(USER_LAUNCHER, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=folder)
+        except FileNotFoundError:
+            return True
+        except OSError:
+            return False
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                return False
+            text = os.read(fd, MAX_LAUNCHER_BYTES)
+        finally:
+            os.close(fd)
+        if str(APPIMAGE).encode() not in text:
+            return False
+        os.unlink(USER_LAUNCHER, dir_fd=folder)
+        return True
+    finally:
+        os.close(folder)
+
+
+def _remove_user_icons(home: int) -> None:
+    """Delete CHITUP Office's icons in each size of the user's hicolor theme, only those that are files."""
+
+    try:
+        hicolor = _open_dirs((".local", "share", "icons", "hicolor"), home)
+    except OSError:
+        return
+    try:
+        for size in os.listdir(hicolor):
+            try:
+                apps = _open_dirs((size, "apps"), hicolor)
+            except OSError:
+                continue
+            try:
+                for name in USER_ICONS:
+                    try:
+                        if stat.S_ISREG(os.stat(name, dir_fd=apps, follow_symlinks=False).st_mode):
+                            os.unlink(name, dir_fd=apps)
+                    except OSError:
+                        continue
+            finally:
+                os.close(apps)
+    finally:
+        os.close(hicolor)
+
+
+def remove_user_integration() -> None:
+    """The launcher and icons CHITUP Office added to each user's menu: without the AppImage they are a dead menu
+    entry and a row without buttons in Installed. A home that cannot be read is passed over."""
+
+    for path in user_homes():
+        try:
+            home = _open_dirs((path,))
+        except OSError:
+            continue
+        try:
+            if _remove_user_launcher(home):
+                _remove_user_icons(home)
+        except OSError:
+            pass
+        finally:
+            os.close(home)
+
+
+def remove() -> None:
+    _remove_leftovers()
+    LAUNCHER.unlink(missing_ok=True)
+    APPIMAGE.unlink(missing_ok=True)
+    _remove_dir()
+    remove_user_integration()
+    say("PROGRESS 100")
+    say("CHITUP Office is removed.")
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 2 or argv[1] not in ("install", "remove"):
+        print(f"usage: {argv[0]} install|remove", file=sys.stderr)
+        return 2
+    try:
+        if argv[1] == "install":
+            install()
+        else:
+            remove()
+    except (OSError, http.client.HTTPException, RecipeError) as error:
+        # The App Center shows the last line of a failed recipe as the reason.
+        say(f"CHITUP Office could not be {'installed' if argv[1] == 'install' else 'removed'}: {error}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

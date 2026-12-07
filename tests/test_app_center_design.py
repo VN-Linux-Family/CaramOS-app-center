@@ -13,13 +13,23 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from caramos_app_center.catalog import load_catalog
+from caramos_app_center.catalog import load_catalog, parse_catalog
 
 ROOT = Path(__file__).parents[1]
 DATA = ROOT / "usr/share/caramos-app-center"
 UI = ROOT / "usr/lib/python3/dist-packages/caramos_app_center/ui"
 PO = ROOT / "po/caramos-app-center/vi.po"
 CATALOG = load_catalog(DATA / "catalog.json", DATA / "recipes")
+
+
+def single_office_catalog():
+    """The shipped catalog with its office step as it was before 1.1: one suite at most (radio buttons), "Not now",
+    ONLYOFFICE ticked. The schema keeps these; the shipped file no longer uses them."""
+
+    data = json.loads((DATA / "catalog.json").read_text(encoding="utf-8"))
+    next(step for step in data["steps"] if step["id"] == "office").update(
+        choice="single", allow_none=True, default=["onlyoffice"])
+    return parse_catalog(data, DATA / "recipes")
 # The UI files that build status pages, the one place for pill buttons (DESIGN.md).
 STATUS_PAGE_FILES = ("window.py", "search.py", "installed.py", "updates.py", "applist_page.py")
 # The UI files App Center 0.7.3 had. Every file added since then keeps to the style classes of DESIGN.md below.
@@ -264,13 +274,13 @@ class WidgetTests(unittest.TestCase):
             child = child.get_next_sibling()
         return found
 
-    def picker(self, installed: set[str]):
+    def picker(self, installed: set[str], catalog=CATALOG):
         from caramos_app_center.ui.wizard import WizardView
 
-        return WizardView(CATALOG, installed, on_install=lambda ids: None, on_remove=lambda app: None,
+        return WizardView(catalog, installed, on_install=lambda ids: None, on_remove=lambda app: None,
                           on_finish=lambda: None, on_later=None)
 
-    def test_the_picker_offers_radio_buttons_check_boxes_and_installed_rows(self) -> None:
+    def test_the_picker_offers_only_check_boxes_and_installed_rows_with_nothing_ticked(self) -> None:
         from caramos_app_center.ui.rows import ChoiceRow, InstalledRow, NoneRow
 
         picker = self.picker({"firefox", "vlc"})
@@ -278,9 +288,18 @@ class WidgetTests(unittest.TestCase):
         installed = {row.app.id for row in self.rows(picker, InstalledRow)}
         self.assertEqual({"firefox", "vlc"}, installed)
         self.assertNotIn("vlc", choices)
+        self.assertFalse(any(row.single for row in choices.values()))   # every step takes any number
+        self.assertEqual(0, len(self.rows(picker, NoneRow)))             # so there is no "Not now"
+        self.assertEqual([], picker.selected_ids())                      # and nothing is ticked
+
+    def test_a_single_choice_step_offers_radio_buttons_and_not_now(self) -> None:
+        from caramos_app_center.ui.rows import ChoiceRow, NoneRow
+
+        picker = self.picker(set(), single_office_catalog())
+        choices = {row.app.id: row for row in self.rows(picker, ChoiceRow)}
         self.assertTrue(choices["onlyoffice"].single and not choices["telegram"].single)
         self.assertEqual(1, len(self.rows(picker, NoneRow)))   # the office suite step can be left out
-        self.assertEqual(["google-chrome", "ms-fonts", "onlyoffice", "zalo-full"], sorted(picker.selected_ids()))
+        self.assertEqual(["onlyoffice"], sorted(picker.selected_ids()))
 
     def test_activating_a_row_picks_its_app(self) -> None:
         from caramos_app_center.ui.rows import ChoiceRow
@@ -288,11 +307,108 @@ class WidgetTests(unittest.TestCase):
         picker = self.picker(set())
         choices = {row.app.id: row for row in self.rows(picker, ChoiceRow)}
         choices["libreoffice"].activate_choice()
+        choices["wps-office"].activate_choice()
+        choices["telegram"].activate_choice()
+        choices["telegram"].activate_choice()       # a check box flips
+        choices["google-chrome"].activate_choice()
+        self.assertEqual(["google-chrome", "libreoffice", "wps-office"], sorted(picker.selected_ids()))
+        self.assertIn("3", picker.install_button.get_label())
+
+    def test_activating_a_radio_row_picks_its_app_and_stays_on(self) -> None:
+        from caramos_app_center.ui.rows import ChoiceRow
+
+        picker = self.picker(set(), single_office_catalog())
+        choices = {row.app.id: row for row in self.rows(picker, ChoiceRow)}
+        choices["libreoffice"].activate_choice()
         choices["libreoffice"].activate_choice()   # a radio button stays on
         choices["telegram"].activate_choice()
-        choices["google-chrome"].activate_choice()  # a check box flips
-        self.assertEqual(["libreoffice", "ms-fonts", "telegram", "vlc", "zalo-full"], sorted(picker.selected_ids()))
-        self.assertIn("5", picker.install_button.get_label())
+        self.assertEqual(["libreoffice", "telegram"], sorted(picker.selected_ids()))
+
+    def groups(self, picker) -> dict:
+        from gi.repository import Adw
+
+        return dict(zip((step.id for step in CATALOG.steps), self.rows(picker, Adw.ExpanderRow)))
+
+    def test_every_step_is_a_folded_group_with_a_summary(self) -> None:
+        from caramos_app_center.plan import group_summary
+
+        with mock.patch.dict(os.environ, {"LANGUAGE": "en_US:en"}):
+            picker = self.picker({"firefox"})
+        groups = self.groups(picker)
+        self.assertEqual([step.id for step in CATALOG.steps], list(groups))
+        for step in CATALOG.steps:
+            group = groups[step.id]
+            self.assertFalse(group.get_expanded(), step.id)
+            self.assertEqual(step.title["en"], group.get_title())
+            self.assertFalse(group.get_use_markup(), step.id)   # catalog text, never read as markup
+            self.assertEqual(0, group.get_title_lines())     # they wrap at 720 px
+            self.assertEqual(0, group.get_subtitle_lines())
+            installed = sum(1 for app_id in step.apps if app_id == "firefox" or CATALOG.app(app_id).preinstalled)
+            self.assertEqual(group_summary(len(step.apps), 0, installed), group.get_subtitle())
+        self.assertEqual(set(), picker.expanded_steps())
+
+    def test_the_picker_has_no_radio_buttons_and_no_not_now_row(self) -> None:
+        from gi.repository import Gtk
+
+        from caramos_app_center.ui.rows import NoneRow
+
+        picker = self.picker(set())
+        checks = self.rows(picker, Gtk.CheckButton)
+        self.assertTrue(checks)
+        self.assertFalse(any(check.has_css_class("radio") for check in checks))   # a grouped button is a radio
+        self.assertEqual([], self.rows(picker, NoneRow))
+
+    def test_activating_an_app_row_in_an_open_group_ticks_it_and_the_summary_follows(self) -> None:
+        from caramos_app_center.ui.rows import ChoiceRow
+
+        with mock.patch.dict(os.environ, {"LANGUAGE": "en_US:en"}):
+            picker = self.picker(set())
+        from gi.repository import Gtk
+
+        window = Gtk.Window(child=picker)    # a row asks its window for the focus when it is activated
+        self.addCleanup(window.destroy)
+        office = self.groups(picker)["office"]
+        office.set_expanded(True)
+        choices = {row.app.id: row for row in self.rows(office, ChoiceRow)}
+        choices["libreoffice"].activate()                       # what a click on the row does
+        self.assertTrue(choices["libreoffice"].check.get_active())
+        self.assertEqual(["libreoffice"], picker.selected_ids())
+        self.assertTrue(office.get_subtitle().endswith(", 1 selected"), office.get_subtitle())
+        choices["libreoffice"].activate()
+        self.assertFalse(office.get_subtitle().endswith("selected"), office.get_subtitle())
+        labels = " ".join(self.labels(office))
+        self.assertIn("See more", labels)                       # the step's sentence and link come first
+
+    def test_a_group_opens_when_asked_and_the_picker_says_which_are_open(self) -> None:
+        from caramos_app_center.ui.wizard import WizardView
+
+        picker = WizardView(CATALOG, set(), on_install=lambda ids: None, on_remove=lambda app: None,
+                            on_finish=lambda: None, on_later=None, expanded={"office"})
+        self.assertEqual({"office"}, picker.expanded_steps())
+        self.assertEqual(["office"], [step_id for step_id, group in self.groups(picker).items()
+                                      if group.get_expanded()])
+        self.groups(picker)["browser"].set_expanded(True)
+        self.assertEqual({"office", "browser"}, picker.expanded_steps())
+
+    def test_untick_all_unticks_inside_closed_groups(self) -> None:
+        from caramos_app_center.ui.rows import ChoiceRow
+
+        picker = self.picker(set())
+        groups = self.groups(picker)
+        plain = {step_id: group.get_subtitle() for step_id, group in groups.items()}
+        choices = {row.app.id: row for row in self.rows(picker, ChoiceRow)}
+        for app_id in ("libreoffice", "telegram", "google-chrome"):
+            choices[app_id].activate_choice()
+        self.assertEqual(3, len(picker.selected_ids()))
+        self.assertEqual(set(), picker.expanded_steps())
+        self.assertTrue(groups["office"].get_subtitle().endswith(", 1 selected"), groups["office"].get_subtitle())
+        picker.untick_button.emit("clicked")
+        self.assertEqual([], picker.selected_ids())
+        self.assertFalse(any(row.check.get_active() for row in choices.values()))
+        # The folded groups say the plain count again.
+        self.assertEqual(plain, {step_id: group.get_subtitle() for step_id, group in groups.items()})
+        self.assertFalse(any("selected" in text for text in plain.values()))
+        self.assertEqual(["Untick every app you ticked."], [picker.untick_button.get_tooltip_text()])
 
     def test_where_an_app_comes_from_reads_as_a_sentence(self) -> None:
         from caramos_app_center.plan import format_size

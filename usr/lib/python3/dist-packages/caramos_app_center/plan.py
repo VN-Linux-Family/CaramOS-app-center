@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 
-from .i18n import prefers_vietnamese
+from .i18n import _, ngettext, prefers_vietnamese
 
 from .catalog import App, Catalog
 
@@ -62,6 +62,17 @@ def suggested_ids(catalog: Catalog) -> set[str]:
     """The apps the picker ticks for someone who has not chosen yet: every step's defaults."""
 
     return {app_id for step in catalog.steps for app_id in step.default}
+
+
+def group_summary(total: int, selected: int, installed: int) -> str:
+    """What a folded group says under its title: "4 apps, 1 installed, 2 selected"."""
+
+    text = ngettext("%d app", "%d apps", total) % total
+    if installed:
+        text += _(", %d installed") % installed
+    if selected:
+        text += _(", %d selected") % selected
+    return text
 
 
 def format_size(mb: int) -> str:

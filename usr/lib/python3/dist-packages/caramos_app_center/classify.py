@@ -101,6 +101,7 @@ class Sources:
     web_launchers: dict[str, str] = field(default_factory=dict)  # catalog id of a website -> path of its launcher
     app_center_records: list[dict] = field(default_factory=list)  # history.jsonl
     file_sizes: dict[str, int] = field(default_factory=dict)  # AppImage path -> bytes
+    file_mtimes: dict[str, float] = field(default_factory=dict)  # AppImage path -> modification time
 
 
 @dataclass(frozen=True)
@@ -369,6 +370,8 @@ class _Builder:
                     self.claimed_flatpaks.add((group.flatpak.installation, app.flatpak_id, group.flatpak.branch))
             if "zalo_flavour" in detect:
                 group.appimage = ZALO_APPIMAGE
+            elif "appimage" in detect:
+                group.appimage = detect["appimage"]
             if app.method == "web" and (path := self.s.web_launchers.get(app_id, "")):
                 found = [l for l in self.s.launchers if l.path == path]
                 group.launchers = found
@@ -606,8 +609,13 @@ class _Builder:
         if not when and ref:
             when = self.flatpak_date(ref)
         when = when or _record_date(self.s.app_center_records, app.id)
-        if not when and group.appimage and self.s.zalo_state_mtime is not None:
-            when = datetime.fromtimestamp(self.s.zalo_state_mtime).date().isoformat()
+        # Zalo's version and time are in the zalo-full recipe's state file; another catalog AppImage (CHITUP Office)
+        # has no version to show, and its file's time says when it came.
+        zalo = "zalo_flavour" in (app.detect or {})
+        if not when and group.appimage:
+            moment = self.s.zalo_state_mtime if zalo else self.s.file_mtimes.get(group.appimage)
+            if moment is not None:
+                when = datetime.fromtimestamp(moment).date().isoformat()
         web = app.method == "web"
         kind = Kind.WEB if web else Kind.APP
         fields = self.common(group, kind)
@@ -616,7 +624,8 @@ class _Builder:
             fields["version"] = ref.version
         if group.appimage:
             fields["disk_bytes"] += self.s.file_sizes.get(group.appimage, 0)
-            fields["version"] = str((self.s.zalo_state or {}).get("tag") or "").removeprefix("v")
+            if zalo:
+                fields["version"] = str((self.s.zalo_state or {}).get("tag") or "").removeprefix("v")
         icon = str(app.icon_path()) if app.icon else app.icon_name
         fields["icon"] = icon or fields["icon"]
         summary = str(app.summary.get(self.lang) or app.summary.get("en") or "")

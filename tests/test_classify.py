@@ -374,6 +374,45 @@ class GroupingTests(unittest.TestCase):
         self.assertEqual((Kind.LIBRARY, Tab.SYSTEM, "libraries"), (e.kind, e.tab, e.section))
         self.assertEqual(Origin.PREINSTALLED, e.origin)
 
+    def test_catalog_appimage_entry_has_the_file_and_its_size(self) -> None:
+        path = "/opt/chitup-office/CHITUP-Office.AppImage"
+        chitup = launcher("chitup-office.desktop", name="CHITUP Office", exec_=f"{path} %F", appimage=path,
+                          icon="/usr/share/caramos-app-center/icons/chitup-office.svg", categories=("Office",))
+        found = entries(sources(catalog_installed={"chitup-office"}, launchers=[chitup],
+                                file_sizes={path: 190_000_000}))
+        self.assertEqual(["catalog:chitup-office"], list(found))  # the AppImage is not listed a second time
+        e = found["catalog:chitup-office"]
+        self.assertEqual((Kind.APP, Tab.YOURS, Origin.CATALOG), (e.kind, e.tab, e.origin))
+        self.assertEqual((path, "chitup-office", 190_000_000), (e.appimage, e.catalog_id, e.disk_bytes))
+        self.assertEqual(("chitup-office.desktop",), e.launchers)
+
+    def test_another_catalog_appimage_never_takes_zalos_version_or_date(self) -> None:
+        path = "/opt/chitup-office/CHITUP-Office.AppImage"
+        chitup = launcher("chitup-office.desktop", name="CHITUP Office", exec_=f"{path} %F", appimage=path,
+                          icon="/usr/share/caramos-app-center/icons/chitup-office.svg", categories=("Office",))
+        zalo = launcher("zalo.desktop", name="Zalo", exec_=ZALO, appimage=ZALO, categories=("Network", "Chat"))
+        common = dict(catalog_installed={"chitup-office", "zalo-full"}, launchers=[chitup, zalo],
+                      file_sizes={path: 190_000_000, ZALO: 262_144_000},
+                      zalo_state={"tag": "v26.10.11", "flavour": "full"},
+                      zalo_state_mtime=datetime(2026, 12, 5, 15, 2).timestamp())
+        # No App Center record and no file time: no date, and never Zalo's.
+        found = entries(sources(**common))
+        chitup = found["catalog:chitup-office"]
+        self.assertEqual(("", ""), (chitup.version, chitup.installed_on))
+        self.assertEqual(("26.10.11", "2026-12-05"),
+                         (found["catalog:zalo-full"].version, found["catalog:zalo-full"].installed_on))
+        # The AppImage's own time when the App Center has no record of the install.
+        found = entries(sources(**common, file_mtimes={path: datetime(2026, 12, 3, 9, 30).timestamp(),
+                                                       ZALO: datetime(2026, 12, 1, 8, 0).timestamp()}))
+        self.assertEqual(("", "2026-12-03"),
+                         (found["catalog:chitup-office"].version, found["catalog:chitup-office"].installed_on))
+        self.assertEqual("2026-12-05", found["catalog:zalo-full"].installed_on)   # Zalo keeps its state's time
+        # The App Center's record comes first.
+        records = [{"time": "2026-12-02T09:00:00+07:00", "action": "install", "items": ["chitup-office"], "ok": True}]
+        found = entries(sources(**common, file_mtimes={path: datetime(2026, 12, 3, 9, 30).timestamp()},
+                                app_center_records=records))
+        self.assertEqual("2026-12-02", found["catalog:chitup-office"].installed_on)
+
     def test_catalog_zalo_entry_from_state(self) -> None:
         state = {"repository": "VN-Linux-Family/zalo-for-linux", "tag": "v26.10.11", "asset": "Zalo.AppImage",
                  "sha256": "0" * 64, "flavour": "full"}

@@ -87,6 +87,8 @@ def is_installed(app: App, flatpaks: set[str], debs: set[str], zalo: str,
     detect = app.detect or {}
     if "zalo_flavour" in detect:
         return zalo == detect["zalo_flavour"]
+    if "appimage" in detect:
+        return Path(detect["appimage"]).is_file()
     if detect:
         return (("deb" not in detect or detect["deb"] in debs)
                 and ("file" not in detect or Path(detect["file"]).is_file())

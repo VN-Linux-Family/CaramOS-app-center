@@ -14,13 +14,31 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_app_center.catalog import MORE_APPS_URL, load_catalog
+from caramos_app_center.catalog import MORE_APPS_URL, load_catalog, parse_catalog
 from caramos_app_center.picker_memory import PickerMemory, memory_file, read_unticked
 from caramos_app_center.plan import default_selection, suggested_ids
 
 ROOT = Path(__file__).parents[1]
 DATA = ROOT / "usr/share/caramos-app-center"
 CATALOG = load_catalog(DATA / "catalog.json", DATA / "recipes")
+
+
+def _catalog_with_suggestions():
+    """The shipped catalog with the apps Version 1.0 to 1.5 ticked for a new user (ONLYOFFICE, Chrome, Zalo, the
+    Microsoft fonts, VLC). The shipped file ticks nothing since 1.1, but the picker still remembers what a user unticks
+    in a catalog that suggests something."""
+
+    data = json.loads((DATA / "catalog.json").read_text(encoding="utf-8"))
+    ticked = {"office": ["onlyoffice"], "browser": ["google-chrome"], "chat": ["zalo-full"], "extras": ["ms-fonts"],
+              "media": ["vlc"]}
+    for step in data["steps"]:
+        if step["id"] in ticked:
+            step["default"] = ticked[step["id"]]
+    next(s for s in data["steps"] if s["id"] == "office").update(choice="single", allow_none=True)
+    return parse_catalog(data, DATA / "recipes")
+
+
+TICKED = _catalog_with_suggestions()
 
 
 def _gtk() -> bool:
@@ -102,15 +120,19 @@ class MemoryFileTests(TempHome):
 
 
 class SelectionTests(unittest.TestCase):
+    def test_the_shipped_catalog_suggests_nothing(self) -> None:
+        self.assertEqual(set(), suggested_ids(CATALOG))
+        self.assertEqual({step.id: set() for step in CATALOG.steps}, default_selection(CATALOG, set()))
+
     def test_the_suggestions_are_the_steps_defaults(self) -> None:
-        suggested = suggested_ids(CATALOG)
+        suggested = suggested_ids(TICKED)
         self.assertIn("google-chrome", suggested)
         self.assertNotIn("telegram", suggested)
-        self.assertEqual(suggested, {app_id for selection in default_selection(CATALOG, set()).values()
+        self.assertEqual(suggested, {app_id for selection in default_selection(TICKED, set()).values()
                                      for app_id in selection})
 
     def test_an_unticked_suggestion_is_left_out(self) -> None:
-        selection = default_selection(CATALOG, set(), {"google-chrome", "onlyoffice"})
+        selection = default_selection(TICKED, set(), {"google-chrome", "onlyoffice"})
         self.assertEqual(set(), selection["browser"])
         self.assertEqual(set(), selection["office"])
         self.assertEqual({"zalo-full"}, selection["chat"])
@@ -133,7 +155,7 @@ class PickerTests(TempHome):
     def picker(self, installed: set[str] | None = None, **kwargs):
         from caramos_app_center.ui.wizard import WizardView
 
-        return WizardView(CATALOG, installed or set(), on_install=lambda ids: None, on_remove=lambda app: None,
+        return WizardView(TICKED, installed or set(), on_install=lambda ids: None, on_remove=lambda app: None,
                           on_finish=lambda: None, on_later=None, memory=PickerMemory(self.file), **kwargs)
 
     def choices(self, picker) -> dict:
@@ -190,7 +212,7 @@ class PickerTests(TempHome):
 
         with mock.patch.dict(os.environ, {"LANGUAGE": "en_US:en"}):
             texts = [label.get_label() for label in self.widgets(self.picker(), Gtk.Label)]
-            first_step = texts.index(localized(CATALOG.steps[0].title))
+            first_step = texts.index(localized(TICKED.steps[0].title))
         site = [index for index, text in enumerate(texts) if f'href="{MORE_APPS_URL}?from=caramos"' in text]
         self.assertEqual(2, len(site), texts)
         self.assertLess(site[0], first_step)                   # under the heading
@@ -213,11 +235,11 @@ class PickerTests(TempHome):
         from caramos_app_center.ui import window
 
         removed, shown = [], []
-        stub = SimpleNamespace(catalog=CATALOG, picker_memory=PickerMemory(self.file), _busy=lambda: False)
+        stub = SimpleNamespace(catalog=TICKED, picker_memory=PickerMemory(self.file), _busy=lambda: False)
         stub._remember_removed = lambda app: window.MainWindow._remember_removed(stub, app)
         with mock.patch.object(Adw.AlertDialog, "present", lambda dialog, parent: shown.append(dialog)):
             for app_id, response in (("zalo-full", "cancel"), ("google-chrome", "remove"), ("telegram", "remove")):
-                window.MainWindow._confirm_remove(stub, CATALOG.app(app_id), lambda app_id=app_id: removed.append(app_id))
+                window.MainWindow._confirm_remove(stub, TICKED.app(app_id), lambda app_id=app_id: removed.append(app_id))
                 shown[-1].emit("response", response)
         self.assertEqual(["google-chrome", "telegram"], removed)
         self.assertEqual(["google-chrome"], self.saved())     # Telegram is not a suggestion; Zalo was not removed
