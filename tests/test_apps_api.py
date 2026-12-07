@@ -173,28 +173,30 @@ class ParseTests(Base):
         got = self.api({"/api/categories": raw}).categories()
         self.assertEqual([c.app_count for c in got], [5, 0, None, None, None])
 
-    def test_featured_falls_back_to_homepage(self):
-        routes = {"/api/apps": fixture("featured.json"), "/api/apps/homepage": fixture("homepage.json")}
-        apps = self.api(routes).featured()
+    def test_home_picks_are_the_editors_picks_then_the_popular_apps(self):
         home = fixture("homepage.json")
+        apps = self.api({"/api/apps/homepage": home}).home_picks()
         want = [a["slug"] for a in home["editors_picks"]] + [a["slug"] for a in home["popular"]]
         self.assertEqual([a.slug for a in apps], want[:len(apps)])
         self.assertEqual([a.slug for a in apps][:len(home["editors_picks"])], [a["slug"] for a in home["editors_picks"]])
         self.assertTrue(apps)
+
+    def test_featured_only_asks_for_the_featured_apps_and_is_not_filled_from_home(self):
+        apps = self.api({"/api/apps": fixture("featured.json")}).featured_only()
+        self.assertEqual([], apps)
+        self.assertEqual(1, len(self.opener.requests))
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.opener.requests[0].full_url).query)
         self.assertEqual((query["featured"], query["lang"]), (["1"], ["vi"]))
 
-    def test_featured_uses_site_featured_when_present(self):
-        routes = {"/api/apps": fixture("search-krita.json")}
-        apps = self.api(routes).featured()
+    def test_featured_only_uses_what_the_site_features(self):
+        apps = self.api({"/api/apps": fixture("search-krita.json")}).featured_only()
         self.assertEqual(len(apps), 2)
         self.assertEqual(len(self.opener.requests), 1)
 
-    def test_featured_empty_homepage_picks_use_popular(self):
+    def test_home_picks_use_popular_when_the_editors_picks_are_empty(self):
         home = fixture("homepage.json")
         home["editors_picks"] = []
-        routes = {"/api/apps": fixture("featured.json"), "/api/apps/homepage": home}
-        apps = self.api(routes).featured()
+        apps = self.api({"/api/apps/homepage": home}).home_picks()
         self.assertEqual([a.slug for a in apps], [a["slug"] for a in home["popular"]])
 
 

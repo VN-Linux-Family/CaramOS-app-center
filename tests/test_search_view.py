@@ -8,6 +8,8 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
@@ -40,7 +42,8 @@ FOTO = site_app("fotollection", "Fotollection", download_url="https://foto.examp
 
 
 class FakeApi:
-    """Answers like AppsApi; a search for a query in `hold` waits until the test sets its event."""
+    """Answers like AppsApi; a search for a query in `hold` waits until the test sets its event. `on_newer` keeps the
+    callback each call was given, which a test fires from a pool thread as AppsApi does."""
 
     def __init__(self) -> None:
         self.apps = {"krita": [KRITA, FOTO]}
@@ -52,9 +55,17 @@ class FakeApi:
         self.detail_hold: threading.Event | None = None
         self.shots: dict[str, bytes | None] = {}
         self.icons: dict[str, Path | None] = {}
+        self.pool = ThreadPoolExecutor(max_workers=4)
+        self.featured_list = [KRITA]
+        self.home_list = [ZED]
+        self.category_list = [SiteCategory("graphics", "Do hoa"), SiteCategory("office", "Van phong")]
+        self.part_hold: dict[str, threading.Event] = {}     # "categories", "featured", "home"
+        self.part_error: dict[str, ApiError] = {}
+        self.on_newer: dict = {}
 
-    def search(self, query, category="", page=1):
+    def search(self, query, category="", page=1, *, on_newer=None):
         self.calls.append(("search", query, category, page))
+        self.on_newer[("search", query, category, page)] = on_newer
         event = self.hold.get(query)
         if event is not None:
             event.wait(10)
@@ -65,20 +76,40 @@ class FakeApi:
             apps = self.page2
         return SearchPage(apps, page, self.pages, len(apps))
 
-    def featured(self):
+    def _part(self, name, value, on_newer):
+        self.on_newer[name] = on_newer
+        event = self.part_hold.get(name)
+        if event is not None:
+            event.wait(10)
+        if name in self.part_error:
+            raise self.part_error[name]
+        if self.error is not None:
+            raise self.error
+        return value
+
+    def featured_only(self, *, on_newer=None):
         self.calls.append(("featured",))
-        if self.error is not None:
-            raise self.error
-        return [KRITA]
+        return self._part("featured", self.featured_list, on_newer)
 
-    def categories(self):
+    def home_picks(self, *, on_newer=None):
+        self.calls.append(("home",))
+        return self._part("home", self.home_list, on_newer)
+
+    def categories(self, *, on_newer=None):
         self.calls.append(("categories",))
-        if self.error is not None:
-            raise self.error
-        return [SiteCategory("graphics", "Do hoa"), SiteCategory("office", "Van phong")]
+        return self._part("categories", self.category_list, on_newer)
 
-    def detail(self, slug):
+    def newer(self, name, value) -> None:
+        """What AppsApi does for a newer answer: the callback runs in a pool thread."""
+
+        self.pool.submit(self.on_newer[name], value).result(10)
+
+    def prefetch(self) -> None:
+        self.calls.append(("prefetch",))
+
+    def detail(self, slug, *, on_newer=None):
         self.calls.append(("detail", slug))
+        self.on_newer[("detail", slug)] = on_newer
         if self.detail_hold is not None:
             self.detail_hold.wait(10)
         if self.error is not None:
@@ -175,6 +206,7 @@ class SearchViewTests(GtkCase):
         from caramos_app_center.ui.search import SearchView
 
         self.api = api or FakeApi()
+        self.addCleanup(self.api.pool.shutdown, wait=True)
         self.catalog_actions: list = []
         self.flathub_actions: list = []
         self.installed_ids: set[str] = set()
@@ -362,6 +394,244 @@ class SearchViewTests(GtkCase):
         self.assertIn("Featured apps", self.labels(view))
         self.assertIn("Krita", self.labels(view))
 
+    def status_titles(self, view) -> list[str]:
+        return [page.get_title() for page in self.widgets(view, self.Adw.StatusPage)]
+
+    def record_draws(self, view) -> list[bool]:
+        """The keep_scroll argument of every draw from now on."""
+
+        draws: list[bool] = []
+        draw = view._draw
+
+        def spy(keep_scroll=False) -> None:
+            draws.append(keep_scroll)
+            draw(keep_scroll=keep_scroll)
+
+        view._draw = spy
+        return draws
+
+    def test_browse_draws_each_part_when_it_comes(self) -> None:
+        api = FakeApi()
+        api.part_hold["categories"] = threading.Event()
+        self.addCleanup(api.part_hold["categories"].set)
+        view = self.view(api)
+        wait_for(lambda: "Krita" in self.labels(view))
+        self.assertIn("Featured apps", self.labels(view))
+        self.assertNotIn("Do hoa", self.labels(view))
+        self.assertEqual([], self.widgets(view, self.CategoryGrid))
+        api.part_hold["categories"].set()
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        self.assertIn("Krita", self.labels(view))
+
+    def test_the_picks_can_come_after_the_categories(self) -> None:
+        api = FakeApi()
+        api.part_hold["featured"] = threading.Event()
+        self.addCleanup(api.part_hold["featured"].set)
+        view = self.view(api)
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        self.assertNotIn("Featured apps", self.labels(view))
+        draws = self.record_draws(view)
+        api.part_hold["featured"].set()
+        wait_for(lambda: "Krita" in self.labels(view))
+        self.assertEqual([True], draws)   # the second part redraws in place
+
+    def test_a_failed_part_does_not_hide_the_other(self) -> None:
+        api = FakeApi()
+        api.part_error["categories"] = ApiError("server")
+        view = self.view(api)
+        wait_for(lambda: "Krita" in self.labels(view))
+        settle(0.1)
+        self.assertEqual([], self.status_titles(view))
+        self.assertNotIn("Do hoa", self.labels(view))
+
+        api = FakeApi()
+        api.part_error["featured"] = ApiError("server")
+        api.part_error["home"] = ApiError("server")
+        view = self.view(api)
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        settle(0.1)
+        self.assertEqual([], self.status_titles(view))
+        self.assertNotIn("Featured apps", self.labels(view))
+
+    def test_both_parts_failing_shows_the_error_page(self) -> None:
+        api = FakeApi()
+        api.error = ApiError("server")
+        view = self.view(api)
+        wait_for(lambda: "The apps site is not answering" in self.status_titles(view))
+        # An offline answer from either part makes it the "No Internet connection" page, so the network coming back retries.
+        api = FakeApi()
+        api.part_error["categories"] = ApiError("server")
+        api.part_error["featured"] = ApiError("offline")
+        api.part_error["home"] = ApiError("server")
+        view = self.view(api)
+        wait_for(lambda: "No Internet connection" in self.status_titles(view))
+
+    def test_featured_wins_when_not_empty(self) -> None:
+        api = FakeApi()
+        api.part_hold["home"] = threading.Event()
+        self.addCleanup(api.part_hold["home"].set)
+        view = self.view(api)
+        wait_for(lambda: "Krita" in self.labels(view))
+        api.part_hold["home"].set()
+        settle(0.3)
+        self.assertIn("Krita", self.labels(view))
+        self.assertNotIn("Zed", self.labels(view))
+
+    def test_home_picks_when_featured_is_empty(self) -> None:
+        api = FakeApi()
+        api.featured_list = []
+        view = self.view(api)
+        wait_for(lambda: "Zed" in self.labels(view))
+        self.assertNotIn("Krita", self.labels(view))
+        # featured failing is the same as featured empty
+        api = FakeApi()
+        api.part_error["featured"] = ApiError("offline")
+        view = self.view(api)
+        wait_for(lambda: "Zed" in self.labels(view))
+
+    def test_the_home_picks_wait_for_featured_to_say_it_is_empty(self) -> None:
+        api = FakeApi()
+        api.featured_list = []
+        api.part_hold["featured"] = threading.Event()
+        self.addCleanup(api.part_hold["featured"].set)
+        view = self.view(api)
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        settle(0.2)
+        self.assertNotIn("Zed", self.labels(view))   # home answered, featured has not: not known whose picks to show
+        api.part_hold["featured"].set()
+        wait_for(lambda: "Zed" in self.labels(view))
+
+    def test_a_newer_answer_redraws_only_when_it_differs(self) -> None:
+        view = self.view()
+        wait_for(lambda: "Krita" in self.labels(view) and "Do hoa" in self.labels(view))
+        page = view.stack.get_child_by_name("page")
+        settle(0.3)
+        self.assertIs(page, view.stack.get_child_by_name("page"))   # the same answer calls nothing: nothing redrawn
+        draws = self.record_draws(view)
+        self.api.newer("featured", [ZED])
+        wait_for(lambda: "Zed" in self.labels(view))
+        self.assertNotIn("Krita", self.labels(view))
+        self.assertEqual([True], draws)                 # the scroll position is kept
+        self.assertIn("Do hoa", self.labels(view))
+
+    def test_newer_home_picks_count_only_while_featured_is_empty(self) -> None:
+        view = self.view()
+        wait_for(lambda: "Krita" in self.labels(view))
+        draws = self.record_draws(view)
+        self.api.newer("home", [FOTO])
+        settle(0.2)
+        self.assertEqual([], draws)
+        self.assertNotIn("Fotollection", self.labels(view))
+        api = FakeApi()
+        api.featured_list = []
+        view = self.view(api)
+        wait_for(lambda: "Zed" in self.labels(view))
+        api.newer("home", [FOTO])
+        wait_for(lambda: "Fotollection" in self.labels(view))
+
+    def test_newer_categories_update_the_dropdown_and_the_grid_keeping_the_chosen_one(self) -> None:
+        view = self.view()
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        dropdown = self.widgets(view, self.Gtk.DropDown)[0]
+        dropdown.set_selected(2)   # "Van phong"
+        wait_for(lambda: ("search", "", "office", 1) in self.api.calls)
+        self.assertEqual("office", view.category)
+        self.api.newer("categories", [SiteCategory("education", "Giao duc"), SiteCategory("graphics", "Do hoa"),
+                                      SiteCategory("office", "Van phong")])
+        names = lambda: [dropdown.get_model().get_string(i) for i in range(dropdown.get_model().get_n_items())]
+        wait_for(lambda: "Giao duc" in names())
+        self.assertEqual(["All categories", "Giao duc", "Do hoa", "Van phong"], names())
+        self.assertEqual("Van phong", dropdown.get_selected_item().get_string())   # still the chosen one, by slug
+        self.assertEqual("office", view.category)
+        self.assertEqual(3, len(view.categories))
+        self.assertEqual(1, sum(1 for call in self.api.calls if call[0] == "search"))   # nothing was asked again
+
+    def test_a_refresh_for_an_old_query_is_ignored(self) -> None:
+        api = FakeApi()
+        api.apps["a"] = [KRITA]
+        api.apps["ab"] = [ZED]
+        view = self.view(api)
+        view.search("a")
+        wait_for(lambda: "Krita" in self.labels(view))
+        view.search("ab")
+        wait_for(lambda: "Zed" in self.labels(view))
+        api.newer(("search", "a", "", 1), SearchPage([FOTO], 1, 1, 1))
+        settle(0.3)
+        self.assertIn("Zed", self.labels(view))
+        self.assertNotIn("Fotollection", self.labels(view))
+
+    def test_a_newer_page_1_redraws_the_results_but_not_after_page_2_was_loaded(self) -> None:
+        api = FakeApi()
+        api.pages = 2
+        view = self.view(api)
+        view.search("krita")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        draws = self.record_draws(view)
+        api.newer(("search", "krita", "", 1), SearchPage([ZED], 1, 2, 1))
+        wait_for(lambda: "Zed" in self.labels(view))
+        self.assertEqual([True], draws)
+        self.click(view, "See more")
+        wait_for(lambda: "Second page app" in self.labels(view))
+        api.newer(("search", "krita", "", 1), SearchPage([FOTO], 1, 2, 1))
+        settle(0.3)
+        self.assertIn("Second page app", self.labels(view))
+        self.assertIn("Zed", self.labels(view))
+
+    def test_find_apps_opens_from_the_cache_without_network(self) -> None:
+        """The real AppsApi, three cached answers older than 1 h and a network that fails: the page opens, and the
+        failing refresh says nothing."""
+
+        import json
+        from urllib.parse import urlsplit
+
+        from caramos_app_center.apps_api import ApiCache, AppsApi
+
+        data = ROOT / "tests/data/api"
+        now = [1_000_000.0]
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        cache = ApiCache(Path(folder.name), clock=lambda: now[0])
+        answers = {"/api/categories": (data / "categories.json").read_bytes(),
+                   "/api/apps": (data / "featured.json").read_bytes(),
+                   "/api/apps/homepage": (data / "homepage.json").read_bytes()}
+
+        class Response:
+            def __init__(self, body: bytes) -> None:
+                self.body, self.headers = body, {}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args) -> None:
+                return None
+
+            def read(self, limit=None) -> bytes:
+                return self.body
+
+        attempts: list[str] = []
+        online = [True]
+
+        def opener(request, timeout=None):
+            attempts.append(request.full_url)
+            if not online[0]:
+                raise urllib.error.URLError("no network")
+            return Response(answers[urlsplit(request.full_url).path])
+
+        api = AppsApi(cache, lang="vi", opener=opener, version="test")
+        self.addCleanup(api.pool.shutdown, wait=True)
+        api.categories(), api.featured_only(), api.home_picks()   # fill the cache
+        self.assertEqual(3, len(attempts))
+        now[0] += 2 * 3600                                          # older than 1 h, younger than 7 days
+        online[0] = False
+        home = json.loads(answers["/api/apps/homepage"])
+        name = home["editors_picks"][0]["name"]
+        attempts.clear()
+        view = self.view(api)
+        wait_for(lambda: name in self.labels(view) and self.widgets(view, self.CategoryGrid))
+        wait_for(lambda: len(attempts) >= 3)                        # the refreshes ran and failed
+        settle(0.2)
+        self.assertEqual([], self.status_titles(view))
+
     def grid_buttons(self, view) -> list:
         grids = self.widgets(view, self.CategoryGrid)
         return self.widgets(grids[0], self.Gtk.Button) if grids else []
@@ -377,11 +647,9 @@ class SearchViewTests(GtkCase):
         self.assertFalse([call for call in api.calls if call[0] == "count"])
 
     def test_empty_categories_leave_the_grid_and_the_dropdown(self) -> None:
-        class Api(FakeApi):
-            def categories(self):
-                return [SiteCategory("graphics", "Do hoa", 0), SiteCategory("office", "Van phong", 3)]
-
-        view = self.view(Api())
+        api = FakeApi()
+        api.category_list = [SiteCategory("graphics", "Do hoa", 0), SiteCategory("office", "Van phong", 3)]
+        view = self.view(api)
         wait_for(lambda: "Van phong" in self.labels(view))
         self.assertEqual(["Van phong"], [self.labels(b)[0] for b in self.grid_buttons(view)])
         dropdown = self.widgets(view, self.Gtk.DropDown)[0]
@@ -389,11 +657,8 @@ class SearchViewTests(GtkCase):
                          [dropdown.get_model().get_string(i) for i in range(dropdown.get_model().get_n_items())])
 
     def test_choosing_in_the_dropdown_skips_the_hidden_categories(self) -> None:
-        class Api(FakeApi):
-            def categories(self):
-                return [SiteCategory("graphics", "Do hoa", 0), SiteCategory("office", "Van phong", 3)]
-
-        api = Api()
+        api = FakeApi()
+        api.category_list = [SiteCategory("graphics", "Do hoa", 0), SiteCategory("office", "Van phong", 3)]
         view = self.view(api)
         wait_for(lambda: "Van phong" in self.labels(view))
         self.widgets(view, self.Gtk.DropDown)[0].set_selected(1)

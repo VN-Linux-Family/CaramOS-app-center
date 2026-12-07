@@ -9,9 +9,9 @@ only; one that is not a picture, or is too big to decode, is skipped.
 from __future__ import annotations
 
 import re
-import threading
 import urllib.parse
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from html import unescape
 
 import gi
@@ -23,7 +23,7 @@ from ..i18n import _, ngettext, prefers_vietnamese  # noqa: E402
 
 from ..apps_api import SITE_APP_URL, SiteApp, SiteAppDetail  # noqa: E402
 from ..plan import format_size  # noqa: E402
-from .common import (JobProgress, boxed_list, clamp, generic_icon, label, open_uri, page_box, page_title,  # noqa: E402
+from .common import (JobProgress, background, boxed_list, clamp, generic_icon, label, open_uri, page_box, page_title,  # noqa: E402
                      paragraph, picture_data_fits, scrolled, secondary, section, themed_image)
 from .detail import display_url  # noqa: E402
 from .icons import IconLoader  # noqa: E402
@@ -101,11 +101,12 @@ class SiteDetailPage(Adw.NavigationPage):
                  fetch_size: Callable[[str], object] | None = None,
                  fetch_shot: Callable[[str], bytes | None] | None = None,
                  fetch_icon: Callable[[str], object] | None = None, icons: IconLoader | None = None,
-                 icon_scale: int = 1, job: tuple[str, int] | None = None) -> None:
+                 icon_scale: int = 1, job: tuple[str, int] | None = None, pool: ThreadPoolExecutor | None = None) -> None:
         """on_action gets "install", "open" or "remove". The fetch_* functions block (they run in threads): the size
         from Flathub, a screenshot's bytes, an icon's file; without them the page asks for nothing. The icon comes from
         icons, the window's loader (at icon_scale), or from a loader of its own made over fetch_icon. job: (action,
-        percent) while the app is being installed or removed: its progress takes the buttons' place (set_job)."""
+        percent) while the app is being installed or removed: its progress takes the buttons' place (set_job). pool: the
+        apps API's pool, where the fetches run; without one each fetch gets a thread."""
 
         app = detail.app
         super().__init__(title=app.name, tag="detail")
@@ -114,6 +115,7 @@ class SiteDetailPage(Adw.NavigationPage):
         self._installed = installed
         self._job = job
         self._gone = False
+        self._pool = pool
         self.connect("hidden", self._on_hidden)
 
         box = page_box()
@@ -128,7 +130,8 @@ class SiteDetailPage(Adw.NavigationPage):
 
         view = Adw.ToolbarView()
         view.add_top_bar(Adw.HeaderBar())
-        view.set_content(scrolled(clamp(box)))
+        self.scroller = scrolled(clamp(box))
+        view.set_content(self.scroller)
         self.set_child(view)
 
         if icons is None and fetch_icon is not None:
@@ -259,20 +262,11 @@ class SiteDetailPage(Adw.NavigationPage):
         return not self._gone and self.get_root() is not None
 
     def _fetch(self, work: Callable[[], object], arrived: Callable[[object], None]) -> None:
-        def run() -> None:
-            try:
-                result = work()
-            except Exception:   # a failed extra (size, icon) only leaves the page without it
-                result = None
+        def done(result, error) -> None:
+            if self._alive():
+                arrived(None if error is not None else result)   # a failed extra (size) only leaves the page without it
 
-            def deliver() -> bool:
-                if self._alive():
-                    arrived(result)
-                return False
-
-            GLib.idle_add(deliver)
-
-        threading.Thread(target=run, daemon=True).start()
+        background(work, done, pool=self._pool)
 
     def _icon_arrived(self, texture) -> None:
         if self._alive():
@@ -285,7 +279,7 @@ class SiteDetailPage(Adw.NavigationPage):
             self.size_label.set_visible(True)
 
     def _fetch_shots(self, urls: tuple[str, ...], fetch_shot: Callable[[str], bytes | None]) -> None:
-        """One thread, one screenshot after the other, so they stay in the site's order."""
+        """One job, one screenshot after the other, so they stay in the site's order."""
 
         def run() -> None:
             for url in urls:
@@ -306,7 +300,7 @@ class SiteDetailPage(Adw.NavigationPage):
 
                 GLib.idle_add(deliver)
 
-        threading.Thread(target=run, daemon=True).start()
+        background(run, lambda _result, _error: None, pool=self._pool)
 
     def _add_shot(self, pixbuf: GdkPixbuf.Pixbuf) -> None:
         picture = Gtk.Picture.new_for_paintable(Gdk.Texture.new_for_pixbuf(pixbuf))

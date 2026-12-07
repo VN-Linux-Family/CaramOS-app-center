@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from html import escape
 from pathlib import Path
 
@@ -221,8 +222,10 @@ def set_icon_file(image: Gtk.Image, path: Path | None) -> bool:
     return True
 
 
-def background(work: Callable[[], object], done: Callable[[object, Exception | None], None]) -> None:
-    """Run work in a thread, then done(result, error) in the main loop (error is the exception work raised)."""
+def background(work: Callable[[], object], done: Callable[[object, Exception | None], None], *,
+               pool: ThreadPoolExecutor | None = None) -> None:
+    """Run work in a thread (on pool, when given), then done(result, error) in the main loop (error is the exception
+    work raised). A pool that is shut down (the window is closing) drops the work."""
 
     def run() -> None:
         try:
@@ -236,7 +239,13 @@ def background(work: Callable[[], object], done: Callable[[object, Exception | N
 
         GLib.idle_add(deliver)
 
-    threading.Thread(target=run, daemon=True).start()
+    if pool is None:
+        threading.Thread(target=run, daemon=True).start()
+        return
+    try:
+        pool.submit(run)
+    except RuntimeError:
+        pass
 
 
 def logo(size: int) -> Gtk.Widget:

@@ -143,6 +143,8 @@ class MainWindow(Adw.ApplicationWindow):
 
         self.network = Gio.NetworkMonitor.get_default()
         self._offline_watched = False
+        self._prefetch_waiting = self._prefetched = False
+        self._apps_api_cached = None
         self._show_loading()
         # The autostarted picker opens on the picker, whatever page was asked for.
         self.show_section("suggest" if first_run else page)
@@ -183,7 +185,7 @@ class MainWindow(Adw.ApplicationWindow):
         from .icons import IconLoader
         from .search import SearchView   # with the section, not with the window
 
-        api = self._apps_api()
+        api = self.apps_api
         self.icon_loader = IconLoader(api.icon_file)   # one for the window: its icons are decoded once
         self.search_view = SearchView(self.catalog, api, installed=lambda: self.installed,
                                       installed_flatpaks=lambda: self.flatpaks, on_catalog_action=self._store_action,
@@ -191,6 +193,14 @@ class MainWindow(Adw.ApplicationWindow):
                                       online=self._online, icons=self.icon_loader)
         self._refresh_flatpaks()
         return self.search_view
+
+    @property
+    def apps_api(self):
+        """The window's one AppsApi, made when first needed: the prefetch and Find apps share its pool and its answers."""
+
+        if self._apps_api_cached is None:
+            self._apps_api_cached = self._apps_api()
+        return self._apps_api_cached
 
     def _apps_api(self):
         from .. import updates
@@ -359,13 +369,30 @@ class MainWindow(Adw.ApplicationWindow):
         page.set_child(buttons)
         self._set_page("offline", self._with_header(page))
 
-        if not self._offline_watched:   # one handler for the window, not one for each time the page is shown
+        self._watch_network()
+
+    def _watch_network(self) -> None:
+        if not self._offline_watched:   # one handler for the window, not one for each time it is needed
             self._offline_watched = True
             self.network.connect("network-changed", self._on_network_changed)
 
     def _on_network_changed(self, *_args) -> None:
+        if self._prefetch_waiting:
+            self._prefetch_when_online()
         if self._online() and self.stack.get_visible_child_name() == "offline":
             self.show_wizard()
+
+    def _prefetch_when_online(self) -> None:
+        """Warm the Find apps answers once, as soon as the network is there (whichever section is open)."""
+
+        if self._prefetched:
+            return
+        if self._online():
+            self._prefetched, self._prefetch_waiting = True, False
+            self.apps_api.prefetch()
+        else:
+            self._prefetch_waiting = True
+            self._watch_network()
 
     # Install flow ----------------------------------------------------------------------------
 
@@ -1064,6 +1091,7 @@ class MainWindow(Adw.ApplicationWindow):
         if not self.scan_started:
             self.scan_started = True
             GLib.timeout_add_seconds(2, self._start_scan)
+        self._prefetch_when_online()
 
     def _start_scan(self) -> bool:
         self.inventory.load()

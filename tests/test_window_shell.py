@@ -420,6 +420,50 @@ class WindowShellTests(unittest.TestCase):
         self.assertEqual(1, len(window.network.handlers))
         self.assertEqual("network-changed", window.network.handlers[0][0])
 
+    def fake_api(self):
+        """A stand-in for the window's AppsApi that counts prefetches (the real one would ask the network)."""
+
+        from unittest.mock import Mock
+
+        api = Mock()
+        window_class = self.window_module.MainWindow
+        patcher = patch.object(window_class, "_apps_api", lambda _window: api)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return api
+
+    def test_the_window_prefetches_find_apps_when_online(self) -> None:
+        api = self.fake_api()
+        window = self.window()
+        window.network = self.FakeMonitor()
+        window._on_map(window)
+        window._on_map(window)   # mapped again after a hidden job: still once
+        api.prefetch.assert_called_once_with()
+
+    def test_the_window_waits_for_the_network_to_prefetch(self) -> None:
+        api = self.fake_api()
+        online = [False]
+        window = self.window()
+        window.network = self.FakeMonitor()
+        with patch.object(self.window_module.MainWindow, "_online", lambda _window: online[0]):
+            window._on_map(window)
+            api.prefetch.assert_not_called()
+            window._on_network_changed()          # still offline
+            api.prefetch.assert_not_called()
+            online[0] = True
+            window._on_network_changed()
+            window._on_network_changed()
+            window._on_map(window)
+        api.prefetch.assert_called_once_with()
+        self.assertEqual(1, len(window.network.handlers))   # the one handler does both jobs
+
+    def test_find_apps_uses_the_window_api(self) -> None:
+        api = self.fake_api()
+        window = self.window()
+        window.show_section("search")
+        self.assertIs(window.apps_api, window.search_view.api)
+        self.assertIs(api, window.apps_api)
+
     def test_the_network_coming_back_leaves_the_offline_page_only_while_it_shows(self) -> None:
         window = self.window()
         shown: list[bool] = []

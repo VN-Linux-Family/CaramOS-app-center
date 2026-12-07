@@ -8,15 +8,16 @@ NavigationView: the catalog's apps use the page the picker has (detail.py), the 
 
 from __future__ import annotations
 
-import threading
 from collections.abc import Callable
+from concurrent.futures import Future
 from dataclasses import replace
 
 from gi.repository import Adw, GLib, Gtk
 
 from ..i18n import _
 
-from ..apps_api import ApiError, AppsApi, ResponseGate, SearchPage, SiteApp, SiteCategory, catalog_matches
+from ..apps_api import (ApiError, AppsApi, ResponseGate, SearchPage, SiteApp, SiteAppDetail, SiteCategory,
+                        catalog_matches)
 from ..catalog import App, Catalog, flathub_app
 from ..flathub import fetch_app
 from .categories import CategoryGrid, shown_categories
@@ -61,6 +62,47 @@ def job_app_id(catalog: Catalog, site: SiteApp) -> str:
         return app.id
     return flathub_app(site.flatpak_id, name=site.name, summary=site.short_desc, size_mb=1,
                        website=site.website_url).id
+
+
+def _on_main(handler: Callable[[object], None]) -> Callable[[object], None]:
+    """A newer answer from the apps API comes from a pool thread: the handler runs in the main loop."""
+
+    def newer(value) -> None:
+        def deliver() -> bool:
+            handler(value)
+            return False
+
+        GLib.idle_add(deliver)
+
+    return newer
+
+
+class _BrowseParts:
+    """The answers the start page draws from. Each is None while pending, else ("ok", value) or ("err", error)."""
+
+    def __init__(self, categories: list[SiteCategory] | None) -> None:
+        self.categories = ("ok", categories) if categories is not None else None
+        self.featured = self.home = None
+        self.drawn = False
+
+    def picks(self):
+        """The featured apps when there are some, else the home page's picks (once both are known)."""
+
+        if self.featured is None:
+            return None
+        if self.featured[0] == "ok" and self.featured[1]:
+            return self.featured
+        return self.home
+
+    def featured_is_empty(self) -> bool:
+        return self.featured is not None and not (self.featured[0] == "ok" and self.featured[1])
+
+    def error(self) -> ApiError:
+        """Why nothing could be shown: an offline answer from any part (the network coming back retries), else the
+        categories' error."""
+
+        errors = [part[1] for part in (self.categories, self.featured, self.home) if part is not None and part[0] == "err"]
+        return next((e for e in errors if e.kind == "offline"), errors[0])
 
 
 class SearchView(Adw.Bin):
@@ -108,9 +150,11 @@ class SearchView(Adw.Bin):
         self._started = False
         self._offline_error = False
         self._online = online
-        self._cat_lock = threading.Lock()
-        self._cat_loading = False
-        self._loaded: list[SiteCategory] | None = None
+        self._cat_future: Future | None = None
+        self._browse: _BrowseParts | None = None
+        # The request whose results are on the page, and a newer answer that came before the request's own.
+        self._results_token = 0
+        self._early_results: tuple[int, SearchPage] | None = None
 
         self.entry = Gtk.SearchEntry(hexpand=True, placeholder_text=_("Search apps, accents are optional"))
         self.entry.update_property([Gtk.AccessibleProperty.LABEL], [_("Search apps")])
@@ -252,23 +296,58 @@ class SearchView(Adw.Bin):
         self.dropdown.set_selected(index)
         self._silent = False
 
-    def _categories(self) -> list[SiteCategory]:
-        """In a thread: the site's categories, asked once even when two threads want them."""
+    def _ask_categories(self, then: Callable[[object, Exception | None], None] | None = None) -> None:
+        """Ask the categories on the API's pool, once at a time: a second ask joins the one in flight. They fill the
+        dropdown; then(result, error) runs in the main loop after that."""
 
-        with self._cat_lock:
-            if self._loaded is None:
-                self._loaded = self.api.categories()
-            return self._loaded
+        future = self._cat_future
+        if future is None or (future.done() and future.exception() is not None):
+            try:
+                future = self._cat_future = self.api.pool.submit(self.api.categories,
+                                                                 on_newer=_on_main(self._categories_newer))
+            except RuntimeError:   # the pool is shut down: the window is closing
+                return
+
+        def finished(done: Future) -> None:
+            error = done.exception()
+            result = None if error is not None else done.result()
+
+            def deliver() -> bool:
+                self._categories_done(result, error)
+                if then is not None:
+                    then(result, error)
+                return False
+
+            GLib.idle_add(deliver)
+
+        future.add_done_callback(finished)
+
+    def _categories_done(self, result, error) -> None:
+        if error is None:
+            self._got_categories(result)
 
     def _got_categories(self, categories: list[SiteCategory]) -> None:
-        if self.categories is not None:
-            return
+        if self.categories is None:
+            self._set_categories(categories)
+
+    def _set_categories(self, categories: list[SiteCategory]) -> None:
         self.categories = categories
         names = [_("All categories")] + [category.name for category in shown_categories(categories)]
         self._silent = True
         self.dropdown.set_model(Gtk.StringList.new(names))
         self._silent = False
-        self._select_category()
+        self._select_category()   # the chosen category stays chosen, found by its slug
+
+    def _categories_newer(self, categories: list[SiteCategory]) -> None:
+        """The site's categories changed since the answer the page was drawn from: the dropdown and, while the start
+        page shows, its grid say so."""
+
+        self._set_categories(categories)
+        parts = self._browse
+        if parts is not None:
+            parts.categories = ("ok", categories)
+            if self._state is not None and self._state[0] == "browse":
+                self._browse_refresh()
 
     def _run(self, page: int = 1) -> None:
         """Ask the site for what the entry and the dropdown say; the answer is shown if no newer request came."""
@@ -277,27 +356,27 @@ class SearchView(Adw.Bin):
         self._offline_error = False
         token = self.gate.next_token()
         query, category = self.query, self.category
+        pool = self.api.pool
         self.spinner.set_visible(True)
         self.spinner.start()
         if self._state is None:
             self.stack.set_visible_child_name("loading")
-        if self.categories is None and not self._cat_loading:
-            self._cat_loading = True
-            background(self._categories, self._categories_done)
+        browsing = not query and not category
+        if self.categories is None:
+            self._ask_categories((lambda result, error: self._browse_part(token, "categories", result, error))
+                                 if browsing else None)
 
-        if not query and not category:
-            def work():
-                return self._categories(), self.api.featured()
-
-            background(work, lambda result, error: self._browse_arrived(token, result, error))
+        if browsing:
+            self._browse = parts = _BrowseParts(self.categories)
+            for name, call in (("featured", self.api.featured_only), ("home", self.api.home_picks)):
+                background(lambda call=call, name=name: call(on_newer=_on_main(
+                               lambda value, name=name: self._picks_newer(token, name, value))),
+                           lambda result, error, name=name: self._browse_part(token, name, result, error), pool=pool)
+            self._browse_refresh()   # the categories we already know draw at once
         else:
-            background(lambda: self.api.search(query, category, page),
-                       lambda result, error: self._results_arrived(token, query, category, result, error))
-
-    def _categories_done(self, result, error) -> None:
-        self._cat_loading = False
-        if error is None:
-            self._got_categories(result)
+            newer = _on_main(lambda value: self._results_newer(token, query, category, value)) if page == 1 else None
+            background(lambda: self.api.search(query, category, page, on_newer=newer),
+                       lambda result, error: self._results_arrived(token, query, category, result, error), pool=pool)
 
     def _finished(self) -> None:
         self.spinner.stop()
@@ -310,24 +389,61 @@ class SearchView(Adw.Bin):
         self._offline_error = api_error.kind == "offline"
         self._show(error_page(api_error, self._run), "status")
 
-    def _browse_arrived(self, token: int, result, error) -> None:
-        if not self.gate.accept(token):
-            return
+    def _browse_part(self, token: int, name: str, result, error) -> None:
+        parts = self._browse
+        if not self.gate.accept(token) or parts is None or getattr(parts, name) is not None:
+            return   # an old request, or a newer answer that came first
         if error is not None:
-            self._failed(error)
-            return
-        categories, featured = result
-        self._got_categories(categories)
-        self._finished()
-        self._state = ("browse", categories, featured)
-        self._draw()
+            error = error if isinstance(error, ApiError) else ApiError("bad-answer", str(error))
+        setattr(parts, name, ("err", error) if error is not None else ("ok", result))
+        self._browse_refresh()
 
-    def _results_arrived(self, token: int, query: str, category: str, result, error) -> None:
+    def _picks_newer(self, token: int, name: str, value: list[SiteApp]) -> None:
+        parts = self._browse
+        if not self.gate.accept(token) or parts is None:
+            return
+        before = parts.picks()
+        setattr(parts, name, ("ok", value))
+        if parts.picks() != before:   # the home picks count only while featured is empty
+            self._browse_refresh()
+
+    def _browse_refresh(self) -> None:
+        """Draw the start page from the parts known so far: the first draws it alone, the others redraw it in place. A
+        part that failed is left out; all failing is the error page."""
+
+        parts = self._browse
+        categories, picks = parts.categories, parts.picks()
+        known = [part[1] if part is not None and part[0] == "ok" else None for part in (categories, picks)]
+        pending = categories is None or picks is None
+        if known != [None, None]:
+            self._state = ("browse", *known)
+            if not pending:
+                self._finished()
+            self._draw(keep_scroll=parts.drawn)
+            parts.drawn = True
+        elif not pending:
+            self._failed(parts.error())
+
+    def _results_newer(self, token: int, query: str, category: str, page: SearchPage) -> None:
+        """A newer page 1 of a search: it replaces the results only while they are still that search's page 1."""
+
+        if not self.gate.accept(token) or page.page != 1:
+            return
+        if self._results_token != token:   # its own answer is still on the way: it shows this one
+            self._early_results = (token, page)
+            return
+        if self._state is not None and self._state[0] == "results" and self._state[3].page == 1:
+            self._results_arrived(token, query, category, page, None, newer=True)
+
+    def _results_arrived(self, token: int, query: str, category: str, result, error, *, newer: bool = False) -> None:
         if not self.gate.accept(token):
             return
         if error is not None:
             self._failed(error)
             return
+        if not newer and self._early_results is not None and self._early_results[0] == token:
+            result = self._early_results[1]
+        self._results_token = token
         page: SearchPage = result
         self._finished()
         if page.page > 1 and self._state is not None and self._state[0] == "results":
@@ -340,7 +456,7 @@ class SearchView(Adw.Bin):
             catalog_apps = catalog_matches(self.catalog, query) if query and not category else []
             catalog_apps, site_apps = self._one_row_per_app(catalog_apps, page.apps)
             self._state = ("results", catalog_apps, site_apps, page)
-        self._draw(keep_scroll=page.page > 1)
+        self._draw(keep_scroll=page.page > 1 or newer)
 
     def _one_row_per_app(self, catalog_apps: list[App], site_apps: list[SiteApp]) -> tuple[list[App], list[SiteApp]]:
         """A site app that is one of the catalog's apps (its Flatpak id is the catalog app's id or alias, or without a
@@ -432,10 +548,11 @@ class SearchView(Adw.Bin):
 
             GLib.idle_add(restore)
 
-    def _browse_content(self, categories: list[SiteCategory], featured: list[SiteApp]) -> Gtk.Widget:
+    def _browse_content(self, categories: list[SiteCategory] | None, featured: list[SiteApp] | None) -> Gtk.Widget:
         box = page_box()
-        box.append(section(_("Categories"), CategoryGrid(categories, self.open_category)))
-        featured = self._one_row_per_app([], featured)[1]   # the catalog's own apps are in the picker
+        if categories is not None:
+            box.append(section(_("Categories"), CategoryGrid(categories, self.open_category)))
+        featured = self._one_row_per_app([], featured or [])[1]   # the catalog's own apps are in the picker
         if featured:
             box.append(section(_("Featured apps"), self._site_grid(featured)))
         return box
@@ -526,14 +643,10 @@ class SearchView(Adw.Bin):
         self._detail_apply = None
         self._push_detail(self._waiting_page(site.name))
 
-        def arrived(result, error) -> None:
-            if not self.detail_gate.accept(token):
-                return
-            if error is not None:
-                api_error = error if isinstance(error, ApiError) else ApiError("bad-answer", str(error))
-                self._replace_detail(self._error_detail(site, api_error))
-                return
+        shown = False
+        early: list[SiteAppDetail] = []   # a newer answer that came before the request's own
 
+        def show(result: SiteAppDetail, keep_scroll: bool = False) -> None:
             if not result.app.icon_url and site.icon_url:
                 # The page of one app has its icon among its media, not at the top: the list's icon does for it.
                 result = replace(result, app=replace(result.app, icon_url=site.icon_url))
@@ -545,17 +658,47 @@ class SearchView(Adw.Bin):
                                       on_action=lambda action: self._on_flathub(result.app, action),
                                       fetch_size=fetch_app, fetch_shot=self.api.screenshot,
                                       icons=self.icons, icon_scale=max(1, self.get_scale_factor()),
-                                      job=self._job_for(app_id))
+                                      job=self._job_for(app_id), pool=self.api.pool)
                 self._detail_apply = lambda: page.set_job(self._job_for(app_id),
                                                           installed=self._site_installed(result.app))
                 return page
 
-            self._replace_detail(build())
+            value = getattr(self.navigation.get_visible_page(), "scroller", None) if keep_scroll else None
+            value = value.get_vadjustment().get_value() if value is not None else 0.0
+            page = build()
+            self._replace_detail(page)
             self._rebuild = build
             self._installed_now = lambda: self._site_installed(result.app)
             self._page_installed = self._installed_now()
+            if value:
+                def restore() -> bool:
+                    page.scroller.get_vadjustment().set_value(value)
+                    return False
 
-        background(lambda: self.api.detail(site.slug), arrived)
+                GLib.idle_add(restore)
+
+        def arrived(result, error) -> None:
+            nonlocal shown
+            if not self.detail_gate.accept(token):
+                return
+            if error is not None:
+                api_error = error if isinstance(error, ApiError) else ApiError("bad-answer", str(error))
+                self._replace_detail(self._error_detail(site, api_error))
+                return
+            shown = True
+            show(early[0] if early else result)
+
+        def newer(result: SiteAppDetail) -> None:
+            """The site's page of this app changed: the open page is built again, at the same place, with the job."""
+
+            if not self.detail_gate.accept(token):
+                return
+            if not shown:
+                early[:] = [result]
+            elif self.navigation.get_visible_page().get_tag() == "detail":
+                show(result, keep_scroll=True)
+
+        background(lambda: self.api.detail(site.slug, on_newer=_on_main(newer)), arrived, pool=self.api.pool)
 
     @staticmethod
     def _waiting_page(title: str) -> Adw.NavigationPage:

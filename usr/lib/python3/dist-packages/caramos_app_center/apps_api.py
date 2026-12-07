@@ -457,10 +457,6 @@ class AppsApi:
 
         return self._get_json("/api/apps/homepage", self._parse_home, on_newer=on_newer)
 
-    def featured(self) -> list[SiteApp]:
-        featured = self.featured_only()
-        return featured if featured else pick_featured(featured, self.home_picks())   # home asked only when needed
-
     def prefetch(self) -> None:
         """On the pool, warm the answers the Find apps page opens with; errors are ignored."""
 
