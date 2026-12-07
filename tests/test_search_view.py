@@ -533,8 +533,36 @@ class SearchViewTests(GtkCase):
         self.assertIn("Installing… 55%", self.labels(view))
         self.assertNotIn("Installing… 40%", self.labels(view))
         view.on_job_change(None)
+        view.refresh_installed()   # the job's end keeps the progress until the installed state is read again
         self.assertIn("Install", self.buttons(view))
         self.assertFalse([label for label in self.labels(view) if label.startswith("Installing")])
+
+    def test_job_end_keeps_progress_until_installed_state_is_refreshed(self) -> None:
+        from caramos_app_center.ui.search import job_app_id
+
+        for worked in (True, False):
+            with self.subTest(worked=worked):
+                view = self.view()
+                view.search("krita")
+                wait_for(lambda: "Fotollection" in self.labels(view))
+                view.open_app(KRITA)
+                wait_for(lambda: "Rated 4.6 out of 5 from 12 reviews." in self.labels(view))
+                page = view.navigation.get_visible_page()
+                view.on_job_change(self.job(job_app_id(CATALOG, KRITA), 90))
+                view.on_job_change(None)
+                for widget in (view, page):
+                    self.assertNotIn("Install", self.buttons(widget))
+                    self.assertIn("Installing… 90%", self.labels(widget))
+                if worked:
+                    self.flatpaks.add("org.kde.krita")
+                view.refresh_installed()
+                settle(0.3)
+                page = view.navigation.get_visible_page()
+                self.assertFalse([t for t in self.labels(view) if t.startswith("Installing")])
+                self.assertIn("Open" if worked else "Install", self.buttons(page))
+                view.navigation.pop()
+                settle(0.3)
+                self.assertIn("Installed" if worked else "Install", self.labels(view) + self.buttons(view))
 
     def test_job_progress_ignores_other_apps(self) -> None:
         view = self.view()
@@ -557,6 +585,7 @@ class SearchViewTests(GtkCase):
         self.assertIn("Installing… 40%", self.labels(page))
         self.assertNotIn("Install", self.buttons(page))
         view.on_job_change(None)
+        view.refresh_installed()   # the job's end keeps the progress until the installed state is read again
         self.assertIn("Install", self.buttons(page))
         self.assertNotIn("Installing… 40%", self.labels(page))
 
@@ -580,6 +609,7 @@ class SearchViewTests(GtkCase):
         self.assertIn("Installing… 10%", self.labels(page))
         self.assertNotIn("Install", self.buttons(page))
         view.on_job_change(None)
+        view.refresh_installed()   # the job's end keeps the progress until the installed state is read again
         self.assertIn("Install", self.buttons(page))
 
     def test_the_page_uses_the_icon_of_the_list_when_the_answer_has_none(self) -> None:
@@ -919,12 +949,35 @@ class WindowSearchTests(GtkCase):
         self.assertEqual(50, self.window.jobs.state.percent)
         self.assertIn("Installing… 50%", self._zed_row_buttons())
 
+    def test_a_catalog_app_installed_from_find_apps_shows_open_or_installed(self) -> None:
+        self.api.apps["vlc"] = []
+        self.window.show_section("search")
+        view = self.window.search_view
+        view.search("vlc")
+        wait_for(lambda: "VLC" in self.labels(view))
+        with patch.object(self.window_module.InstallView, "start", lambda v: None):
+            self.window._store_action(CATALOG.app("vlc"), "install")
+        self.assertEqual("search", self.window.section)
+        self.assertIn("Installing…", self.labels(view))
+        installed = {"vlc"}
+
+        def detect(win, results, after):
+            win.installed = installed
+            after(results)
+
+        with patch.object(self.window_module.MainWindow, "_detect_after", detect):
+            self.window.install_view._on_event({"event": "done", "id": "vlc", "ok": True})
+            self.window.install_view._on_exit(0, False)
+        wait_for(lambda: "Installed" in self.labels(view))
+        self.assertNotIn("Install", self.buttons(view))
+        self.assertFalse([t for t in self.labels(view) if t.startswith("Installing")])
+
     def test_cancelled_install_from_find_apps_puts_install_back(self) -> None:
         view = self._install_zed()
         view._on_exit(126, True)
         self.assertFalse(self.window.jobs.busy)
         self.assertEqual("search", self.window.section)
-        self.assertIn("Install", self._zed_row_buttons())
+        wait_for(lambda: "Install" in self._zed_row_buttons())   # after() reads the installed state again
 
     def test_job_end_while_hidden_restores_rows(self) -> None:
         view = self._install_zed()
@@ -939,6 +992,7 @@ class WindowSearchTests(GtkCase):
             view._on_exit(0, False)
         self.window.present()
         wait_for(self.window.get_mapped)
+        wait_for(lambda: not [t for t in self._zed_row_buttons() if t.startswith("Installing")])
         texts = self._zed_row_buttons()
         self.assertFalse([text for text in texts if text.startswith("Installing")])
         self.assertTrue("Install" in texts or "Installed" in texts)

@@ -164,6 +164,9 @@ class SearchView(Adw.Bin):
         # rows, and what puts the open page back to what the job says.
         self._job: JobState | None = None
         self._named: frozenset[str] = frozenset()
+        # The apps of the job that ended, with its last (action, percent): they keep showing it until the installed
+        # state is read again (refresh_installed), so no "Install" shows between the job's end and that.
+        self._ended: dict[str, tuple[str, int]] = {}
         self._job_widgets: list[tuple[str, JobProgress]] = []
         self._detail_apply: Callable[[], None] | None = None
         self._silent = False
@@ -441,7 +444,9 @@ class SearchView(Adw.Bin):
         """(action, percent) when the job names this app, else None."""
 
         state = self._job
-        if state is None or not app_id or app_id not in state.app_ids:
+        if state is None:
+            return self._ended.get(app_id) if app_id else None
+        if not app_id or app_id not in state.app_ids:
             return None
         return state.action or "install", state.percent
 
@@ -449,8 +454,12 @@ class SearchView(Adw.Bin):
         """The window's job changed: an app it installs or removes shows its progress where its button was, until the
         job ends."""
 
+        if state is None and self._job is not None:
+            self._ended = {app_id: (self._job.action or "install", self._job.percent) for app_id in self._job.app_ids}
+        elif state is not None:
+            self._ended = {}
         self._job = state
-        named = frozenset(state.app_ids) if state is not None else frozenset()
+        named = frozenset(state.app_ids) if state is not None else frozenset(self._ended)
         changed = named != self._named
         self._named = named
         if changed and self._state is not None:
@@ -466,6 +475,11 @@ class SearchView(Adw.Bin):
     def refresh_installed(self) -> None:
         """What is installed changed (an install or removal finished): draw the lists and the open page again."""
 
+        had_ended = bool(self._ended)
+        self._ended = {}
+        self._named = frozenset(self._job.app_ids) if self._job is not None else frozenset()
+        if had_ended and self._detail_apply is not None:
+            self._detail_apply()
         if self._state is not None:
             self._draw(keep_scroll=True)
         if self._rebuild is not None and self.navigation.get_visible_page().get_tag() == "detail":

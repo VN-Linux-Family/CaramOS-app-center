@@ -567,6 +567,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         def after(results: Results | None) -> None:
             self.show_wizard(selection=self.wizard.selection if self.wizard is not None else None)
+            self._refresh_flatpaks()
             if results is not None:
                 self._report_change(app, action, results)
 
