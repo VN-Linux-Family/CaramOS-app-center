@@ -23,14 +23,22 @@ class ShippedCatalogTests(unittest.TestCase):
     def test_loads_with_every_recipe_present_and_executable(self) -> None:
         recipes = {app.recipe for app in self.catalog.apps.values() if app.method == "recipe"}
         self.assertEqual({"wps-office", "google-chrome", "coccoc", "microsoft-edge", "zalo-full", "zoom", "ms-fonts",
-                          "exelearning", "anydesk", "vgca-xeonline", "ky-so-da-nang", "veyon-4-11", "veyon-4-7"}, recipes)
+                          "exelearning", "anydesk", "vgca-xeonline", "ky-so-da-nang", "veyon-4-11", "veyon-4-7", "chitup-office"}, recipes)
 
     def test_first_run_steps_offer_the_choices_from_issue_46(self) -> None:
         steps = {step.id: step for step in self.catalog.steps}
         self.assertEqual(["office", "browser", "chat", "extras", "media", "education", "teaching", "business", "signing"],
                          [step.id for step in self.catalog.steps])
-        self.assertEqual({"wps-office", "onlyoffice", "libreoffice"}, set(steps["office"].apps))
+        self.assertEqual({"wps-office", "onlyoffice", "chitup-office", "libreoffice"}, set(steps["office"].apps))
         self.assertIn("zalo-full", steps["chat"].apps)
+
+    def test_chitup_office_is_second_in_office(self) -> None:
+        self.assertEqual(next(step for step in self.catalog.steps if step.id == "office").apps, ("onlyoffice", "chitup-office", "wps-office", "libreoffice"))
+        app = self.catalog.app("chitup-office")
+        self.assertEqual((app.name, app.method, app.recipe, app.badge), ("CHITUP Office", "recipe", "chitup-office", ""))
+        self.assertEqual(dict(app.detect), {"appimage": "/opt/chitup-office/CHITUP-Office.AppImage"})
+        raw = next(a for a in json.loads(CATALOG.read_text(encoding="utf-8"))["apps"] if a["id"] == "chitup-office")
+        self.assertEqual(raw["licence"]["class"], "freeware")
 
     def test_every_step_takes_any_number_and_ticks_nothing(self) -> None:
         raw = json.loads(CATALOG.read_text(encoding="utf-8"))

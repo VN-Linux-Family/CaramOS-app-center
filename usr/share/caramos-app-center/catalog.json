@@ -10,7 +10,7 @@
         "en": "Documents, spreadsheets and presentations. Pick the suites you want; you can add others later."
       },
       "choice": "multi",
-      "apps": ["onlyoffice", "wps-office", "libreoffice"],
+      "apps": ["onlyoffice", "chitup-office", "wps-office", "libreoffice"],
       "default": []
     },
     {
@@ -145,6 +145,26 @@
       "website": "https://www.onlyoffice.com/",
       "install": {"flatpak": "org.onlyoffice.desktopeditors"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+    },
+    {
+      "id": "chitup-office",
+      "name": "CHITUP Office",
+      "category": "office",
+      "icon": "chitup-office.svg",
+      "summary": {"vi": "Bộ văn phòng của người Việt: văn bản, bảng tính, trình chiếu và PDF", "en": "An office suite made in Vietnam: documents, spreadsheets, slides and PDF"},
+      "pros": {
+        "vi": ["Của người Việt làm, chạy không cần mạng, không cần tài khoản", "Văn bản, bảng tính, trình chiếu và PDF trong một ứng dụng", "Mở được tệp DOC, DOCX, XLSX, PPTX"],
+        "en": ["Made in Vietnam, works offline, no account needed", "Documents, spreadsheets, slides and PDF in one app", "Opens DOC, DOCX, XLSX and PPTX files"]
+      },
+      "cons": {
+        "vi": ["Còn mới: bản cho Linux 0.8.0 ra ngày 27/11/2026", "Mã nguồn đóng; mỗi máy kích hoạt miễn phí cho cá nhân", "Chưa công bố giá cho doanh nghiệp"],
+        "en": ["New: the Linux version 0.8.0 came out on 27/11/2026", "Closed source; free activation for personal use, per computer", "No price for companies announced yet"]
+      },
+      "size_mb": 180,
+      "website": "https://chitup.com/",
+      "install": {"recipe": "chitup-office"},
+      "detect": {"appimage": "/opt/chitup-office/CHITUP-Office.AppImage"},
+      "licence": {"class": "freeware", "note": {"vi": "Của người Việt làm. Miễn phí cho cá nhân, kích hoạt cho 1 máy. Mã nguồn đóng; giá cho doanh nghiệp chưa công bố.", "en": "Made in Vietnam. Free for personal use, activated on 1 computer. Closed source; the price for companies is not announced yet."}}
     },
     {
       "id": "wps-office",

@@ -439,6 +439,17 @@ class UpdatesStepTests(unittest.TestCase):
                                                    root=root)
         self.assertEqual(sources.app_center_records, [record])
 
+    def test_file_sizes_include_the_appimage_of_a_catalog_app(self):
+        path = "/opt/chitup-office/CHITUP-Office.AppImage"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / path.lstrip("/")).parent.mkdir(parents=True)
+            (root / path.lstrip("/")).write_bytes(b"x" * 1234)
+            catalog = load_catalog(APP_DATA / "catalog.json", recipe_dir=None)
+            sources, _ = inventory.collect_sources(catalog=catalog, home=root / "home", environ={}, run=lambda a: "",
+                                                   root=root)
+        self.assertEqual(1234, sources.file_sizes[path])
+
     def test_main_updates_local_prints_updates_and_times_the_step(self):
         err, out = io.StringIO(), io.StringIO()
         env = {"CARAMOS_APP_CENTER_DATA": str(APP_DATA), "XDG_CACHE_HOME": self.tmp.name}

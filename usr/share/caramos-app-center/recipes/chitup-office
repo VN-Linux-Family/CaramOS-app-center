@@ -1,0 +1,135 @@
+#!/usr/bin/python3 -I
+"""Install CHITUP Office, the Vietnamese office suite, whose Linux build is an AppImage.
+
+install: download the AppImage from the vendor's HTTPS address to /opt/chitup-office/ and add a menu launcher.
+         The vendor publishes no SHA-256, so the download is trusted the way the Chrome and Zoom recipes trust their
+         vendor's HTTPS download, and is checked only for size and for being an ELF AppImage of type 2 (an HTML
+         error page or a cut-off file is refused). CaramOS ships libfuse2t64, so the file runs as it is.
+remove:  delete the AppImage and the launcher, also when only one of them is left.
+
+The new file is written beside the old one and moved over it in one step, so a running CHITUP Office keeps working
+and a failed download never touches the installed copy. The launcher is written last, so a failure never leaves a
+launcher without its AppImage.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import urllib.request
+from collections.abc import Callable
+from pathlib import Path
+
+URL = "https://office-s1.chitup.com/CHITUP-OFFICE-LINUX.AppImage"
+APPIMAGE = Path("/opt/chitup-office/CHITUP-Office.AppImage")
+LAUNCHER = Path("/usr/share/applications/chitup-office.desktop")
+ICON = "/usr/share/caramos-app-center/icons/chitup-office.svg"
+MIN_BYTES = 50 * 1024 * 1024
+MAX_BYTES = 1024 * 1024 * 1024
+TIMEOUT = 60
+EXPECTED_BYTES = 180 * 1024 * 1024  # only for the progress bar
+
+
+class RecipeError(Exception):
+    pass
+
+
+def say(line: str) -> None:
+    print(line, flush=True)
+
+
+def download(url: str, target: Path) -> None:
+    """Fetch url into target (5-90 %), never more than MAX_BYTES."""
+
+    request = urllib.request.Request(url, headers={"User-Agent": "caramos-app-center"})
+    done = 0
+    last = -1
+    with target.open("wb") as out, urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        while chunk := response.read(1024 * 1024):
+            out.write(chunk)
+            done += len(chunk)
+            if done > MAX_BYTES:
+                raise RecipeError("the download is bigger than CHITUP Office should be")
+            percent = min(90, 5 + done * 85 // EXPECTED_BYTES)
+            if percent != last:
+                say(f"PROGRESS {percent}")
+                last = percent
+
+
+def check_appimage(path: Path) -> None:
+    size = path.stat().st_size
+    if not MIN_BYTES <= size <= MAX_BYTES:
+        raise RecipeError(f"the download is {size} bytes, which is not a CHITUP Office AppImage")
+    with path.open("rb") as handle:
+        head = handle.read(11)
+    if head[:4] != b"\x7fELF" or head[8:11] != b"AI\x02":
+        raise RecipeError("the download is not an AppImage")
+
+
+def launcher_text() -> str:
+    return ("[Desktop Entry]\nType=Application\nName=CHITUP Office\n"
+            "Comment=Documents, spreadsheets, slides and PDF\n"
+            f"Exec={APPIMAGE} %F\nIcon={ICON}\nTerminal=false\nCategories=Office;\nStartupWMClass=CHITUP Office\n")
+
+
+def install(fetch: Callable[[str, Path], None] | None = None) -> None:
+    fetch = fetch or download
+    say("PROGRESS 5")
+    say("Downloading CHITUP Office")
+    APPIMAGE.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+    handle, name = tempfile.mkstemp(prefix=".download.", dir=APPIMAGE.parent)
+    os.close(handle)
+    temp = Path(name)
+    try:
+        fetch(URL, temp)
+        check_appimage(temp)
+        temp.chmod(0o755)
+        os.replace(temp, APPIMAGE)
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        if not APPIMAGE.exists():
+            _remove_dir()
+        raise
+    say("PROGRESS 95")
+    LAUNCHER.parent.mkdir(parents=True, exist_ok=True)
+    launcher_temp = LAUNCHER.with_name(LAUNCHER.name + ".new")
+    launcher_temp.write_text(launcher_text(), encoding="utf-8")
+    os.replace(launcher_temp, LAUNCHER)
+    say("PROGRESS 100")
+    say("CHITUP Office is installed.")
+
+
+def _remove_dir() -> None:
+    try:
+        APPIMAGE.parent.rmdir()
+    except OSError:
+        pass
+
+
+def remove() -> None:
+    LAUNCHER.unlink(missing_ok=True)
+    APPIMAGE.unlink(missing_ok=True)
+    _remove_dir()
+    say("PROGRESS 100")
+    say("CHITUP Office is removed.")
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 2 or argv[1] not in ("install", "remove"):
+        print(f"usage: {argv[0]} install|remove", file=sys.stderr)
+        return 2
+    try:
+        if argv[1] == "install":
+            install()
+        else:
+            remove()
+    except (OSError, RecipeError) as error:
+        # The App Center shows the last line of a failed recipe as the reason.
+        say(f"CHITUP Office could not be {'installed' if argv[1] == 'install' else 'removed'}: {error}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

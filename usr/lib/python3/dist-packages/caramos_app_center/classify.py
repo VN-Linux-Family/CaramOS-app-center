@@ -369,6 +369,8 @@ class _Builder:
                     self.claimed_flatpaks.add((group.flatpak.installation, app.flatpak_id, group.flatpak.branch))
             if "zalo_flavour" in detect:
                 group.appimage = ZALO_APPIMAGE
+            elif "appimage" in detect:
+                group.appimage = detect["appimage"]
             if app.method == "web" and (path := self.s.web_launchers.get(app_id, "")):
                 found = [l for l in self.s.launchers if l.path == path]
                 group.launchers = found

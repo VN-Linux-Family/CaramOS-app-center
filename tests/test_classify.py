@@ -374,6 +374,18 @@ class GroupingTests(unittest.TestCase):
         self.assertEqual((Kind.LIBRARY, Tab.SYSTEM, "libraries"), (e.kind, e.tab, e.section))
         self.assertEqual(Origin.PREINSTALLED, e.origin)
 
+    def test_catalog_appimage_entry_has_the_file_and_its_size(self) -> None:
+        path = "/opt/chitup-office/CHITUP-Office.AppImage"
+        chitup = launcher("chitup-office.desktop", name="CHITUP Office", exec_=f"{path} %F", appimage=path,
+                          icon="/usr/share/caramos-app-center/icons/chitup-office.svg", categories=("Office",))
+        found = entries(sources(catalog_installed={"chitup-office"}, launchers=[chitup],
+                                file_sizes={path: 190_000_000}))
+        self.assertEqual(["catalog:chitup-office"], list(found))  # the AppImage is not listed a second time
+        e = found["catalog:chitup-office"]
+        self.assertEqual((Kind.APP, Tab.YOURS, Origin.CATALOG), (e.kind, e.tab, e.origin))
+        self.assertEqual((path, "chitup-office", 190_000_000), (e.appimage, e.catalog_id, e.disk_bytes))
+        self.assertEqual(("chitup-office.desktop",), e.launchers)
+
     def test_catalog_zalo_entry_from_state(self) -> None:
         state = {"repository": "VN-Linux-Family/zalo-for-linux", "tag": "v26.10.11", "asset": "Zalo.AppImage",
                  "sha256": "0" * 64, "flavour": "full"}

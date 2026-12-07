@@ -256,7 +256,8 @@ def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: R
     def file_sizes() -> dict[str, int]:
         found = dep("launchers", [])
         sizes: dict[str, int] = {}
-        for path in {l.appimage for l in found if l.appimage} | {ZALO_APPIMAGE}:
+        catalog_files = {app.detect["appimage"] for app in catalog.apps.values() if app.detect and "appimage" in app.detect}
+        for path in {l.appimage for l in found if l.appimage} | {ZALO_APPIMAGE} | catalog_files:
             try:
                 sizes[path] = _rooted(root, path).stat().st_size
             except OSError:
