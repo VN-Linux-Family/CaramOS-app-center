@@ -321,6 +321,14 @@ def updates_count(view: UpdatesView) -> int:
     return len(view.apps) + (1 if view.system else 0)
 
 
+def without_updated(view: UpdatesView, entry_ids: set[str], *, system: bool = False) -> UpdatesView:
+    """The page without the app rows of `entry_ids` (and, with `system`, without the system part), as it is right after
+    an update, before the next scan says what is left. Every other field is as it was."""
+
+    return replace(view, apps=[(entry, info) for entry, info in view.apps if entry.id not in entry_ids],
+                   **({"system": [], "system_download_bytes": 0} if system else {}))
+
+
 def with_updates(inventory: Inventory, view: UpdatesView | None) -> Inventory:
     """The scan with each entry's `update` set from the Updates page's app rows (by entry id) and cleared on every
     other entry, so the Update button of a row and of its page, and the "Có bản mới" filter, offer what the Updates

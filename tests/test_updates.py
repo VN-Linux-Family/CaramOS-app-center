@@ -379,6 +379,23 @@ class UpgradePackagesTests(unittest.TestCase):
         self.assertEqual({}, updates.upgrade_packages(None))
 
 
+class WithoutUpdatedTests(unittest.TestCase):
+    def test_without_updated_drops_the_rows_and_the_count(self):
+        rows = [(entry("deb:a", "A", ["a"]), UpdateInfo("1", "2", 10, "apt", ("a",))),
+                (entry("deb:b", "B", ["b"]), UpdateInfo("1", "2", 10, "apt", ("b",)))]
+        found = updates.UpdatesView(rows, [("libc6", "1", "2"), ("libcurl4t64", "1", "2")], 500, ["x"], True, "t", 1.0)
+        self.assertEqual(3, updates.updates_count(found))
+        gone = updates.without_updated(found, {"deb:a"})
+        self.assertEqual(2, updates.updates_count(gone))
+        self.assertEqual(["deb:b"], [e.id for e, _ in gone.apps])
+        self.assertEqual((found.system, found.system_download_bytes), (gone.system, gone.system_download_bytes))
+        self.assertEqual(replace(found, apps=gone.apps), gone)
+        system = updates.without_updated(found, {"deb:a"}, system=True)
+        self.assertEqual(1, updates.updates_count(system))
+        self.assertEqual(([], 0), (system.system, system.system_download_bytes))
+        self.assertEqual(found.excluded, system.excluded)
+
+
 class WithUpdatesTests(unittest.TestCase):
     """Each entry carries the update the Updates page offers for it (ruling R59): the Update button of its row and of
     its page, and the "Có bản mới" filter, read entry.update."""

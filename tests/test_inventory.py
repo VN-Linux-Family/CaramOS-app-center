@@ -408,6 +408,17 @@ class UpdatesStepTests(unittest.TestCase):
                                fetch_zalo=lambda: self.releases)
         self.assertIn("catalog:onlyoffice", {e.id for e, _ in view.apps})
 
+    def test_network_mode_prunes_the_cached_flatpak_list_when_the_check_fails(self):
+        updates.save_flatpak(self.cache, self.cached_row(), self.NOW.timestamp())
+        inv = replace(self.inv, sources=replace(self.inv.sources, flatpak_events=[self.event("deploy update")]))
+
+        def down(args):
+            raise OSError("offline")
+
+        inv, view, _ = self.step("network", inv=inv, strict_run=down, fetch_zalo=lambda: self.releases)
+        self.assertIn("flatpak-updates", inv.errors)
+        self.assertNotIn("catalog:onlyoffice", {e.id for e, _ in view.apps})
+
     def test_zalo_is_asked_once_per_interval(self):
         seen = []
         quiet = lambda args: ""  # noqa: E731

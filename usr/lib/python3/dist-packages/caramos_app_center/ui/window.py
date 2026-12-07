@@ -402,7 +402,11 @@ class MainWindow(Adw.ApplicationWindow):
             if self.hidden_install:
                 self._notify_and_quit(results)
             else:
+                if self.search_view is not None:
+                    self.search_view.refresh_installed()   # rows of Find apps stop showing a job that ended
                 after(results)
+                if results is not None and self.scan_started:
+                    self.inventory.load(updates="local")   # Installed, Updates and the count show what changed
                 if self.pending_link is not None:
                     link, self.pending_link = self.pending_link, None
                     self.open_link(link)

@@ -67,6 +67,19 @@ class InventoryStore:
         self._notify()
         self._spawn(ram, updates)
 
+    def drop_updates(self, entry_ids: set[str], *, system: bool = False) -> None:
+        """Updated rows leave the Updates page now (the sidebar count and the pages change at once); the scan that
+        follows the job says what is really left."""
+
+        if self.updates is None:
+            return
+        from ..updates import with_updates, without_updated
+
+        self.updates = without_updated(self.updates, entry_ids, system=system)
+        if self.inventory is not None:
+            self.inventory = with_updates(self.inventory, self.updates)
+        self._notify()
+
     def _spawn(self, ram: bool, updates: str) -> None:
         from gi.repository import Gio, GLib
 

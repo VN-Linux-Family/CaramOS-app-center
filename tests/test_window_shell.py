@@ -121,6 +121,24 @@ class InventoryStoreTests(unittest.TestCase):
         environ.start()
         self.addCleanup(environ.stop)
 
+    def test_drop_updates_changes_the_count_and_the_entries_at_once(self) -> None:
+        from caramos_app_center import inventory
+        from caramos_app_center.ui.inventory_store import InventoryStore
+
+        scanned, view, _recent = inventory.parse_scan_output(FIXTURE.read_text(encoding="utf-8"))
+        store = InventoryStore()
+        heard: list[int] = []
+        store.subscribe(lambda: heard.append(1))
+        store.drop_updates({"x"})   # nothing scanned yet
+        self.assertEqual([], heard)
+        store.inventory, store.updates = updates.with_updates(scanned, view), view
+        first = view.apps[0][0].id
+        before = updates.updates_count(view)
+        store.drop_updates({first})
+        self.assertEqual(before - 1, updates.updates_count(store.updates))
+        self.assertIsNone(next(e for e in store.inventory.entries if e.id == first).update)
+        self.assertEqual([1], heard)
+
     def test_loads_the_scan_and_runs_again_once_for_what_was_asked_meanwhile(self) -> None:
         from caramos_app_center.ui.inventory_store import InventoryStore
 
@@ -468,6 +486,36 @@ class WindowShellTests(unittest.TestCase):
             view._on_exit(0, False)
         self.assertFalse(window.jobs.busy)
         self.assertFalse(window.sidebar.job_button.get_visible())
+
+    def detect_after(self, window, results) -> list:
+        """_detect_after with the installed state read as nothing; the results `after` was given."""
+
+        seen: list = []
+        with patch.object(self.window_module, "installed_apps", lambda catalog: set()):
+            window._detect_after(results, seen.append)
+            wait_for(lambda: seen)
+        return seen
+
+    def test_an_install_rescans_the_computer(self) -> None:
+        window = self.window()
+        window.scan_started = True
+        self.detect_after(window, {"vlc": (True, "")})
+        self.assertEqual([{"ram": False, "updates": "local"}], self.scans)
+
+    def test_an_install_does_not_rescan_before_the_first_scan_or_after_a_cancel(self) -> None:
+        window = self.window()
+        self.detect_after(window, {"vlc": (True, "")})   # no scan started yet
+        window.scan_started = True
+        self.detect_after(window, None)   # authentication cancelled
+        self.assertEqual([], self.scans)
+
+    def test_a_finished_install_refreshes_find_apps(self) -> None:
+        from unittest.mock import Mock
+
+        window = self.window()
+        window.search_view = Mock()
+        self.detect_after(window, {"vlc": (True, "")})
+        window.search_view.refresh_installed.assert_called_once_with()
 
     def test_install_view_reports_overall_percent(self) -> None:
         reported: list[int] = []

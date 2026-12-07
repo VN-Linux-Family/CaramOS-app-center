@@ -465,15 +465,19 @@ class UpdatesPage(Adw.Bin):
         """Every part of the job has ended: the page asks for a scan of this computer, and a toast says it worked, or a
         dialog says why it did not."""
 
-        if (root := self.get_root()) is None or not root.get_visible():
-            return   # closed meanwhile: the window's _finish_hidden_job says how it went
         parts = [result for result in (helper, user) if result is not None]
         result = JobResult(all(part.ok for part in parts), any(part.cancelled for part in parts),
                            [item for part in parts for item in part.failed],
                            {key: code for part in parts for key, code in part.codes.items()},
                            [line for part in parts for line in part.logs],
                            {key: event for part in parts for key, event in part.events.items()})
+        # What the job updated leaves the page and the count now; the scan below says what is really left.
+        ids, system = updates_text.updated_in_job(view, steps, result)
+        if ids or system:
+            self.store.drop_updates(ids, system=system)
         self._reload(rowmodel.updates_mode_after(steps, ok=result.ok and not result.cancelled))
+        if (root := self.get_root()) is None or not root.get_visible():
+            return   # closed meanwhile: the window's _finish_hidden_job says how it went
         self._on_changed()
         if result.cancelled:
             self._toast(_("Authentication was cancelled. Nothing was changed."))
