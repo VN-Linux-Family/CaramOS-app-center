@@ -1,3 +1,16 @@
+caramos-app-center (1.1.0) noble; urgency=medium
+
+  * The Suggestions page ticks nothing for anyone and has only check boxes:
+    no radio buttons and no "Not now" rows. Each group of apps folds, all
+    folded when the page opens, and a folded group says how many apps it
+    holds, how many are installed and how many are selected.
+  * CHITUP Office, made in Vietnam, is in the Office group, second in the
+    list: an AppImage from chitup.com, with free activation for 1 computer.
+  * The App Center sees the AppImages of its catalog under /opt as
+    installed.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Mon, 07 Dec 2026 10:17:23 +0700
+
 caramos-app-center (1.0.0) noble; urgency=medium
 
   * The App Center has four sections in a sidebar: Suggestions (the app

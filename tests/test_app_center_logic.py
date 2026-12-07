@@ -6,6 +6,9 @@ import dataclasses
 import io
 import json
 import os
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,7 +18,7 @@ from caramos_app_center import firstrun, helper, runner
 from caramos_app_center.catalog import load_catalog, parse_catalog
 from caramos_app_center.detect import installed_apps, is_installed, parse_dpkg_status, parse_flatpak_list, zalo_flavour
 from caramos_app_center.events import emit, parse_event
-from caramos_app_center.plan import FLATPAK_RUNTIME_MB, default_selection, format_size, make_plan
+from caramos_app_center.plan import FLATPAK_RUNTIME_MB, default_selection, format_size, group_summary, make_plan
 
 ROOT = Path(__file__).parents[1]
 DATA = ROOT / "usr/share/caramos-app-center"
@@ -81,6 +84,26 @@ class DetectTests(unittest.TestCase):
 
 
 class PlanTests(unittest.TestCase):
+    def test_group_summary_in_english_and_vietnamese(self) -> None:
+        for args, expected in (((4, 0, 0), "4 apps"), ((4, 1, 0), "4 apps, 1 selected"),
+                               ((4, 2, 1), "4 apps, 1 installed, 2 selected"), ((1, 0, 0), "1 app")):
+            self.assertEqual(expected, group_summary(*args))
+        if shutil.which("msgfmt") is None:
+            self.skipTest("msgfmt not installed")
+        root = Path(__file__).parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "vi/LC_MESSAGES"
+            target.mkdir(parents=True)
+            subprocess.run(["msgfmt", "-o", str(target / "caramos-app-center.mo"),
+                            str(root / "po/caramos-app-center/vi.po")], check=True)
+            code = ("from caramos_app_center.plan import group_summary\n"
+                    "print(group_summary(4, 0, 0)); print(group_summary(4, 1, 0)); print(group_summary(4, 2, 1))\n")
+            env = dict(os.environ, CARAMOS_APP_CENTER_LOCALEDIR=tmp, LANGUAGE="vi_VN:vi",
+                       PYTHONPATH=str(root / "usr/lib/python3/dist-packages"))
+            output = subprocess.run([sys.executable, "-c", code], env=env, check=True, capture_output=True, text=True)
+        self.assertEqual(["4 ứng dụng", "4 ứng dụng, đã chọn 1", "4 ứng dụng, 1 đã cài, đã chọn 2"],
+                         output.stdout.splitlines())
+
     def test_skips_installed_and_preinstalled_and_counts_the_runtime_once(self) -> None:
         plan = make_plan(CATALOG, ["onlyoffice", "brave", "firefox", "google-chrome", "vlc"], {"google-chrome"})
         self.assertEqual(["onlyoffice", "brave", "vlc"], plan.ids)

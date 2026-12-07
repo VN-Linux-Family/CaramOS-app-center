@@ -324,6 +324,85 @@ class WidgetTests(unittest.TestCase):
         choices["telegram"].activate_choice()
         self.assertEqual(["libreoffice", "telegram"], sorted(picker.selected_ids()))
 
+    def groups(self, picker) -> dict:
+        from gi.repository import Adw
+
+        return dict(zip((step.id for step in CATALOG.steps), self.rows(picker, Adw.ExpanderRow)))
+
+    def test_every_step_is_a_folded_group_with_a_summary(self) -> None:
+        from caramos_app_center.plan import group_summary
+
+        with mock.patch.dict(os.environ, {"LANGUAGE": "en_US:en"}):
+            picker = self.picker({"firefox"})
+        groups = self.groups(picker)
+        self.assertEqual([step.id for step in CATALOG.steps], list(groups))
+        for step in CATALOG.steps:
+            group = groups[step.id]
+            self.assertFalse(group.get_expanded(), step.id)
+            self.assertEqual(step.title["en"], group.get_title())
+            self.assertEqual(0, group.get_title_lines())     # they wrap at 720 px
+            self.assertEqual(0, group.get_subtitle_lines())
+            installed = sum(1 for app_id in step.apps if app_id == "firefox" or CATALOG.app(app_id).preinstalled)
+            self.assertEqual(group_summary(len(step.apps), 0, installed), group.get_subtitle())
+        self.assertEqual(set(), picker.expanded_steps())
+
+    def test_the_picker_has_no_radio_buttons_and_no_not_now_row(self) -> None:
+        from gi.repository import Gtk
+
+        from caramos_app_center.ui.rows import NoneRow
+
+        picker = self.picker(set())
+        checks = self.rows(picker, Gtk.CheckButton)
+        self.assertTrue(checks)
+        self.assertFalse(any(check.has_css_class("radio") for check in checks))   # a grouped button is a radio
+        self.assertEqual([], self.rows(picker, NoneRow))
+
+    def test_activating_an_app_row_in_an_open_group_ticks_it_and_the_summary_follows(self) -> None:
+        from caramos_app_center.ui.rows import ChoiceRow
+
+        with mock.patch.dict(os.environ, {"LANGUAGE": "en_US:en"}):
+            picker = self.picker(set())
+        from gi.repository import Gtk
+
+        window = Gtk.Window(child=picker)    # a row asks its window for the focus when it is activated
+        self.addCleanup(window.destroy)
+        office = self.groups(picker)["office"]
+        office.set_expanded(True)
+        choices = {row.app.id: row for row in self.rows(office, ChoiceRow)}
+        choices["libreoffice"].activate()                       # what a click on the row does
+        self.assertTrue(choices["libreoffice"].check.get_active())
+        self.assertEqual(["libreoffice"], picker.selected_ids())
+        self.assertTrue(office.get_subtitle().endswith(", 1 selected"), office.get_subtitle())
+        choices["libreoffice"].activate()
+        self.assertFalse(office.get_subtitle().endswith("selected"), office.get_subtitle())
+        labels = " ".join(self.labels(office))
+        self.assertIn("See more", labels)                       # the step's sentence and link come first
+
+    def test_a_group_opens_when_asked_and_the_picker_says_which_are_open(self) -> None:
+        from caramos_app_center.ui.wizard import WizardView
+
+        picker = WizardView(CATALOG, set(), on_install=lambda ids: None, on_remove=lambda app: None,
+                            on_finish=lambda: None, on_later=None, expanded={"office"})
+        self.assertEqual({"office"}, picker.expanded_steps())
+        self.assertEqual(["office"], [step_id for step_id, group in self.groups(picker).items()
+                                      if group.get_expanded()])
+        self.groups(picker)["browser"].set_expanded(True)
+        self.assertEqual({"office", "browser"}, picker.expanded_steps())
+
+    def test_untick_all_unticks_inside_closed_groups(self) -> None:
+        from caramos_app_center.ui.rows import ChoiceRow
+
+        picker = self.picker(set())
+        choices = {row.app.id: row for row in self.rows(picker, ChoiceRow)}
+        for app_id in ("libreoffice", "telegram", "google-chrome"):
+            choices[app_id].activate_choice()
+        self.assertEqual(3, len(picker.selected_ids()))
+        self.assertEqual(set(), picker.expanded_steps())
+        picker.untick_button.emit("clicked")
+        self.assertEqual([], picker.selected_ids())
+        self.assertFalse(any(row.check.get_active() for row in choices.values()))
+        self.assertEqual(["Untick every app you ticked."], [picker.untick_button.get_tooltip_text()])
+
     def test_where_an_app_comes_from_reads_as_a_sentence(self) -> None:
         from caramos_app_center.plan import format_size
         from caramos_app_center.ui.common import source_sentence

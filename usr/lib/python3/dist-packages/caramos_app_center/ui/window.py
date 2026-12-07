@@ -313,10 +313,13 @@ class MainWindow(Adw.ApplicationWindow):
         if keep_choices and self.wizard is not None:
             self.stack.set_visible_child_name("wizard")
             return
+        # A page built again with the same choices keeps the groups that were open.
+        expanded = self.wizard.expanded_steps() if selection is not None and self.wizard is not None else None
         self.wizard = WizardView(self.catalog, self.installed, on_install=self._install_from_wizard,
                                  on_remove=self._remove_from_wizard, on_finish=self._finish_wizard,
                                  on_later=self.close if self.first_run else None, selection=selection,
-                                 agreed=self.agreed, memory=self.picker_memory, on_more=self._open_search)
+                                 agreed=self.agreed, memory=self.picker_memory, on_more=self._open_search,
+                                 expanded=expanded)
         self._set_page("wizard", self.wizard)
 
     def _show_offline(self) -> None:

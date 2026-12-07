@@ -1,12 +1,13 @@
-"""First-run app picker: one page with the recommended apps already ticked and the install bar at the bottom.
+"""First-run app picker: one page with nothing ticked and the install bar at the bottom.
 
-Each step of the catalog is a section with a boxed list: radio buttons when the step takes one app, check boxes
-when it takes any. Installed apps are not choices: their rows say so, and the ones the App Center installs have a
-Remove button. A row's info button shows what the app is good at and what to know about it. Ticking an app with a
+Each step of the catalog is a group that folds, all folded when the page opens, in one boxed list. A folded group
+says how many apps it holds, how many are installed and how many are selected. Open, it has the step's sentence
+and link, then its apps: radio buttons when the step takes one app, check boxes when it takes any. Installed apps
+are not choices: their rows say so, and the ones the App Center installs have a Remove button. A row's info button shows what the app is good at and what to know about it. Ticking an app with a
 warning (the digital signature tools) first asks Cancel / Learn more / Install; it stays ticked only on Install.
 
 A suggested app the user unticks is not ticked again at the next open (picker_memory.py, ticket H-1253); "Untick
-all" at the top unticks everything at once, and the VNLF app site is linked at the top as well as at the bottom.
+all" at the top unticks everything at once, in closed groups too, and the VNLF app site is linked at the top as well as at the bottom.
 The links to the site open it in the web browser, or call on_more(category) when the window gives it ("" for the
 whole site).
 """
@@ -22,9 +23,9 @@ from ..i18n import _, ngettext
 from .. import firstrun
 from ..catalog import App, Catalog, Step, localized, more_apps_url
 from ..picker_memory import PickerMemory
-from ..plan import Plan, default_selection, format_size, make_plan, suggested_ids
+from ..plan import Plan, default_selection, format_size, group_summary, make_plan, suggested_ids
 from .common import (MORE_APPS_SITE, boxed_list, clamp, label, link_label, logo, page_box, page_title, scrolled,
-                     secondary, section)
+                     secondary)
 from .detail import detail_dialog
 from .rows import ChoiceRow, InstalledRow, NoneRow
 from .warning import ask_before_install, needs_asking
@@ -37,7 +38,8 @@ class WizardView(Adw.Bin):
                  on_remove: Callable[[App], None], on_finish: Callable[[], None],
                  on_later: Callable[[], None] | None, selection: dict[str, set[str]] | None = None,
                  agreed: set[str] | None = None, ask: Ask = ask_before_install,
-                 memory: PickerMemory | None = None, on_more: Callable[[str], None] | None = None) -> None:
+                 memory: PickerMemory | None = None, on_more: Callable[[str], None] | None = None,
+                 expanded: set[str] | None = None) -> None:
         super().__init__()
         self.catalog = catalog
         self.installed = installed
@@ -56,6 +58,10 @@ class WizardView(Adw.Bin):
         # Each step's choice rows and its "Not now" row, for Untick all.
         self.choice_rows: dict[str, list[ChoiceRow]] = {step.id: [] for step in catalog.steps}
         self.none_rows: dict[str, NoneRow] = {}
+        # Each step's folding group; the ones in `expanded` start open (the window gives the open ones when it
+        # builds the page again).
+        self.groups: dict[str, Adw.ExpanderRow] = {}
+        self.expanded = expanded if expanded is not None else set()
         # The choices made before an app was removed stay, without what is installed now.
         if selection is None:
             self.selection = default_selection(catalog, installed, self.memory.unticked)
@@ -79,8 +85,11 @@ class WizardView(Adw.Bin):
         bar = self._bar()
         content = page_box()
         content.append(self._intro())
+        groups = boxed_list()
         for step in catalog.steps:
-            content.append(self._section(step))
+            groups.append(self._group(step))
+        groups.set_margin_top(4)
+        content.append(groups)
         content.append(link_label(_("Can't find the app you need?"), _("Find more on %s") % MORE_APPS_SITE,
                                   more_apps_url(), on_open=self._more_opener("")))
 
@@ -110,8 +119,7 @@ class WizardView(Adw.Bin):
         actions = Gtk.Box(spacing=16, margin_top=8)
         self.untick_button = Gtk.Button(label=_("Untick all"), valign=Gtk.Align.CENTER)
         self.untick_button.add_css_class("tinted")   # DESIGN.md: the other buttons light green, the main one forest green
-        self.untick_button.set_tooltip_text(_("Untick every app. The apps ticked for you are not ticked again the "
-                                              "next time you open this."))
+        self.untick_button.set_tooltip_text(_("Untick every app you ticked."))
         self.untick_button.connect("clicked", self._on_untick_all)
         actions.append(self.untick_button)
         site = link_label(_("Need another app?"), _("Find more on %s") % MORE_APPS_SITE, more_apps_url(),
@@ -123,42 +131,60 @@ class WizardView(Adw.Bin):
         box.append(texts)
         return box
 
-    def _section(self, step: Step) -> Gtk.Widget:
-        listbox = boxed_list()
-        # The check boxes and the space where an installed app has none are one column.
-        checks = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
-        single = step.choice == "single"
-        group: Gtk.CheckButton | None = None
-        chosen = self.selection[step.id]
-        for app_id in step.apps:
-            app = self.catalog.app(app_id)
-            if app_id in self.installed or app.preinstalled:
-                listbox.append(InstalledRow(app, None if app.preinstalled else self.on_remove, check_sizes=checks))
-                continue
-            row = ChoiceRow(app, single=single, group=group if single else None, active=app_id in chosen,
-                            on_info=self._show_info, check_sizes=checks)
-            if single and group is None:
-                group = row.check
-            row.check.connect("toggled", self._on_toggled, step, app_id)
-            self.choice_rows[step.id].append(row)
-            listbox.append(row)
-        if single and step.allow_none:
-            none_row = NoneRow(_("Not now"), group=group, active=not chosen, check_sizes=checks)
-            self.none_rows[step.id] = none_row
-            listbox.append(none_row)
-        listbox.connect("row-activated", self._on_row_activated)
-        hint = _("Pick one") if single else _("Pick as many as you like")
-        # "See more" opens the step's category on the VNLF app site, or the step's own page when it has one; the
-        # sentence stays secondary, the link a link.
+    def _group(self, step: Step) -> Adw.ExpanderRow:
+        group = Adw.ExpanderRow(title=localized(step.title), title_lines=0, subtitle_lines=0)
+        group.set_expanded(step.id in self.expanded)
+        self.groups[step.id] = group
+        # The sentence about the step and its link come first, then the apps. "See more" opens the step's category
+        # on the VNLF app site, or the step's own page when it has one; the sentence stays secondary, the link a link.
         if step.link is not None:
             uri, link_text, on_open = step.link.url_text(), step.link.label_text(), None
         else:
             uri, link_text = more_apps_url(category=step.web_category), _("See more")
             on_open = self._more_opener(step.web_category)
         tooltip = "" if on_open is not None else _("Open %s in the web browser") % uri.split("://", 1)[-1]
-        description = link_label(localized(step.subtitle), link_text, uri, "secondary-text", "secondary",
-                                 tooltip=tooltip, on_open=on_open)
-        return section(localized(step.title), listbox, hint=hint, description=description)
+        description = Gtk.ListBoxRow(activatable=False, selectable=False)
+        description.add_css_class("text-row")
+        description.set_child(link_label(localized(step.subtitle), link_text, uri, "secondary-text", "secondary",
+                                         tooltip=tooltip, on_open=on_open))
+        group.add_row(description)
+        # The check boxes and the space where an installed app has none are one column.
+        checks = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        single = step.choice == "single"
+        radio: Gtk.CheckButton | None = None
+        chosen = self.selection[step.id]
+        for app_id in step.apps:
+            app = self.catalog.app(app_id)
+            if app_id in self.installed or app.preinstalled:
+                group.add_row(InstalledRow(app, None if app.preinstalled else self.on_remove, check_sizes=checks))
+                continue
+            row = ChoiceRow(app, single=single, group=radio if single else None, active=app_id in chosen,
+                            on_info=self._show_info, check_sizes=checks)
+            if single and radio is None:
+                radio = row.check
+            row.check.connect("toggled", self._on_toggled, step, app_id)
+            self.choice_rows[step.id].append(row)
+            group.add_row(row)
+        if single and step.allow_none:
+            none_row = NoneRow(_("Not now"), group=radio, active=not chosen, check_sizes=checks)
+            self.none_rows[step.id] = none_row
+            group.add_row(none_row)
+        # The expander keeps its rows in a list of their own; a click on a row activates that list.
+        description.get_parent().connect("row-activated", self._on_row_activated)
+        self._sync_group(step)
+        return group
+
+    def _sync_group(self, step: Step) -> None:
+        """The folded group's second line: how many apps, installed and selected."""
+
+        installed = sum(1 for app_id in step.apps
+                        if app_id in self.installed or self.catalog.app(app_id).preinstalled)
+        self.groups[step.id].set_subtitle(group_summary(len(step.apps), len(self.selection[step.id]), installed))
+
+    def expanded_steps(self) -> set[str]:
+        """The ids of the groups that are open now."""
+
+        return {step_id for step_id, group in self.groups.items() if group.get_expanded()}
 
     def _more_opener(self, category: str) -> Callable[[], None] | None:
         """What a link to the VNLF app site does instead of opening the browser, when the window says."""
@@ -239,6 +265,7 @@ class WizardView(Adw.Bin):
             chosen.discard(app_id)
             if app_id in self.suggested:
                 self.memory.untick(app_id)
+        self._sync_group(step)
         self._sync_bar()
 
     def _on_untick_all(self, _button) -> None:
