@@ -387,6 +387,18 @@ class SearchViewTests(GtkCase):
         self.assertEqual(["All categories", "Van phong"],
                          [dropdown.get_model().get_string(i) for i in range(dropdown.get_model().get_n_items())])
 
+    def test_choosing_in_the_dropdown_skips_the_hidden_categories(self) -> None:
+        class Api(FakeApi):
+            def categories(self):
+                return [SiteCategory("graphics", "Do hoa", 0), SiteCategory("office", "Van phong", 3)]
+
+        api = Api()
+        view = self.view(api)
+        wait_for(lambda: "Van phong" in self.labels(view))
+        self.widgets(view, self.Gtk.DropDown)[0].set_selected(1)
+        wait_for(lambda: ("search", "", "office", 1) in api.calls)
+        self.assertNotIn(("search", "", "graphics", 1), api.calls)
+
     def test_categories_without_a_count_all_show(self) -> None:
         view = self.view()
         wait_for(lambda: "Do hoa" in self.labels(view))

@@ -282,7 +282,8 @@ class SearchView(Adw.Bin):
         if self._silent or self.categories is None:
             return
         index = self.dropdown.get_selected()
-        self.category = self.categories[index - 1].slug if 0 < index <= len(self.categories) else ""
+        shown = shown_categories(self.categories)   # what the dropdown lists
+        self.category = shown[index - 1].slug if 0 < index <= len(shown) else ""
         self._cancel_timer()
         self.query = self.entry.get_text().strip()
         self._run()
