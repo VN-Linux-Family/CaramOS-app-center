@@ -9,7 +9,7 @@ import os
 import tempfile
 from dataclasses import replace
 from datetime import datetime
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from caramos_app_center import useractions
 from caramos_app_center.inventory import parse_scan_output
@@ -400,6 +400,7 @@ class WindowEntryTests(PageCase):
         self.window_module = window_module
         self.entry_actions = entry_actions
         for patcher in (patch.object(window_module.MainWindow, "_detect_installed", lambda self: None),
+        patch.object(window_module.MainWindow, "_apps_api", lambda self: Mock()),
                         patch.object(window_module.MainWindow, "_online", lambda self: True),
                         patch.object(window_module.MainWindow, "_refresh_installed", lambda self: None)):
             patcher.start()

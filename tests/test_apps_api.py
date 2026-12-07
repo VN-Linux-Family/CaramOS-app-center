@@ -449,6 +449,19 @@ class StaleTests(Base):
         api.opener = opener
         return api
 
+    def test_two_callers_of_one_stale_url_both_get_the_newer_answer_from_one_refresh(self):
+        self.cached(self.cats("a"), 2)
+        api = self.blocking_api(self.cats("a", "b"))
+        first, second = [], []
+        api.categories(on_newer=first.append)
+        self.assertTrue(self.entered.wait(10))        # the refresh is running
+        api.categories(on_newer=second.append)        # asked while it runs: joins it
+        self.release.set()
+        api.pool.shutdown(wait=True)
+        self.assertEqual(1, self.fetches)
+        self.assertEqual([["a", "b"]], [[c.slug for c in r] for r in first])
+        self.assertEqual([["a", "b"]], [[c.slug for c in r] for r in second])
+
     def test_a_cached_answer_up_to_7_days_old_is_used_at_once(self):
         self.cached(self.cats("a"), 2)
         api = self.blocking_api(self.cats("a", "b"))
@@ -510,7 +523,7 @@ class StaleTests(Base):
         api.pool.shutdown(wait=True)
         self.assertEqual(1, self.fetches)
         # the guard is cleared when the refresh ends
-        self.assertEqual(set(), api._refreshing)
+        self.assertEqual({}, api._refreshing)
 
     def test_a_raising_callback_does_not_break_the_pool(self):
         self.cached(self.cats("a"), 2)
@@ -521,7 +534,7 @@ class StaleTests(Base):
 
         api.categories(on_newer=boom)
         api.pool.shutdown(wait=True)
-        self.assertEqual(set(), api._refreshing)
+        self.assertEqual({}, api._refreshing)
         self.assertEqual(1, len(self.opener.requests))
 
     def test_requests_ask_for_gzip_and_decompress(self):

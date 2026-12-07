@@ -410,6 +410,10 @@ class SearchViewTests(GtkCase):
         view._draw = spy
         return draws
 
+    def all_parts_known(self, view) -> None:
+        parts = view._browse
+        wait_for(lambda: parts.categories is not None and parts.featured is not None and parts.home is not None)
+
     def test_browse_draws_each_part_when_it_comes(self) -> None:
         api = FakeApi()
         api.part_hold["categories"] = threading.Event()
@@ -471,9 +475,12 @@ class SearchViewTests(GtkCase):
         api.part_hold["home"] = threading.Event()
         self.addCleanup(api.part_hold["home"].set)
         view = self.view(api)
-        wait_for(lambda: "Krita" in self.labels(view))
+        wait_for(lambda: "Krita" in self.labels(view) and "Do hoa" in self.labels(view))
+        draws = self.record_draws(view)
         api.part_hold["home"].set()
-        settle(0.3)
+        wait_for(lambda: view._browse.home is not None)
+        settle(0.2)
+        self.assertEqual([], draws)   # the late home answer changes nothing, so nothing is redrawn
         self.assertIn("Krita", self.labels(view))
         self.assertNotIn("Zed", self.labels(view))
 
@@ -504,6 +511,7 @@ class SearchViewTests(GtkCase):
     def test_a_newer_answer_redraws_only_when_it_differs(self) -> None:
         view = self.view()
         wait_for(lambda: "Krita" in self.labels(view) and "Do hoa" in self.labels(view))
+        self.all_parts_known(view)
         page = view.stack.get_child_by_name("page")
         settle(0.3)
         self.assertIs(page, view.stack.get_child_by_name("page"))   # the same answer calls nothing: nothing redrawn
@@ -517,6 +525,7 @@ class SearchViewTests(GtkCase):
     def test_newer_home_picks_count_only_while_featured_is_empty(self) -> None:
         view = self.view()
         wait_for(lambda: "Krita" in self.labels(view))
+        self.all_parts_known(view)
         draws = self.record_draws(view)
         self.api.newer("home", [FOTO])
         settle(0.2)
@@ -528,6 +537,22 @@ class SearchViewTests(GtkCase):
         wait_for(lambda: "Zed" in self.labels(view))
         api.newer("home", [FOTO])
         wait_for(lambda: "Fotollection" in self.labels(view))
+
+    def test_a_newer_answer_before_the_first_one_is_ignored(self) -> None:
+        api = FakeApi()
+        for name in ("featured", "categories"):
+            api.part_hold[name] = threading.Event()
+            self.addCleanup(api.part_hold[name].set)
+        view = self.view(api)
+        wait_for(lambda: "featured" in api.on_newer and "categories" in api.on_newer)
+        api.newer("featured", [ZED])
+        api.newer("categories", [SiteCategory("education", "Giao duc")])
+        settle(0.2)
+        api.part_hold["featured"].set()
+        api.part_hold["categories"].set()
+        wait_for(lambda: "Krita" in self.labels(view) and "Do hoa" in self.labels(view))
+        self.assertNotIn("Zed", self.labels(view))
+        self.assertNotIn("Giao duc", self.labels(view))
 
     def test_newer_categories_update_the_dropdown_and_the_grid_keeping_the_chosen_one(self) -> None:
         view = self.view()
@@ -1288,6 +1313,7 @@ class WindowSearchTests(GtkCase):
         home = tempfile.TemporaryDirectory()
         self.addCleanup(home.cleanup)
         self.api = FakeApi()
+        self.addCleanup(self.api.pool.shutdown, wait=True)
         self.api.apps[""] = [FOTO]
         for patcher in (patch.dict(os.environ, {"HOME": home.name}),
                         patch.object(window_module.MainWindow, "_detect_installed", lambda self: None),

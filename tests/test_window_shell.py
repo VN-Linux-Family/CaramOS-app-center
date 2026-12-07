@@ -12,7 +12,7 @@ import time
 import unittest
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from caramos_app_center import updates
 from caramos_app_center.catalog import load_catalog
@@ -35,6 +35,16 @@ def _glib():
     except (ImportError, ValueError):
         return None
     return GLib, Gio
+
+
+def settle(seconds: float = 0.2) -> None:
+    from gi.repository import GLib
+
+    context = GLib.MainContext.default()
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if not context.iteration(False):
+            time.sleep(0.01)
 
 
 def wait_for(condition, seconds: float = 20.0) -> None:
@@ -267,6 +277,7 @@ class WindowShellTests(unittest.TestCase):
                                      lambda store, *, ram=False, updates="local": self.scans.append(
                                          {"ram": ram, "updates": updates})),
                         patch.object(window_module.MainWindow, "_detect_installed", lambda self: None),
+                        patch.object(window_module.MainWindow, "_apps_api", lambda self: Mock()),
                         patch.object(window_module.MainWindow, "_online", lambda self: True)):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -437,7 +448,10 @@ class WindowShellTests(unittest.TestCase):
         window = self.window()
         window.network = self.FakeMonitor()
         window._on_map(window)
+        api.prefetch.assert_not_called()   # not before the first frame: the idle runs after it
+        wait_for(lambda: api.prefetch.called)
         window._on_map(window)   # mapped again after a hidden job: still once
+        settle()
         api.prefetch.assert_called_once_with()
 
     def test_the_window_waits_for_the_network_to_prefetch(self) -> None:
@@ -447,6 +461,7 @@ class WindowShellTests(unittest.TestCase):
         window.network = self.FakeMonitor()
         with patch.object(self.window_module.MainWindow, "_online", lambda _window: online[0]):
             window._on_map(window)
+            settle()
             api.prefetch.assert_not_called()
             window._on_network_changed()          # still offline
             api.prefetch.assert_not_called()
@@ -454,8 +469,30 @@ class WindowShellTests(unittest.TestCase):
             window._on_network_changed()
             window._on_network_changed()
             window._on_map(window)
+            settle()
         api.prefetch.assert_called_once_with()
         self.assertEqual(1, len(window.network.handlers))   # the one handler does both jobs
+
+    def test_closing_the_window_shuts_down_the_api_pool_and_the_icon_loader(self) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+        from unittest.mock import Mock
+
+        from caramos_app_center.ui.icons import IconLoader
+
+        api = Mock()
+        api.pool = ThreadPoolExecutor(max_workers=1)
+        self.addCleanup(api.pool.shutdown, wait=True)
+        patcher = patch.object(self.window_module.MainWindow, "_apps_api", lambda _window: api)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        window = self.window()
+        window.show_section("search")
+        self.assertIsInstance(window.icon_loader, IconLoader)
+        self.assertFalse(window._on_close_request(window))   # closing for good, not hiding for a job
+        with self.assertRaises(RuntimeError):
+            api.pool.submit(int)
+        with self.assertRaises(RuntimeError):
+            window.icon_loader._pool.submit(int)
 
     def test_find_apps_uses_the_window_api(self) -> None:
         api = self.fake_api()

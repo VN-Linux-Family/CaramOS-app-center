@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from caramos_app_center import texts
 from caramos_app_center.inventory import parse_scan_output
@@ -504,6 +504,7 @@ class WindowInstalledTests(GtkCase):
         self.addCleanup(home.cleanup)
         for patcher in (patch.dict(os.environ, {"HOME": home.name}),
                         patch.object(window_module.MainWindow, "_detect_installed", lambda self: None),
+                        patch.object(window_module.MainWindow, "_apps_api", lambda self: Mock()),
                         patch.object(window_module.MainWindow, "_online", lambda self: True)):
             patcher.start()
             self.addCleanup(patcher.stop)

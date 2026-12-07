@@ -140,6 +140,7 @@ class MainWindow(Adw.ApplicationWindow):
             self.add_action(action)
         self.connect("close-request", self._on_close_request)
         self.connect("map", self._on_map)
+        self.connect("destroy", self._end_life)   # a window destroyed without closing
 
         self.network = Gio.NetworkMonitor.get_default()
         self._offline_watched = False
@@ -381,6 +382,16 @@ class MainWindow(Adw.ApplicationWindow):
             self._prefetch_when_online()
         if self._online() and self.stack.get_visible_child_name() == "offline":
             self.show_wizard()
+
+    def _end_life(self, *_args) -> None:
+        """The window goes for good (not hidden for a running job): queued API and icon work is dropped, so the process
+        does not wait for it."""
+
+        if self._apps_api_cached is not None:
+            self._apps_api_cached.pool.shutdown(wait=False, cancel_futures=True)
+        loader = getattr(self, "icon_loader", None)
+        if loader is not None:
+            loader.close()
 
     def _prefetch_when_online(self) -> None:
         """Warm the Find apps answers once, as soon as the network is there (whichever section is open)."""
@@ -1091,7 +1102,7 @@ class MainWindow(Adw.ApplicationWindow):
         if not self.scan_started:
             self.scan_started = True
             GLib.timeout_add_seconds(2, self._start_scan)
-        self._prefetch_when_online()
+        GLib.idle_add(lambda: self._prefetch_when_online() or False)   # after the first frame: it builds the API
 
     def _start_scan(self) -> bool:
         self.inventory.load()
@@ -1117,6 +1128,7 @@ class MainWindow(Adw.ApplicationWindow):
                 self.stack.get_visible_child_name() in ("wizard", "offline"):
             self._show_reopen_hint()
             return True
+        self._end_life()
         return False
 
     def _show_reopen_hint(self) -> None:

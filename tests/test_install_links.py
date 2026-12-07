@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from caramos_app_center import flatpak_ops, helper, links
 from caramos_app_center.catalog import CatalogError, load_catalog, parse_catalog
@@ -396,7 +396,8 @@ class LinkPageTests(unittest.TestCase):
                 patch.object(window_module, "flatpak_app_installed", lambda app_id: installed["now"]), \
                 patch.object(window_module, "flatpak_runtime_installed", lambda runtime: False), \
                 patch.object(window_module.flatpak_ops, "flathub_state", lambda: flatpak_ops.NO_REMOTE), \
-                patch.object(window_module.MainWindow, "_detect_installed", lambda self: None):
+                patch.object(window_module.MainWindow, "_detect_installed", lambda self: None), \
+                patch.object(window_module.MainWindow, "_apps_api", lambda self: Mock()):
             window = window_module.MainWindow(self.application, CATALOG, page="suggest", first_run=False,
                                               link="caramos-app://install/org.gnome.Calculator")
             window._on_detected(set())
@@ -423,6 +424,7 @@ class LinkPageTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as home, \
                     patch.dict(os.environ, {"LANGUAGE": "en_US:en", "HOME": home}), \
                     patch.object(window_module.MainWindow, "_detect_installed", lambda self: None), \
+                    patch.object(window_module.MainWindow, "_apps_api", lambda self: Mock()), \
                     patch.object(window_module.MainWindow, "_online", lambda self, value=online: value):
                 window = window_module.MainWindow(self.application, CATALOG, page="suggest", first_run=True)
                 window._on_detected(set())
@@ -436,7 +438,8 @@ class LinkPageTests(unittest.TestCase):
         from caramos_app_center.ui import window as window_module
 
         with patch.dict(os.environ, {"LANGUAGE": "en_US:en"}), \
-                patch.object(window_module.MainWindow, "_detect_installed", lambda self: None):
+                patch.object(window_module.MainWindow, "_detect_installed", lambda self: None), \
+                patch.object(window_module.MainWindow, "_apps_api", lambda self: Mock()):
             window = window_module.MainWindow(self.application, CATALOG, page="suggest", first_run=False,
                                               link="caramos-app://install/org.gimp.GIMP;reboot")
             window._on_detected(set())

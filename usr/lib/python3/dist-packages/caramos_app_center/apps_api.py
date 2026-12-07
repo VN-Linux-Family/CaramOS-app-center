@@ -322,7 +322,7 @@ class AppsApi:
         self.version = version
         # Every API call of the views runs here: a few connections, never one thread per request.
         self.pool = ThreadPoolExecutor(max_workers=API_WORKERS, thread_name_prefix="apps-api")
-        self._refreshing: set[str] = set()
+        self._refreshing: dict[str, list[Callable[[object], None]]] = {}
         self._refreshing_lock = threading.Lock()
 
     def _fetch(self, url: str, limit: int, opener=None, gzip: bool = False) -> bytes:
@@ -369,13 +369,17 @@ class AppsApi:
 
     def _refresh(self, url: str, parse: Callable[[object], object], old: bytes,
                  on_newer: Callable[[object], None] | None) -> None:
-        """On the pool, once per URL at a time: fetch again. A different answer is kept and given to on_newer (in the
-        pool thread); the same answer only renews the entry's age; a failure changes nothing."""
+        """On the pool, once per URL at a time: fetch again. A different answer is kept and given to the on_newer of
+        every caller that asked while it ran (in the pool thread); the same answer only renews the entry's age; a
+        failure changes nothing."""
 
         with self._refreshing_lock:
-            if url in self._refreshing:
+            waiting = self._refreshing.get(url)
+            if waiting is not None:   # a refresh runs: this caller gets its answer too
+                if on_newer is not None:
+                    waiting.append(on_newer)
                 return
-            self._refreshing.add(url)
+            self._refreshing[url] = [on_newer] if on_newer is not None else []
 
         def work() -> None:
             try:
@@ -384,19 +388,25 @@ class AppsApi:
                     return
                 self.cache.put(url, kept)
                 self.cache.evict()
-                if kept != old and on_newer is not None:
-                    on_newer(result)
-            except Exception:   # a failed refresh, or a view's callback that raised, must not break the pool
+                with self._refreshing_lock:
+                    callbacks = self._refreshing.pop(url, [])
+                if kept != old:
+                    for callback in callbacks:
+                        try:
+                            callback(result)
+                        except Exception:   # a view's callback that raised must not stop the others
+                            pass
+            except Exception:   # a failed refresh must not break the pool
                 pass
             finally:
                 with self._refreshing_lock:
-                    self._refreshing.discard(url)
+                    self._refreshing.pop(url, None)
 
         try:
             self.pool.submit(work)
         except RuntimeError:   # the pool is shut down
             with self._refreshing_lock:
-                self._refreshing.discard(url)
+                self._refreshing.pop(url, None)
 
     def _get_json(self, path: str, parse: Callable[[object], object], params: Mapping[str, object] | None = None,
                   *, on_newer: Callable[[object], None] | None = None):

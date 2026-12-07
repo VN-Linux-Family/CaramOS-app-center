@@ -117,6 +117,7 @@ class SiteDetailPage(Adw.NavigationPage):
         self._gone = False
         self._pool = pool
         self.connect("hidden", self._on_hidden)
+        self.connect("unrealize", self._on_hidden)   # taken out of the window (replaced or closed): stop fetching
 
         box = page_box()
         self.size_label = secondary("")

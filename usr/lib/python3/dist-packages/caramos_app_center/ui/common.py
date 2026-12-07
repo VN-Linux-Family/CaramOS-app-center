@@ -225,7 +225,7 @@ def set_icon_file(image: Gtk.Image, path: Path | None) -> bool:
 def background(work: Callable[[], object], done: Callable[[object, Exception | None], None], *,
                pool: ThreadPoolExecutor | None = None) -> None:
     """Run work in a thread (on pool, when given), then done(result, error) in the main loop (error is the exception
-    work raised). A pool that is shut down (the window is closing) drops the work."""
+    work raised). A pool that was shut down (the window was destroyed) drops the work."""
 
     def run() -> None:
         try:
