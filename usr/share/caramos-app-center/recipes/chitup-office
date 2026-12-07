@@ -46,6 +46,7 @@ def download(url: str, target: Path) -> None:
     done = 0
     last = -1
     with target.open("wb") as out, urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        length = response.headers.get("Content-Length")
         while chunk := response.read(1024 * 1024):
             out.write(chunk)
             done += len(chunk)
@@ -55,6 +56,9 @@ def download(url: str, target: Path) -> None:
             if percent != last:
                 say(f"PROGRESS {percent}")
                 last = percent
+    # A dropped connection reads as the end of the file, so the length the server announced is the only proof.
+    if length is not None and length.isdigit() and done != int(length):
+        raise RecipeError(f"the download stopped early at {done // 1048576} of {int(length) // 1048576} MB")
 
 
 def check_appimage(path: Path) -> None:

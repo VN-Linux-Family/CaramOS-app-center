@@ -33,7 +33,7 @@ def failing_fetch(url: str, target: Path) -> None:
     raise OSError("connection reset")
 
 
-class RecipeTests(unittest.TestCase):
+class TempRoot(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -47,6 +47,9 @@ class RecipeTests(unittest.TestCase):
 
     def leftovers(self) -> list[str]:
         return sorted(str(p) for p in Path(self.tmp.name).rglob("*") if p.is_file())
+
+
+class RecipeTests(TempRoot):
 
     def test_installs_the_appimage_and_a_launcher_with_the_app_center_icon(self) -> None:
         with contextlib.redirect_stdout(io.StringIO()):
@@ -123,6 +126,48 @@ class RecipeTests(unittest.TestCase):
 
     def test_download_is_https_only(self) -> None:
         self.assertTrue(recipe.URL.startswith("https://"))
+
+
+class FakeResponse(io.BytesIO):
+    def __init__(self, content: bytes, length: int | None) -> None:
+        super().__init__(content)
+        self.headers = {} if length is None else {"Content-Length": str(length)}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+
+class DownloadTests(TempRoot):
+    """The real `download` over a fake urlopen: no test here can reach the network."""
+
+    def run_install(self, content: bytes, length: int | None):
+        def refuse(*args, **kwargs):
+            raise AssertionError("network")
+        with patch.object(recipe.urllib.request, "urlopen", lambda *a, **k: FakeResponse(content, length)), \
+                patch("socket.socket", refuse), contextlib.redirect_stdout(io.StringIO()):
+            recipe.install()
+
+    def test_a_download_that_stops_early_installs_nothing(self) -> None:
+        with self.assertRaisesRegex(recipe.RecipeError, "stopped early"):
+            self.run_install(ELF_APPIMAGE, len(ELF_APPIMAGE) + 1000)
+        self.assertEqual([], self.leftovers())
+
+    def test_a_download_of_the_announced_length_installs(self) -> None:
+        self.run_install(ELF_APPIMAGE, len(ELF_APPIMAGE))
+        self.assertEqual(ELF_APPIMAGE, self.appimage.read_bytes())
+        self.assertTrue(self.launcher.exists())
+
+    def test_no_content_length_keeps_only_the_size_bounds(self) -> None:
+        self.run_install(ELF_APPIMAGE, None)
+        self.assertEqual(ELF_APPIMAGE, self.appimage.read_bytes())
+
+    def test_a_stream_bigger_than_the_limit_is_aborted(self) -> None:
+        with patch.object(recipe, "MAX_BYTES", 32), self.assertRaisesRegex(recipe.RecipeError, "bigger"):
+            self.run_install(ELF_APPIMAGE, None)
+        self.assertEqual([], self.leftovers())
 
 
 class CheckAppImageTests(unittest.TestCase):
