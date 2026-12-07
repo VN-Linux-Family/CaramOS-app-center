@@ -274,15 +274,18 @@ class InstalledView(Adw.Bin):
     compact = GObject.Property(type=bool, default=False)
 
     def __init__(self, store, jobs, *, on_open_entry: Callable[[Entry], None],
-                 on_action: Callable[[Entry, str], None]) -> None:
+                 on_action: Callable[[Entry, str], None],
+                 on_search_site: Callable[[str], None] | None = None) -> None:
         """store: the InventoryStore; jobs: the JobController (only `busy` is read; the window calls on_job_change
-        when it changes); on_open_entry(entry) for a click on a row; on_action(entry, action) for a button."""
+        when it changes); on_open_entry(entry) for a click on a row; on_action(entry, action) for a button;
+        on_search_site(text) for the button of a search that found nothing here (Find apps looks for it)."""
 
         super().__init__()
         self.store = store
         self.jobs = jobs
         self._on_open = on_open_entry
         self._on_action = on_action
+        self._on_search_site = on_search_site
         self.filter_key = "all"
         self.sort_key = "name"
         self.query = ""
@@ -299,6 +302,11 @@ class InstalledView(Adw.Bin):
         self._dirty = {Tab.YOURS: True, Tab.SYSTEM: True}
         self._rows: dict[Tab, dict[str, list[EntryRow]]] = {Tab.YOURS: {}, Tab.SYSTEM: {}}
         self.stopped_button: Gtk.Button | None = None
+        # The System tab's folds: the section of each expander as drawn now, and the ones the person opened (kept for
+        # the session; a search opens the sections with matches without touching this).
+        self.expanders: dict[str, Adw.ExpanderRow] = {}
+        self._open: set[str] = set()
+        self._folding = False   # while a drawing sets the folds, whose own signal must not be taken for a click
         # The toast of a scan that failed while a list was showing, and the error it spoke of.
         self.error_toast: Adw.Toast | None = None
         self._toasted = ""
@@ -535,24 +543,40 @@ class InstalledView(Adw.Bin):
         rows: dict[str, list[EntryRow]] = {}
         self.stopped_button = None
         page = page_box()
+        folds = boxed_list() if tab is Tab.SYSTEM else None
+        if tab is Tab.SYSTEM:
+            self.expanders = {}
         for name in SECTIONS[tab]:
             found = by_section.get(name, [])
             if name == "libraries":
                 if found:
-                    page.append(self._libraries_section(found))
+                    folds.append(self._libraries_section(found))
             elif found or (name == "services" and stopped):
                 rows[name] = [self._row(entry, context) for entry in found]
-                page.append(self._section(name, rows[name], context, stopped if name == "services" else 0))
+                if folds is not None:
+                    folds.append(self._fold(name, rows[name], stopped if name == "services" else 0))
+                else:
+                    page.append(self._section(name, rows[name], context))
+        if folds is not None and folds.get_first_child() is not None:
+            page.append(folds)
         self._rows[tab] = rows
         if page.get_first_child() is None:
-            icon = "edit-find-symbolic"
-            body: Gtk.Widget = Adw.StatusPage(icon_name=icon, title=_("Nothing matches"),
-                                              description=GLib.markup_escape_text(_("Try other words, or choose "
-                                                                                     "another filter.")))
+            body: Gtk.Widget = self._nothing_matches()
         else:
             body = self._scroller(tab, clamp(page))
         if self.tabs[tab].get_child() is not body:
             self.tabs[tab].set_child(body)
+
+    def _nothing_matches(self) -> Adw.StatusPage:
+        page = Adw.StatusPage(icon_name="edit-find-symbolic", title=_("Nothing matches"),
+                              description=GLib.markup_escape_text(_("Try other words, or choose another filter.")))
+        text = self.query.strip()
+        if text and self._on_search_site is not None:
+            button = Gtk.Button(label=_("Search Find apps for “%s”") % text, halign=Gtk.Align.CENTER)
+            button.add_css_class("tinted")
+            button.connect("clicked", lambda _button: self._on_search_site(text))
+            page.set_child(button)
+        return page
 
     def _scroller(self, tab: Tab, content: Gtk.Widget) -> Gtk.ScrolledWindow:
         """The tab's scrolled window, kept from one drawing to the next so a new scan leaves the list where it was."""
@@ -585,19 +609,47 @@ class InstalledView(Adw.Bin):
                         sentence=rowmodel.row_sentence(entry, context.unit_states), on_action=self._on_action,
                         compact=self.compact)
 
-    def _section(self, name: str, rows: list[EntryRow], context: _Context, stopped: int) -> Gtk.Widget:
+    def _open_row(self, _listbox, row) -> None:
+        if isinstance(row, EntryRow):
+            self._on_open(row.entry)
+
+    def _stopped_row(self) -> Gtk.ListBoxRow:
+        self.stopped_button = Gtk.Button(label=_("Show stopped services too"), halign=Gtk.Align.CENTER,
+                                         margin_top=6, margin_bottom=6)
+        self.stopped_button.add_css_class("flat")
+        self.stopped_button.connect("clicked", lambda _button: self._show_stopped())
+        return Gtk.ListBoxRow(child=self.stopped_button, activatable=False)
+
+    def _section(self, name: str, rows: list[EntryRow], context: _Context) -> Gtk.Widget:
         listbox = boxed_list()
         for row in rows:
             listbox.append(row)
-        listbox.connect("row-activated", lambda _list, row: self._on_open(row.entry)
-                        if isinstance(row, EntryRow) else None)
-        if stopped:
-            self.stopped_button = Gtk.Button(label=_("Show stopped services too"), halign=Gtk.Align.CENTER,
-                                             margin_top=6, margin_bottom=6)
-            self.stopped_button.add_css_class("flat")
-            self.stopped_button.connect("clicked", lambda _button: self._show_stopped())
-            listbox.append(Gtk.ListBoxRow(child=self.stopped_button, activatable=False))
+        listbox.connect("row-activated", self._open_row)
         return section(rowmodel.section_title(name), listbox, hint=self._count(name, rows, context))
+
+    def _fold(self, name: str, rows: list[EntryRow], stopped: int) -> Adw.ExpanderRow:
+        """One section of the System tab: a row that folds its entries, with how many there are."""
+
+        fold = Adw.ExpanderRow(title=rowmodel.section_title(name), use_markup=False,
+                               subtitle=ngettext("%d item", "%d items", len(rows)) % len(rows))
+        for row in rows:
+            fold.add_row(row)
+        if stopped:
+            fold.add_row(self._stopped_row())
+        # The expander keeps its rows in a list of its own; a click on a row activates that list.
+        inner = (rows[0] if rows else self.stopped_button.get_parent()).get_parent()
+        inner.connect("row-activated", self._open_row)
+        self._folding = True
+        fold.set_expanded(name in self._open or bool(self.query.strip()))
+        self._folding = False
+        fold.connect("notify::expanded", self._on_folded, name)
+        self.expanders[name] = fold
+        return fold
+
+    def _on_folded(self, fold: Adw.ExpanderRow, _pspec, name: str) -> None:
+        if self._folding or self.query.strip():
+            return
+        (self._open.add if fold.get_expanded() else self._open.discard)(name)
 
     @staticmethod
     def _count(name: str, rows: list[EntryRow], context: _Context) -> str:
@@ -609,25 +661,20 @@ class InstalledView(Adw.Bin):
                 return ngettext("%d service running", "%d services running", running) % running
         return ""
 
-    def _libraries_section(self, libraries: list[Entry]) -> Gtk.Widget:
+    def _libraries_section(self, libraries: list[Entry]) -> Gtk.ListBoxRow:
+        """The libraries' row in the System list: how many, how big, and View."""
+
         total = sum(entry.disk_bytes for entry in libraries)
         text = ngettext("%(count)s part, %(size)s", "%(count)s parts, %(size)s", len(libraries)) % {
             "count": texts.count_text(len(libraries)), "size": texts.size_text(total)}
-        box = Gtk.Box(spacing=12)
-        box.append(themed_image("package-x-generic", size=ICON_SIZE))
-        summary = label(text, "row-title", lines=1)
-        summary.set_hexpand(True)
-        summary.set_valign(Gtk.Align.CENTER)
-        box.append(summary)
+        row = Adw.ActionRow(title=rowmodel.section_title("libraries"), subtitle=text, use_markup=False,
+                            activatable=False)
+        row.add_prefix(themed_image("package-x-generic", size=ICON_SIZE))
         view = Gtk.Button(label=_("View"), valign=Gtk.Align.CENTER)
         view.add_css_class("tinted")
         view.connect("clicked", lambda _button: self._open_libraries(libraries))
-        box.append(view)
-        row = Gtk.ListBoxRow(child=box, activatable=False)
-        row.add_css_class("app-row")
-        listbox = boxed_list()
-        listbox.append(row)
-        return section(rowmodel.section_title("libraries"), listbox)
+        row.add_suffix(view)
+        return row
 
     def _open_libraries(self, libraries: list[Entry]) -> None:
         self.navigation.push(LibrariesPage(libraries, on_open_entry=self._on_open, sort_key=self.sort_key))

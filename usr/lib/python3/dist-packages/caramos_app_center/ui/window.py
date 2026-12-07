@@ -194,7 +194,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.search_view.focus_search()
 
     def _search_for(self, text: str) -> None:
-        """A key typed on the picker: Find apps, searching every category for it."""
+        """A key typed on the picker, or a search on Installed that found nothing: Find apps, searching every category
+        for it."""
 
         self.show_section("search")
         self.search_view.start_search(text)
@@ -215,7 +216,8 @@ class MainWindow(Adw.ApplicationWindow):
         from .installed import InstalledView   # with the section, not with the window
 
         self.installed_view = InstalledView(self.inventory, self.jobs, on_open_entry=self.entries.open_entry,
-                                            on_action=self.entries.action)
+                                            on_action=self.entries.action,
+                                            on_search_site=self._search_for)
         self.installed_view.on_job_change(self.entries.row_running(self.jobs.state))
         return self.installed_view
 

@@ -66,8 +66,10 @@ class InstalledViewTests(GtkCase):
         self.jobs = FakeJobs()
         self.opened: list[str] = []
         self.actions: list[tuple[str, str]] = []
+        self.site_searches: list[str] = []
         view = InstalledView(self.store, self.jobs, on_open_entry=lambda entry: self.opened.append(entry.id),
-                             on_action=lambda entry, action: self.actions.append((entry.id, action)))
+                             on_action=lambda entry, action: self.actions.append((entry.id, action)),
+                             on_search_site=self.site_searches.append)
         window = self.Gtk.Window()
         window.set_child(view)
         self.addCleanup(window.destroy)
@@ -102,6 +104,55 @@ class InstalledViewTests(GtkCase):
         self.assertIn("Libraries and shared parts", self.labels(view))
         self.assertTrue(any(text.startswith("1,024 parts, about ") for text in self.labels(view)))
         self.assertIn("View", self.buttons(view))
+
+    def test_system_sections_fold_and_start_folded(self) -> None:
+        view = self.view()
+        self.show_system(view)
+        expanders = self.widgets(view, self.Adw.ExpanderRow)
+        self.assertEqual(sorted(view.section_rows(Tab.SYSTEM)), sorted(view.expanders))
+        self.assertEqual(len(view.expanders), len(expanders))
+        self.assertTrue(all(row.get_expanded() is False for row in expanders))
+        for name, rows in view.section_rows(Tab.SYSTEM).items():
+            self.assertEqual(f"{len(rows)} items" if len(rows) != 1 else "1 item", view.expanders[name].get_subtitle())
+
+    def test_an_opened_section_stays_open_after_a_redraw(self) -> None:
+        view = self.view()
+        self.show_system(view)
+        view.expanders["services"].set_expanded(True)
+        self.store.change()
+        self.assertTrue(view.expanders["services"].get_expanded())
+        self.assertFalse(view.expanders["drivers"].get_expanded())
+
+    def test_rows_in_a_folded_section_still_open_their_page(self) -> None:
+        view = self.view()
+        self.show_system(view)
+        view.expanders["drivers"].set_expanded(True)
+        first = view.section_rows(Tab.SYSTEM)["drivers"][0]
+        first.get_parent().emit("row-activated", first)
+        self.assertEqual([first.entry.id], self.opened)
+
+    def test_search_opens_sections_with_matches(self) -> None:
+        view = self.view()
+        self.show_system(view)
+        view.search("Cảm biến nhiệt độ")
+        self.assertEqual(["Cảm biến nhiệt độ"], self.names(view, Tab.SYSTEM, "services"))
+        self.assertEqual(["services"], list(view.expanders))
+        self.assertTrue(view.expanders["services"].get_expanded())
+
+    def test_clearing_the_search_restores_the_folds(self) -> None:
+        view = self.view()
+        self.show_system(view)
+        view.expanders["drivers"].set_expanded(True)
+        view.search("Cảm biến nhiệt độ")
+        view.search("")
+        self.assertEqual(["drivers"], [name for name, row in view.expanders.items() if row.get_expanded()])
+
+    def test_no_match_offers_find_apps(self) -> None:
+        view = self.view()
+        view.search("zzzz")
+        self.assertIn("Search Find apps for “zzzz”", self.buttons(view))
+        self.click(view, "Search Find apps for “zzzz”")
+        self.assertEqual(["zzzz"], self.site_searches)
 
     def test_libraries_view_button_opens_the_page(self) -> None:
         view = self.view()
