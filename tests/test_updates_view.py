@@ -322,6 +322,12 @@ class UpdatesPageTests(GtkCase):
         self.assertEqual([], self.store.dropped)
         self.assertEqual(2, len(self.store.updates.system))
 
+    def test_a_failed_job_that_names_no_item_drops_nothing(self) -> None:
+        page = self.page()
+        self.click(page, "Update all")
+        self.finish(self.runs[0], code=1)   # not ok, and no item says what failed
+        self.assertEqual([], self.store.dropped)
+
     def test_a_fully_updated_system_part_leaves(self) -> None:
         page = self.page(FakeStore(make_view(apps=[])))
         self.click(page, "Update all")

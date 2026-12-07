@@ -137,8 +137,8 @@ def updated_in_job(view: updates.UpdatesView | None, steps, result) -> tuple[set
     of every system package) was in the job and none failed. Nothing when the job was cancelled. view: the page as it was
     when the job began; steps: the job's steps."""
 
-    if view is None or result.cancelled:
-        return set(), False
+    if view is None or result.cancelled or (not result.ok and not result.failed):
+        return set(), False   # a job that failed and names nothing: no row can be said to have updated
     sent: set[str] = set()
     for verb, items in steps:
         sent.update(item.partition("=")[2] if verb == "batch" else item for item in items)
