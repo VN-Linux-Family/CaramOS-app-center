@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import copy
+import gzip
 import http.client
 import io
 import json
 import os
 import tempfile
+import threading
 import unittest
 import unittest.mock
 import urllib.error
@@ -30,6 +32,13 @@ def fixture(name: str):
 
 
 class FakeResponse(io.BytesIO):
+    def __init__(self, body=b"", headers=None):
+        super().__init__(body)
+        self.headers = headers or {}
+
+    def getheader(self, name, default=None):
+        return self.headers.get(name, default)
+
     def __enter__(self):
         return self
 
@@ -44,6 +53,7 @@ class FakeOpener:
         self.routes = routes or {}
         self.requests = []
         self.error = None
+        self.headers = {}
 
     def __call__(self, request, timeout=None):
         self.requests.append(request)
@@ -54,7 +64,7 @@ class FakeOpener:
         body = self.routes[path]
         if not isinstance(body, bytes):
             body = json.dumps(body).encode()
-        return FakeResponse(body)
+        return FakeResponse(body, self.headers)
 
 
 class Clock:
@@ -75,7 +85,9 @@ class Base(unittest.TestCase):
 
     def api(self, routes=None, lang="vi"):
         self.opener = FakeOpener(routes)
-        return apps_api.AppsApi(self.cache, lang=lang, opener=self.opener, version="1.2.3")
+        api = apps_api.AppsApi(self.cache, lang=lang, opener=self.opener, version="1.2.3")
+        self.addCleanup(api.pool.shutdown, wait=True)
+        return api
 
 
 class ParseTests(Base):
@@ -213,7 +225,7 @@ class RequestTests(Base):
         for request in self.opener.requests:
             self.assertEqual(request.get_method(), "GET")
             self.assertIsNone(request.data)
-            self.assertEqual(set(request.headers), {"User-agent", "Accept"})
+            self.assertEqual(set(request.headers), {"User-agent", "Accept", "Accept-encoding"})
 
     def test_network_errors_map_to_kinds(self):
         api = self.api({"/api/apps": b"{not json"})
@@ -271,7 +283,7 @@ class RequestTests(Base):
         self.opener.routes["/api/apps"] = fixture("search-krita.json")
         self.assertEqual(len(api.search("q").apps), 2)
         for path, call in (("/api/categories", lambda a: a.categories()), ("/api/apps/s", lambda a: a.detail("s")),
-                           ("/api/apps/homepage", lambda a: a.featured())):
+                           ("/api/apps/homepage", lambda a: a.home_picks())):
             self.cache = apps_api.ApiCache(Path(tempfile.mkdtemp(dir=self.dir)), clock=self.clock)
             api = self.api({path: "oops", "/api/apps": fixture("featured.json")})
             with self.assertRaises(apps_api.ApiError):
@@ -301,8 +313,12 @@ class CacheTests(Base):
         api.search("krita")
         self.assertEqual(len(self.opener.requests), 1)
         self.clock.now += 2
-        api.search("krita")
+        api.search("krita")   # stale: answered from the cache, refreshed on the pool
+        api.pool.shutdown(wait=True)
         self.assertEqual(len(self.opener.requests), 2)
+        self.clock.now += apps_api.API_STALE
+        api.pool = apps_api.ThreadPoolExecutor(max_workers=1)
+        self.addCleanup(api.pool.shutdown, wait=True)
         api.search("other")
         self.assertEqual(len(self.opener.requests), 3)
 
@@ -397,6 +413,151 @@ class CacheTests(Base):
         self.clock.now += 11
         self.assertIsNone(cache.get("k", 10))
         cache.evict()
+
+
+KRITA = "/api/apps"
+CATS = "/api/categories"
+
+
+def cat_url():
+    return apps_api.API_BASE + CATS
+
+
+class StaleTests(Base):
+    def cats(self, *names):
+        return [{"slug": n, "name_vi": n, "name_en": n} for n in names]
+
+    def cached(self, old, hours):
+        self.cache.put(cat_url(), json.dumps(old).encode())
+        self.clock.now += hours * 3600
+
+    def blocking_api(self, answer):
+        """An api whose opener waits for `release` and signals `entered` when asked."""
+        self.entered, self.release = threading.Event(), threading.Event()
+        self.fetches = 0
+        outer = self
+
+        def opener(request, timeout=None):
+            outer.fetches += 1
+            outer.entered.set()
+            outer.release.wait(10)
+            return FakeResponse(json.dumps(answer).encode())
+
+        api = self.api({})
+        api.opener = opener
+        return api
+
+    def test_a_cached_answer_up_to_7_days_old_is_used_at_once(self):
+        self.cached(self.cats("a"), 2)
+        api = self.blocking_api(self.cats("a", "b"))
+        got = []
+        done = threading.Event()
+        result = api.categories(on_newer=lambda r: (got.append(r), done.set()))
+        self.assertEqual(["a"], [c.slug for c in result])   # returned while the opener has not answered
+        self.assertTrue(self.entered.wait(10))
+        self.assertEqual([], got)
+        self.release.set()
+        self.assertTrue(done.wait(10))
+        self.assertEqual(1, self.fetches)
+        self.assertEqual(["a", "b"], [c.slug for c in got[0]])
+        # a failing refresh calls nothing and the old answer stays
+        self.cached(self.cats("a", "b"), 2)
+        old_bytes = self.cache.get(cat_url(), 10**9)
+        api.pool = apps_api.ThreadPoolExecutor(max_workers=1)
+        self.addCleanup(api.pool.shutdown, wait=True)
+        api.opener = FakeOpener({})
+        api.opener.error = urllib.error.URLError("down")
+        got.clear()
+        api.categories(on_newer=got.append)
+        api.pool.shutdown(wait=True)
+        self.assertEqual([], got)
+        self.assertEqual(old_bytes, self.cache.get(cat_url(), 10**9))
+
+    def test_a_fresh_answer_is_not_refreshed(self):
+        self.cached(self.cats("a"), 1 / 6)
+        api = self.api({})
+        self.assertEqual(["a"], [c.slug for c in api.categories()])
+        api.pool.shutdown(wait=True)
+        self.assertEqual([], self.opener.requests)
+
+    def test_the_same_answer_only_renews_the_age(self):
+        self.cached(self.cats("a"), 2)
+        kept = self.cache.get(cat_url(), 10**9)
+        api = self.api({CATS: json.loads(kept)})
+        called = []
+        api.categories(on_newer=called.append)
+        api.pool.shutdown(wait=True)
+        self.assertEqual(1, len(self.opener.requests))
+        self.assertEqual([], called)
+        self.assertLess(self.cache.age(cat_url()), 5)
+        self.assertEqual(kept, self.cache.get(cat_url(), 10))
+
+    def test_an_answer_older_than_7_days_is_fetched_again(self):
+        self.cached(self.cats("a"), 8 * 24)
+        api = self.api({CATS: self.cats("z")})
+        self.assertEqual(["z"], [c.slug for c in api.categories()])
+        self.assertEqual(1, len(self.opener.requests))
+
+    def test_one_refresh_per_url_at_a_time(self):
+        self.cached(self.cats("a"), 2)
+        api = self.blocking_api(self.cats("b"))
+        api.categories()
+        self.assertTrue(self.entered.wait(10))
+        api.categories()
+        self.release.set()
+        api.pool.shutdown(wait=True)
+        self.assertEqual(1, self.fetches)
+        # the guard is cleared when the refresh ends
+        self.assertEqual(set(), api._refreshing)
+
+    def test_a_raising_callback_does_not_break_the_pool(self):
+        self.cached(self.cats("a"), 2)
+        api = self.api({CATS: self.cats("b")})
+
+        def boom(_):
+            raise RuntimeError("view gone")
+
+        api.categories(on_newer=boom)
+        api.pool.shutdown(wait=True)
+        self.assertEqual(set(), api._refreshing)
+        self.assertEqual(1, len(self.opener.requests))
+
+    def test_requests_ask_for_gzip_and_decompress(self):
+        api = self.api({CATS: gzip.compress(json.dumps(self.cats("g")).encode()), "/a.png": b"png"})
+        self.opener.headers = {"Content-Encoding": "gzip"}
+        self.assertEqual(["g"], [c.slug for c in api.categories()])
+        self.assertEqual("gzip", self.opener.requests[0].get_header("Accept-encoding"))
+        # icons and screenshots do not ask
+        api.icon_file("https://dl.flathub.org/a.png")
+        self.assertEqual({"User-agent", "Accept"}, set(self.opener.requests[1].headers))
+
+    def test_a_gzip_answer_over_the_limit_is_refused(self):
+        big = gzip.compress(b'["' + b"a" * (apps_api.MAX_JSON_BYTES + 10) + b'"]')
+        self.assertLess(len(big), apps_api.MAX_JSON_BYTES)
+        api = self.api({CATS: big})
+        self.opener.headers = {"Content-Encoding": "gzip"}
+        with self.assertRaises(apps_api.ApiError) as ctx:
+            api.categories()
+        self.assertEqual("bad-answer", ctx.exception.kind)
+        self.opener.routes[CATS] = b"\x1f\x8bnot gzip at all"
+        with self.assertRaises(apps_api.ApiError) as ctx:
+            api.categories()
+        self.assertEqual("bad-answer", ctx.exception.kind)
+
+    def test_featured_falls_back_to_home_picks(self):
+        home, one = [object()], [object()]
+        self.assertIs(apps_api.pick_featured([], home), home)
+        self.assertEqual(one, apps_api.pick_featured(one, home))
+
+    def test_api_calls_share_a_pool_of_4(self):
+        self.assertEqual(4, self.api({}).pool._max_workers)
+
+    def test_prefetch_warms_the_three_answers(self):
+        api = self.api({CATS: self.cats("a"), "/api/apps": fixture("featured.json"),
+                        "/api/apps/homepage": fixture("homepage.json")})
+        api.prefetch()
+        api.pool.shutdown(wait=True)
+        self.assertEqual(3, len(self.opener.requests))
 
 
 class IconTests(Base):

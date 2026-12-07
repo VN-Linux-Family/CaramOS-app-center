@@ -20,7 +20,9 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -29,7 +31,9 @@ from .catalog import FLATPAK_RE, App, Catalog
 API_BASE = "https://apps-api.vietnamlinuxfamily.net"
 SITE_APP_URL = "https://apps.vietnamlinuxfamily.net/app/{slug}"
 ICON_HOSTS = ("apps-media.vietnamlinuxfamily.net", "dl.flathub.org", "flathub.org")
-API_TTL = 3600
+API_TTL = 3600   # an answer this young is fresh
+API_STALE = 7 * 86400   # an answer this young is still shown at once, and refreshed in the background
+API_WORKERS = 4
 ICON_TTL = 30 * 86400
 CACHE_MAX_BYTES = 50 * 1024 * 1024
 TIMEOUT = 20
@@ -161,6 +165,14 @@ class ApiCache:
             if age > ttl:
                 return None
             return path.read_bytes()
+        except OSError:
+            return None
+
+    def age(self, key: str) -> float | None:
+        """Seconds since the entry was written; None when there is none."""
+
+        try:
+            return self.clock() - self.path(key).stat().st_mtime
         except OSError:
             return None
 
@@ -308,13 +320,20 @@ class AppsApi:
         self.opener = opener or _safe_opener()
         self.icon_opener = opener or _safe_opener(ICON_HOSTS)
         self.version = version
+        # Every API call of the views runs here: a few connections, never one thread per request.
+        self.pool = ThreadPoolExecutor(max_workers=API_WORKERS, thread_name_prefix="apps-api")
+        self._refreshing: set[str] = set()
+        self._refreshing_lock = threading.Lock()
 
-    def _fetch(self, url: str, limit: int, opener=None) -> bytes:
-        request = urllib.request.Request(
-            url, headers={"Accept": "application/json", "User-Agent": f"CaramOS-App-Center/{self.version}"}, method="GET")
+    def _fetch(self, url: str, limit: int, opener=None, gzip: bool = False) -> bytes:
+        headers = {"Accept": "application/json", "User-Agent": f"CaramOS-App-Center/{self.version}"}
+        if gzip:
+            headers["Accept-Encoding"] = "gzip"
+        request = urllib.request.Request(url, headers=headers, method="GET")
         try:
             with (opener or self.opener)(request, timeout=TIMEOUT) as response:
                 data = response.read(limit + 1)
+                packed = gzip and (response.headers.get("Content-Encoding") or "").strip().lower() == "gzip"
         except RedirectRefused as exc:
             raise ApiError("bad-answer", str(exc)) from exc
         except urllib.error.HTTPError as exc:
@@ -324,31 +343,84 @@ class AppsApi:
             raise ApiError("offline", str(exc) or type(exc).__name__) from exc
         if len(data) > limit:
             raise ApiError("bad-answer", f"{url}: answer too large")
+        if packed:
+            # Inflate with a limit: a small answer that unpacks to gigabytes never gets that far in memory.
+            inflater = zlib.decompressobj(16 + zlib.MAX_WBITS)
+            try:
+                data = inflater.decompress(data, limit + 1)
+            except zlib.error as exc:
+                raise ApiError("bad-answer", f"{url}: bad gzip answer") from exc
+            if len(data) > limit or inflater.unconsumed_tail:
+                raise ApiError("bad-answer", f"{url}: answer too large")
         return data
 
-    def _get_json(self, path: str, parse: Callable[[object], object], params: Mapping[str, object] | None = None):
-        """The parsed answer. parse checks the shape (raising ApiError) before anything is cached, so a wrong answer is
-        never served again from the cache. The cache keeps the answer as parsed, without its `install_command` keys;
-        an answer that is not JSON is never kept."""
+    def _download(self, url: str, parse: Callable[[object], object]) -> tuple[object, bytes | None]:
+        """(the parsed answer, the bytes to keep for it). parse checks the shape (raising ApiError) before anything is
+        kept. The kept bytes are the answer without its `install_command` keys; None when they cannot be written (the
+        site is asked again next time)."""
+
+        answer = _loads(self._fetch(url, MAX_JSON_BYTES, gzip=True))
+        result = parse(answer)
+        try:
+            # ASCII escapes: a lone surrogate the site may send (as "\ud800") still writes.
+            return result, json.dumps(answer).encode("ascii")
+        except (ValueError, RecursionError):
+            return result, None
+
+    def _refresh(self, url: str, parse: Callable[[object], object], old: bytes,
+                 on_newer: Callable[[object], None] | None) -> None:
+        """On the pool, once per URL at a time: fetch again. A different answer is kept and given to on_newer (in the
+        pool thread); the same answer only renews the entry's age; a failure changes nothing."""
+
+        with self._refreshing_lock:
+            if url in self._refreshing:
+                return
+            self._refreshing.add(url)
+
+        def work() -> None:
+            try:
+                result, kept = self._download(url, parse)
+                if kept is None:
+                    return
+                self.cache.put(url, kept)
+                self.cache.evict()
+                if kept != old and on_newer is not None:
+                    on_newer(result)
+            except Exception:   # a failed refresh, or a view's callback that raised, must not break the pool
+                pass
+            finally:
+                with self._refreshing_lock:
+                    self._refreshing.discard(url)
+
+        try:
+            self.pool.submit(work)
+        except RuntimeError:   # the pool is shut down
+            with self._refreshing_lock:
+                self._refreshing.discard(url)
+
+    def _get_json(self, path: str, parse: Callable[[object], object], params: Mapping[str, object] | None = None,
+                  *, on_newer: Callable[[object], None] | None = None):
+        """The parsed answer. A cached answer up to API_STALE old that parses is returned at once; when it is older
+        than API_TTL it is refreshed in the background (_refresh). With none, the site is asked and a failure raises."""
 
         url = API_BASE + path
         if params:
             url += "?" + urllib.parse.urlencode(params)
-        cached = self.cache.get(url, API_TTL)
+        cached = self.cache.get(url, API_STALE)
         if cached is not None:
             try:
-                return parse(_loads(cached))
+                result = parse(_loads(cached))
             except ApiError:
                 pass   # a bad file in the cache: ask the site again
-        answer = _loads(self._fetch(url, MAX_JSON_BYTES))
-        result = parse(answer)
-        try:
-            # ASCII escapes: a lone surrogate the site may send (as "\ud800") still writes.
-            kept = json.dumps(answer).encode("ascii")
-        except (ValueError, RecursionError):
-            return result   # not kept: the site is asked again next time
-        self.cache.put(url, kept)
-        self.cache.evict()
+            else:
+                age = self.cache.age(url)
+                if age is None or age > API_TTL:
+                    self._refresh(url, parse, cached, on_newer)
+                return result
+        result, kept = self._download(url, parse)
+        if kept is not None:
+            self.cache.put(url, kept)
+            self.cache.evict()
         return result
 
     def _parse_apps(self, answer: object) -> tuple[list[SiteApp], Mapping[str, object]]:
@@ -357,26 +429,52 @@ class AppsApi:
         pagination = answer.get("pagination")
         return [_parse_app(raw, self.lang) for raw in answer["apps"]], pagination if isinstance(pagination, Mapping) else {}
 
-    def _apps_answer(self, params: Mapping[str, object]) -> tuple[list[SiteApp], Mapping[str, object]]:
-        # lang picks the columns the site searches (Vietnamese or English text); it defaults to English there.
-        return self._get_json("/api/apps", self._parse_apps, {**params, "lang": self.lang})
-
-    def search(self, query: str, category: str = "", page: int = 1) -> SearchPage:
+    def search(self, query: str, category: str = "", page: int = 1, *,
+               on_newer: Callable[[SearchPage], None] | None = None) -> SearchPage:
         params: dict[str, object] = {"limit": PAGE_SIZE, "page": page}
         if query:
             params["q"] = query
         if category:
             params["category"] = category
-        apps, pagination = self._apps_answer(params)
-        total = _count(pagination.get("total")) if "total" in pagination else len(apps)
-        return SearchPage(apps, _count(pagination.get("page")) or page, _count(pagination.get("totalPages")) or 1, total)
+
+        def parse(answer: object) -> SearchPage:
+            apps, pagination = self._parse_apps(answer)
+            total = _count(pagination.get("total")) if "total" in pagination else len(apps)
+            return SearchPage(apps, _count(pagination.get("page")) or page,
+                              _count(pagination.get("totalPages")) or 1, total)
+
+        # lang picks the columns the site searches (Vietnamese or English text); it defaults to English there.
+        return self._get_json("/api/apps", parse, {**params, "lang": self.lang}, on_newer=on_newer)
+
+    def featured_only(self, *, on_newer: Callable[[list[SiteApp]], None] | None = None) -> list[SiteApp]:
+        """The apps the site features; empty when it features none."""
+
+        return self._get_json("/api/apps", lambda answer: self._parse_apps(answer)[0],
+                              {"featured": 1, "limit": PAGE_SIZE, "lang": self.lang}, on_newer=on_newer)
+
+    def home_picks(self, *, on_newer: Callable[[list[SiteApp]], None] | None = None) -> list[SiteApp]:
+        """The editors' picks, else the popular apps, of the site's home page."""
+
+        return self._get_json("/api/apps/homepage", self._parse_home, on_newer=on_newer)
 
     def featured(self) -> list[SiteApp]:
-        apps, _ = self._apps_answer({"featured": 1, "limit": PAGE_SIZE})
-        if apps:
-            return apps
-        # The site features nothing today: the editors' picks and the popular apps of its home page stand in.
-        return self._get_json("/api/apps/homepage", self._parse_home)
+        featured = self.featured_only()
+        return featured if featured else pick_featured(featured, self.home_picks())   # home asked only when needed
+
+    def prefetch(self) -> None:
+        """On the pool, warm the answers the Find apps page opens with; errors are ignored."""
+
+        def warm(call: Callable[[], object]) -> None:
+            try:
+                call()
+            except Exception:
+                pass
+
+        for call in (self.categories, self.featured_only, self.home_picks):
+            try:
+                self.pool.submit(warm, call)
+            except RuntimeError:
+                return
 
     def _parse_home(self, home: object) -> list[SiteApp]:
         if not isinstance(home, Mapping):
@@ -387,13 +485,13 @@ class AppsApi:
                 return [_parse_app(raw, self.lang) for raw in picks]
         return []
 
-    def detail(self, slug: str) -> SiteAppDetail:
+    def detail(self, slug: str, *, on_newer: Callable[[SiteAppDetail], None] | None = None) -> SiteAppDetail:
         def parse(raw: object) -> SiteAppDetail:
             if not isinstance(raw, Mapping):
                 raise ApiError("bad-answer", "an app is not an object")
             return SiteAppDetail(_parse_app(raw, self.lang), _screenshots(raw))
 
-        return self._get_json("/api/apps/" + urllib.parse.quote(slug, safe=""), parse)
+        return self._get_json("/api/apps/" + urllib.parse.quote(slug, safe=""), parse, on_newer=on_newer)
 
     def _parse_categories(self, raw: object) -> list[SiteCategory]:
         if not isinstance(raw, list):
@@ -411,8 +509,8 @@ class AppsApi:
                 result.append(SiteCategory(slug, (en or vi) if self.lang == "en" else (vi or en), count))
         return result
 
-    def categories(self) -> list[SiteCategory]:
-        return self._get_json("/api/categories", self._parse_categories)
+    def categories(self, *, on_newer: Callable[[list[SiteCategory]], None] | None = None) -> list[SiteCategory]:
+        return self._get_json("/api/categories", self._parse_categories, on_newer=on_newer)
 
     def icon_file(self, url: str) -> Path | None:
         """The icon as a file in the cache, fetched when it is not there; None when the address is not allowed or the
@@ -441,6 +539,12 @@ class AppsApi:
             return self._fetch(url, MAX_SHOT_BYTES, self.icon_opener)
         except ApiError:
             return None
+
+
+def pick_featured(featured: list[SiteApp], home: list[SiteApp]) -> list[SiteApp]:
+    """The site's featured apps; when it features none, its home page's picks stand in."""
+
+    return featured if featured else home
 
 
 def _fold(text: str) -> str:
