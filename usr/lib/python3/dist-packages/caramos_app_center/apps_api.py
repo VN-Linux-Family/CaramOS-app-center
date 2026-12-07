@@ -111,6 +111,7 @@ class SiteAppDetail:
 class SiteCategory:
     slug: str
     name: str
+    app_count: int | None = None   # the site's number of apps; None when it does not tell
 
 
 @dataclass(frozen=True)
@@ -393,15 +394,14 @@ class AppsApi:
             vi, en = _text(item.get("name_vi")), _text(item.get("name_en"))
             slug = _text(item.get("slug"))
             if slug:
-                result.append(SiteCategory(slug, (en or vi) if self.lang == "en" else (vi or en)))
+                count = item.get("app_count")
+                if not isinstance(count, int) or isinstance(count, bool) or count < 0:
+                    count = None
+                result.append(SiteCategory(slug, (en or vi) if self.lang == "en" else (vi or en), count))
         return result
 
     def categories(self) -> list[SiteCategory]:
         return self._get_json("/api/categories", self._parse_categories)
-
-    def category_count(self, slug: str) -> int:
-        apps, pagination = self._apps_answer({"category": slug, "limit": 1})
-        return _count(pagination.get("total")) if "total" in pagination else len(apps)
 
     def icon_file(self, url: str) -> Path | None:
         """The icon as a file in the cache, fetched when it is not there; None when the address is not allowed or the

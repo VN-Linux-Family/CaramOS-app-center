@@ -77,10 +77,6 @@ class FakeApi:
             raise self.error
         return [SiteCategory("graphics", "Do hoa"), SiteCategory("office", "Van phong")]
 
-    def category_count(self, slug):
-        self.calls.append(("count", slug))
-        return {"graphics": 7, "office": 3}[slug]
-
     def detail(self, slug):
         self.calls.append(("detail", slug))
         if self.detail_hold is not None:
@@ -141,7 +137,9 @@ class GtkCase(unittest.TestCase):
         if not Gtk.init_check():
             raise unittest.SkipTest("no display")
         Adw.init()
-        cls.Adw, cls.Gtk = Adw, Gtk
+        from caramos_app_center.ui.categories import CategoryGrid
+
+        cls.Adw, cls.Gtk, cls.CategoryGrid = Adw, Gtk, CategoryGrid
 
     def setUp(self) -> None:
         env = patch.dict(os.environ, {"LANGUAGE": "en_US:en", "PYTHONPATH": str(DIST)})
@@ -362,39 +360,44 @@ class SearchViewTests(GtkCase):
         self.assertIn("Categories", self.labels(view))
         self.assertIn("Featured apps", self.labels(view))
         self.assertIn("Krita", self.labels(view))
-        # The counts come after, one question per category.
-        wait_for(lambda: "7 apps" in self.labels(view) and "3 apps" in self.labels(view))
 
-    def test_a_category_without_apps_is_not_listed(self) -> None:
-        # Final review F13: the site lists categories nobody filled yet ("Security 0 apps").
+    def grid_buttons(self, view) -> list:
+        grids = self.widgets(view, self.CategoryGrid)
+        return self.widgets(grids[0], self.Gtk.Button) if grids else []
+
+    def test_browse_shows_categories_as_a_grid_without_counts(self) -> None:
+        api = FakeApi()
+        view = self.view(api)
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        self.assertEqual(1, len(self.widgets(view, self.CategoryGrid)))
+        self.assertEqual(["Do hoa", "Van phong"], [self.labels(b)[0] for b in self.grid_buttons(view)])
+        settle(0.2)
+        self.assertFalse([text for text in self.labels(view) if text[:1].isdigit() and text.endswith(" apps")])
+        self.assertFalse([call for call in api.calls if call[0] == "count"])
+
+    def test_empty_categories_leave_the_grid_and_the_dropdown(self) -> None:
         class Api(FakeApi):
             def categories(self):
-                return [*super().categories(), SiteCategory("security", "Bao mat")]
-
-            def category_count(self, slug):
-                self.calls.append(("count", slug))
-                return {"graphics": 7, "office": 3, "security": 0}[slug]
-
-        def rows() -> list[str]:
-            return [row.category for row in self.widgets(view, self.Gtk.ListBoxRow) if getattr(row, "category", "")]
+                return [SiteCategory("graphics", "Do hoa", 0), SiteCategory("office", "Van phong", 3)]
 
         view = self.view(Api())
+        wait_for(lambda: "Van phong" in self.labels(view))
+        self.assertEqual(["Van phong"], [self.labels(b)[0] for b in self.grid_buttons(view)])
+        dropdown = self.widgets(view, self.Gtk.DropDown)[0]
+        self.assertEqual(["All categories", "Van phong"],
+                         [dropdown.get_model().get_string(i) for i in range(dropdown.get_model().get_n_items())])
+
+    def test_categories_without_a_count_all_show(self) -> None:
+        view = self.view()
         wait_for(lambda: "Do hoa" in self.labels(view))
-        self.assertEqual(["graphics", "office", "security"], rows())   # until its count says it is empty
-        wait_for(lambda: rows() == ["graphics", "office"])
-        wait_for(lambda: "7 apps" in self.labels(view) and "3 apps" in self.labels(view))
-        self.assertNotIn("0 apps", self.labels(view))
-        view.refresh_installed()   # drawn again from the counts it knows: still not listed
-        self.assertEqual(["graphics", "office"], rows())
-        self.assertIn("7 apps", self.labels(view))
+        self.assertEqual(["Do hoa", "Van phong"], [self.labels(b)[0] for b in self.grid_buttons(view)])
 
     def test_choosing_a_category_searches_it(self) -> None:
         api = FakeApi()
         api.apps[""] = [FOTO]
         view = self.view(api)
         wait_for(lambda: "Do hoa" in self.labels(view))
-        rows = [row for row in self.widgets(view, self.Gtk.ListBoxRow) if getattr(row, "category", None)]
-        view.open_category(rows[0].category)
+        view.open_category("graphics")
         wait_for(lambda: "Fotollection" in self.labels(view))
         self.assertIn(("search", "", "graphics", 1), api.calls)
         # The catalog's own apps are not mixed into a category of the site.

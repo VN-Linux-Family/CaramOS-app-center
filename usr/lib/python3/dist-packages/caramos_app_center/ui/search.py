@@ -14,13 +14,14 @@ from dataclasses import replace
 
 from gi.repository import Adw, GLib, Gtk
 
-from ..i18n import _, ngettext
+from ..i18n import _
 
 from ..apps_api import ApiError, AppsApi, ResponseGate, SearchPage, SiteApp, SiteCategory, catalog_matches
 from ..catalog import App, Catalog, flathub_app
 from ..flathub import fetch_app
+from .categories import CategoryGrid, shown_categories
 from .common import (JobProgress, background, boxed_list, clamp, generic_icon, label, open_uri, page_box, scrolled,
-                     secondary, section, set_icon_file, themed_image)
+                     secondary, section, set_icon_file)
 from .detail import detail_content
 from .jobs import JobState
 from .rows import ICON_SIZE, StoreRow
@@ -109,26 +110,6 @@ class SiteRow(Gtk.ListBoxRow):
         return button
 
 
-class CategoryRow(Gtk.ListBoxRow):
-    """A category of the site; its number of apps is filled in when the site has told it."""
-
-    def __init__(self, category: SiteCategory) -> None:
-        super().__init__(activatable=True)
-        self.category = category.slug
-        self.add_css_class("text-row")
-        box = Gtk.Box(spacing=12)
-        title = label(category.name, "row-title", lines=1)
-        title.set_hexpand(True)
-        box.append(title)
-        self.count = secondary("", wrap=False, xalign=1.0)
-        box.append(self.count)
-        arrow = themed_image("go-next-symbolic")
-        arrow.set_valign(Gtk.Align.CENTER)
-        box.append(arrow)
-        self.set_child(box)
-        self.update_property([Gtk.AccessibleProperty.LABEL], [category.name])
-
-
 class SearchView(Adw.Bin):
     def __init__(self, catalog: Catalog, api: AppsApi, *, installed: Callable[[], set[str]],
                  installed_flatpaks: Callable[[], set[str]], on_catalog_action: Callable[[App, str], None],
@@ -153,7 +134,6 @@ class SearchView(Adw.Bin):
         self.detail_gate = ResponseGate()
         # What the page shows, to draw it again (a new installed state, the next page of results).
         self._state: tuple | None = None
-        self._counts: dict[str, int] = {}
         self._rebuild: Callable[[], Adw.NavigationPage] | None = None
         # Whether the open app is installed: the page is built again only when this changes.
         self._installed_now: Callable[[], bool] | None = None
@@ -177,7 +157,6 @@ class SearchView(Adw.Bin):
         self._cat_lock = threading.Lock()
         self._cat_loading = False
         self._loaded: list[SiteCategory] | None = None
-        self._category_rows: list[CategoryRow] = []
 
         self.entry = Gtk.SearchEntry(hexpand=True, placeholder_text=_("Search apps, accents are optional"))
         self.entry.update_property([Gtk.AccessibleProperty.LABEL], [_("Search apps")])
@@ -313,7 +292,7 @@ class SearchView(Adw.Bin):
 
         if self.categories is None:
             return
-        index = next((i + 1 for i, c in enumerate(self.categories) if c.slug == self.category), 0)
+        index = next((i + 1 for i, c in enumerate(shown_categories(self.categories)) if c.slug == self.category), 0)
         self._silent = True
         self.dropdown.set_selected(index)
         self._silent = False
@@ -330,7 +309,7 @@ class SearchView(Adw.Bin):
         if self.categories is not None:
             return
         self.categories = categories
-        names = [_("All categories")] + [category.name for category in categories]
+        names = [_("All categories")] + [category.name for category in shown_categories(categories)]
         self._silent = True
         self.dropdown.set_model(Gtk.StringList.new(names))
         self._silent = False
@@ -387,7 +366,6 @@ class SearchView(Adw.Bin):
         self._finished()
         self._state = ("browse", categories, featured)
         self._draw()
-        self._load_counts(token, categories)
 
     def _results_arrived(self, token: int, query: str, category: str, result, error) -> None:
         if not self.gate.accept(token):
@@ -423,44 +401,6 @@ class SearchView(Adw.Bin):
             elif app not in catalog_apps:
                 catalog_apps.append(app)
         return catalog_apps, rest
-
-    def _load_counts(self, token: int, categories: list[SiteCategory]) -> None:
-        """One question per category, one after the other, for the number of apps beside its name."""
-
-        def work() -> None:
-            for category in categories:
-                if not self.gate.accept(token):
-                    return
-                try:
-                    count = self.api.category_count(category.slug)
-                except ApiError:
-                    continue
-
-                def deliver(slug=category.slug, count=count) -> bool:
-                    if self.gate.accept(token):
-                        self._counts[slug] = count
-                        self._set_count(slug, count)
-                    return False
-
-                GLib.idle_add(deliver)
-
-        threading.Thread(target=work, daemon=True).start()
-
-    def _set_count(self, slug: str, count: int) -> None:
-        for row in list(self._category_rows):
-            if row.category == slug:
-                self._show_count(row, count)
-
-    def _show_count(self, row: CategoryRow, count: int) -> None:
-        """The number of apps beside the category's name; a category without apps leaves the list."""
-
-        if count > 0:
-            row.count.set_label(ngettext("%d app", "%d apps", count) % count)
-            return
-        self._category_rows.remove(row)
-        parent = row.get_parent()
-        if parent is not None:
-            parent.remove(row)
 
     # Drawing ---------------------------------------------------------------------------------
 
@@ -525,7 +465,6 @@ class SearchView(Adw.Bin):
         value = 0.0
         if keep_scroll and old is not None:
             value = old.get_vadjustment().get_value()
-        self._category_rows: list[CategoryRow] = []
         kind = self._state[0]
         if kind == "browse":
             content = self._browse_content(self._state[1], self._state[2])
@@ -547,17 +486,7 @@ class SearchView(Adw.Bin):
 
     def _browse_content(self, categories: list[SiteCategory], featured: list[SiteApp]) -> Gtk.Widget:
         box = page_box()
-        listbox = boxed_list()
-        for category in categories:
-            if self._counts.get(category.slug) == 0:
-                continue   # a category without apps is not listed
-            row = CategoryRow(category)
-            if category.slug in self._counts:
-                self._show_count(row, self._counts[category.slug])
-            self._category_rows.append(row)
-            listbox.append(row)
-        listbox.connect("row-activated", lambda _list, row: self.open_category(row.category))
-        box.append(section(_("Categories"), listbox))
+        box.append(section(_("Categories"), CategoryGrid(categories, self.open_category)))
         featured = self._one_row_per_app([], featured)[1]   # the catalog's own apps are in the picker
         if featured:
             box.append(section(_("Featured apps"), self._site_list(featured)))

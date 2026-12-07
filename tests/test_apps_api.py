@@ -148,14 +148,17 @@ class ParseTests(Base):
         again = self.api({"/api/apps/x": raw}).detail("x")
         self.assertEqual(len(again.screenshots), 2)
 
-    def test_categories_and_count(self):
+    def test_categories(self):
         api = self.api({"/api/categories": fixture("categories.json")}, lang="en")
         cats = api.categories()
         self.assertEqual((cats[0].slug, cats[0].name), ("network", "Network"))
-        api = self.api({"/api/apps": fixture("search-krita.json")})
-        self.assertEqual(api.category_count("graphics"), 2)
-        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.opener.requests[0].full_url).query)
-        self.assertEqual((query["limit"], query["category"], query["lang"]), (["1"], ["graphics"], ["vi"]))
+
+    def test_categories_carry_their_app_count(self):
+        raw = [{"slug": slug, "name_vi": slug, "name_en": slug, **extra} for slug, extra in (
+            ("a", {"app_count": 5}), ("b", {"app_count": 0}), ("c", {}), ("d", {"app_count": "7"}),
+            ("e", {"app_count": True}))]
+        got = self.api({"/api/categories": raw}).categories()
+        self.assertEqual([c.app_count for c in got], [5, 0, None, None, None])
 
     def test_featured_falls_back_to_homepage(self):
         routes = {"/api/apps": fixture("featured.json"), "/api/apps/homepage": fixture("homepage.json")}
