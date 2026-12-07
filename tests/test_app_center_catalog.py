@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 from caramos_app_center.catalog import CatalogError, load_catalog, localized, more_apps_url, parse_catalog
+from caramos_app_center.plan import default_selection
 
 ROOT = Path(__file__).parents[1]
 DATA = ROOT / "usr/share/caramos-app-center"
@@ -38,6 +39,16 @@ class ShippedCatalogTests(unittest.TestCase):
             self.assertEqual(step["default"], [], step["id"])
             self.assertNotIn("allow_none", step, step["id"])
         self.assertEqual({step.id: () for step in self.catalog.steps}, {step.id: step.default for step in self.catalog.steps})
+        # An account whose picker memory file is from 0.7.3 or 1.0 still gets nothing ticked.
+        nothing = {step.id: set() for step in self.catalog.steps}
+        self.assertEqual(nothing, default_selection(self.catalog, set(), unticked={"onlyoffice"}))
+        self.assertEqual(nothing, default_selection(self.catalog, {"firefox", "vlc"}, unticked={"onlyoffice"}))
+
+    def test_no_step_subtitle_says_something_is_preselected(self) -> None:
+        for step in self.catalog.steps:
+            for language, text in step.subtitle.items():
+                for phrase in ("chọn sẵn", "selected for you", "ticked for you"):
+                    self.assertNotIn(phrase, text, f"{step.id} {language}")
 
     def test_learning_apps_for_school_computers(self) -> None:
         # A teacher's request (2026-11-17): CaramOS for school computer labs. Nothing is picked by default, so a

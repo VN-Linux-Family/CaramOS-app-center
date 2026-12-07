@@ -30,8 +30,8 @@
       "web_category": "communication",
       "title": {"vi": "Liên lạc và họp trực tuyến", "en": "Chat and meetings"},
       "subtitle": {
-        "vi": "Nhắn tin, gọi thoại, gọi video và họp trực tuyến. Zalo đã được chọn sẵn.",
-        "en": "Messages, voice and video calls, and online meetings. Zalo is selected for you."
+        "vi": "Nhắn tin, gọi thoại, gọi video và họp trực tuyến.",
+        "en": "Messages, voice and video calls, and online meetings."
       },
       "choice": "multi",
       "apps": ["zalo-full", "telegram", "zoom", "teams", "discord"],

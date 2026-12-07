@@ -66,13 +66,12 @@ class DetectTests(unittest.TestCase):
             self.assertFalse(is_installed(chosen, set(), set(), ""), "a pin without Veyon is no Veyon")
 
     def test_an_appimage_app_is_installed_only_when_its_file_is_there(self) -> None:
-        # The vendor's AppImage under /opt is the app; a launcher left behind does not count.
-        app = dataclasses.replace(CATALOG.app("vlc"), detect={"appimage": "/opt/x/X.AppImage"})
+        # The vendor's AppImage under /opt is the app; a launcher that runs it, left behind, does not count.
         with tempfile.TemporaryDirectory() as tmp:
             image = Path(tmp) / "X.AppImage"
             launcher = Path(tmp) / "x.desktop"
-            launcher.write_text("[Desktop Entry]\n", encoding="utf-8")
-            chosen = dataclasses.replace(app, detect={"appimage": str(image)})
+            launcher.write_text(f"[Desktop Entry]\nName=X\nExec={image} %U\n", encoding="utf-8")
+            chosen = dataclasses.replace(CATALOG.app("vlc"), detect={"appimage": str(image)})
             self.assertFalse(is_installed(chosen, set(), set(), ""))
             image.write_bytes(b"\x7fELF")
             self.assertTrue(is_installed(chosen, set(), set(), ""))
