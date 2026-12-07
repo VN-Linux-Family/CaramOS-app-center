@@ -65,6 +65,21 @@ class DetectTests(unittest.TestCase):
             self.assertTrue(is_installed(chosen, set(), {"veyon-service"}, ""))
             self.assertFalse(is_installed(chosen, set(), set(), ""), "a pin without Veyon is no Veyon")
 
+    def test_an_appimage_app_is_installed_only_when_its_file_is_there(self) -> None:
+        # The vendor's AppImage under /opt is the app; a launcher left behind does not count.
+        app = dataclasses.replace(CATALOG.app("vlc"), detect={"appimage": "/opt/x/X.AppImage"})
+        with tempfile.TemporaryDirectory() as tmp:
+            image = Path(tmp) / "X.AppImage"
+            launcher = Path(tmp) / "x.desktop"
+            launcher.write_text("[Desktop Entry]\n", encoding="utf-8")
+            chosen = dataclasses.replace(app, detect={"appimage": str(image)})
+            self.assertFalse(is_installed(chosen, set(), set(), ""))
+            image.write_bytes(b"\x7fELF")
+            self.assertTrue(is_installed(chosen, set(), set(), ""))
+            image.unlink()
+            image.mkdir()
+            self.assertFalse(is_installed(chosen, set(), set(), ""), "a folder is not the AppImage")
+
 
 class PlanTests(unittest.TestCase):
     def test_skips_installed_and_preinstalled_and_counts_the_runtime_once(self) -> None:
@@ -77,10 +92,10 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(0, make_plan(CATALOG, ["brave"], {"libreoffice"}).runtime_mb)
         self.assertEqual(0, make_plan(CATALOG, ["vlc"], set()).runtime_mb)
 
-    def test_default_selection_keeps_an_installed_office_suite(self) -> None:
-        self.assertEqual({"onlyoffice"}, default_selection(CATALOG, set())["office"])
-        self.assertEqual(set(), default_selection(CATALOG, {"wps-office"})["office"])
-        self.assertEqual(set(), default_selection(CATALOG, {"google-chrome"})["browser"])
+    def test_default_selection_ticks_nothing_whatever_is_installed(self) -> None:
+        nothing = {step.id: set() for step in CATALOG.steps}
+        self.assertEqual(nothing, default_selection(CATALOG, set()))
+        self.assertEqual(nothing, default_selection(CATALOG, {"wps-office", "google-chrome"}))
 
     def test_format_size_uses_the_session_decimal_mark(self) -> None:
         with patch.dict(os.environ, {"LANGUAGE": "vi_VN:vi"}):

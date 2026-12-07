@@ -29,15 +29,15 @@ class ShippedCatalogTests(unittest.TestCase):
         self.assertEqual(["office", "browser", "chat", "extras", "media", "education", "teaching", "business", "signing"],
                          [step.id for step in self.catalog.steps])
         self.assertEqual({"wps-office", "onlyoffice", "libreoffice"}, set(steps["office"].apps))
-        self.assertEqual("single", steps["office"].choice)
-        self.assertTrue(steps["office"].allow_none)
         self.assertIn("zalo-full", steps["chat"].apps)
-        self.assertEqual(("google-chrome",), steps["browser"].default)
-        # CaramOS 1.0.21 ships no Zalo, so the recommended set installs it.
-        self.assertEqual(("zalo-full",), steps["chat"].default)
-        # The recommended set stays: the Microsoft fonts and VLC, now in two steps.
-        self.assertEqual(("ms-fonts",), steps["extras"].default)
-        self.assertEqual(("vlc",), steps["media"].default)
+
+    def test_every_step_takes_any_number_and_ticks_nothing(self) -> None:
+        raw = json.loads(CATALOG.read_text(encoding="utf-8"))
+        for step in raw["steps"]:
+            self.assertEqual(step["choice"], "multi", step["id"])
+            self.assertEqual(step["default"], [], step["id"])
+            self.assertNotIn("allow_none", step, step["id"])
+        self.assertEqual({step.id: () for step in self.catalog.steps}, {step.id: step.default for step in self.catalog.steps})
 
     def test_learning_apps_for_school_computers(self) -> None:
         # A teacher's request (2026-11-17): CaramOS for school computer labs. Nothing is picked by default, so a
@@ -49,7 +49,6 @@ class ShippedCatalogTests(unittest.TestCase):
         education, teaching = steps["education"], steps["teaching"]
         for step in (education, teaching):
             self.assertEqual((), step.default)
-            self.assertTrue(step.allow_none)
             self.assertEqual("multi", step.choice)
             self.assertEqual("education", step.web_category)
         self.assertEqual({"gcompris", "minimouse", "klickety", "tuxpaint", "kolourpaint", "thecolor", "tuxtype", "ktouch",
@@ -132,7 +131,7 @@ class ShippedCatalogTests(unittest.TestCase):
         # virtual package here would make a removal take fcitx5-modules, and Lotus with it.
         steps = {step.id: step for step in self.catalog.steps}
         self.assertIn("chinese-input", steps["extras"].apps)
-        self.assertNotIn("chinese-input", steps["extras"].default)
+        self.assertEqual((), steps["extras"].default)
         app = self.catalog.app("chinese-input")
         self.assertEqual(("apt", "ubuntu", "tools"), (app.method, app.source, app.category))
         self.assertEqual(("fcitx5-chinese-addons", "fcitx5-pinyin", "fcitx5-table", "fcitx5-module-chttrans",
@@ -166,7 +165,7 @@ class ShippedCatalogTests(unittest.TestCase):
         # cannot update or sign in however it is installed (the owner's decision, 2026-11-25).
         steps = {step.id: step for step in self.catalog.steps}
         self.assertIn("spotify", steps["media"].apps)
-        self.assertNotIn("spotify", steps["media"].default)
+        self.assertEqual((), steps["media"].default)
         app = self.catalog.app("spotify")
         self.assertEqual(("com.spotify.Client", "media"), (app.flatpak_id, app.category))
         for language in ("vi", "en"):
@@ -254,7 +253,7 @@ class ShippedCatalogTests(unittest.TestCase):
         # CaramOS did not make first asks Cancel / Learn more / Install.
         step = next(step for step in self.catalog.steps if step.id == "signing")
         self.assertEqual(("caramos-ky-so", "vgca-xeonline", "ky-so-da-nang"), step.apps)
-        self.assertEqual(("multi", True, ()), (step.choice, step.allow_none, step.default))
+        self.assertEqual(("multi", False, ()), (step.choice, step.allow_none, step.default))
         self.assertEqual("Chữ ký số", step.title["vi"])
         self.assertEqual({"vi": "https://caramos.vietnamlinuxfamily.net/chu-ky-so/",
                           "en": "https://caramos.vietnamlinuxfamily.net/en/digital-signatures/"}, dict(step.link.url))
@@ -355,7 +354,7 @@ class ValidationTests(unittest.TestCase):
     def test_rejects_inconsistent_steps(self) -> None:
         self.broken(lambda d: d["steps"][0].update(apps=["unknown-app"]))
         self.broken(lambda d: d["steps"][0].update(default=["telegram"]))
-        self.broken(lambda d: d["steps"][0].update(default=["onlyoffice", "libreoffice"]))
+        self.broken(lambda d: d["steps"][0].update(choice="single", default=["onlyoffice", "libreoffice"]))  # one at most
         self.broken(lambda d: d["steps"][0].update(web_category="office&x=1"))
 
     def test_rejects_missing_translation(self) -> None:
@@ -413,6 +412,27 @@ class ValidationTests(unittest.TestCase):
         self.broken(link(label={"vi": "", "en": "x"}))
         self.broken(link(extra="x"))
         self.broken(lambda d: next(s for s in d["steps"] if s["id"] == "signing")["link"].pop("label"))
+
+    def test_appimage_detection_needs_a_path_under_opt_alone(self) -> None:
+        def detect(value):
+            return lambda d: next(a for a in d["apps"] if a["id"] == "vlc").update(detect=value)
+
+        good = copy.deepcopy(self.data)
+        detect({"appimage": "/opt/x/X.AppImage"})(good)
+        self.assertEqual({"appimage": "/opt/x/X.AppImage"}, dict(parse_catalog(good, RECIPES).app("vlc").detect))
+        self.broken(detect({"appimage": "/usr/local/bin/X.AppImage"}))
+        self.broken(detect({"appimage": "/opt/x/x.deb"}))
+        self.broken(detect({"appimage": 3}))
+        self.broken(detect({"appimage": "/opt/x/X.AppImage", "deb": "x"}))
+        self.broken(detect({"appimage": "/opt/x/X.AppImage", "file": "/etc/x"}))
+
+    def test_a_single_choice_step_still_works_in_the_schema(self) -> None:
+        # The shipped catalog takes any number in every step, but the schema keeps single and allow_none.
+        data = copy.deepcopy(self.data)
+        step = next(s for s in data["steps"] if s["id"] == "office")
+        step.update(choice="single", allow_none=True, default=["onlyoffice"])
+        parsed = next(s for s in parse_catalog(data, RECIPES).steps if s.id == "office")
+        self.assertEqual(("single", True, ("onlyoffice",)), (parsed.choice, parsed.allow_none, parsed.default))
 
     def test_community_is_a_flag_of_recipes(self) -> None:
         self.broken(lambda d: d["apps"][0].update(community=True))   # ONLYOFFICE, from Flathub

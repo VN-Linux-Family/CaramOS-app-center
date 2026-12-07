@@ -35,8 +35,8 @@ CHOICES = ("single", "multi")
 BADGES = ("recommended", "popular")
 # deb: the package is installed. zalo_flavour: Zalo's state file says this build. file / not_file: a file a recipe
 # writes is there / is not (Veyon 4.7's apt pin), for the two versions of one set of packages (Veyon 4.11 and 4.7).
-# Several of deb, file and not_file must all hold.
-DETECT_KEYS = ("deb", "zalo_flavour", "file", "not_file")
+# Several of deb, file and not_file must all hold. appimage: the vendor's AppImage a recipe puts under /opt is there.
+DETECT_KEYS = ("deb", "zalo_flavour", "file", "not_file", "appimage")
 WEB_KEYS = ("url", "hosts", "block_ads", "open")
 # Where a website opens: in a window of its own (webview.py), or in the user's web browser for sites whose terms do not
 # allow a window of ours (Polypad's).
@@ -323,8 +323,12 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
     detect = raw.get("detect")
     if detect is not None:
         _require(isinstance(detect, Mapping) and bool(detect) and set(detect) <= set(DETECT_KEYS)
-                 and ("zalo_flavour" not in detect or len(detect) == 1),
-                 f"{where}: detect needs {', '.join(DETECT_KEYS)} (zalo_flavour alone)")
+                 and not ({"zalo_flavour", "appimage"} & set(detect) and len(detect) > 1),
+                 f"{where}: detect needs {', '.join(DETECT_KEYS)} (zalo_flavour and appimage alone)")
+        _require("appimage" not in detect or (isinstance(detect["appimage"], str)
+                                              and detect["appimage"].startswith("/opt/")
+                                              and detect["appimage"].endswith(".AppImage")),
+                 f"{where}: detect appimage must be a path under /opt that ends in .AppImage")
         for key in ("file", "not_file"):
             _require(key not in detect or (isinstance(detect[key], str) and detect[key].startswith("/etc/")),
                      f"{where}: detect {key} must be a path under /etc")
