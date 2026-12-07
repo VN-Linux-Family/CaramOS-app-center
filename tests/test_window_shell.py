@@ -663,29 +663,6 @@ class WindowShellTests(unittest.TestCase):
         self.assertEqual("3", window.sidebar.count.get_label())
         self.assertTrue(window.sidebar.count.get_visible())
 
-    def test_the_picker_can_open_find_more_links_inside(self) -> None:
-        from caramos_app_center.ui.wizard import WizardView
-
-        asked: list[str] = []
-        picker = WizardView(CATALOG, set(), on_install=lambda ids: None, on_remove=lambda app: None,
-                            on_finish=lambda: None, on_later=None, on_more=asked.append)
-        site = 'href="https://apps.vietnamlinuxfamily.net/'
-        links = [label for label in self._all(picker, self.Gtk.Label) if site in label.get_label()]
-        for label in links:
-            self.assertTrue(label.emit("activate-link", "https://apps.vietnamlinuxfamily.net/browse"))
-        expected = [""] + [step.web_category for step in CATALOG.steps if step.link is None] + [""]
-        self.assertEqual(expected, asked)
-
-    def _all(self, widget, kind) -> list:
-        found = []
-        child = widget.get_first_child()
-        while child is not None:
-            if isinstance(child, kind):
-                found.append(child)
-            found += self._all(child, kind)
-            child = child.get_next_sibling()
-        return found
-
 
 if __name__ == "__main__":
     unittest.main()

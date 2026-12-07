@@ -18,14 +18,12 @@ from .common import JobProgress, app_icon, label, secondary, size_text, themed_i
 ICON_SIZE = 40
 
 
-def _text_column(app: App, *, one_line: bool, note: str = "") -> Gtk.Box:
-    """Name (600) above the summary (secondary); note, when given, is a third line in the accent colour."""
+def _text_column(app: App, *, one_line: bool) -> Gtk.Box:
+    """Name (600) above the summary (secondary)."""
 
     column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER, hexpand=True)
     column.append(label(app.name, "row-title", lines=1 if one_line else 0))
     column.append(secondary(app.summary_text(), lines=1 if one_line else 0))
-    if note:
-        column.append(label(note, "secondary", "accent"))
     return column
 
 
@@ -114,8 +112,7 @@ class ChoiceRow(Gtk.ListBoxRow):
         box = _row_box()
         box.append(self.check)
         box.append(app_icon(app, ICON_SIZE))
-        note = _("Recommended for most people.") if app.badge == "recommended" else ""
-        box.append(_text_column(app, one_line=False, note=note))
+        box.append(_text_column(app, one_line=False))
         box.append(_status_text(size_text(app)))
         info = Gtk.Button(valign=Gtk.Align.CENTER, tooltip_text=_("More about %s") % app.name)
         info.set_child(themed_image("info-outline-symbolic", "dialog-information-symbolic"))

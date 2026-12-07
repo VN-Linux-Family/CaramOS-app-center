@@ -1,7 +1,7 @@
 """The app picker remembers what the user unticked (ticket H-1253): it ticked the suggested apps again at every open,
 so someone who did not want them unticked them every time. A suggestion the user unticks, or an app they remove, is
 kept in ~/.config/caramos-app-center/picker.json and stays unticked; "Untick all" at the top unticks everything; the
-VNLF app site is linked at the top as well as at the bottom."""
+site's Find apps is linked under the title."""
 
 from __future__ import annotations
 
@@ -205,23 +205,17 @@ class PickerTests(TempHome):
         self.assertEqual([], again.selected_ids())
         self.assertFalse(again.untick_button.get_sensitive())
 
-    def test_the_app_site_is_linked_at_the_top_and_at_the_bottom(self) -> None:
+    def test_find_other_apps_is_under_the_title_and_the_site_is_no_longer_linked(self) -> None:
         from gi.repository import Gtk
 
-        from caramos_app_center.catalog import localized
-
         with mock.patch.dict(os.environ, {"LANGUAGE": "en_US:en"}):
-            texts = [label.get_label() for label in self.widgets(self.picker(), Gtk.Label)]
-            first_step = texts.index(localized(TICKED.steps[0].title))
-        site = [index for index, text in enumerate(texts) if f'href="{MORE_APPS_URL}?from=caramos"' in text]
-        self.assertEqual(2, len(site), texts)
-        self.assertLess(site[0], first_step)                   # under the heading
-        self.assertGreater(site[1], first_step)                # and after the last step, as before
-        self.assertIn("Need another app?", texts[site[0]])
-        self.assertIn("Find more on apps.vietnamlinuxfamily.net", texts[site[0]])
-        self.assertIn("find the app you need?", texts[site[1]])   # markup: "Can&#x27;t"
+            picker = self.picker()
+            texts = [label.get_label() for label in self.widgets(picker, Gtk.Label)]
+            buttons = [button.get_label() for button in self.widgets(picker, Gtk.Button)]
+        self.assertIn("Find other apps", buttons)
+        self.assertFalse(any(MORE_APPS_URL in text for text in texts), texts)   # the site has its own place now
         po = (ROOT / "po/caramos-app-center/vi.po").read_text(encoding="utf-8")
-        self.assertIn('msgid "Need another app?"\nmsgstr "Cần ứng dụng khác?"', po)
+        self.assertIn('msgid "Find other apps"\nmsgstr "Tìm ứng dụng khác"', po)
         self.assertIn('msgid "Untick all"\nmsgstr "Bỏ chọn tất cả"', po)
 
     def test_choices_given_after_a_removal_win_over_the_memory(self) -> None:

@@ -165,8 +165,8 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(("Veyon 4.11 (bản mới)", "Veyon 4.7 (bản cũ)"),
                          (vi.app("veyon-4-11").name, vi.app("veyon-4-7").name))
         self.assertEqual(("Veyon 4.11 (new)", "Veyon 4.7 (older)"), (en.app("veyon-4-11").name, en.app("veyon-4-7").name))
-        teaching = next(step for step in vi.steps if step.id == "teaching")
-        self.assertEqual(["veyon-4-11", "veyon-4-7"], [a for a in teaching.apps if a.startswith("veyon")])
+        education = next(step for step in vi.steps if step.id == "education")
+        self.assertEqual(["veyon-4-11", "veyon-4-7"], [a for a in education.apps if a.startswith("veyon")])
         self.assertEqual(("caramos-package", "ubuntu"), (vi.app("veyon-4-11").source, vi.app("veyon-4-7").source))
         self.assertIsNone(vi.app("veyon-4-11").warning, "moving to the new version asks nothing")
         self.assertIsNotNone(vi.app("veyon-4-7").warning)

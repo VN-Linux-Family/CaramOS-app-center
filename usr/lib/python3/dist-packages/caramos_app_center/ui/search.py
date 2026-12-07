@@ -203,6 +203,8 @@ class SearchView(Adw.Bin):
         view.add_top_bar(header)
         view.set_content(self.stack)
         self.root_page = Adw.NavigationPage(title=_("Find apps"), tag="search", child=view)
+        # Typing on the start page or the results goes to the search box; an app's page, pushed above, is not captured.
+        self.entry.set_key_capture_widget(view)
         self.navigation = Adw.NavigationView()
         self.navigation.add(self.root_page)
         self.navigation.connect("popped", self._on_popped)
@@ -248,6 +250,35 @@ class SearchView(Adw.Bin):
         self._select_category()
         self._silent = False
         self._run()
+
+    def focus_search(self) -> None:
+        """Put the cursor in the search box, keeping what it says."""
+
+        self._take_focus()
+
+    def start_search(self, text: str) -> None:
+        """Look for text in every category (a key typed on the picker): the box says it, the cursor after it."""
+
+        self._cancel_timer()
+        self.category = ""
+        self._silent = True
+        self.entry.set_text(text)
+        self._select_category()   # puts the dropdown on "All categories"; it also ends the silence
+        self._silent = False
+        self._take_focus()
+        # The same wait as for typing, so a second key typed at once joins the first in one search.
+        self._timer = GLib.timeout_add(DEBOUNCE_MS, self._debounced)
+
+    def _take_focus(self) -> None:
+        """The box may not be on screen yet (the section was built a moment ago): ask again once the loop runs."""
+
+        self.entry.get_delegate().grab_focus_without_selecting()
+        GLib.idle_add(self._grab_again)
+
+    def _grab_again(self) -> bool:
+        self.entry.get_delegate().grab_focus_without_selecting()
+        self.entry.set_position(-1)
+        return False
 
     def _search_now(self) -> None:
         self.search(self.entry.get_text())

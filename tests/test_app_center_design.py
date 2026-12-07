@@ -376,8 +376,75 @@ class WidgetTests(unittest.TestCase):
         self.assertTrue(office.get_subtitle().endswith(", 1 selected"), office.get_subtitle())
         choices["libreoffice"].activate()
         self.assertFalse(office.get_subtitle().endswith("selected"), office.get_subtitle())
-        labels = " ".join(self.labels(office))
-        self.assertIn("See more", labels)                       # the step's sentence and link come first
+
+    def labels_of(self, widget) -> list[str]:
+        from gi.repository import Gtk
+
+        return [label.get_label() for label in self.rows(widget, Gtk.Label)]
+
+    def test_suggestions_say_less(self) -> None:
+        from caramos_app_center.ui.rows import ChoiceRow
+
+        with mock.patch.dict(os.environ, {"LANGUAGE": "en_US:en"}):
+            picker = self.picker(set())
+            choices = {row.app.id: row for row in self.rows(picker, ChoiceRow)}
+            choices["turbowarp"].activate_choice()   # an app from Flathub
+            choices["libreoffice"].activate_choice()
+            for group in self.groups(picker).values():
+                group.set_expanded(True)
+            labels = self.labels_of(picker)
+        self.assertIn("Pick the apps you need", labels)
+        self.assertTrue(any(label == "Find other apps" for label in self.button_labels(picker)))
+        for text in ("in the background", "Recommended for most people.", "Find more on", "See more", "Includes ",
+                     "Need another app?", "find the app you need"):
+            self.assertFalse(any(text in label for label in labels), (text, labels))
+
+    def button_labels(self, widget) -> list[str]:
+        from gi.repository import Gtk
+
+        return [button.get_label() for button in self.rows(widget, Gtk.Button) if button.get_label()]
+
+    def test_live_session_warning_stays(self) -> None:
+        with mock.patch.dict(os.environ, {"LANGUAGE": "en_US:en"}), \
+                mock.patch("caramos_app_center.firstrun.is_live_session", return_value=True):
+            picker = self.picker(set())
+            labels = self.labels_of(picker)
+        self.assertTrue(any("You are trying CaramOS from the USB" in label for label in labels), labels)
+
+    def test_find_other_apps_calls_on_find(self) -> None:
+        from gi.repository import Gtk
+
+        from caramos_app_center.ui.wizard import WizardView
+
+        calls: list[str] = []
+        with mock.patch.dict(os.environ, {"LANGUAGE": "en_US:en"}):
+            picker = WizardView(CATALOG, set(), on_install=lambda ids: None, on_remove=lambda app: None,
+                                on_finish=lambda: None, on_later=None, on_find=lambda: calls.append("find"))
+        button = next(b for b in self.rows(picker, Gtk.Button) if b.get_label() == "Find other apps")
+        button.emit("clicked")
+        self.assertEqual(["find"], calls)
+
+    def test_typing_on_suggestions_searches_find_apps(self) -> None:
+        from gi.repository import Gdk, Gtk
+
+        from caramos_app_center.ui.wizard import WizardView
+
+        typed: list[str] = []
+        picker = WizardView(CATALOG, set(), on_install=lambda ids: None, on_remove=lambda app: None,
+                            on_finish=lambda: None, on_later=None, on_type=typed.append)
+        window = Gtk.Window(child=picker)
+        self.addCleanup(window.destroy)
+        controller = next(c for c in picker.observe_controllers() if isinstance(c, Gtk.EventControllerKey))
+        none = Gdk.ModifierType(0)
+        self.assertTrue(controller.emit("key-pressed", Gdk.KEY_v, 0, none))
+        self.assertEqual(["v"], typed)
+        self.assertFalse(controller.emit("key-pressed", Gdk.KEY_v, 0, Gdk.ModifierType.CONTROL_MASK))
+        self.assertFalse(controller.emit("key-pressed", Gdk.KEY_space, 0, none))
+        self.assertFalse(controller.emit("key-pressed", Gdk.KEY_Return, 0, none))
+        self.assertEqual(["v"], typed)
+        with mock.patch.object(window, "get_focus", return_value=Gtk.Entry()):
+            self.assertFalse(controller.emit("key-pressed", Gdk.KEY_v, 0, none))
+        self.assertEqual(["v"], typed)
 
     def test_a_group_opens_when_asked_and_the_picker_says_which_are_open(self) -> None:
         from caramos_app_center.ui.wizard import WizardView

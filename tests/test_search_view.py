@@ -424,6 +424,32 @@ class SearchViewTests(GtkCase):
         settle()
         self.assertEqual([("search", "kri", "", 1)], [call for call in api.calls if call[0] == "search"])
 
+    def test_start_search_searches_every_category(self) -> None:
+        api = FakeApi()
+        view = self.view(api)
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        view.open_category("graphics")
+        wait_for(lambda: ("search", "", "graphics", 1) in api.calls)
+        view.start_search("vs")
+        wait_for(lambda: api.calls[-1] == ("search", "vs", "", 1))
+        self.assertEqual("vs", self.widgets(view, self.Gtk.SearchEntry)[0].get_text())
+        self.assertEqual(0, self.widgets(view, self.Gtk.DropDown)[0].get_selected())
+        settle()
+        # Only the debounced search for "vs": the dropdown going back to all categories asks nothing of its own.
+        self.assertEqual([("search", "", "graphics", 1), ("search", "vs", "", 1)],
+                         [call for call in api.calls if call[0] == "search"])
+
+    def test_focus_search_keeps_the_text(self) -> None:
+        view = self.view()
+        view.entry.set_text("kri")
+        view.focus_search()
+        settle(0.1)
+        self.assertEqual("kri", view.entry.get_text())
+
+    def test_typing_on_find_apps_goes_to_the_search_box(self) -> None:
+        view = self.view()
+        self.assertIs(view.root_page.get_child(), view.entry.get_key_capture_widget())
+
     def test_clearing_the_entry_shows_the_start_page_again(self) -> None:
         view = self.view()
         view.search("krita")
@@ -895,18 +921,20 @@ class WindowSearchTests(GtkCase):
         wait_for(lambda: ("featured",) in self.api.calls)
         wait_for(lambda: self.window.flatpaks == {"org.kde.krita"})
 
-    def test_the_pickers_see_more_opens_find_apps_on_that_category(self) -> None:
+    def test_the_pickers_find_other_apps_opens_find_apps_with_the_cursor_in_the_box(self) -> None:
         self.window._on_detected(set())
         self.assertEqual("wizard", self.window.stack.get_visible_child_name())
-        self.window.wizard.on_more("office")
+        self.window.wizard.on_find()
         self.assertEqual("search", self.window.section)
-        wait_for(lambda: "Fotollection" in self.labels(self.window.search_view))
-        self.assertIn(("search", "", "office", 1), self.api.calls)
-        self.assertNotIn(("featured",), self.api.calls)
-        # The link at the top of the picker opens the whole site.
-        self.window.show_section("suggest")
-        self.window.wizard.on_more("")
-        wait_for(lambda: ("featured",) in self.api.calls or ("search", "", "", 1) in self.api.calls)
+        self.assertIsNotNone(self.window.search_view)
+        wait_for(lambda: ("featured",) in self.api.calls)
+
+    def test_a_key_typed_on_the_picker_searches_every_category(self) -> None:
+        self.window._on_detected(set())
+        self.window.wizard.on_type("v")
+        self.assertEqual("search", self.window.section)
+        self.assertEqual("v", self.window.search_view.entry.get_text())
+        wait_for(lambda: ("search", "v", "", 1) in self.api.calls)
 
     def test_a_site_app_installs_from_flathub(self) -> None:
         calls: list = []

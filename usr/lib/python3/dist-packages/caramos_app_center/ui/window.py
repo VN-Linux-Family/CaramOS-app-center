@@ -187,11 +187,17 @@ class MainWindow(Adw.ApplicationWindow):
         return AppsApi(ApiCache(updates.cache_dir(Path.home(), os.environ) / "api"), lang=ui_language(),
                        version=problem._version())
 
-    def _open_search(self, category: str) -> None:
-        """A link of the picker to the VNLF apps site: Find apps, on that category ("" for the whole site)."""
+    def _find_apps(self) -> None:
+        """The picker's "Find other apps" link: Find apps, with the cursor in the search box."""
 
         self.show_section("search")
-        self.search_view.open_category(category)
+        self.search_view.focus_search()
+
+    def _search_for(self, text: str) -> None:
+        """A key typed on the picker: Find apps, searching every category for it."""
+
+        self.show_section("search")
+        self.search_view.start_search(text)
 
     def _refresh_flatpaks(self) -> None:
         def work() -> None:
@@ -318,7 +324,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.wizard = WizardView(self.catalog, self.installed, on_install=self._install_from_wizard,
                                  on_remove=self._remove_from_wizard, on_finish=self._finish_wizard,
                                  on_later=self.close if self.first_run else None, selection=selection,
-                                 agreed=self.agreed, memory=self.picker_memory, on_more=self._open_search,
+                                 agreed=self.agreed, memory=self.picker_memory, on_find=self._find_apps,
+                                 on_type=self._search_for,
                                  expanded=expanded)
         self._set_page("wizard", self.wizard)
 

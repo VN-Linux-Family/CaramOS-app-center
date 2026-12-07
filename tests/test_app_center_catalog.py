@@ -27,7 +27,7 @@ class ShippedCatalogTests(unittest.TestCase):
 
     def test_first_run_steps_offer_the_choices_from_issue_46(self) -> None:
         steps = {step.id: step for step in self.catalog.steps}
-        self.assertEqual(["office", "browser", "chat", "extras", "media", "education", "teaching", "business", "signing"],
+        self.assertEqual(["office", "browser", "chat", "extras", "media", "education", "business", "signing"],
                          [step.id for step in self.catalog.steps])
         self.assertEqual({"wps-office", "onlyoffice", "chitup-office", "libreoffice"}, set(steps["office"].apps))
         self.assertIn("zalo-full", steps["chat"].apps)
@@ -52,31 +52,31 @@ class ShippedCatalogTests(unittest.TestCase):
         self.assertEqual(nothing, default_selection(self.catalog, set(), unticked={"onlyoffice"}))
         self.assertEqual(nothing, default_selection(self.catalog, {"firefox", "vlc"}, unticked={"onlyoffice"}))
 
-    def test_no_step_subtitle_says_something_is_preselected(self) -> None:
-        for step in self.catalog.steps:
-            for language, text in step.subtitle.items():
-                for phrase in ("chọn sẵn", "selected for you", "ticked for you"):
-                    self.assertNotIn(phrase, text, f"{step.id} {language}")
+    def test_no_step_has_a_subtitle(self) -> None:
+        data = json.loads((DATA / "catalog.json").read_text(encoding="utf-8"))
+        self.assertEqual([], [step["id"] for step in data["steps"] if "subtitle" in step])
+
+    def test_education_is_one_group(self) -> None:
+        # One group since 1.2 (it was two). Veyon 4.11 and 4.7 (2/12/2026): a lab picks the new version or the one of
+        # CaramOS 1.4.
+        steps = {step.id: step for step in self.catalog.steps}
+        self.assertNotIn("teaching", steps)
+        education = steps["education"]
+        self.assertEqual({"vi": "Giáo dục", "en": "Education"}, dict(education.title))
+        self.assertEqual(["gcompris", "turbowarp", "geogebra", "tuxpaint", "kolourpaint", "ktouch", "klavaro", "tuxtype",
+                          "minimouse", "klickety", "thecolor", "polypad-tangram", "kturtle", "thonny", "stellarium",
+                          "leocad", "exelearning", "veyon-4-11", "veyon-4-7"], list(education.apps))
+        self.assertEqual(set(education.apps), {app.id for app in self.catalog.apps_in("education")})
+        self.assertEqual("education", education.web_category)
+        self.assertEqual((), education.default)
+        self.assertEqual("multi", education.choice)
 
     def test_learning_apps_for_school_computers(self) -> None:
         # A teacher's request (2026-11-17): CaramOS for school computer labs. Nothing is picked by default, so a
         # home install does not download them; apt where Ubuntu has a current version (lighter than Flatpak
-        # runtimes on 2 GB lab computers), Flathub for Scratch 3 and GeoGebra 6. Two steps since the second request
-        # (2026-11-25, the Windows programs Vietnamese schools use): the children's computer skills, then programming,
-        # science and the teachers' own tools.
-        steps = {step.id: step for step in self.catalog.steps}
-        education, teaching = steps["education"], steps["teaching"]
-        for step in (education, teaching):
-            self.assertEqual((), step.default)
-            self.assertEqual("multi", step.choice)
-            self.assertEqual("education", step.web_category)
-        self.assertEqual({"gcompris", "minimouse", "klickety", "tuxpaint", "kolourpaint", "thecolor", "tuxtype", "ktouch",
-                          "klavaro", "polypad-tangram"}, set(education.apps))
-        # Veyon 4.11 and 4.7 (2/12/2026): a lab picks the new version or the one of CaramOS 1.4, computer by computer.
-        self.assertEqual({"turbowarp", "kturtle", "thonny", "geogebra", "stellarium", "leocad", "exelearning",
-                          "veyon-4-11", "veyon-4-7"}, set(teaching.apps))
-        self.assertEqual(set(education.apps) | set(teaching.apps), {app.id for app in self.catalog.apps_in("education")})
-        methods = {app_id: self.catalog.app(app_id).method for app_id in (*education.apps, *teaching.apps)}
+        # runtimes on 2 GB lab computers), Flathub for Scratch 3 and GeoGebra 6.
+        education = next(step for step in self.catalog.steps if step.id == "education")
+        methods = {app_id: self.catalog.app(app_id).method for app_id in education.apps}
         self.assertEqual({"turbowarp": "flatpak", "geogebra": "flatpak", "leocad": "flatpak", "exelearning": "recipe",
                           "veyon-4-11": "recipe", "veyon-4-7": "recipe",
                           "minimouse": "web", "thecolor": "web", "polypad-tangram": "web"},

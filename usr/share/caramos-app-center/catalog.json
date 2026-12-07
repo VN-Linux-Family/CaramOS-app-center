@@ -5,10 +5,6 @@
       "id": "office",
       "web_category": "office",
       "title": {"vi": "Bộ ứng dụng văn phòng", "en": "Office suite"},
-      "subtitle": {
-        "vi": "Soạn văn bản, bảng tính và trình chiếu. Chọn bộ bạn muốn, sau này cài thêm bộ khác cũng được.",
-        "en": "Documents, spreadsheets and presentations. Pick the suites you want; you can add others later."
-      },
       "choice": "multi",
       "apps": ["onlyoffice", "chitup-office", "wps-office", "libreoffice"],
       "default": []
@@ -17,10 +13,6 @@
       "id": "browser",
       "web_category": "network",
       "title": {"vi": "Trình duyệt web", "en": "Web browsers"},
-      "subtitle": {
-        "vi": "Firefox đã có sẵn. Chọn thêm trình duyệt bạn quen dùng.",
-        "en": "Firefox is already installed. Add the browsers you are used to."
-      },
       "choice": "multi",
       "apps": ["google-chrome", "coccoc", "microsoft-edge", "brave", "firefox"],
       "default": []
@@ -29,10 +21,6 @@
       "id": "chat",
       "web_category": "communication",
       "title": {"vi": "Liên lạc và họp trực tuyến", "en": "Chat and meetings"},
-      "subtitle": {
-        "vi": "Nhắn tin, gọi thoại, gọi video và họp trực tuyến.",
-        "en": "Messages, voice and video calls, and online meetings."
-      },
       "choice": "multi",
       "apps": ["zalo-full", "telegram", "zoom", "teams", "discord"],
       "default": []
@@ -41,10 +29,6 @@
       "id": "extras",
       "web_category": "utility",
       "title": {"vi": "Tiện ích thường dùng", "en": "Everyday tools"},
-      "subtitle": {
-        "vi": "Phông chữ cho file Word, thư điện tử, ghi chú, hỗ trợ từ xa, VPN của cơ quan và bộ gõ tiếng Trung.",
-        "en": "Fonts for Word files, email, notes, remote help, your workplace's VPN and Chinese input."
-      },
       "choice": "multi",
       "apps": ["ms-fonts", "thunderbird", "obsidian", "rustdesk", "anydesk", "openconnect", "chinese-input"],
       "default": []
@@ -53,10 +37,6 @@
       "id": "media",
       "web_category": "audiovideo",
       "title": {"vi": "Phim, nhạc, ảnh và thiết kế", "en": "Video, music, photos and design"},
-      "subtitle": {
-        "vi": "Xem phim, nghe nhạc, quay màn hình, dựng video, sửa ảnh, vẽ logo và áp phích.",
-        "en": "Watch videos, listen to music, record the screen, edit videos and photos, draw logos and posters."
-      },
       "choice": "multi",
       "apps": ["vlc", "spotify", "obs-studio", "kdenlive", "gimp", "inkscape"],
       "default": []
@@ -64,35 +44,19 @@
     {
       "id": "education",
       "web_category": "education",
-      "title": {"vi": "Tin học cho các em", "en": "Computer skills for children"},
-      "subtitle": {
-        "vi": "Tập dùng chuột, gõ phím 10 ngón, vẽ, tô màu và xếp hình cho tiết Tin học tiểu học, thay cho Clickomania, Rapid Typing và Paint trên Windows. Hợp cho máy ở trường hay máy của con.",
-        "en": "Mouse practice, touch typing, drawing, colouring and shape puzzles for primary school computer lessons, in place of Clickomania, Rapid Typing and Paint on Windows. For school computers or your children's."
-      },
+      "title": {"vi": "Giáo dục", "en": "Education"},
       "choice": "multi",
-      "apps": ["gcompris", "minimouse", "klickety", "tuxpaint", "kolourpaint", "thecolor", "tuxtype", "ktouch", "klavaro", "polypad-tangram"],
-      "default": []
-    },
-    {
-      "id": "teaching",
-      "web_category": "education",
-      "title": {"vi": "Lập trình, Toán, Khoa học và soạn bài giảng", "en": "Programming, maths, science and lessons"},
-      "subtitle": {
-        "vi": "Scratch và Python, hình học, bầu trời sao, lắp mô hình LEGO cho tiết STEM, soạn bài giảng điện tử cho thầy cô, và Veyon cho Phòng máy, bản mới hay bản cũ.",
-        "en": "Scratch and Python, geometry, the night sky, LEGO models for STEM lessons, e-lessons for teachers to make, and Veyon for Computer Lab, the new version or the old one."
-      },
-      "choice": "multi",
-      "apps": ["turbowarp", "kturtle", "thonny", "geogebra", "stellarium", "leocad", "exelearning", "veyon-4-11", "veyon-4-7"],
+      "apps": [
+        "gcompris", "turbowarp", "geogebra", "tuxpaint", "kolourpaint", "ktouch", "klavaro", "tuxtype", "minimouse",
+        "klickety", "thecolor", "polypad-tangram", "kturtle", "thonny", "stellarium", "leocad", "exelearning",
+        "veyon-4-11", "veyon-4-7"
+      ],
       "default": []
     },
     {
       "id": "business",
       "web_category": "office",
       "title": {"vi": "Dùng cho công ty", "en": "For your company"},
-      "subtitle": {
-        "vi": "Quản lý máy nhân viên từ một máy trong văn phòng, và dùng máy Windows của công ty ngay trên CaramOS. Máy ở nhà thì bỏ qua bước này.",
-        "en": "Manage staff computers from one computer in the office, and use the office's Windows computers from CaramOS. Skip this step on a home computer."
-      },
       "choice": "multi",
       "apps": ["caramos-business", "remmina"],
       "default": []
@@ -101,10 +65,6 @@
       "id": "signing",
       "web_category": "office",
       "title": {"vi": "Chữ ký số", "en": "Digital signatures"},
-      "subtitle": {
-        "vi": "Ký giấy tờ điện tử bằng USB token. Máy ở nhà, không dùng chữ ký số thì bỏ qua bước này.",
-        "en": "Sign electronic documents with a USB token. Skip this step on a home computer that does not use digital signatures."
-      },
       "link": {
         "url": {"vi": "https://caramos.vietnamlinuxfamily.net/chu-ky-so/", "en": "https://caramos.vietnamlinuxfamily.net/en/digital-signatures/"},
         "label": {"vi": "Tìm hiểu về chữ ký số trên CaramOS", "en": "About digital signatures on CaramOS"}
