@@ -175,11 +175,16 @@ class RecipeTests(TempRoot):
         with contextlib.redirect_stdout(io.StringIO()):
             recipe.install(fetch=fetcher(ELF_APPIMAGE))
         self.assertEqual(0o755, self.appimage.parent.stat().st_mode & 0o7777)
-        chowned: list = []
-        with contextlib.redirect_stdout(io.StringIO()), patch.object(recipe, "OWNER", (0, 0)), \
-                patch.object(recipe.os, "fchown", lambda fd, uid, gid: chowned.append((uid, gid))):
-            recipe.install(fetch=fetcher(ELF_APPIMAGE))
-        self.assertEqual([(0, 0)], chowned)
+        # The test may run as root (the ISO build does), so OWNER is set relative to the folder's real owner.
+        info = self.appimage.parent.stat()
+        theirs, someone_else = (info.st_uid, info.st_gid), (info.st_uid + 1, info.st_gid + 1)
+        for owner, expected in ((someone_else, [someone_else]), (theirs, [])):
+            chowned: list = []
+            with self.subTest(owner=owner), contextlib.redirect_stdout(io.StringIO()), \
+                    patch.object(recipe, "OWNER", owner), \
+                    patch.object(recipe.os, "fchown", lambda fd, uid, gid: chowned.append((uid, gid))):
+                recipe.install(fetch=fetcher(ELF_APPIMAGE))
+            self.assertEqual(expected, chowned)
 
     def test_main_reports_a_failure_on_the_last_line_and_exits_non_zero(self) -> None:
         out = io.StringIO()
