@@ -441,6 +441,9 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual({"appimage": "/opt/x/X.AppImage"}, dict(parse_catalog(good, RECIPES).app("vlc").detect))
         self.broken(detect({"appimage": "/usr/local/bin/X.AppImage"}))
         self.broken(detect({"appimage": "/opt/x/x.deb"}))
+        self.broken(detect({"appimage": "/opt/../tmp/X.AppImage"}))   # not under /opt once resolved
+        self.broken(detect({"appimage": "/opt/x/./X.AppImage"}))
+        self.broken(detect({"appimage": "/opt//x/X.AppImage"}))
         self.broken(detect({"appimage": 3}))
         self.broken(detect({"appimage": "/opt/x/X.AppImage", "deb": "x"}))
         self.broken(detect({"appimage": "/opt/x/X.AppImage", "file": "/etc/x"}))

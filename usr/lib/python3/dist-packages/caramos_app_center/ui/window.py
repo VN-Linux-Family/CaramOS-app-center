@@ -520,7 +520,7 @@ class MainWindow(Adw.ApplicationWindow):
                                   title=ngettext("Installed %d app", "Installed %d apps", done) % done,
                                   description=ngettext("You can find it in the Start menu.",
                                                        "You can find them in the Start menu.", done))
-            # Nothing ticked: the recommended apps were ticked once, at the first run, and are not wanted again.
+            # Choose more apps: the picker again, with nothing ticked.
             buttons.append(_pill(_("Choose more apps"), lambda: self.show_wizard(selection={})))
         buttons.append(_pill(_("Close"), self.close, suggested=True))
         content.append(buttons)

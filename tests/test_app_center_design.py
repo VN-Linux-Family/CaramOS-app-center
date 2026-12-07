@@ -280,7 +280,7 @@ class WidgetTests(unittest.TestCase):
         return WizardView(catalog, installed, on_install=lambda ids: None, on_remove=lambda app: None,
                           on_finish=lambda: None, on_later=None)
 
-    def test_the_picker_offers_radio_buttons_check_boxes_and_installed_rows(self) -> None:
+    def test_the_picker_offers_only_check_boxes_and_installed_rows_with_nothing_ticked(self) -> None:
         from caramos_app_center.ui.rows import ChoiceRow, InstalledRow, NoneRow
 
         picker = self.picker({"firefox", "vlc"})
@@ -340,6 +340,7 @@ class WidgetTests(unittest.TestCase):
             group = groups[step.id]
             self.assertFalse(group.get_expanded(), step.id)
             self.assertEqual(step.title["en"], group.get_title())
+            self.assertFalse(group.get_use_markup(), step.id)   # catalog text, never read as markup
             self.assertEqual(0, group.get_title_lines())     # they wrap at 720 px
             self.assertEqual(0, group.get_subtitle_lines())
             installed = sum(1 for app_id in step.apps if app_id == "firefox" or CATALOG.app(app_id).preinstalled)
@@ -393,14 +394,20 @@ class WidgetTests(unittest.TestCase):
         from caramos_app_center.ui.rows import ChoiceRow
 
         picker = self.picker(set())
+        groups = self.groups(picker)
+        plain = {step_id: group.get_subtitle() for step_id, group in groups.items()}
         choices = {row.app.id: row for row in self.rows(picker, ChoiceRow)}
         for app_id in ("libreoffice", "telegram", "google-chrome"):
             choices[app_id].activate_choice()
         self.assertEqual(3, len(picker.selected_ids()))
         self.assertEqual(set(), picker.expanded_steps())
+        self.assertTrue(groups["office"].get_subtitle().endswith(", 1 selected"), groups["office"].get_subtitle())
         picker.untick_button.emit("clicked")
         self.assertEqual([], picker.selected_ids())
         self.assertFalse(any(row.check.get_active() for row in choices.values()))
+        # The folded groups say the plain count again.
+        self.assertEqual(plain, {step_id: group.get_subtitle() for step_id, group in groups.items()})
+        self.assertFalse(any("selected" in text for text in plain.values()))
         self.assertEqual(["Untick every app you ticked."], [picker.untick_button.get_tooltip_text()])
 
     def test_where_an_app_comes_from_reads_as_a_sentence(self) -> None:

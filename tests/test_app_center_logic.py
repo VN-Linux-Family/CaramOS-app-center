@@ -101,7 +101,7 @@ class PlanTests(unittest.TestCase):
             env = dict(os.environ, CARAMOS_APP_CENTER_LOCALEDIR=tmp, LANGUAGE="vi_VN:vi",
                        PYTHONPATH=str(root / "usr/lib/python3/dist-packages"))
             output = subprocess.run([sys.executable, "-c", code], env=env, check=True, capture_output=True, text=True)
-        self.assertEqual(["4 ứng dụng", "4 ứng dụng, đã chọn 1", "4 ứng dụng, 1 đã cài, đã chọn 2"],
+        self.assertEqual(["4 ứng dụng", "4 ứng dụng, đã chọn 1", "4 ứng dụng, đã cài 1, đã chọn 2"],
                          output.stdout.splitlines())
 
     def test_skips_installed_and_preinstalled_and_counts_the_runtime_once(self) -> None:

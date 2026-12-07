@@ -336,8 +336,9 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
                  f"{where}: detect needs {', '.join(DETECT_KEYS)} (zalo_flavour and appimage alone)")
         _require("appimage" not in detect or (isinstance(detect["appimage"], str)
                                               and detect["appimage"].startswith("/opt/")
+                                              and os.path.normpath(detect["appimage"]) == detect["appimage"]
                                               and detect["appimage"].endswith(".AppImage")),
-                 f"{where}: detect appimage must be a path under /opt that ends in .AppImage")
+                 f"{where}: detect appimage must be a plain path under /opt that ends in .AppImage")
         for key in ("file", "not_file"):
             _require(key not in detect or (isinstance(detect[key], str) and detect[key].startswith("/etc/")),
                      f"{where}: detect {key} must be a path under /etc")

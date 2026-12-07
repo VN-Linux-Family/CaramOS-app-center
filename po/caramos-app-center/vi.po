@@ -2218,7 +2218,7 @@ msgstr "Chưa chọn ứng dụng nào để cài."
 #: usr/lib/python3/dist-packages/caramos_app_center/plan.py:72
 #, python-format
 msgid ", %d installed"
-msgstr ", %d đã cài"
+msgstr ", đã cài %d"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/plan.py:74
 #, python-format

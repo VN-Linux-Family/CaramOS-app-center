@@ -3,13 +3,14 @@
 Each step of the catalog is a group that folds, all folded when the page opens, in one boxed list. A folded group
 says how many apps it holds, how many are installed and how many are selected. Open, it has the step's sentence
 and link, then its apps: radio buttons when the step takes one app, check boxes when it takes any. Installed apps
-are not choices: their rows say so, and the ones the App Center installs have a Remove button. A row's info button shows what the app is good at and what to know about it. Ticking an app with a
-warning (the digital signature tools) first asks Cancel / Learn more / Install; it stays ticked only on Install.
+are not choices: their rows say so, and the ones the App Center installs have a Remove button. A row's info button
+shows what the app is good at and what to know about it. Ticking an app with a warning (the digital signature tools)
+first asks Cancel / Learn more / Install; it stays ticked only on Install.
 
 A suggested app the user unticks is not ticked again at the next open (picker_memory.py, ticket H-1253); "Untick
-all" at the top unticks everything at once, in closed groups too, and the VNLF app site is linked at the top as well as at the bottom.
-The links to the site open it in the web browser, or call on_more(category) when the window gives it ("" for the
-whole site).
+all" at the top unticks everything at once, in closed groups too, and the VNLF app site is linked at the top as well
+as at the bottom. The links to the site open it in the web browser, or call on_more(category) when the window gives
+it ("" for the whole site).
 """
 
 from __future__ import annotations
@@ -114,11 +115,12 @@ class WizardView(Adw.Bin):
         if firstrun.is_live_session():
             texts.append(secondary(_("You are trying CaramOS from the USB: apps installed now are lost when the "
                                      "computer turns off. Install CaramOS to keep them."), "paragraph"))
-        # Untick all, for someone who wants none of the suggestions, and the VNLF app site under the heading as well
-        # as at the bottom, for someone who knows the app they want (ticket H-1253).
+        # Untick all, to clear every tick at once, and the VNLF app site under the heading as well as at the bottom,
+        # for someone who knows the app they want (ticket H-1253).
         actions = Gtk.Box(spacing=16, margin_top=8)
         self.untick_button = Gtk.Button(label=_("Untick all"), valign=Gtk.Align.CENTER)
-        self.untick_button.add_css_class("tinted")   # DESIGN.md: the other buttons light green, the main one forest green
+        # DESIGN.md: the other buttons light green, the main one forest green.
+        self.untick_button.add_css_class("tinted")
         self.untick_button.set_tooltip_text(_("Untick every app you ticked."))
         self.untick_button.connect("clicked", self._on_untick_all)
         actions.append(self.untick_button)
@@ -132,7 +134,8 @@ class WizardView(Adw.Bin):
         return box
 
     def _group(self, step: Step) -> Adw.ExpanderRow:
-        group = Adw.ExpanderRow(title=localized(step.title), title_lines=0, subtitle_lines=0)
+        # The title is catalog text: shown as it is, never read as markup.
+        group = Adw.ExpanderRow(title=localized(step.title), title_lines=0, subtitle_lines=0, use_markup=False)
         group.set_expanded(step.id in self.expanded)
         self.groups[step.id] = group
         # The sentence about the step and its link come first, then the apps. "See more" opens the step's category

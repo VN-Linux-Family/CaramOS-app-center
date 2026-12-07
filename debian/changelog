@@ -5,7 +5,8 @@ caramos-app-center (1.1.0) noble; urgency=medium
     folded when the page opens, and a folded group says how many apps it
     holds, how many are installed and how many are selected.
   * CHITUP Office, made in Vietnam, is in the Office group, second in the
-    list: an AppImage from chitup.com, with free activation for 1 computer.
+    list: an AppImage from chitup.com. It is closed source and free for
+    personal use, activated on 1 computer.
   * The App Center sees the AppImages of its catalog under /opt as
     installed.
 
