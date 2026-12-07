@@ -253,16 +253,20 @@ def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: R
                if app.method == "web" and webapp.is_launcher_of(webapp.launcher_path(app.id, web_dir), app.id)}
         return state, mtime, installed, web
 
-    def file_sizes() -> dict[str, int]:
+    def appimage_files() -> tuple[dict[str, int], dict[str, float]]:
+        """The size and modification time of each AppImage a launcher runs, Zalo's and the catalog's."""
+
         found = dep("launchers", [])
         sizes: dict[str, int] = {}
+        mtimes: dict[str, float] = {}
         catalog_files = {app.detect["appimage"] for app in catalog.apps.values() if app.detect and "appimage" in app.detect}
         for path in {l.appimage for l in found if l.appimage} | {ZALO_APPIMAGE} | catalog_files:
             try:
-                sizes[path] = _rooted(root, path).stat().st_size
+                info = _rooted(root, path).stat()
             except OSError:
                 continue
-        return sizes
+            sizes[path], mtimes[path] = info.st_size, info.st_mtime
+        return sizes, mtimes
 
     # Submission order: the slow calls first, then what waits for an earlier step (a step only waits for steps above
     # it, so every wait is on a step already running).
@@ -284,7 +288,7 @@ def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: R
         "owners": owners,
         "program-files": program_files,
         "catalog": catalog_state,
-        "file-sizes": file_sizes,
+        "appimage-files": appimage_files,
     }
     if with_ram:
         steps["ram-read"] = ram_read
@@ -316,8 +320,8 @@ def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: R
                       units=merged("system") + merged("user"),
                       flatpaks=value("flatpak", []), flatpak_events=value("flatpak-history", []),
                       owners=value("owners", {}), program_files=value("program-files", {}),
-                      file_sizes=value("file-sizes", {}),
                       app_center_records=value("app-center-records", []))
+    sources.file_sizes, sources.file_mtimes = value("appimage-files", ({}, {}))
     views = value("apt", {})
     sources.apt_views = views
     # classify looks these up by bare package name; the native copy wins over another architecture's (`name:arch`).

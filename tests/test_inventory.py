@@ -439,16 +439,18 @@ class UpdatesStepTests(unittest.TestCase):
                                                    root=root)
         self.assertEqual(sources.app_center_records, [record])
 
-    def test_file_sizes_include_the_appimage_of_a_catalog_app(self):
+    def test_file_sizes_and_times_include_the_appimage_of_a_catalog_app(self):
         path = "/opt/chitup-office/CHITUP-Office.AppImage"
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / path.lstrip("/")).parent.mkdir(parents=True)
             (root / path.lstrip("/")).write_bytes(b"x" * 1234)
+            os.utime(root / path.lstrip("/"), (1_765_000_000, 1_765_000_000))
             catalog = load_catalog(APP_DATA / "catalog.json", recipe_dir=None)
             sources, _ = inventory.collect_sources(catalog=catalog, home=root / "home", environ={}, run=lambda a: "",
                                                    root=root)
         self.assertEqual(1234, sources.file_sizes[path])
+        self.assertEqual(1_765_000_000, sources.file_mtimes[path])
 
     def test_main_updates_local_prints_updates_and_times_the_step(self):
         err, out = io.StringIO(), io.StringIO()
