@@ -575,10 +575,11 @@ class MainWindow(Adw.ApplicationWindow):
             self._ask_then_install(app, lambda: self._start_install([app], action, after))
 
     def _site_app_action(self, site, action: str) -> None:
-        """Install, Open or Remove of an app of the VNLF apps site that has a Flathub id (Find apps). The catalog's own
-        app of that id goes through its own flow; any other installs from Flathub like an install link does."""
+        """Install, Open or Remove of an app of the VNLF apps site (Find apps). The catalog's own app of its Flathub id,
+        or of its slug when it has none, goes through its own flow; any other installs from Flathub like an install
+        link does."""
 
-        app = self.catalog.app_for_flathub_id(site.flatpak_id)
+        app = self.catalog.app_for_site(site.flatpak_id, site.slug)
         if app is not None:
             # The same app as one the catalog installs (maybe not from Flathub): never start its Flathub launcher.
             if action != "open":

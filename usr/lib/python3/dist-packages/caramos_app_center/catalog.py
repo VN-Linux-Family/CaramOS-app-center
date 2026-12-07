@@ -234,6 +234,15 @@ class Catalog:
                 return app
         return None
 
+    def app_for_site(self, flatpak_id: str, slug: str) -> App | None:
+        """The catalog's app for an app of the VNLF apps site: by its Flathub id (or alias) when it has one, else by
+        its slug when that is a catalog id (the site's CHITUP Office, an AppImage, has no Flathub id and the slug
+        chitup-office). A Flathub id the catalog does not know is another app, whatever the slug."""
+
+        if flatpak_id:
+            return self.app_for_flathub_id(flatpak_id)
+        return self.apps.get(slug)
+
     def apps_in(self, category: str) -> list[App]:
         return [app for app in self.apps.values() if app.category == category]
 
