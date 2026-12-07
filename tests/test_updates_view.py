@@ -324,8 +324,10 @@ class UpdatesPageTests(GtkCase):
 
     def test_a_failed_job_that_names_no_item_drops_nothing(self) -> None:
         page = self.page()
-        self.click(page, "Update all")
-        self.finish(self.runs[0], code=1)   # not ok, and no item says what failed
+        with patch("caramos_app_center.useractions.flatpak_user", lambda *args: True):
+            self.click(page, "Update all")
+            self.finish(self.runs[0], code=1)   # not ok, and no item says what failed
+            wait_for(lambda: self.store.loads and not self.jobs.busy)   # the page's _finish ran
         self.assertEqual([], self.store.dropped)
 
     def test_a_fully_updated_system_part_leaves(self) -> None:
