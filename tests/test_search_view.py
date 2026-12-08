@@ -162,8 +162,8 @@ _telex = None
 
 def fake_telex():
     """An input method that types like Telex for one rule, "dd" gives "đ": it holds a "d" until the next key. It keeps
-    the keys it was given and counts its resets. A text widget uses it with set_property("im-module", TELEX). The class
-    is made and registered once, after GTK is loaded."""
+    the keys it was given and the widgets it was given as its client, and counts its resets. A text widget uses it with
+    set_property("im-module", TELEX). The class is made and registered once, after GTK is loaded."""
 
     global _telex
     if _telex is None:
@@ -171,8 +171,12 @@ def fake_telex():
 
         class FakeTelex(Gtk.IMContext):
             keys: list[str] = []
+            clients: list = []
             resets = 0
             held = ""
+
+            def do_set_client_widget(self, widget) -> None:
+                FakeTelex.clients.append(widget)
 
             def do_filter_keypress(self, event) -> bool:
                 if event.get_event_type() != Gdk.EventType.KEY_PRESS:
@@ -1509,6 +1513,27 @@ class WindowSearchTests(GtkCase):
         return next(button for button in self.widgets(self.window.wizard, self.Gtk.Button)
                     if button.get_label() == "Find other apps")
 
+    def drawn_and_idle(self, window) -> None:
+        """Wait for window, shown, to draw a frame, then for the main loop to run out of work: an idle of low priority
+        runs only after the default ones waiting by then, such as one added when that frame was drawn."""
+
+        from gi.repository import GLib
+
+        drawn: list[bool] = []
+        idle: list[bool] = []
+        clock = window.get_frame_clock()
+        handler = clock.connect("after-paint", lambda _clock: drawn.append(True))
+        window.queue_draw()
+        wait_for(lambda: drawn)
+        clock.disconnect(handler)
+
+        def done() -> bool:
+            idle.append(True)
+            return False
+
+        GLib.idle_add(done, priority=GLib.PRIORITY_LOW)
+        wait_for(lambda: idle)
+
     def test_a_key_typed_on_the_picker_searches_every_category(self) -> None:
         from gi.repository import Gdk
 
@@ -1560,6 +1585,13 @@ class WindowSearchTests(GtkCase):
         self.window._on_detected(set())
         self.window.present()
         wait_for(self.window.get_mapped)
+        # Find apps is built behind the picker once the picker is drawn: no key below may start a search in it.
+        wait_for(lambda: self.window.search_view is not None)
+        started: list[str] = []
+        for name in ("start_search", "start_typing"):
+            method = getattr(self.window.search_view, name)
+            setattr(self.window.search_view, name,
+                    lambda *args, method=method, name=name: started.append(name) or method(*args))
         # A dialog over the picker (its warnings and the removal ask in one), with the focus in it.
         dialog = Adw.AlertDialog(heading="Remove VLC?")
         dialog.add_response("cancel", "Cancel")
@@ -1604,7 +1636,8 @@ class WindowSearchTests(GtkCase):
         self.assertEqual(("suggest", "install"), (self.window.section, self.window.stack.get_visible_child_name()))
         self.assertFalse(self.press(Gdk.KEY_v))
         self.assertEqual(("suggest", "install"), (self.window.section, self.window.stack.get_visible_child_name()))
-        self.assertIsNone(self.window.search_view)
+        self.assertEqual([], started)   # no case started a search
+        self.assertEqual("", self.window.search_view.entry.get_text())
 
     def test_one_typing_controller_for_the_window_however_often_the_picker_is_built(self) -> None:
         from gi.repository import Gdk
@@ -1618,19 +1651,141 @@ class WindowSearchTests(GtkCase):
         self.assertTrue(self.press(Gdk.KEY_v))
         self.assertEqual("v", self.window.search_view.entry.get_text())
 
+    def test_find_apps_is_built_behind_the_picker_once_the_picker_is_drawn(self) -> None:
+        """Built by the first key typed on the picker, Find apps' box would be given that key at once, before an input
+        method module (Fcitx, IBus) has set up its own context over D-Bus. So it is built behind the picker once the
+        picker is drawn, with its box realized, which is when GTK makes the box's input method context. Nothing on
+        screen changes."""
+
+        first_frame: list = []
+
+        def realized(window) -> None:
+            def drawn(_clock) -> None:
+                if not first_frame:
+                    first_frame.append((window.search_view, window.get_focus()))
+
+            window.get_frame_clock().connect("after-paint", drawn)
+
+        self.window.connect("realize", realized)
+        self.window._on_detected(set())
+        self.assertIsNone(self.window.search_view)   # not with the window
+        title = self.window.content.get_title()
+        self.window.present()
+        wait_for(lambda: first_frame and self.window.search_view is not None)
+        (view, focus), = first_frame
+        self.assertIsNone(view)   # nor with its first frame: after it
+        self.assertEqual("suggest", self.window.section)
+        self.assertIs(self.window.stack, self.window.sections.get_visible_child())
+        self.assertIs(self.window.wizard, self.window.stack.get_visible_child())
+        self.assertIs(self.window.sidebar.rows["suggest"], self.window.sidebar.listbox.get_selected_row())
+        self.assertEqual(title, self.window.content.get_title())
+        self.assertTrue(self.window.split.get_show_content())
+        self.assertIs(focus, self.window.get_focus())
+        box = self.window.search_view.entry.get_delegate()
+        self.assertTrue(box.get_realized())
+        self.assertFalse(box.get_mapped())
+        self.assertEqual("", box.get_text())
+
+    def test_the_box_has_its_input_method_context_before_the_first_key(self) -> None:
+        """The context of the input method module exists, with the box as its client, before any key: GTK makes it when
+        the box is realized. A module that answers at once stands in for Fcitx or IBus, as the default input method."""
+
+        telex = fake_telex()
+        settings = self.Gtk.Settings.get_default()
+        self.addCleanup(settings.set_property, "gtk-im-module", settings.get_property("gtk-im-module"))
+        environment = patch.dict(os.environ)
+        environment.start()
+        self.addCleanup(environment.stop)
+        os.environ.pop("GTK_IM_MODULE", None)   # it would come before the settings
+        settings.set_property("gtk-im-module", TELEX)
+        telex.clients.clear()
+        self.window._on_detected(set())
+        self.window.present()
+        wait_for(lambda: self.window.search_view is not None)
+        self.assertIn(self.window.search_view.entry.get_delegate(), telex.clients)
+
+    def test_a_window_opened_on_another_section_builds_find_apps_when_the_picker_shows(self) -> None:
+        """Not with the window: one opened on Installed or Updates builds Find apps behind the picker once the picker is
+        on screen, after the crossfade to it (built during it, it would stall it)."""
+
+        for name in ("installed", "updates"):
+            with self.subTest(name):
+                window = self.window_module.MainWindow(self.application, CATALOG, first_run=False, page=name)
+                self.addCleanup(window.destroy)
+                window._on_detected(set())
+                window.present()
+                wait_for(window.get_mapped)
+                self.drawn_and_idle(window)
+                self.assertIsNone(window.search_view)
+                crossfading: list[bool] = []
+
+                def added(pages, position, _removed, count, window=window, crossfading=crossfading) -> None:
+                    for page in (pages.get_item(position + i) for i in range(count)):
+                        if page.get_name() == "search":
+                            crossfading.append(window.stack.get_transition_running())
+
+                pages = window.sections.get_pages()   # the stack keeps no reference to this model
+                pages.connect("items-changed", added)
+                window.show_section("suggest")
+                wait_for(lambda: window.search_view is not None)
+                self.assertEqual([False], crossfading)
+                self.assertEqual("suggest", window.section)
+                self.assertIs(window.wizard, window.stack.get_visible_child())
+                self.assertIs(window.sidebar.rows["suggest"], window.sidebar.listbox.get_selected_row())
+                self.assertTrue(window.search_view.entry.get_delegate().get_realized())
+
+    def test_find_apps_is_built_behind_the_picker_once(self) -> None:
+        """The picker shows again (after another section) and is built again (after a job): Find apps stays the one
+        built the first time."""
+
+        self.window._on_detected(set())
+        self.window.present()
+        wait_for(lambda: self.window.search_view is not None)
+        view = self.window.search_view
+        self.window.show_section("installed")
+        self.window.show_section("suggest")
+        self.window.show_wizard(selection={})
+        self.drawn_and_idle(self.window)
+        self.assertIs(view, self.window.search_view)
+        self.assertIs(view, self.window.sections.get_child_by_name("search"))
+
+    def test_a_window_not_on_screen_builds_nothing_behind_the_picker(self) -> None:
+        """The build waits for the picker's first frame, then for an idle: a window closed by then (its API and icon
+        pools shut down) or hidden for a job builds nothing; the picker asks again when it shows."""
+
+        self.window._on_detected(set())
+        self.window._build_find_apps()
+        self.assertIsNone(self.window.search_view)
+
     def test_keys_typed_fast_on_the_picker_reach_find_apps_in_their_order(self) -> None:
-        """Two real keys typed at once on the picker, before Find apps is even built: both reach its box in their order,
-        the cursor after them, and one search asks for both."""
+        """Two real keys typed at once on the picker, Find apps built behind it: both reach its box in their order, the
+        cursor after them, and one search asks for both."""
 
         keyboard = self.keyboard()
+        wait_for(lambda: self.window.search_view is not None)
         self.find_other_apps().grab_focus()
-        self.assertIsNone(self.window.search_view)
         keyboard.type_text("za")
-        wait_for(lambda: self.window.search_view is not None and len(self.window.search_view.entry.get_text()) == 2)
+        wait_for(lambda: self.window.section == "search" and len(self.window.search_view.entry.get_text()) == 2)
         entry = self.window.search_view.entry
         self.assertEqual(("search", "za", 2), (self.window.section, entry.get_text(), entry.get_position()))
         wait_for(lambda: ("search", "za", "", 1) in self.api.calls)
         self.assertNotIn(("search", "z", "", 1), self.api.calls)
+
+    def test_keys_typed_before_find_apps_is_built_reach_it_in_their_order(self) -> None:
+        """The same with keys typed before the picker has built Find apps behind it (here it never does): the first key
+        builds it."""
+
+        with patch.object(self.window_module.MainWindow, "_on_picker_map", lambda window, picker: None):
+            keyboard = self.keyboard()
+            self.find_other_apps().grab_focus()
+            self.assertIsNone(self.window.search_view)
+            keyboard.type_text("za")
+            wait_for(lambda: self.window.search_view is not None
+                     and len(self.window.search_view.entry.get_text()) == 2)
+            entry = self.window.search_view.entry
+            self.assertEqual(("search", "za", 2), (self.window.section, entry.get_text(), entry.get_position()))
+            wait_for(lambda: ("search", "za", "", 1) in self.api.calls)
+            self.assertNotIn(("search", "z", "", 1), self.api.calls)
 
     def test_the_first_key_typed_on_the_picker_goes_through_the_input_method(self) -> None:
         """The key that opens Find apps reaches the box as a key, through its input method like the keys after it: with
@@ -1638,10 +1793,9 @@ class WindowSearchTests(GtkCase):
 
         telex = fake_telex()
         keyboard = self.keyboard()
-        self.window.show_section("search")   # built first, to give its box the input method
+        wait_for(lambda: self.window.search_view is not None)   # built behind the picker
         view = self.window.search_view
         view.entry.get_delegate().set_property("im-module", TELEX)
-        self.window.show_section("suggest")
         self.find_other_apps().grab_focus()
         telex.keys.clear()
         keyboard.type_text("dd")

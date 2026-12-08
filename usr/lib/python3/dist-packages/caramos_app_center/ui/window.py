@@ -96,9 +96,11 @@ class MainWindow(Adw.ApplicationWindow):
         self.windows_state: tuple[windows_files.Look, list[Choice], Asking] | None = None
         # The app list file (.caramos-apps) the window was opened with, if any.
         self.pending_app_list = app_list
-        # Find apps, once opened, and the Flatpak apps on this computer (its rows say which are installed).
+        # Find apps, once opened or built behind the picker, and the Flatpak apps on this computer (its rows say which
+        # are installed); whether the picker has asked for Find apps to be built behind it (_on_picker_map).
         self.search_view = None
         self.flatpaks: set[str] = set()
+        self._find_apps_asked = False
         # Installed and Updates, once opened.
         self.installed_view = None
         self.updates_view = None
@@ -159,16 +161,13 @@ class MainWindow(Adw.ApplicationWindow):
     # Sections --------------------------------------------------------------------------------
 
     def show_section(self, name: str) -> None:
-        """Open a section of the sidebar; each one is built the first time it opens."""
+        """Open a section of the sidebar; each one is built the first time it opens, Find apps maybe before
+        (_build_find_apps)."""
 
         if name not in SECTIONS:
             raise ValueError(f"no section {name!r}")
-        page = self.section_pages.get(name)
-        fresh = page is None
-        if page is None:
-            page = self._section_page(name)
-            self.section_pages[name] = page
-            self.sections.add_named(page, name)
+        fresh = name not in self.section_pages
+        page = self._built_section(name)
         self.section = name
         if name == "search" and self.search_view is not None and not fresh:
             self._refresh_flatpaks()   # what was installed meanwhile
@@ -181,6 +180,16 @@ class MainWindow(Adw.ApplicationWindow):
         if name == "suggest" and self.detected and self.stack.get_visible_child_name() == "loading":
             # The window opened on another section, so the picker was left for now.
             self.show_wizard()
+
+    def _built_section(self, name: str) -> Gtk.Widget:
+        """The page of a section, built and added to the sections the first time it is needed: not shown."""
+
+        page = self.section_pages.get(name)
+        if page is None:
+            page = self._section_page(name)
+            self.section_pages[name] = page
+            self.sections.add_named(page, name)
+        return page
 
     def _section_page(self, name: str) -> Gtk.Widget:
         if name == "suggest":
@@ -264,6 +273,41 @@ class MainWindow(Adw.ApplicationWindow):
         if isinstance(focus, Gtk.Editable) or focus.get_ancestor(Gtk.Popover) is not None:
             return False
         return any(focus is part or focus.is_ancestor(part) for part in (self.wizard, self.sidebar))
+
+    def _on_picker_map(self, picker: Gtk.Widget) -> None:
+        """The picker is on screen: once it is drawn and the crossfade to it has ended, Find apps is built behind it
+        (_build_find_apps), so that its search box is ready before the first key. Built by that key, the box would be
+        given the key at once, and an input method module (Fcitx, IBus) passes keys by until its own context, set up
+        over D-Bus, is ready: Telex would miss the first keys."""
+
+        if self.search_view is not None or self._find_apps_asked:
+            return
+        clock = picker.get_frame_clock()
+        if clock is None:
+            return
+        self._find_apps_asked = True
+
+        def drawn(_clock) -> None:
+            if self.stack.get_transition_running():
+                return   # built now, it would stall the crossfade
+            clock.disconnect(handler)
+            GLib.idle_add(self._build_find_apps)
+
+        handler = clock.connect("after-paint", drawn)
+
+    def _build_find_apps(self) -> bool:
+        """Find apps built and added to the sections, not shown, with its search box realized: GTK 4.14 gives a text
+        widget's input method the widget when the widget is realized, and the input method then makes its module's
+        context, which gets ready while the person reads the picker. Nothing for a window closed or hidden meanwhile:
+        the picker asks again when it shows."""
+
+        self._find_apps_asked = False
+        if not self.get_mapped():
+            return False
+        if self.search_view is None:
+            self._built_section("search")
+        self.search_view.entry.get_delegate().realize()
+        return False
 
     def _refresh_flatpaks(self) -> None:
         def work() -> None:
@@ -395,6 +439,7 @@ class MainWindow(Adw.ApplicationWindow):
                                  on_later=self.close if self.first_run else None, selection=selection,
                                  agreed=self.agreed, memory=self.picker_memory, on_find=self._find_apps,
                                  expanded=expanded)
+        self.wizard.connect("map", self._on_picker_map)
         self._set_page("wizard", self.wizard)
 
     def _show_offline(self) -> None:
