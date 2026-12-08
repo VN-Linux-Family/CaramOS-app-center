@@ -541,12 +541,14 @@ class SearchView(Adw.Bin):
         if self._detail_apply is not None:
             self._detail_apply()
 
-    def refresh_installed(self) -> None:
+    def refresh_installed(self, *, flatpaks_only: bool = False) -> None:
         """What is installed changed (an install or removal finished): the tiles and the buttons of the open page say
         it, in place. Nothing else on an app's page depends on it, so the page stays: no new downloads, the same
-        scroll."""
+        scroll. flatpaks_only: only the Flatpak list was read again (Find apps opened), not the catalog's installed
+        apps, so the apps of a job that ended keep showing its end until the window has read both (_detect_after)."""
 
-        self._ended = {}
+        if not flatpaks_only:
+            self._ended = {}
         self._update_tiles()
         if self._detail_apply is not None:
             self._detail_apply()

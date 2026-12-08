@@ -1767,6 +1767,40 @@ class WindowSearchTests(GtkCase):
         self.assertNotIn("Install", meanwhile)
         self.assertFalse([text for text in self._zed_row_buttons() if text.startswith("Installing")])
 
+    def test_find_apps_opened_while_the_lists_are_read_after_a_job_does_not_show_install(self) -> None:
+        """Find apps opened a moment after a job ends reads the Flatpak list again, and that read can end first. Until
+        the window has read the catalog's list too, the job's app keeps the job's end, not Install."""
+
+        self.api.apps["vlc"] = []
+        self.window.show_section("search")
+        view = self.window.search_view
+        view.search("vlc")
+        wait_for(lambda: "VLC" in self.labels(view))
+        wait_for(lambda: self.window.flatpaks == {"org.kde.krita"})   # the list read when Find apps opened
+        with patch.object(self.window_module.InstallView, "start", lambda v: None):
+            self.window._store_action(CATALOG.app("vlc"), "install")
+        self.window.show_section("installed")   # the person looks elsewhere while it installs
+        reading, read = threading.Event(), threading.Event()
+
+        def installed(catalog) -> set[str]:
+            reading.set()
+            read.wait(10)
+            return {"vlc"}
+
+        flatpaks = {"org.kde.krita", "org.example.Read"}
+        with patch.object(self.window_module, "installed_apps", installed), \
+                patch.object(self.window_module, "installed_flatpaks", lambda: set(flatpaks)):
+            self.window.install_view._on_event({"event": "done", "id": "vlc", "ok": True})
+            self.window.install_view._on_exit(0, False)
+            wait_for(reading.is_set)
+            self.window.show_section("search")
+            wait_for(lambda: self.window.flatpaks == flatpaks)   # Find apps' own read of the list ended
+            meanwhile = self.buttons(view) + self.labels(view)
+            read.set()
+            wait_for(lambda: "Installed" in self.labels(view))
+        self.assertNotIn("Install", meanwhile)
+        self.assertFalse([text for text in self.labels(view) if text.startswith("Installing")])
+
     def test_the_job_bar_of_an_install_from_find_apps_opens_the_install_page(self) -> None:
         """The install page of Suggestions shows how each app goes: the job bar opens it, wherever the install
         started and wherever the person went meanwhile."""

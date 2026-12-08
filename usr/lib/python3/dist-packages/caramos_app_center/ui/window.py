@@ -272,7 +272,9 @@ class MainWindow(Adw.ApplicationWindow):
         def done(found: set[str]) -> bool:
             self.flatpaks = found
             if self.search_view is not None:
-                self.search_view.refresh_installed()
+                # Only this list: the catalog's installed apps are read after a job (_detect_after), so the job's apps
+                # keep showing its end until then; Install would show for a moment.
+                self.search_view.refresh_installed(flatpaks_only=True)
             return False
 
         threading.Thread(target=work, daemon=True).start()
