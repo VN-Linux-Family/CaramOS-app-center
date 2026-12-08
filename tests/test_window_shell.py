@@ -149,6 +149,26 @@ class InventoryStoreTests(unittest.TestCase):
         self.assertIsNone(next(e for e in store.inventory.entries if e.id == first).update)
         self.assertEqual([1], heard)
 
+    def test_an_update_that_ends_while_a_scan_runs_stays_off_the_count(self) -> None:
+        from caramos_app_center import inventory
+        from caramos_app_center.ui.inventory_store import InventoryStore
+
+        scanned, view, _recent = inventory.parse_scan_output(FIXTURE.read_text(encoding="utf-8"))
+        store = InventoryStore(fixture_command())
+        store.inventory, store.updates = updates.with_updates(scanned, view), view
+        first = view.apps[0][0].id
+        before = updates.updates_count(view)
+        store.load()   # reads the computer before the update ends: its answer still offers it
+        store.drop_updates({first})
+        self.assertEqual(before - 1, updates.updates_count(store.updates))
+        wait_for(lambda: not store.loading)
+        self.assertEqual("", store.error)
+        self.assertEqual(before - 1, updates.updates_count(store.updates))
+        self.assertIsNone(next(e for e in store.inventory.entries if e.id == first).update)
+        store.load()   # a scan that starts after the update says what is left
+        wait_for(lambda: not store.loading)
+        self.assertEqual(before, updates.updates_count(store.updates))   # the fixture still offers it
+
     def test_loads_the_scan_and_runs_again_once_for_what_was_asked_meanwhile(self) -> None:
         from caramos_app_center.ui.inventory_store import InventoryStore
 
