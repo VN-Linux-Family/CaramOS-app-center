@@ -790,7 +790,7 @@ class SearchViewTests(GtkCase):
                 raise urllib.error.URLError("no network")
             return Response(answers[urlsplit(request.full_url).path])
 
-        api = AppsApi(cache, lang="vi", opener=opener, version="test")
+        api = AppsApi(cache, lang="vi", opener=opener, version="test", index_url=None)   # the API's answers
         self.addCleanup(api.pool.shutdown, wait=True)
         api.categories(), api.featured_only(), api.home_picks()   # fill the cache
         self.assertEqual(3, len(attempts))

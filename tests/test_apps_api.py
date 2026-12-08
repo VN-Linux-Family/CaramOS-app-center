@@ -62,6 +62,8 @@ class FakeOpener:
             raise self.error
         path = urllib.parse.urlsplit(request.full_url).path
         body = self.routes[path]
+        if isinstance(body, Exception):
+            raise body
         if not isinstance(body, bytes):
             body = json.dumps(body).encode()
         return FakeResponse(body, self.headers)
@@ -83,9 +85,12 @@ class Base(unittest.TestCase):
         self.clock = Clock()
         self.cache = apps_api.ApiCache(self.dir, clock=self.clock)
 
-    def api(self, routes=None, lang="vi"):
+    def api(self, routes=None, lang="vi", index=False):
+        """index: lists come from the site's list of apps (INDEX); without it, from the API."""
+
         self.opener = FakeOpener(routes)
-        api = apps_api.AppsApi(self.cache, lang=lang, opener=self.opener, version="1.2.3")
+        api = apps_api.AppsApi(self.cache, lang=lang, opener=self.opener, version="1.2.3",
+                               index_url=apps_api.INDEX_URL if index else None)
         self.addCleanup(api.pool.shutdown, wait=True)
         return api
 
@@ -226,7 +231,7 @@ class RequestTests(Base):
             return "1.2.3"
 
         self.opener = FakeOpener({"/api/apps": fixture("search-krita.json")})
-        api = apps_api.AppsApi(self.cache, lang="vi", opener=self.opener, version=version)
+        api = apps_api.AppsApi(self.cache, lang="vi", opener=self.opener, version=version, index_url=None)
         self.addCleanup(api.pool.shutdown, wait=True)
         self.assertEqual([], asked)
         api.pool.submit(api.search, "krita").result(10)
@@ -586,6 +591,243 @@ class StaleTests(Base):
         api.prefetch()
         api.pool.shutdown(wait=True)
         self.assertEqual(3, len(self.opener.requests))
+
+
+INDEX = urllib.parse.urlsplit(apps_api.INDEX_URL).path
+
+
+def site_app(slug, name, short_desc="", **extra):
+    """An app as the site's list of apps has it (members that are NULL on the site are left out)."""
+
+    return {"slug": slug, "name": name, "short_desc": short_desc, "avg_rating": 0, "review_count": 0,
+            "category_slug": "office", "is_featured": 0, "is_verified": 1, **extra}
+
+
+def index_doc(*apps, categories=None):
+    if categories is None:
+        categories = [{"id": 1, "slug": "office", "name_vi": "Văn phòng", "name_en": "Office", "color": "#3D6145",
+                       "app_count": len(apps)}]
+    return {"version": 1, "categories": categories, "apps": list(apps)}
+
+
+OFFICE = index_doc(
+    site_app("calc", "Calc", "Bảng tính cho phòng kế toán, văn bản"),
+    site_app("van-phong", "Văn phòng", "Ứng dụng"),
+    site_app("writer", "Writer", "Soạn văn phòng nhanh", is_verified=0),
+    site_app("phong-van", "Phòng văn", "Phỏng vấn"),
+    site_app("advanced", "Advanced Tool", "Advanced settings"),
+    site_app("van-phong-so", "Văn phòng số", "Số hoá"),
+    site_app("libreoffice", "LibreOffice", "Bộ ứng dụng", short_desc_en="Office suite", developer_name="The Document Foundation",
+             flatpak_id="org.libreoffice.LibreOffice", icon_url="https://dl.flathub.org/media/lo.png"),
+)
+
+
+class IndexTests(Base):
+    """Lists, searches, categories and picks from the site's list of apps (INDEX_URL), searched on the computer."""
+
+    def slugs(self, apps):
+        return [app.slug for app in apps]
+
+    def test_lists_come_from_one_download_of_the_list(self):
+        api = self.api({INDEX: OFFICE}, index=True)
+        self.assertEqual(["office"], [c.slug for c in api.categories()])
+        api.search("văn phòng")
+        api.search("", "office", 1)
+        api.featured_only()
+        api.home_picks()
+        self.assertEqual([apps_api.INDEX_URL], [r.full_url for r in self.opener.requests])
+        request = self.opener.requests[0]
+        self.assertEqual(("GET", "gzip", "CaramOS-App-Center/1.2.3"),
+                         (request.get_method(), request.get_header("Accept-encoding"), request.get_header("User-agent")))
+
+    def test_the_list_is_parsed_like_the_api_answers(self):
+        doc = index_doc(site_app("libreoffice", "LibreOffice", "Bộ ứng dụng văn phòng", short_desc_en="Office suite",
+                                 flatpak_id="org.libreoffice.LibreOffice", icon_url="https://evil.example/x.png",
+                                 developer_name="TDF", avg_rating=4.5, review_count=2, install_command=INJECTED),
+                        site_app("bad-id", "Bad id", flatpak_id="not an id", icon_url="https://dl.flathub.org/a.png"),
+                        site_app("", "No slug"), site_app("no-name", ""), site_app("bad-id", "Duplicate"))
+        for lang, category, desc in (("vi", "Văn phòng", "Bộ ứng dụng văn phòng"), ("en", "Office", "Office suite")):
+            with self.subTest(lang=lang):
+                api = self.api({INDEX: doc}, lang=lang, index=True)
+                page = api.search("")
+                self.assertEqual(["bad-id", "libreoffice"], self.slugs(page.apps))
+                lo = page.apps[1]
+                self.assertEqual((lo.short_desc, lo.category_name, lo.category_slug), (desc, category, "office"))
+                self.assertEqual((lo.flatpak_id, lo.icon_url, lo.developer, lo.rating), ("org.libreoffice.LibreOffice", "", "TDF", 4.5))
+                self.assertEqual((page.apps[0].flatpak_id, page.apps[0].name), ("", "Bad id"))
+                self.assertEqual([("office", category, 5)], [(c.slug, c.name, c.app_count) for c in api.categories()])
+
+    def test_search_puts_the_name_first_then_the_words_together_then_apart(self):
+        api = self.api({INDEX: OFFICE}, index=True)
+        want = ["van-phong", "van-phong-so", "phong-van", "writer", "calc"]
+        for query in ("văn phòng", "van phong", "VĂN  PHÒNG!", "văn phò"):
+            with self.subTest(query=query):
+                page = api.search(query)
+                self.assertEqual(want if query != "văn phò" else want[:3] + ["writer", "calc"], self.slugs(page.apps))
+                self.assertEqual((page.page, page.total_pages, page.total), (1, 1, 5))
+
+    def test_a_word_matches_at_a_word_start_or_inside_the_name(self):
+        api = self.api({INDEX: OFFICE}, index=True)
+        self.assertNotIn("advanced", self.slugs(api.search("van").apps))   # "van" is not a word of "Advanced"
+        self.assertEqual(["libreoffice"], self.slugs(api.search("office").apps))   # inside the name, and in English
+        self.assertEqual(["libreoffice"], self.slugs(api.search("document foundation").apps))   # the developer
+        self.assertEqual(["libreoffice"], self.slugs(api.search("org.libreoffice").apps))   # the Flathub id
+        self.assertEqual([], api.search("zzz").apps)
+
+    def test_a_category_lists_the_verified_apps_first_then_by_name_in_pages(self):
+        apps = [site_app(f"app-{n:03}", f"App {n:03}", is_verified=n % 2) for n in range(120)]
+        apps.append(site_app("game", "Game", category_slug="games"))
+        api = self.api({INDEX: index_doc(*apps)}, index=True)
+        first = api.search("", "office", 1)
+        self.assertEqual((first.page, first.total_pages, first.total), (1, 3, 120))
+        self.assertEqual(["app-001", "app-003"], self.slugs(first.apps[:2]))
+        self.assertEqual(50, len(first.apps))
+        third = api.search("", "office", 3)
+        self.assertEqual((20, "app-118"), (len(third.apps), third.apps[-1].slug))
+        self.assertEqual(["game"], self.slugs(api.search("", "games").apps))
+        self.assertEqual(121, api.search("").total)
+
+    def test_featured_apps_and_picks_of_the_day(self):
+        apps = [site_app(f"app-{n:02}", f"App {n:02}", icon_url=f"https://dl.flathub.org/{n}.png") for n in range(30)]
+        apps += [site_app("unverified", "Unverified", is_verified=0, icon_url="https://dl.flathub.org/u.png"),
+                 site_app("no-icon", "No icon"), site_app("star", "Star", is_featured=1)]
+        api = self.api({INDEX: index_doc(*apps)}, index=True)
+        self.assertEqual(["star"], self.slugs(api.featured_only()))
+        today = api.home_picks()
+        self.assertEqual(8, len(today))
+        self.assertTrue(all(app.verified and app.icon_url for app in today))
+        self.assertEqual(today, api.home_picks())
+        self.assertEqual(1, len(self.opener.requests))
+        self.clock.now += 86400
+        self.assertNotEqual(self.slugs(today), self.slugs(api.home_picks()))
+
+    def test_without_the_list_the_api_answers_and_the_list_is_asked_again_5_minutes_later(self):
+        missing = urllib.error.HTTPError(apps_api.INDEX_URL, 404, "Not Found", {}, None)
+        api = self.api({INDEX: missing, "/api/categories": fixture("categories.json")}, index=True)
+        self.assertTrue(api.categories())
+        api.categories()
+        paths = [urllib.parse.urlsplit(r.full_url).path for r in self.opener.requests]
+        self.assertEqual([INDEX, "/api/categories"], paths)   # the API's answer is cached; the list is not asked twice
+        self.clock.now += apps_api.INDEX_RETRY + 1
+        self.cache.put(cat_url(), json.dumps(fixture("categories.json")).encode())
+        self.opener.routes[INDEX] = OFFICE
+        self.assertEqual(["office"], [c.slug for c in api.categories()])
+        self.assertEqual(INDEX, urllib.parse.urlsplit(self.opener.requests[-1].full_url).path)
+
+    def test_a_bad_list_is_not_kept_and_the_api_answers(self):
+        bads = ({"version": 2, "apps": []}, {"version": 1}, [], b"not json", {"version": 1, "apps": [], "categories": {}})
+        for n, bad in enumerate(bads):
+            with self.subTest(bad=bad):
+                self.cache = apps_api.ApiCache(self.dir / f"bad-{n}", clock=self.clock)
+                api = self.api({INDEX: bad, "/api/apps": fixture("search-krita.json")}, index=True)
+                self.assertEqual(2, api.search("krita").total)
+                self.assertIsNone(self.cache.get(apps_api.INDEX_URL, apps_api.API_STALE))
+
+    def test_offline_is_raised_without_asking_the_api(self):
+        api = self.api({INDEX: OFFICE}, index=True)
+        self.opener.error = urllib.error.URLError("no network")
+        with self.assertRaises(apps_api.ApiError) as ctx:
+            api.categories()
+        self.assertEqual("offline", ctx.exception.kind)
+        self.assertEqual(1, len(self.opener.requests))
+        self.opener.error = None
+        self.assertEqual(["office"], [c.slug for c in api.categories()])   # offline is not held against the list
+
+    def test_the_list_may_be_larger_than_an_api_answer(self):
+        with unittest.mock.patch.object(apps_api, "MAX_JSON_BYTES", 100):
+            api = self.api({INDEX: OFFICE}, index=True)
+            self.assertEqual(7, api.search("").total)
+        with unittest.mock.patch.object(apps_api, "INDEX_MAX_BYTES", 100):
+            api = apps_api.AppsApi(apps_api.ApiCache(self.dir / "small"), lang="vi", opener=FakeOpener(
+                {INDEX: OFFICE, "/api/apps": fixture("search-krita.json")}), version="1")
+            self.addCleanup(api.pool.shutdown, wait=True)
+            self.assertEqual(2, api.search("krita").total)   # too large: the API answered
+
+    def test_a_bad_list_in_the_cache_is_downloaded_again(self):
+        self.cache.put(apps_api.INDEX_URL, b"not json")
+        api = self.api({INDEX: OFFICE}, index=True)
+        self.assertEqual(7, api.search("").total)
+        self.assertEqual(1, len(self.opener.requests))
+
+    def test_prefetch_downloads_the_list_once(self):
+        api = self.api({INDEX: OFFICE}, index=True)
+        api.prefetch()
+        api.pool.shutdown(wait=True)
+        self.assertEqual([apps_api.INDEX_URL], [r.full_url for r in self.opener.requests])
+
+
+class IndexStaleTests(Base):
+    """The list on disk is used at once for up to 7 days; after an hour it is downloaded again in the background."""
+
+    def setUp(self):
+        super().setUp()
+        self.cache.put(apps_api.INDEX_URL, json.dumps(OFFICE).encode())
+
+    def gated(self, answer):
+        """An api whose opener waits for `release` before answering `answer`."""
+
+        self.release = threading.Event()
+        api = self.api({}, index=True)
+        outer = self
+
+        def opener(request, timeout=None):
+            outer.opener.requests.append(request)
+            outer.release.wait(10)
+            return FakeResponse(json.dumps(answer).encode())
+
+        api.opener = opener
+        return api
+
+    def test_a_list_younger_than_an_hour_is_not_downloaded(self):
+        self.clock.now += 3000
+        api = self.api({}, index=True)
+        self.assertEqual(7, api.search("").total)
+        api.pool.shutdown(wait=True)
+        self.assertEqual([], self.opener.requests)
+
+    def test_an_older_list_answers_at_once_and_the_callers_get_what_changed(self):
+        self.clock.now += 2 * 3600
+        newer = copy.deepcopy(OFFICE)
+        newer["apps"][1]["short_desc"] = "Ứng dụng mới"
+        api = self.gated(newer)
+        got = {"categories": [], "search": [], "other": []}
+        cats = api.categories(on_newer=got["categories"].append)
+        page = api.search("văn phòng", on_newer=got["search"].append)
+        api.search("calc", on_newer=got["other"].append)
+        self.assertEqual("Ứng dụng", page.apps[0].short_desc)   # at once, from the list on disk
+        self.release.set()
+        api.pool.shutdown(wait=True)
+        self.assertEqual(1, len(self.opener.requests))   # one download for the three callers
+        self.assertEqual([], got["categories"])          # the categories did not change
+        self.assertEqual([], got["other"])               # neither did this search
+        self.assertEqual(["Ứng dụng mới"], [p.apps[0].short_desc for p in got["search"]])
+        self.assertEqual("Ứng dụng mới", api.search("văn phòng").apps[0].short_desc)
+        self.assertEqual(cats, api.categories())
+
+    def test_the_same_list_only_renews_its_age(self):
+        self.clock.now += 2 * 3600
+        api = self.gated(OFFICE)
+        got = []
+        api.search("calc", on_newer=got.append)
+        self.release.set()
+        api.pool.shutdown(wait=True)
+        self.assertEqual([], got)
+        self.assertLess(self.cache.age(apps_api.INDEX_URL), 1)
+
+    def test_a_list_older_than_7_days_is_downloaded_again(self):
+        self.clock.now += 8 * 86400
+        newer = index_doc(site_app("only", "Only"))
+        api = self.api({INDEX: newer}, index=True)
+        self.assertEqual(["only"], [a.slug for a in api.search("").apps])
+        self.assertEqual(1, len(self.opener.requests))
+
+    def test_first_callers_side_by_side_download_once(self):
+        self.cache = apps_api.ApiCache(self.dir / "empty", clock=self.clock)
+        api = self.gated(OFFICE)
+        calls = [api.pool.submit(call) for call in (api.categories, api.featured_only, api.home_picks)]
+        self.release.set()
+        self.assertEqual([1, 0, 1], [len(call.result(10)) for call in calls])
+        self.assertEqual(1, len(self.opener.requests))
 
 
 class IconTests(Base):
