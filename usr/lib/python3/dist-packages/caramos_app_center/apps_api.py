@@ -1,8 +1,9 @@
 """The community apps site (apps.vietnamlinuxfamily.net) for the Find apps page.
 
 Lists, searches, categories and picks come from the site's whole list of apps: one static file that the site rewrites
-every 30 minutes (INDEX_URL). It is downloaded once and searched on the computer, so typing waits for nothing. An app's
-page (its description and screenshots) comes from the site's public read-only API. When the file cannot be read but the
+every 30 minutes (INDEX_URL). It is downloaded once and searched on the computer, so typing waits for nothing. The file
+leaves out the long descriptions: a search it answers with few apps also asks the API, which reads them. An app's page
+(its description and screenshots) comes from the site's public read-only API. When the file cannot be read but the
 site answers, the API serves the lists too, as before.
 
 GET only, https only, a plain User-Agent and nothing else about the person. Answers and icons are kept on disk for a
@@ -19,7 +20,6 @@ import http.client
 import itertools
 import json
 import os
-import random
 import re
 import tempfile
 import threading
@@ -30,7 +30,7 @@ import urllib.parse
 import urllib.request
 import zlib
 from collections.abc import Callable, Mapping
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -50,8 +50,11 @@ CACHE_MAX_BYTES = 50 * 1024 * 1024
 TIMEOUT = 20
 PAGE_SIZE = 50
 MAX_JSON_BYTES = 4 * 1024 * 1024
-INDEX_MAX_BYTES = 16 * 1024 * 1024   # about 0.4 MB for the site's 977 apps in December 2026
+INDEX_MAX_BYTES = 16 * 1024 * 1024   # 0.45 MB (0.1 MB with gzip) for the site's 977 apps in December 2026
 INDEX_RETRY = 300   # after the site answered but the file could not be read, the API serves the lists this long
+# A search the list answers with fewer apps also asks the API, which reads the apps' long descriptions too ("teamviewer"
+# finds RustDesk there, not in the list).
+TOP_UP_BELOW = 5
 HOME_PICKS = 8
 MAX_ICON_BYTES = 1024 * 1024
 MAX_SHOT_BYTES = 10 * 1024 * 1024
@@ -267,6 +270,16 @@ def _loads(data: bytes) -> object:
         raise ApiError("bad-answer", "not JSON") from exc
 
 
+def _kept(answer: object) -> bytes | None:
+    """The bytes to keep on disk for a parsed answer; None when it cannot be written."""
+
+    try:
+        # ASCII escapes: a lone surrogate the site may send (as "\ud800") still writes.
+        return json.dumps(answer).encode("ascii")
+    except (ValueError, RecursionError):
+        return None
+
+
 def _drop_install_commands(value: object) -> object:
     """value, a parsed answer, with every `install_command` key taken out, at any depth (in place): the site's install
     command is never read, kept or run (the App Center installs from the Flatpak id)."""
@@ -334,38 +347,76 @@ def _parse_categories(raw: object, lang: str) -> list[SiteCategory]:
     return result
 
 
-def _words(text: str) -> list[str]:
-    """The words of text, folded (_fold: no case, no accents, đ as d)."""
+_TOKEN = re.compile(r"\w+[+#]*")   # a word; "c++" and "c#" stay words
 
-    return re.findall(r"\w+", _fold(text))
+
+def _tokens(text: str) -> tuple[tuple[str, str], ...]:
+    """The words of text, each as (folded, in lower case with its accents). _fold drops case and accents, đ as d."""
+
+    return tuple((_fold(word), word) for word in _TOKEN.findall(unicodedata.normalize("NFC", text.casefold())))
+
+
+def _starts(folded: str, typed: str, word: str, written: str) -> bool:
+    """word (written: with its accents) starts with the query's word (typed), accents ignored ("phon" finds "phòng"); a
+    word typed with accents never matches a word written without any ("nhắn" does not find "nhanh", "cốc" not
+    "Cockpit")."""
+
+    return word.startswith(folded) and (typed == folded or written != word)
 
 
 @dataclass(frozen=True)
 class _Entry:
     app: SiteApp
-    name: str     # the name's folded words, joined by spaces
-    words: str    # " " + the folded words of the name, both short descriptions, the developer and the Flathub id
+    name: str                                # the name's folded words, joined by spaces
+    words: str                               # " " + the folded words of all the texts, joined by spaces
+    name_words: tuple[tuple[str, str], ...]  # _tokens of the name
+    texts: tuple[tuple[str, str], ...]       # _tokens of the name, both short descriptions, the developer, the Flathub id
 
-    def in_name(self, token: str) -> bool:
-        """At the start of a word of the name; a word of 4 letters or more also inside one ("office" finds
-        "LibreOffice", "van" does not find "Advanced")."""
+    def rank(self, query: tuple[tuple[str, str], ...], phrase: str) -> tuple[int, int, int] | None:
+        """How well the app answers the query (_tokens), lower first: (tier, -the words matched whole, -the words
+        matched with the accents typed); None when a word of the query is missing.
 
-        return " " + token in " " + self.name or (len(token) >= 4 and token in self.name)
+        A word of the query matches a word of the texts as _starts says. A word of 4 letters or more typed without
+        accents also matches inside a word of the name ("office" finds "LibreOffice", "van" does not find "Advanced").
+        Tiers: 0 the name, 1 the name's start, 2 every word at the start of a word of the name, 3 the words together
+        in the texts, 4 the words apart, 5 a word only inside a word of the name."""
 
-    def rank(self, tokens: list[str], phrase: str) -> int | None:
-        """How well the app answers the query: 0 its name, 1 its name's start, 2 every word in its name, 3 the words
-        together in its texts, 4 the words apart; None when a word is missing. In the texts a word matches at the start
-        of a word ("phon" finds "phòng"); in the name, as in_name says."""
-
-        if not all(" " + token in self.words or self.in_name(token) for token in tokens):
+        # Most apps miss a word of the query: two substring tests turn them away before the word by word walk.
+        if not all(" " + folded in self.words or (len(folded) >= 4 and folded in self.name) for folded, _ in query):
             return None
-        if self.name == phrase:
-            return 0
-        if self.name.startswith(phrase):
-            return 1
-        if all(self.in_name(token) for token in tokens):
-            return 2
-        return 3 if " " + phrase in self.words else 4
+        whole = exact = 0
+        inside = False
+        for folded, typed in query:
+            accents = typed != folded
+            best = None
+            for word, written in self.texts:
+                if _starts(folded, typed, word, written):
+                    found = (word == folded, accents and written.startswith(typed))
+                    if best is None or found > best:
+                        best = found
+                        if found == (True, accents):   # nothing matches better
+                            break
+            if best is None:
+                if accents or len(folded) < 4 or not any(folded in word for word, _ in self.name_words):
+                    return None
+                inside = True
+                continue
+            whole += best[0]
+            exact += best[1]
+        last = len(query) - 1
+        names = self.name_words
+        if inside:
+            tier = 5
+        elif len(names) > last and all(_starts(f, t, w, wr) and (i == last or w == f)
+                                       for i, ((f, t), (w, wr)) in enumerate(zip(query, names))):
+            tier = 0 if len(names) == len(query) and names[last][0] == query[last][0] else 1
+        elif all(any(_starts(f, t, w, wr) for w, wr in names) for f, t in query):
+            tier = 2
+        elif " " + phrase in self.words:
+            tier = 3
+        else:
+            tier = 4
+        return tier, -whole, -exact
 
 
 class SiteIndex:
@@ -388,22 +439,31 @@ class SiteIndex:
                 continue
             seen.add(app.slug)
             app = replace(app, category_name=names.get(app.category_slug, app.category_name))
-            texts = [app.name, _text(item.get("short_desc")), _text(item.get("short_desc_en")), app.developer,
-                     app.flatpak_id]
-            entries.append(_Entry(app, " ".join(_words(app.name)), " " + " ".join(_words(" ".join(texts)))))
+            name_words = _tokens(app.name)
+            texts = name_words + _tokens(" ".join([_text(item.get("short_desc")), _text(item.get("short_desc_en")),
+                                                   app.developer, app.flatpak_id]))
+            entries.append(_Entry(app, " ".join(word for word, _ in name_words),
+                                  " " + " ".join(word for word, _ in texts), name_words, texts))
         return cls(categories, entries)
 
-    def search(self, query: str, category: str = "", page: int = 1) -> SearchPage:
-        """Like the site's GET /api/apps: PAGE_SIZE apps a page. With a query, the best matches first (_Entry.rank);
-        without one, the verified apps first; then by name."""
+    @staticmethod
+    def has_words(query: str) -> bool:
+        return bool(_tokens(query))
 
-        tokens = _words(query)
+    def search(self, query: str, category: str = "", page: int = 1) -> SearchPage:
+        """PAGE_SIZE apps a page. With a query, the best matches first (_Entry.rank), then the verified apps, then by
+        name; a query without a word ("#", "...") finds nothing. Without one, the verified apps first, then by name.
+        Unlike the site's GET /api/apps, which lists the newest apps first and also reads the long descriptions."""
+
+        tokens = _tokens(query)
         entries = [e for e in self._entries if not category or e.app.category_slug == category]
         if tokens:
-            phrase = " ".join(tokens)
+            phrase = " ".join(word for word, _ in tokens)
             ranked = [(rank, e) for e in entries if (rank := e.rank(tokens, phrase)) is not None]
             ranked.sort(key=lambda item: (item[0], not item[1].app.verified, item[1].name, item[1].app.slug))
             found = [e.app for _, e in ranked]
+        elif query.strip():
+            found = []
         else:
             found = [e.app for e in sorted(entries, key=lambda e: (not e.app.verified, e.name, e.app.slug))]
         page = max(1, page)
@@ -414,10 +474,12 @@ class SiteIndex:
         return [e.app for e in self._entries if e.app.featured][:PAGE_SIZE]
 
     def picks(self, day: str) -> list[SiteApp]:
-        """HOME_PICKS verified apps with an icon, the same all day (day: "2026-12-08") and others the next."""
+        """HOME_PICKS verified apps with an icon, others each day (day: "2026-12-08"). Each app's place comes from a
+        hash of the day and its slug, so an app added to the list changes one pick at most."""
 
         apps = [e.app for e in self._entries if e.app.verified and e.app.icon_url]
-        return random.Random(day).sample(apps, min(HOME_PICKS, len(apps)))
+        apps.sort(key=lambda app: hashlib.sha256(f"{day}/{app.slug}".encode()).digest())
+        return apps[:HOME_PICKS]
 
 
 def _screenshots(raw: object) -> tuple[str, ...]:
@@ -448,12 +510,17 @@ class AppsApi:
         self._refreshing: dict[str, list[Callable[[object], None]]] = {}
         self._refreshing_lock = threading.Lock()
         self.index_url = index_url
-        self._index_loading = threading.Lock()   # one first load at a time: the other callers wait and use its index
-        self._index_lock = threading.Lock()      # guards the four fields below
+        self._index_lock = threading.Lock()      # guards the fields below
         self._index: SiteIndex | None = None
         self._index_kept: bytes | None = None
+        self._index_loading: Future | None = None   # the first load that runs: callers that come meanwhile share it
         self._index_failed: float | None = None   # when the site last answered with something that is not the file
+        self._index_tried: float | None = None    # when this session last downloaded the list, or tried to
+        self._index_ok = True                     # whether that download worked
         self._index_listeners: list[Callable[[SiteIndex], None]] | None = None   # None: no refresh runs
+        self._top_up_lock = threading.Lock()
+        self._top_up_running = False
+        self._top_up_next: Callable[[], None] | None = None
 
     @property
     def version(self) -> str:
@@ -492,18 +559,13 @@ class AppsApi:
         return data
 
     def _download(self, url: str, parse: Callable[[object], object],
-                  limit: int = MAX_JSON_BYTES) -> tuple[object, bytes | None]:
+                  limit: int | None = None) -> tuple[object, bytes | None]:
         """(the parsed answer, the bytes to keep for it). parse checks the shape (raising ApiError) before anything is
         kept. The kept bytes are the answer without its `install_command` keys; None when they cannot be written (the
-        site is asked again next time)."""
+        site is asked again next time). limit: MAX_JSON_BYTES when None (read here, so a test can lower it)."""
 
-        answer = _loads(self._fetch(url, limit, gzip=True))
-        result = parse(answer)
-        try:
-            # ASCII escapes: a lone surrogate the site may send (as "\ud800") still writes.
-            return result, json.dumps(answer).encode("ascii")
-        except (ValueError, RecursionError):
-            return result, None
+        answer = _loads(self._fetch(url, MAX_JSON_BYTES if limit is None else limit, gzip=True))
+        return parse(answer), _kept(answer)
 
     def _refresh(self, url: str, parse: Callable[[object], object], old: bytes,
                  on_newer: Callable[[object], None] | None) -> None:
@@ -517,7 +579,15 @@ class AppsApi:
                 if on_newer is not None:
                     waiting.append(on_newer)
                 return
-            self._refreshing[url] = [on_newer] if on_newer is not None else []
+            mine = self._refreshing[url] = [on_newer] if on_newer is not None else []
+
+        def close() -> list[Callable[[object], None]]:
+            """This refresh's callers; no caller joins them from now on. A newer refresh's list stays."""
+
+            with self._refreshing_lock:
+                if self._refreshing.get(url) is mine:
+                    del self._refreshing[url]
+            return mine
 
         def work() -> None:
             try:
@@ -526,8 +596,7 @@ class AppsApi:
                     return
                 self.cache.put(url, kept)
                 self.cache.evict()
-                with self._refreshing_lock:
-                    callbacks = self._refreshing.pop(url, [])
+                callbacks = close()
                 if kept != old:
                     for callback in callbacks:
                         try:
@@ -537,19 +606,18 @@ class AppsApi:
             except Exception:   # a failed refresh must not break the pool
                 pass
             finally:
-                with self._refreshing_lock:
-                    self._refreshing.pop(url, None)
+                close()
 
         try:
             self.pool.submit(work)
         except RuntimeError:   # the pool is shut down
-            with self._refreshing_lock:
-                self._refreshing.pop(url, None)
+            close()
 
     def _get_json(self, path: str, parse: Callable[[object], object], params: Mapping[str, object] | None = None,
-                  *, on_newer: Callable[[object], None] | None = None):
+                  *, on_newer: Callable[[object], None] | None = None, cached_only: bool = False):
         """The parsed answer. A cached answer up to API_STALE old that parses is returned at once; when it is older
-        than API_TTL it is refreshed in the background (_refresh). With none, the site is asked and a failure raises."""
+        than API_TTL it is refreshed in the background (_refresh). With none, the site is asked and a failure raises;
+        cached_only raises ApiError "offline" instead of asking."""
 
         url = API_BASE + path
         if params:
@@ -565,6 +633,8 @@ class AppsApi:
                 if age is None or age > API_TTL:
                     self._refresh(url, parse, cached, on_newer)
                 return result
+        if cached_only:
+            raise ApiError("offline", f"{url}: not on disk")
         result, kept = self._download(url, parse)
         if kept is not None:
             self.cache.put(url, kept)
@@ -574,21 +644,56 @@ class AppsApi:
     def _parse_index(self, raw: object) -> SiteIndex:
         return SiteIndex.parse(raw, self.lang)
 
+    def _tried_lately(self) -> bool:
+        """Under _index_lock: this session downloaded the list, or tried to, less than API_TTL ago (INDEX_RETRY after
+        a failure). The disk cache may not say so: it may be unwritable."""
+
+        tried = self._index_tried
+        return tried is not None and 0 <= self.cache.clock() - tried < (API_TTL if self._index_ok else INDEX_RETRY)
+
     def _site_index(self) -> tuple[SiteIndex, bool]:
         """(the site's list, whether it is due for a refresh). From memory, else from the disk cache (up to API_STALE
-        old), else downloaded; due when the copy on disk is older than API_TTL or missing. Raises ApiError: "server"
-        also when the site answered with something that is not the file in the last INDEX_RETRY seconds."""
+        old), else downloaded (_first_index). Due when the copy on disk is older than API_TTL or missing, but not when
+        _tried_lately: a cache that cannot be written, or a site that keeps failing, costs a download an hour (or 5
+        minutes), not one a search. Raises ApiError, "server" also when the site answered with something that is not
+        the file in the last INDEX_RETRY seconds."""
+
+        # The age before the list: a refresh replaces the list in memory first and writes the file after, so a caller
+        # that sees the new file also sees the new list.
+        age = self.cache.age(self.index_url)
+        with self._index_lock:
+            index, lately = self._index, self._tried_lately()
+        if index is None:
+            index = self._first_index()
+            age = self.cache.age(self.index_url)
+            with self._index_lock:
+                lately = self._tried_lately()
+        return index, not lately and (age is None or age < 0 or age > API_TTL)
+
+    def _first_index(self) -> SiteIndex:
+        """The first load (_load_index), one at a time: callers that come while it runs share its result, or its error
+        ("offline" too: another try would wait as long for the same answer). The next call after it tries again."""
 
         with self._index_lock:
-            index = self._index
-        if index is None:
-            with self._index_loading:
-                with self._index_lock:
-                    index = self._index
-                if index is None:
-                    index = self._load_index()
-        age = self.cache.age(self.index_url)
-        return index, age is None or age < 0 or age > API_TTL
+            if self._index is not None:
+                return self._index
+            future, mine = self._index_loading, False
+            if future is None:
+                future, mine = Future(), True
+                self._index_loading = future
+        if not mine:
+            return future.result()
+        try:
+            index = self._load_index()
+        except BaseException as exc:
+            future.set_exception(exc)
+            raise
+        else:
+            future.set_result(index)
+            return index
+        finally:
+            with self._index_lock:
+                self._index_loading = None
 
     def _load_index(self) -> SiteIndex:
         url = self.index_url
@@ -613,59 +718,76 @@ class AppsApi:
                 with self._index_lock:
                     self._index_failed = self.cache.clock()
             raise
+        with self._index_lock:
+            self._index, self._index_kept, self._index_failed = index, kept, None
+            self._index_tried, self._index_ok = self.cache.clock(), True
         if kept is not None:
             self.cache.put(url, kept)
             self.cache.evict()
-        with self._index_lock:
-            self._index, self._index_kept, self._index_failed = index, kept, None
         return index
 
-    def _refresh_index(self, listener: Callable[[SiteIndex], None] | None) -> None:
+    def _refresh_index(self, listener: Callable[[SiteIndex], None] | None, seen: SiteIndex) -> SiteIndex | None:
         """On the pool, once at a time: download the list again. A different one replaces the one in memory and is
-        given to every listener that asked while it ran; the same one only renews its age; a failure changes nothing."""
+        given to every listener that asked while it ran; the same one only renews its age and is not parsed again; a
+        failure changes nothing (and the next try waits INDEX_RETRY). seen: the list the caller derived from. When the
+        one in memory is no longer it, that one is returned and nothing starts: the caller derives again."""
 
         with self._index_lock:
+            if self._index is not seen:
+                return self._index
             if self._index_listeners is not None:   # a refresh runs: this listener gets its answer too
                 if listener is not None:
                     self._index_listeners.append(listener)
-                return
-            self._index_listeners = [listener] if listener is not None else []
+                return None
+            if self._tried_lately():   # a refresh ended after the caller looked, with the list it has
+                return None
+            mine = self._index_listeners = [listener] if listener is not None else []
+
+        def close() -> None:
+            if self._index_listeners is mine:   # a newer refresh's list stays
+                self._index_listeners = None
 
         def work() -> None:
             try:
-                index, kept = self._download(self.index_url, self._parse_index, INDEX_MAX_BYTES)
-                if kept is None:
-                    return
-                self.cache.put(self.index_url, kept)
-                self.cache.evict()
+                answer = _loads(self._fetch(self.index_url, INDEX_MAX_BYTES, gzip=True))
+                kept = _kept(answer)
                 with self._index_lock:
-                    changed = kept != self._index_kept
-                    if changed:
+                    same = kept is not None and kept == self._index_kept
+                index = None if same else self._parse_index(answer)
+                with self._index_lock:
+                    if index is not None:
                         self._index, self._index_kept, self._index_failed = index, kept, None
-                    listeners = (self._index_listeners or []) if changed else []
-                    self._index_listeners = None
+                    self._index_tried, self._index_ok = self.cache.clock(), True
+                    listeners = mine if index is not None else []
+                    close()
+                if kept is not None:
+                    self.cache.put(self.index_url, kept)   # after the list in memory (see _site_index)
+                    self.cache.evict()
                 for callback in listeners:
                     try:
                         callback(index)
                     except Exception:   # a view's callback that raised must not stop the others
                         pass
             except Exception:   # a failed refresh must not break the pool
-                pass
+                with self._index_lock:
+                    self._index_tried, self._index_ok = self.cache.clock(), False
             finally:
                 with self._index_lock:
-                    self._index_listeners = None
+                    close()
 
         try:
             self.pool.submit(work)
         except RuntimeError:   # the pool is shut down
             with self._index_lock:
-                self._index_listeners = None
+                close()
+        return None
 
     def _indexed(self, derive: Callable[[SiteIndex], object], on_newer: Callable[[object], None] | None,
                  api: Callable[[], object]):
         """derive(the site's list). When the list is due for a refresh, on_newer gets derive(the newer list) if that
         differs. Without a list (no index_url, or the site answered with something else) the API answers instead (api);
-        an offline error is raised: the API is on the same network."""
+        an offline error is raised: the API is on the same network. When the API fails too, the next call asks for the
+        list again (Try again), without waiting INDEX_RETRY."""
 
         if self.index_url is None:
             return api()
@@ -674,7 +796,12 @@ class AppsApi:
         except ApiError as exc:
             if exc.kind == "offline":
                 raise
-            return api()
+            try:
+                return api()
+            except ApiError:
+                with self._index_lock:
+                    self._index_failed = None
+                raise
         first = derive(index)
         if due:
             listener = None
@@ -683,7 +810,9 @@ class AppsApi:
                     value = derive(newer)
                     if value != first:
                         on_newer(value)
-            self._refresh_index(listener)
+            newer = self._refresh_index(listener, index)
+            if newer is not None:   # the list changed while this call read it
+                first = derive(newer)
         return first
 
     def _parse_apps(self, answer: object) -> tuple[list[SiteApp], Mapping[str, object]]:
@@ -694,11 +823,75 @@ class AppsApi:
 
     def search(self, query: str, category: str = "", page: int = 1, *,
                on_newer: Callable[[SearchPage], None] | None = None) -> SearchPage:
-        return self._indexed(lambda index: index.search(query, category, page), on_newer,
-                             lambda: self._api_search(query, category, page, on_newer))
+        """A page of the site's apps for the query (SiteIndex.search). A page 1 from the list with fewer than
+        TOP_UP_BELOW apps gets, after its own, the apps the API finds for the query that it lacks (the API also reads
+        the long descriptions): at once when the API's answer is on disk, else through on_newer when it comes."""
+
+        asked: list[SearchPage] = []   # pages from the list whose API answer was not on disk
+
+        def from_list(index: SiteIndex) -> SearchPage:
+            found = index.search(query, category, page)
+            if page == 1 and found.total < TOP_UP_BELOW and SiteIndex.has_words(query):
+                more = self._with_api(query, category, found, cached_only=True)
+                if more is None:
+                    asked.append(found)
+                else:
+                    found = more
+            return found
+
+        first = self._indexed(from_list, on_newer, lambda: self._api_search(query, category, page, on_newer))
+        if on_newer is not None and asked and asked[-1] is first:
+            def top_up() -> None:
+                more = self._with_api(query, category, first, cached_only=False)
+                if more is not None and more != first:
+                    on_newer(more)
+            self._top_up_later(top_up)
+        return first
+
+    def _with_api(self, query: str, category: str, found: SearchPage, *, cached_only: bool) -> SearchPage | None:
+        """found, then the apps of the API's page 1 for the query that found lacks; None when the API's answer is not
+        on disk (cached_only) or does not come."""
+
+        try:
+            answer = self._api_search(query, category, 1, None, cached_only=cached_only)
+        except Exception:
+            return None
+        known = {app.slug for app in found.apps}
+        extra = [app for app in answer.apps if app.slug not in known]
+        if not extra:
+            return found
+        apps = found.apps + extra
+        return SearchPage(apps, 1, 1, len(apps))
+
+    def _top_up_later(self, job: Callable[[], None]) -> None:
+        """job on the pool, one at a time: a job that comes while one runs waits, and replaces any job already waiting
+        (only the newest search matters). A network that hangs then holds one worker, not every search's."""
+
+        with self._top_up_lock:
+            if self._top_up_running:
+                self._top_up_next = job
+                return
+            self._top_up_running = True
+
+        def run(job: Callable[[], None] | None = job) -> None:
+            while job is not None:
+                try:
+                    job()
+                except Exception:
+                    pass
+                with self._top_up_lock:
+                    job, self._top_up_next = self._top_up_next, None
+                    if job is None:
+                        self._top_up_running = False
+
+        try:
+            self.pool.submit(run)
+        except RuntimeError:   # the pool is shut down
+            with self._top_up_lock:
+                self._top_up_running, self._top_up_next = False, None
 
     def _api_search(self, query: str, category: str, page: int,
-                    on_newer: Callable[[SearchPage], None] | None) -> SearchPage:
+                    on_newer: Callable[[SearchPage], None] | None, *, cached_only: bool = False) -> SearchPage:
         params: dict[str, object] = {"limit": PAGE_SIZE, "page": page}
         if query:
             params["q"] = query
@@ -712,7 +905,8 @@ class AppsApi:
                               _count(pagination.get("totalPages")) or 1, total)
 
         # lang picks the columns the site searches (Vietnamese or English text); it defaults to English there.
-        return self._get_json("/api/apps", parse, {**params, "lang": self.lang}, on_newer=on_newer)
+        return self._get_json("/api/apps", parse, {**params, "lang": self.lang}, on_newer=on_newer,
+                              cached_only=cached_only)
 
     def featured_only(self, *, on_newer: Callable[[list[SiteApp]], None] | None = None) -> list[SiteApp]:
         """The apps the site features; empty when it features none."""
