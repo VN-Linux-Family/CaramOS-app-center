@@ -855,9 +855,10 @@ class IndexStaleTests(Base):
 
 
 def ranked(*apps):
-    """A SiteIndex of apps (site_app arguments as tuples), searched in Vietnamese."""
+    """A SiteIndex of apps (tuples: slug, name, short_desc and short_desc_en if any), searched in Vietnamese."""
 
-    return apps_api.SiteIndex.parse(index_doc(*(site_app(*app) for app in apps)), "vi")
+    return apps_api.SiteIndex.parse(index_doc(*(site_app(*app[:3], **({"short_desc_en": app[3]} if len(app) > 3 else {}))
+                                                for app in apps)), "vi")
 
 
 class RankingTests(unittest.TestCase):
@@ -909,6 +910,22 @@ class RankingTests(unittest.TestCase):
         self.assertEqual(["rustdesk", "notes"], self.slugs(index, "desk"))   # "desktop" in both, "desk" in one name
         # A Vietnamese word inside "Enhancer" does not count as in its name: "nhanh" matches, "nhắn" whole first.
         self.assertEqual(["telegram", "enhancer"], self.slugs(index, "nhan"))
+
+    def test_the_accents_typed_order_the_whole_words_then_other_accents_then_none(self):
+        # Against A to Z: "Nhắn" as typed, then "Nhận" (other accents), then "nhanh" (written without accents).
+        index = ranked(("aa", "Aa", "Chạy nhanh"), ("mm", "Mm", "Nhận tin"), ("zz", "Zz", "Nhắn tin"))
+        self.assertEqual(["zz", "mm", "aa"], self.slugs(index, "nhắn"))
+
+    def test_a_whole_word_beats_one_that_only_starts_with_the_query(self):
+        # Both names start with "scan"; Scanner's description has the word itself.
+        index = ranked(("scanline", "Scanline", "Quét ảnh"), ("scanner", "Scanner", "Scan tài liệu"))
+        self.assertEqual(["scanner", "scanline"], self.slugs(index, "scan"))
+
+    def test_an_english_word_the_list_writes_with_accents_now_and_then_is_still_english(self):
+        # "chat" twice, "chất" once: "chat" is not a Vietnamese word, so "chat" in "WeChat" is in its name.
+        index = ranked(("element", "Element", "Chat an toàn"), ("aa", "Aa", "Tăng chất lượng"),
+                       ("wechat", "WeChat", "Trò chuyện, gọi video", "Chat and calls"))
+        self.assertEqual(["wechat", "aa", "element"], self.slugs(index, "chat"))
 
     def test_the_name_still_comes_first(self):
         index = ranked(("notes", "Notes", "Ghi chú, văn phòng"), ("van-phong", "Văn phòng", "Ứng dụng"),
@@ -966,7 +983,7 @@ def named_after_the_query(request):
 class TopUpTests(Base):
     """A search the list answers with fewer than TOP_UP_BELOW apps also gets the API's apps (long descriptions)."""
 
-    def test_few_results_get_the_apis_apps_after_their_own(self):
+    def test_few_results_get_the_apis_apps_too(self):
         api = self.api({INDEX: OFFICE, "/api/apps": RUSTDESK}, index=True)
         got = []
         page = api.search("teamviewer", on_newer=got.append)
@@ -976,6 +993,33 @@ class TopUpTests(Base):
         asked = [r.full_url for r in self.opener.requests]
         self.assertEqual(apps_api.INDEX_URL, asked[0])
         self.assertIn("q=teamviewer", asked[1])
+
+    def test_the_sites_apps_rank_with_the_lists_before_the_matches_without_the_accents_typed(self):
+        # The list has "Kết ... an toàn" (both words with other accents) and "KeePassXC" ("ke" without accents); the
+        # site finds "kế toán" in GnuCash's long description: GnuCash first, KeePassXC last.
+        api = self.api({INDEX: index_doc(site_app("surfshark", "Surfshark", "Kết nối web an toàn"),
+                                         site_app("keepassxc", "KeePassXC", "Quản lý mật khẩu an toàn")),
+                        "/api/apps": {"apps": [{"slug": "gnucash", "name": "GnuCash", "short_desc": "Quản lý tài chính",
+                                                "description": "Phần mềm kế toán cá nhân."}]}}, index=True)
+        got = []
+        self.assertEqual(["surfshark", "keepassxc"], [a.slug for a in api.search("kế toán", on_newer=got.append).apps])
+        api.pool.shutdown(wait=True)
+        self.assertEqual([["gnucash", "surfshark", "keepassxc"]], [[a.slug for a in p.apps] for p in got])
+
+    def test_the_sites_apps_join_page_1_and_the_lists_later_pages_stay(self):
+        coc = [site_app(f"coc-{n:02}", f"Coc {n:02}") for n in range(60)]   # written without accents: none close
+        api = self.api({INDEX: index_doc(*coc), "/api/apps": {"apps": [
+            {"slug": "coccoc", "name": "Cốc Cốc", "short_desc": "Trình duyệt"},
+            {"slug": "coc-55", "name": "Coc 55", "description": "Pha cốc cà phê"}]}}, index=True)   # on page 2
+        got = []
+        api.search("cốc", on_newer=got.append)
+        api.pool.shutdown(wait=True)
+        (page,) = got
+        self.assertEqual((1, 2, 61), (page.page, page.total_pages, page.total))
+        self.assertEqual(["coccoc", "coc-00"], [a.slug for a in page.apps[:2]])
+        self.assertEqual(51, len(page.apps))
+        later = api.search("cốc", page=2)
+        self.assertEqual([f"coc-{n}" for n in range(50, 60)], [a.slug for a in later.apps])
 
     def test_the_apis_answer_on_disk_joins_at_once(self):
         api = self.api({INDEX: OFFICE, "/api/apps": RUSTDESK}, index=True)
@@ -1109,6 +1153,25 @@ class TopUpTests(Base):
         api.pool.shutdown(wait=True)
         self.assertEqual(["first", "newest"], ran)
 
+    def test_a_job_of_a_search_older_than_the_running_one_is_dropped(self):
+        api = self.api({})
+        release, started = threading.Event(), threading.Event()
+        ran = []
+
+        def job(name):
+            def run():
+                ran.append(name)
+                started.set()
+                release.wait(10)
+            return run
+
+        api._top_up_later(job("running"), 2)
+        self.assertTrue(started.wait(10))
+        api._top_up_later(job("older"), 1)   # nothing waits, but its search began before the running one's
+        release.set()
+        api.pool.shutdown(wait=True)
+        self.assertEqual(["running"], ran)
+
     def test_a_query_in_a_category_and_its_top_up(self):
         doc = index_doc(site_app("calc", "Calc", "Bảng tính"),
                         site_app("calc-game", "Calc Game", "Trò chơi tính nhẩm", category_slug="games"))
@@ -1126,7 +1189,7 @@ class TopUpTests(Base):
         self.clock.now += 2 * 3600   # the list on disk is due for a refresh
         newer = copy.deepcopy(OFFICE)
         newer["apps"].append(site_app("zalo", "Zalo", "Nhắn tin", short_desc_en="Messenger"))
-        refreshed = threading.Event()
+        api_started, refreshed = threading.Event(), threading.Event()
         got = []
 
         def on_newer(page):
@@ -1136,14 +1199,36 @@ class TopUpTests(Base):
 
         def opener(request, timeout=None):
             if urllib.parse.urlsplit(request.full_url).path == INDEX:
+                api_started.wait(10)   # the top-up asks the site before the refresh of the list ends
                 return FakeResponse(json.dumps(newer).encode())
-            refreshed.wait(10)   # the API answers after the refresh of the list
+            api_started.set()
+            refreshed.wait(10)   # and the site answers after it
             return FakeResponse(json.dumps({"apps": [
                 {"slug": "pidgin", "name": "Pidgin", "description": "Messenger cho nhiều mạng"}]}).encode())
 
         api = self.api({}, index=True)
         api.opener = opener
         self.assertEqual([], api.search("messenger", on_newer=on_newer).apps)
+        api.pool.shutdown(wait=True)
+        self.assertEqual([["zalo"], ["zalo", "pidgin"]], got)
+
+    def test_a_refresh_that_ends_before_the_search_returns_still_gets_its_top_up(self):
+        self.cache.put(apps_api.INDEX_URL, json.dumps(OFFICE).encode())
+        self.clock.now += 2 * 3600   # the list on disk is due for a refresh
+        newer = copy.deepcopy(OFFICE)
+        newer["apps"].append(site_app("zalo", "Zalo", "Nhắn tin", short_desc_en="Messenger"))
+        newer = apps_api.SiteIndex.parse(newer, "vi")
+        api = self.api({"/api/apps": {"apps": [
+            {"slug": "pidgin", "name": "Pidgin", "description": "Messenger cho nhiều mạng"}]}}, index=True)
+
+        def refresh_at_once(listener, seen):   # its listener gets the newer list's page before search() returns
+            with api._index_lock:
+                api._index = newer
+            listener(newer)
+
+        api._refresh_index = refresh_at_once
+        got = []
+        self.assertEqual([], api.search("messenger", on_newer=lambda page: got.append([a.slug for a in page.apps])).apps)
         api.pool.shutdown(wait=True)
         self.assertEqual([["zalo"], ["zalo", "pidgin"]], got)
 

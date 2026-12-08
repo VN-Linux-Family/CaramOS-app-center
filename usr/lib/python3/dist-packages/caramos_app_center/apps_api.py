@@ -29,6 +29,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zlib
+from collections import Counter
 from collections.abc import Callable, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, replace
@@ -443,9 +444,16 @@ class SiteIndex:
     def __init__(self, categories: list[SiteCategory], entries: list[_Entry]) -> None:
         self.categories = categories
         self._entries = entries   # the file's order: newest first
-        # The folded words that the list writes with accents somewhere ("nhan" from "nhắn"): typed without accents,
-        # such a word is Vietnamese, and an English name only holds it by chance ("nhan" in "Enhancer").
-        self._vietnamese = frozenset(folded for e in entries for folded, written in e.texts if folded != written)
+        self._by_slug = {e.app.slug: e for e in entries}
+        # The folded words that the list writes with accents more often than without ("nhan" from "nhắn", "nhận"):
+        # typed without accents, such a word is Vietnamese, and an English name only holds it by chance ("nhan" in
+        # "Enhancer"). "chat" stays English: "chất" is rarer than "chat" there, so "chat" in "WeChat" is in the name.
+        accented: Counter[str] = Counter()
+        plain: Counter[str] = Counter()
+        for e in entries:
+            for folded, written in e.texts:
+                (accented if folded != written else plain)[folded] += 1
+        self._vietnamese = frozenset(word for word, n in accented.items() if n > plain[word])
 
     @classmethod
     def parse(cls, raw: object, lang: str) -> SiteIndex:
@@ -491,16 +499,30 @@ class SiteIndex:
 
         return _page(self.found(query, category)[0], page)
 
-    def answers(self, app: SiteApp, query: str) -> bool:
-        """Whether an app that the site's API found answers the query as found ranks the list's apps, in its name,
-        descriptions (the long one too), developer and Flathub id, with the accents typed. The API finds the query
-        inside any word ("hát" in "phát"; "_" matches every app there)."""
+    def joined(self, query: str, close: list[SiteApp], known: list[SiteApp],
+               apps: list[SiteApp]) -> tuple[list[SiteApp], int]:
+        """close (the first apps that found gives for the query: they match its accents typed) and the apps that the
+        site's API found (apps) that join them, ranked together as found ranks: (those apps, best first; how many of
+        apps joined). An app joins when known (found's apps) lacks it and it answers the query with its accents typed,
+        in its name, descriptions (the long one too), developer or Flathub id. The API finds the query inside any word
+        ("hát" in "phát"; "_" matches every app there)."""
 
         words = self.query(query)
         if not words:
-            return False
-        rank = _Entry.of(app, (app.short_desc, app.description)).rank(words, " ".join(f for f, _, _ in words))
-        return rank is not None and not rank[0]
+            return close, 0
+        phrase = " ".join(folded for folded, _, _ in words)
+        seen = {app.slug for app in known}
+        ranked = [(self._by_slug[app.slug].rank(words, phrase), self._by_slug[app.slug]) for app in close]
+        for app in apps:
+            if app.slug in seen:
+                continue
+            entry = _Entry.of(app, (app.short_desc, app.description))
+            rank = entry.rank(words, phrase)
+            if rank is not None and not rank[0]:
+                seen.add(app.slug)
+                ranked.append((rank, entry))
+        ranked.sort(key=lambda item: (item[0], not item[1].app.verified, item[1].name, item[1].app.slug))
+        return [e.app for _, e in ranked], len(ranked) - len(close)
 
     def featured(self) -> list[SiteApp]:
         return [e.app for e in self._entries if e.app.featured][:PAGE_SIZE]
@@ -512,6 +534,21 @@ class SiteIndex:
         apps = [e.app for e in self._entries if e.app.verified and e.app.icon_url]
         apps.sort(key=lambda app: hashlib.sha256(f"{day}/{app.slug}".encode()).digest())
         return apps[:HOME_PICKS]
+
+
+def _merge(index: SiteIndex, query: str, listed: list[SiteApp], close: int, answer: SearchPage) -> SearchPage:
+    """Page 1 of listed (index.found's apps for the query; the first close of them match the accents typed) with the
+    apps of the API's answer that listed lacks and that answer the query, ranked with those close ones (index.joined),
+    before the apps that match only without the accents typed. "kế toán": GnuCash and KMyMoney, whose long
+    descriptions say "kế toán", before Surfshark ("Kết nối web an toàn"), then KeePassXC. The list's later pages
+    stay as they are."""
+
+    found = _page(listed, 1)
+    close = min(close, len(found.apps))
+    best, joined = index.joined(query, found.apps[:close], listed, answer.apps)
+    if not joined:
+        return found
+    return SearchPage(best + found.apps[close:], 1, found.total_pages, found.total + joined)
 
 
 def _screenshots(raw: object) -> tuple[str, ...]:
@@ -859,56 +896,51 @@ class AppsApi:
     def search(self, query: str, category: str = "", page: int = 1, *,
                on_newer: Callable[[SearchPage], None] | None = None) -> SearchPage:
         """A page of the site's apps for the query (SiteIndex.search). A page 1 from the list with fewer than
-        TOP_UP_BELOW apps that match the accents typed gets, after its own, the apps that the API's answer for the
-        query adds and that answer it (SiteIndex.answers): the API also reads the long descriptions. The API's answer
-        joins at once when it is on disk; when that copy is older than API_TTL, or missing, the site is asked, one
-        search at a time (_top_up_later), and its answer comes through on_newer."""
+        TOP_UP_BELOW apps that match the accents typed also gets the apps that the API's answer for the query adds and
+        that answer it (_merge): the API also reads the long descriptions. The API's answer joins at once when it is
+        on disk; when that copy is older than API_TTL, or missing, the site is asked, one search at a time
+        (_top_up_later), and on_newer gets its apps with the list in memory once it answered."""
 
         seq = next(self._search_seq)
         asked: list[SearchPage] = []   # pages from the list whose API answer is to be asked for
 
         def from_list(index: SiteIndex) -> SearchPage:
-            apps, close = index.found(query, category)
-            found = _page(apps, page)
+            listed, close = index.found(query, category)
             if page != 1 or close >= TOP_UP_BELOW or not index.query(query):
-                return found
-            fresh = self._with_api(index, query, category, found, max_age=API_TTL)
+                return _page(listed, page)
+            fresh = self._with_api(index, query, category, listed, close, max_age=API_TTL)
             if fresh is not None:
                 return fresh
-            shown = self._with_api(index, query, category, found, max_age=API_STALE) or found
+            shown = self._with_api(index, query, category, listed, close, max_age=API_STALE) or _page(listed, 1)
             asked.append(shown)
             return shown
 
         first = self._indexed(from_list, on_newer, lambda: self._api_search(query, category, page, on_newer))
-        if on_newer is not None and asked and asked[-1] is first:
-            def top_up() -> None:
+        # A refresh of the list may give its listener a page (and add it to asked) before this line: the search's own
+        # page still gets its top-up.
+        if on_newer is not None and any(shown is first for shown in asked):
+            def top_up() -> None:   # an error ends it (_top_up_later): the list's answer stays
+                answer = self._api_search(query, category, 1, None, max_age=API_TTL, network=True)
                 with self._index_lock:
-                    index = self._index
+                    index = self._index   # after the answer: a refresh meanwhile may have brought a newer list
                 if index is None:
                     return
-                own = index.search(query, category, 1)   # from the list in memory now: a refresh may have changed it
-                more = self._with_api(index, query, category, own, max_age=API_TTL, network=True)
-                if more is not None and more != first:
+                more = _merge(index, query, *index.found(query, category), answer)
+                if more != first:
                     on_newer(more)
             self._top_up_later(top_up, seq)
         return first
 
-    def _with_api(self, index: SiteIndex, query: str, category: str, found: SearchPage, *, max_age: int,
-                  network: bool = False) -> SearchPage | None:
-        """found, then the apps of the API's page 1 for the query that found lacks and that answer the query
-        (index.answers); None when the API's answer up to max_age old is not on disk (without network) or does not
-        come."""
+    def _with_api(self, index: SiteIndex, query: str, category: str, listed: list[SiteApp], close: int, *,
+                  max_age: int) -> SearchPage | None:
+        """_merge with the API's page 1 for the query when that answer, up to max_age old, is on disk; None when it is
+        not. Nothing is asked here."""
 
         try:
-            answer = self._api_search(query, category, 1, None, max_age=max_age, network=network)
+            answer = self._api_search(query, category, 1, None, max_age=max_age, network=False)
         except Exception:
             return None
-        known = {app.slug for app in found.apps}
-        extra = [app for app in answer.apps if app.slug not in known and index.answers(app, query)]
-        if not extra:
-            return found
-        apps = found.apps + extra
-        return SearchPage(apps, 1, 1, len(apps))
+        return _merge(index, query, listed, close, answer)
 
     def _top_up_later(self, job: Callable[[], None], seq: int) -> None:
         """job on the pool, one at a time. seq: the search's number. A job that comes while one runs waits, in place of
