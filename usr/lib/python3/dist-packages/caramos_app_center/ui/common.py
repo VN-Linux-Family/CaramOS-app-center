@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from html import escape
 from pathlib import Path
 
@@ -27,8 +28,13 @@ from ..plan import format_size  # noqa: E402
 
 SYSTEM_LOGO = Path("/usr/share/pixmaps/caramos-logo.png")
 MORE_APPS_SITE = "apps.vietnamlinuxfamily.net"
-# Content width of the pages: rows stay readable on large screens.
-CONTENT_WIDTH = 720
+# Content width of the list pages, reached only when the window has room for it. Adw.Clamp eases the column from
+# TIGHTENING_WIDTH up to it as the page widens: maximized, a 1366 px screen shows a column of about 970 px and a Full
+# HD screen 1040 px. A page narrower than TIGHTENING_WIDTH uses its whole width.
+CONTENT_WIDTH = 1040
+TIGHTENING_WIDTH = 720
+# Find apps lays its apps out as tiles in up to 3 columns, so its page is wider than the list pages.
+FIND_APPS_WIDTH = 1240
 # The widest or tallest picture of the apps site the App Center decodes, in pixels: a bigger one takes a lot of memory
 # to decode (a PNG of 20,000 by 20,000 pixels is 1.6 GB), so its header is read first (picture_fits).
 MAX_PICTURE_SIDE = 4096
@@ -99,6 +105,30 @@ def secondary(text: str, *classes: str, wrap: bool = True, xalign: float = 0.0, 
     """Secondary text: smaller and in the secondary text colour."""
 
     return label(text, "dim-label", "secondary", *classes, wrap=wrap, xalign=xalign, lines=lines)
+
+
+class JobProgress(Gtk.Box):
+    """What an install or removal shows where its button was: the words with the percent above a progress bar.
+    compact: for a row of a list; the pages of apps have the wider bar."""
+
+    def __init__(self, *, compact: bool = False) -> None:
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER)
+        self.text = secondary("", wrap=False, xalign=1.0 if compact else 0.0)
+        self.bar = Gtk.ProgressBar(width_request=120 if compact else 240, valign=Gtk.Align.CENTER)
+        self.append(self.text)
+        self.append(self.bar)
+
+    def set_job(self, action: str, percent: int) -> None:
+        """action: "remove" says Removing; anything else Installing."""
+
+        percent = max(0, min(100, int(percent)))
+        if action == "remove":
+            text = _("Removing… %d%%") % percent if percent else _("Removing…")
+        else:
+            text = _("Installing… %d%%") % percent if percent else _("Installing…")
+        self.text.set_label(text)
+        self.bar.set_fraction(percent / 100)
+        self.update_property([Gtk.AccessibleProperty.LABEL], [text])
 
 
 def link_label(text: str, link_text: str, uri: str, *classes: str, tooltip: str = "",
@@ -193,8 +223,10 @@ def set_icon_file(image: Gtk.Image, path: Path | None) -> bool:
     return True
 
 
-def background(work: Callable[[], object], done: Callable[[object, Exception | None], None]) -> None:
-    """Run work in a thread, then done(result, error) in the main loop (error is the exception work raised)."""
+def background(work: Callable[[], object], done: Callable[[object, Exception | None], None], *,
+               pool: ThreadPoolExecutor | None = None) -> None:
+    """Run work in a thread (on pool, when given), then done(result, error) in the main loop (error is the exception
+    work raised). A pool that was shut down (the window was destroyed) drops the work."""
 
     def run() -> None:
         try:
@@ -208,7 +240,59 @@ def background(work: Callable[[], object], done: Callable[[object, Exception | N
 
         GLib.idle_add(deliver)
 
-    threading.Thread(target=run, daemon=True).start()
+    if pool is None:
+        threading.Thread(target=run, daemon=True).start()
+        return
+    try:
+        pool.submit(run)
+    except RuntimeError:
+        pass
+
+
+class Preedit:
+    """The word an input method still holds in a search box. Lotus, as CaramOS sets it up (Mode="Preedit"), keeps the
+    word being typed as the preedit: the box's text widget draws it at the cursor, but the box's text has it only once
+    Lotus commits it (a space, Enter, a click elsewhere), so the box's changed and search-changed signals miss it. GTK 4
+    has no getter for it: the text widget's preedit-changed gives the word at each change, "" once the input method
+    commits or drops it, and the text widget draws the last one it gave, so the word recorded here is the one the box
+    shows."""
+
+    def __init__(self, entry: Gtk.SearchEntry, on_change: Callable[[], None], *, wait: int = 0) -> None:
+        """on_change(): the word changed (the box's own signals tell a change of its text), at once, or wait ms after
+        the word's last change if the box is still in a window then."""
+
+        self.entry = entry
+        self.word = ""
+        self._on_change = on_change
+        self._wait = wait
+        self._timer = 0
+        entry.get_delegate().connect("preedit-changed", self._changed)
+
+    def _changed(self, _text: Gtk.Text, word: str) -> None:
+        if word == self.word:
+            return
+        self.word = word
+        if not self._wait:
+            self._on_change()
+            return
+        if self._timer:
+            GLib.source_remove(self._timer)
+        self._timer = GLib.timeout_add(self._wait, self._waited)
+
+    def _waited(self) -> bool:
+        self._timer = 0
+        if self.entry.get_root() is not None:
+            self._on_change()
+        return False
+
+    def shown_text(self) -> str:
+        """What the box shows: its text with the word at the cursor, where the text widget draws it."""
+
+        text = self.entry.get_text()
+        if not self.word:
+            return text
+        cursor = self.entry.get_position()
+        return text[:cursor] + self.word + text[cursor:]
 
 
 def logo(size: int) -> Gtk.Widget:
@@ -283,7 +367,7 @@ def section(title: str, listbox: Gtk.Widget, *, hint: str = "", description: str
         head.append(hint_label)
     box.append(head)
     if description:
-        text = secondary(description) if isinstance(description, str) else description
+        text = paragraph(secondary(description)) if isinstance(description, str) else description
         text.set_margin_top(2)
         box.append(text)
     listbox.set_margin_top(8)
@@ -302,10 +386,43 @@ def page_box() -> Gtk.Box:
     return box
 
 
-def clamp(child: Gtk.Widget, width: int = CONTENT_WIDTH) -> Adw.Clamp:
-    widget = Adw.Clamp(maximum_size=width, tightening_threshold=width)
+def clamp(child: Gtk.Widget, width: int = CONTENT_WIDTH, threshold: int | None = None) -> Adw.Clamp:
+    """child no wider than width; it starts to narrow below threshold (default: width, but at most TIGHTENING_WIDTH)."""
+
+    if threshold is None:
+        threshold = min(width, TIGHTENING_WIDTH)
+    widget = Adw.Clamp(maximum_size=width, tightening_threshold=threshold)
     widget.set_child(child)
     return widget
+
+
+def paragraph(text: Gtk.Label) -> Gtk.Label:
+    """A label of sentences: it wraps and its lines stay about 80 characters, even in a 1040 px column."""
+
+    text.set_wrap(True)
+    text.set_xalign(0)
+    text.set_max_width_chars(80)
+    text.set_halign(Gtk.Align.START)
+    return text
+
+
+def default_window_size(monitor_width: int, monitor_height: int) -> tuple[int, int]:
+    """The window's first size on a monitor: 80% by 85% of it, between 1080x760 and 1600x1000, and never so big that
+    it leaves no room for the panel and the title bar."""
+
+    width = min(min(max(round(0.8 * monitor_width), 1080), 1600), monitor_width - 48)
+    height = min(min(max(round(0.85 * monitor_height), 760), 1000), monitor_height - 64)
+    return width, height
+
+
+def monitor_size(monitors: Gio.ListModel | None) -> tuple[int, int] | None:
+    """The width and height of the first of the display's monitors; None when there is none."""
+
+    monitor = monitors.get_item(0) if monitors is not None else None
+    if monitor is None:
+        return None
+    geometry = monitor.get_geometry()
+    return geometry.width, geometry.height
 
 
 def scrolled(child: Gtk.Widget) -> Gtk.ScrolledWindow:

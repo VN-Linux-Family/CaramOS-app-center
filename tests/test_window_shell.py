@@ -12,7 +12,7 @@ import time
 import unittest
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from caramos_app_center import updates
 from caramos_app_center.catalog import load_catalog
@@ -35,6 +35,16 @@ def _glib():
     except (ImportError, ValueError):
         return None
     return GLib, Gio
+
+
+def settle(seconds: float = 0.2) -> None:
+    from gi.repository import GLib
+
+    context = GLib.MainContext.default()
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if not context.iteration(False):
+            time.sleep(0.01)
 
 
 def wait_for(condition, seconds: float = 20.0) -> None:
@@ -120,6 +130,44 @@ class InventoryStoreTests(unittest.TestCase):
         environ = patch.dict(os.environ, {"PYTHONPATH": str(DIST)})
         environ.start()
         self.addCleanup(environ.stop)
+
+    def test_drop_updates_changes_the_count_and_the_entries_at_once(self) -> None:
+        from caramos_app_center import inventory
+        from caramos_app_center.ui.inventory_store import InventoryStore
+
+        scanned, view, _recent = inventory.parse_scan_output(FIXTURE.read_text(encoding="utf-8"))
+        store = InventoryStore()
+        heard: list[int] = []
+        store.subscribe(lambda: heard.append(1))
+        store.drop_updates({"x"})   # nothing scanned yet
+        self.assertEqual([], heard)
+        store.inventory, store.updates = updates.with_updates(scanned, view), view
+        first = view.apps[0][0].id
+        before = updates.updates_count(view)
+        store.drop_updates({first})
+        self.assertEqual(before - 1, updates.updates_count(store.updates))
+        self.assertIsNone(next(e for e in store.inventory.entries if e.id == first).update)
+        self.assertEqual([1], heard)
+
+    def test_an_update_that_ends_while_a_scan_runs_stays_off_the_count(self) -> None:
+        from caramos_app_center import inventory
+        from caramos_app_center.ui.inventory_store import InventoryStore
+
+        scanned, view, _recent = inventory.parse_scan_output(FIXTURE.read_text(encoding="utf-8"))
+        store = InventoryStore(fixture_command())
+        store.inventory, store.updates = updates.with_updates(scanned, view), view
+        first = view.apps[0][0].id
+        before = updates.updates_count(view)
+        store.load()   # reads the computer before the update ends: its answer still offers it
+        store.drop_updates({first})
+        self.assertEqual(before - 1, updates.updates_count(store.updates))
+        wait_for(lambda: not store.loading)
+        self.assertEqual("", store.error)
+        self.assertEqual(before - 1, updates.updates_count(store.updates))
+        self.assertIsNone(next(e for e in store.inventory.entries if e.id == first).update)
+        store.load()   # a scan that starts after the update says what is left
+        wait_for(lambda: not store.loading)
+        self.assertEqual(before, updates.updates_count(store.updates))   # the fixture still offers it
 
     def test_loads_the_scan_and_runs_again_once_for_what_was_asked_meanwhile(self) -> None:
         from caramos_app_center.ui.inventory_store import InventoryStore
@@ -249,6 +297,7 @@ class WindowShellTests(unittest.TestCase):
                                      lambda store, *, ram=False, updates="local": self.scans.append(
                                          {"ram": ram, "updates": updates})),
                         patch.object(window_module.MainWindow, "_detect_installed", lambda self: None),
+                        patch.object(window_module.MainWindow, "_apps_api", lambda self: Mock()),
                         patch.object(window_module.MainWindow, "_online", lambda self: True)):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -281,13 +330,20 @@ class WindowShellTests(unittest.TestCase):
             child = child.get_next_sibling()
         return None
 
+    def test_window_opens_to_fit_the_monitor(self) -> None:
+        with patch.object(self.window_module, "monitor_size", return_value=(1920, 1080)):
+            self.assertEqual((1536, 918), self.window().get_default_size())
+        with patch.object(self.window_module, "monitor_size", return_value=None):
+            self.assertEqual((1080, 760), self.window().get_default_size())
+
     def test_window_has_four_sections_and_opens_on_suggest(self) -> None:
         from caramos_app_center.ui.inventory_store import InventoryStore
         from caramos_app_center.ui.jobs import JobController
 
         from caramos_app_center.ui import app
 
-        window = self.window()
+        with patch.object(self.window_module, "monitor_size", return_value=None):
+            window = self.window()
         self.assertEqual(("suggest", "search", "installed", "updates"), self.window_module.SECTIONS)
         self.assertEqual(self.window_module.SECTIONS, app.PAGES)   # --page reads them before GTK loads
         sidebar = window.sidebar
@@ -395,6 +451,76 @@ class WindowShellTests(unittest.TestCase):
         self.assertEqual(1, len(window.network.handlers))
         self.assertEqual("network-changed", window.network.handlers[0][0])
 
+    def fake_api(self):
+        """A stand-in for the window's AppsApi that counts prefetches (the real one would ask the network)."""
+
+        from unittest.mock import Mock
+
+        api = Mock()
+        window_class = self.window_module.MainWindow
+        patcher = patch.object(window_class, "_apps_api", lambda _window: api)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return api
+
+    def test_the_window_prefetches_find_apps_when_online(self) -> None:
+        api = self.fake_api()
+        window = self.window()
+        window.network = self.FakeMonitor()
+        window._on_map(window)
+        api.prefetch.assert_not_called()   # not before the first frame: the idle runs after it
+        wait_for(lambda: api.prefetch.called)
+        window._on_map(window)   # mapped again after a hidden job: still once
+        settle()
+        api.prefetch.assert_called_once_with()
+
+    def test_the_window_waits_for_the_network_to_prefetch(self) -> None:
+        api = self.fake_api()
+        online = [False]
+        window = self.window()
+        window.network = self.FakeMonitor()
+        with patch.object(self.window_module.MainWindow, "_online", lambda _window: online[0]):
+            window._on_map(window)
+            settle()
+            api.prefetch.assert_not_called()
+            window._on_network_changed()          # still offline
+            api.prefetch.assert_not_called()
+            online[0] = True
+            window._on_network_changed()
+            window._on_network_changed()
+            window._on_map(window)
+            settle()
+        api.prefetch.assert_called_once_with()
+        self.assertEqual(1, len(window.network.handlers))   # the one handler does both jobs
+
+    def test_closing_the_window_shuts_down_the_api_pool_and_the_icon_loader(self) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+        from unittest.mock import Mock
+
+        from caramos_app_center.ui.icons import IconLoader
+
+        api = Mock()
+        api.pool = ThreadPoolExecutor(max_workers=1)
+        self.addCleanup(api.pool.shutdown, wait=True)
+        patcher = patch.object(self.window_module.MainWindow, "_apps_api", lambda _window: api)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        window = self.window()
+        window.show_section("search")
+        self.assertIsInstance(window.icon_loader, IconLoader)
+        self.assertFalse(window._on_close_request(window))   # closing for good, not hiding for a job
+        with self.assertRaises(RuntimeError):
+            api.pool.submit(int)
+        with self.assertRaises(RuntimeError):
+            window.icon_loader._pool.submit(int)
+
+    def test_find_apps_uses_the_window_api(self) -> None:
+        api = self.fake_api()
+        window = self.window()
+        window.show_section("search")
+        self.assertIs(window.apps_api, window.search_view.api)
+        self.assertIs(api, window.apps_api)
+
     def test_the_network_coming_back_leaves_the_offline_page_only_while_it_shows(self) -> None:
         window = self.window()
         shown: list[bool] = []
@@ -468,6 +594,49 @@ class WindowShellTests(unittest.TestCase):
             view._on_exit(0, False)
         self.assertFalse(window.jobs.busy)
         self.assertFalse(window.sidebar.job_button.get_visible())
+
+    def detect_after(self, window, results) -> list:
+        """_detect_after with the installed state read as nothing; the results `after` was given."""
+
+        seen: list = []
+        with patch.object(self.window_module, "installed_apps", lambda catalog: set()), \
+                patch.object(self.window_module, "installed_flatpaks", lambda: set()):
+            window._detect_after(results, seen.append)
+            wait_for(lambda: seen)
+        return seen
+
+    def test_an_install_rescans_the_computer(self) -> None:
+        window = self.window()
+        window.scan_started = True
+        self.detect_after(window, {"vlc": (True, "")})
+        self.assertEqual([{"ram": False, "updates": "local"}], self.scans)
+
+    def test_an_install_does_not_rescan_before_the_first_scan_or_after_a_cancel(self) -> None:
+        window = self.window()
+        self.detect_after(window, {"vlc": (True, "")})   # no scan started yet
+        window.scan_started = True
+        self.detect_after(window, None)   # authentication cancelled
+        self.assertEqual([], self.scans)
+
+    def test_a_finished_install_refreshes_find_apps(self) -> None:
+        from unittest.mock import Mock
+
+        window = self.window()
+        window.search_view = Mock()
+        self.detect_after(window, {"vlc": (True, "")})
+        window.search_view.refresh_installed.assert_called_once_with()
+
+    def test_install_view_reports_overall_percent(self) -> None:
+        reported: list[int] = []
+        view = self.window_module.InstallView([CATALOG.app("vlc"), CATALOG.app("firefox")], action="install",
+                                              on_done=lambda results: None, on_cancelled=lambda: None,
+                                              on_progress=reported.append)
+        view._on_event({"event": "start", "id": "vlc", "index": 1, "total": 2})
+        view._on_event({"event": "progress", "id": "vlc", "percent": 50})
+        view._on_event({"event": "done", "id": "vlc", "ok": True})
+        view._on_event({"event": "progress", "id": "firefox", "percent": 50})
+        view._on_event({"event": "done", "id": "firefox", "ok": False, "error": "no space"})
+        self.assertEqual([0, 25, 50, 75, 100], reported)
 
     def test_sidebar_job_bar_and_update_count(self) -> None:
         from caramos_app_center.ui.jobs import JobState
@@ -602,29 +771,6 @@ class WindowShellTests(unittest.TestCase):
         wait_for(lambda: not window.inventory.loading)
         self.assertEqual("3", window.sidebar.count.get_label())
         self.assertTrue(window.sidebar.count.get_visible())
-
-    def test_the_picker_can_open_find_more_links_inside(self) -> None:
-        from caramos_app_center.ui.wizard import WizardView
-
-        asked: list[str] = []
-        picker = WizardView(CATALOG, set(), on_install=lambda ids: None, on_remove=lambda app: None,
-                            on_finish=lambda: None, on_later=None, on_more=asked.append)
-        site = 'href="https://apps.vietnamlinuxfamily.net/'
-        links = [label for label in self._all(picker, self.Gtk.Label) if site in label.get_label()]
-        for label in links:
-            self.assertTrue(label.emit("activate-link", "https://apps.vietnamlinuxfamily.net/browse"))
-        expected = [""] + [step.web_category for step in CATALOG.steps if step.link is None] + [""]
-        self.assertEqual(expected, asked)
-
-    def _all(self, widget, kind) -> list:
-        found = []
-        child = widget.get_first_child()
-        while child is not None:
-            if isinstance(child, kind):
-                found.append(child)
-            found += self._all(child, kind)
-            child = child.get_next_sibling()
-        return found
 
 
 if __name__ == "__main__":

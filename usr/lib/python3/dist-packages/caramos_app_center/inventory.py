@@ -434,6 +434,9 @@ def updates_and_history(inventory: Inventory, protected_rules: protected.Protect
                 updates.save_flatpak(cache_file, flatpak, stamp)
             except Exception:  # offline, no remote, a missing flatpak program
                 errors.append("flatpak-updates")
+                # The check failed: the cached list stays, without what Flatpak's history shows updated since.
+                flatpak = updates.prune_flatpak_updated(flatpak, updates.flatpak_checked(cache_file),
+                                                        sources.flatpak_events)
         failed: list[bool] = []
 
         def fetch() -> list:

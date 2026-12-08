@@ -196,14 +196,13 @@ class App:
 class Step:
     id: str
     title: Mapping[str, str]
-    subtitle: Mapping[str, str]
     choice: str
     allow_none: bool
     apps: tuple[str, ...]
     default: tuple[str, ...]
-    # Category slug on the VNLF app site for the step's "See more" link, e.g. "office".
+    # Category slug on the VNLF app site for the step, e.g. "office".
     web_category: str = ""
-    # A page about the step, linked instead of "See more".
+    # A page about the step, linked in its group.
     link: StepLink | None = None
 
 
@@ -440,7 +439,7 @@ def parse_catalog(data: Mapping[str, object], recipe_dir: Path | None = None) ->
         web_category = str(raw.get("web_category") or "")
         _require(not web_category or bool(ID_RE.fullmatch(web_category)), f"{where}: invalid web_category")
         link = _parse_step_link(raw["link"], where) if "link" in raw else None
-        steps.append(Step(step_id, _bilingual(raw, "title", where), _bilingual(raw, "subtitle", where), choice,
+        steps.append(Step(step_id, _bilingual(raw, "title", where), choice,
                           bool(raw.get("allow_none")), step_apps, default, web_category, link))
     return Catalog(apps=apps, steps=tuple(steps), categories=tuple(categories))
 

@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from ..i18n import _, ngettext
 
@@ -28,7 +28,8 @@ from ..detect import flatpak_app_installed, flatpak_runtime_installed, installed
 from ..flathub import FlathubApp, FlathubError, fetch_app, fetch_icon
 from ..picker_memory import PickerMemory, memory_file
 from ..plan import suggested_ids
-from .common import MORE_APPS_SITE, app_icon, boxed_list, clamp, label, open_uri, secondary
+from .common import (MORE_APPS_SITE, app_icon, boxed_list, clamp, default_window_size, label, monitor_size, open_uri,
+                     secondary)
 from .applist_actions import AppListActions
 from .entry_actions import EntryActions
 from .install import InstallView, Results
@@ -45,11 +46,20 @@ MB = 1000 * 1000
 MAX_FLATHUB_CHOICES = 6
 
 
+def first_window_size() -> tuple[int, int]:
+    """What the window opens at: fitted to the display's first monitor, 1080x760 when there is none."""
+
+    display = Gdk.Display.get_default()
+    size = monitor_size(display.get_monitors() if display is not None else None)
+    return default_window_size(*size) if size else (1080, 760)
+
+
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, application: Adw.Application, catalog: Catalog, *, page: str = "suggest", first_run: bool,
                  link: str | None = None, windows_file: str | None = None, app_list: str | None = None) -> None:
-        super().__init__(application=application, title=_("CaramOS App Center"), default_width=1080,
-                         default_height=760)
+        width, height = first_window_size()
+        super().__init__(application=application, title=_("CaramOS App Center"), default_width=width,
+                         default_height=height)
         self.set_size_request(360, 480)
         self.catalog = catalog
         self.first_run = first_run
@@ -86,9 +96,11 @@ class MainWindow(Adw.ApplicationWindow):
         self.windows_state: tuple[windows_files.Look, list[Choice], Asking] | None = None
         # The app list file (.caramos-apps) the window was opened with, if any.
         self.pending_app_list = app_list
-        # Find apps, once opened, and the Flatpak apps on this computer (its rows say which are installed).
+        # Find apps, once opened or built behind the picker, and the Flatpak apps on this computer (its rows say which
+        # are installed); whether the picker has asked for Find apps to be built behind it (_on_picker_map).
         self.search_view = None
         self.flatpaks: set[str] = set()
+        self._find_apps_asked = False
         # Installed and Updates, once opened.
         self.installed_view = None
         self.updates_view = None
@@ -109,6 +121,11 @@ class MainWindow(Adw.ApplicationWindow):
         self.add_breakpoint(narrow)
         self.toasts = Adw.ToastOverlay(child=self.split)
         self.set_content(self.toasts)
+        # A key typed on the picker searches Find apps, with the focus in the picker, in the sidebar or nowhere: one
+        # controller for the window, as the picker is built again after every install (named for the inspector).
+        typing = Gtk.EventControllerKey(name="search-typing")
+        typing.connect("key-pressed", self._on_key)
+        self.add_controller(typing)
 
         self.jobs = JobController(self._on_job_change, application=application)
         # Whether a job is running, and the section it was started from (the job bar opens it).
@@ -130,9 +147,12 @@ class MainWindow(Adw.ApplicationWindow):
             self.add_action(action)
         self.connect("close-request", self._on_close_request)
         self.connect("map", self._on_map)
+        self.connect("destroy", self._end_life)   # a window destroyed without closing
 
         self.network = Gio.NetworkMonitor.get_default()
         self._offline_watched = False
+        self._prefetch_waiting = self._prefetched = False
+        self._apps_api_cached = None
         self._show_loading()
         # The autostarted picker opens on the picker, whatever page was asked for.
         self.show_section("suggest" if first_run else page)
@@ -141,16 +161,13 @@ class MainWindow(Adw.ApplicationWindow):
     # Sections --------------------------------------------------------------------------------
 
     def show_section(self, name: str) -> None:
-        """Open a section of the sidebar; each one is built the first time it opens."""
+        """Open a section of the sidebar; each one is built the first time it opens, Find apps maybe before
+        (_build_find_apps)."""
 
         if name not in SECTIONS:
             raise ValueError(f"no section {name!r}")
-        page = self.section_pages.get(name)
-        fresh = page is None
-        if page is None:
-            page = self._section_page(name)
-            self.section_pages[name] = page
-            self.sections.add_named(page, name)
+        fresh = name not in self.section_pages
+        page = self._built_section(name)
         self.section = name
         if name == "search" and self.search_view is not None and not fresh:
             self._refresh_flatpaks()   # what was installed meanwhile
@@ -164,34 +181,133 @@ class MainWindow(Adw.ApplicationWindow):
             # The window opened on another section, so the picker was left for now.
             self.show_wizard()
 
+    def _built_section(self, name: str) -> Gtk.Widget:
+        """The page of a section, built and added to the sections the first time it is needed: not shown."""
+
+        page = self.section_pages.get(name)
+        if page is None:
+            page = self._section_page(name)
+            self.section_pages[name] = page
+            self.sections.add_named(page, name)
+        return page
+
     def _section_page(self, name: str) -> Gtk.Widget:
         if name == "suggest":
             return self.stack
         return {"search": self._search_page, "installed": self._installed_page, "updates": self._updates_page}[name]()
 
     def _search_page(self) -> Gtk.Widget:
+        from .icons import IconLoader
         from .search import SearchView   # with the section, not with the window
 
-        self.search_view = SearchView(self.catalog, self._apps_api(), installed=lambda: self.installed,
+        api = self.apps_api
+        self.icon_loader = IconLoader(api.icon_file)   # one for the window: its icons are decoded once
+        self.search_view = SearchView(self.catalog, api, installed=lambda: self.installed,
                                       installed_flatpaks=lambda: self.flatpaks, on_catalog_action=self._store_action,
                                       on_flathub=self._site_app_action, monitor=self.network,
-                                      online=self._online)
+                                      online=self._online, icons=self.icon_loader)
         self._refresh_flatpaks()
         return self.search_view
+
+    @property
+    def apps_api(self):
+        """The window's one AppsApi, made when first needed: the prefetch and Find apps share its pool and its answers."""
+
+        if self._apps_api_cached is None:
+            self._apps_api_cached = self._apps_api()
+        return self._apps_api_cached
 
     def _apps_api(self):
         from .. import updates
         from ..apps_api import ApiCache, AppsApi
         from ..i18n import ui_language
 
+        # The version is asked (dpkg-query) by the first request, in the API's pool: this runs in the main loop.
         return AppsApi(ApiCache(updates.cache_dir(Path.home(), os.environ) / "api"), lang=ui_language(),
-                       version=problem._version())
+                       version=problem._version)
 
-    def _open_search(self, category: str) -> None:
-        """A link of the picker to the VNLF apps site: Find apps, on that category ("" for the whole site)."""
+    def _find_apps(self) -> None:
+        """The picker's "Find other apps" link: Find apps, with the cursor in the search box."""
 
         self.show_section("search")
-        self.search_view.open_category(category)
+        self.search_view.focus_search()
+
+    def _search_for(self, text: str) -> None:
+        """A search on Installed that found nothing: Find apps, searching every category for its words."""
+
+        self.show_section("search")
+        self.search_view.start_search(text)
+
+    def _on_key(self, controller: Gtk.EventControllerKey, keyval: int, _keycode: int, state: Gdk.ModifierType) -> bool:
+        """A printable key (not a space) with no Control, Alt or Super, typed while the picker takes keys: Find apps
+        searches every category for what the person types. The key itself goes to the search box, as a search box's own
+        key capture does: it goes through the box's input method like the keys after it, so a Telex syllable can start
+        with it (Telex "dd" gives d with a stroke)."""
+
+        if state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.SUPER_MASK):
+            return False
+        char = chr(Gdk.keyval_to_unicode(keyval) or 0)
+        if not char.isprintable() or char.isspace() or not self._picker_takes_keys():
+            return False
+        self.show_section("search")
+        box = self.search_view.start_typing()
+        # A key emitted by code has no event to pass on, and a key the box did not take would be lost: its character
+        # goes in as text instead.
+        if controller.get_current_event() is None or not controller.forward(box):
+            self.search_view.start_search(char)
+        return True
+
+    def _picker_takes_keys(self) -> bool:
+        """The picker is the page on screen, with the focus in it, in the sidebar or nowhere: not in a text box, a dialog
+        (the picker's warnings and the removal ask in one) or a popover (the sidebar's menu)."""
+
+        if self.section != "suggest" or self.wizard is None or self.stack.get_visible_child() is not self.wizard:
+            return False
+        if self.split.get_collapsed() and not self.split.get_show_content():
+            return False   # folded into one column, the window shows the sidebar as its page
+        if self.get_visible_dialog() is not None:
+            return False
+        focus = self.get_focus()
+        if focus is None:
+            return True
+        if isinstance(focus, Gtk.Editable) or focus.get_ancestor(Gtk.Popover) is not None:
+            return False
+        return any(focus is part or focus.is_ancestor(part) for part in (self.wizard, self.sidebar))
+
+    def _on_picker_map(self, picker: Gtk.Widget) -> None:
+        """The picker is on screen: once it is drawn and the crossfade to it has ended, Find apps is built behind it
+        (_build_find_apps), so that its search box is ready before the first key. Built by that key, the box would be
+        given the key at once, and an input method module (Fcitx, IBus) passes keys by until its own context, set up
+        over D-Bus, is ready: Telex would miss the first keys."""
+
+        if self.search_view is not None or self._find_apps_asked:
+            return
+        clock = picker.get_frame_clock()
+        if clock is None:
+            return
+        self._find_apps_asked = True
+
+        def drawn(_clock) -> None:
+            if self.stack.get_transition_running():
+                return   # built now, it would stall the crossfade
+            clock.disconnect(handler)
+            GLib.idle_add(self._build_find_apps)
+
+        handler = clock.connect("after-paint", drawn)
+
+    def _build_find_apps(self) -> bool:
+        """Find apps built and added to the sections, not shown, with its search box realized: GTK 4.14 gives a text
+        widget's input method the widget when the widget is realized, and the input method then makes its module's
+        context, which gets ready while the person reads the picker. Nothing for a window closed or hidden meanwhile:
+        the picker asks again when it shows."""
+
+        self._find_apps_asked = False
+        if not self.get_mapped():
+            return False
+        if self.search_view is None:
+            self._built_section("search")
+        self.search_view.entry.get_delegate().realize()
+        return False
 
     def _refresh_flatpaks(self) -> None:
         def work() -> None:
@@ -200,7 +316,9 @@ class MainWindow(Adw.ApplicationWindow):
         def done(found: set[str]) -> bool:
             self.flatpaks = found
             if self.search_view is not None:
-                self.search_view.refresh_installed()
+                # Only this list: the catalog's installed apps are read after a job (_detect_after), so the job's apps
+                # keep showing its end until then; Install would show for a moment.
+                self.search_view.refresh_installed(flatpaks_only=True)
             return False
 
         threading.Thread(target=work, daemon=True).start()
@@ -209,7 +327,8 @@ class MainWindow(Adw.ApplicationWindow):
         from .installed import InstalledView   # with the section, not with the window
 
         self.installed_view = InstalledView(self.inventory, self.jobs, on_open_entry=self.entries.open_entry,
-                                            on_action=self.entries.action)
+                                            on_action=self.entries.action,
+                                            on_search_site=self._search_for)
         self.installed_view.on_job_change(self.entries.row_running(self.jobs.state))
         return self.installed_view
 
@@ -318,8 +437,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.wizard = WizardView(self.catalog, self.installed, on_install=self._install_from_wizard,
                                  on_remove=self._remove_from_wizard, on_finish=self._finish_wizard,
                                  on_later=self.close if self.first_run else None, selection=selection,
-                                 agreed=self.agreed, memory=self.picker_memory, on_more=self._open_search,
+                                 agreed=self.agreed, memory=self.picker_memory, on_find=self._find_apps,
                                  expanded=expanded)
+        self.wizard.connect("map", self._on_picker_map)
         self._set_page("wizard", self.wizard)
 
     def _show_offline(self) -> None:
@@ -337,13 +457,40 @@ class MainWindow(Adw.ApplicationWindow):
         page.set_child(buttons)
         self._set_page("offline", self._with_header(page))
 
-        if not self._offline_watched:   # one handler for the window, not one for each time the page is shown
+        self._watch_network()
+
+    def _watch_network(self) -> None:
+        if not self._offline_watched:   # one handler for the window, not one for each time it is needed
             self._offline_watched = True
             self.network.connect("network-changed", self._on_network_changed)
 
     def _on_network_changed(self, *_args) -> None:
+        if self._prefetch_waiting:
+            self._prefetch_when_online()
         if self._online() and self.stack.get_visible_child_name() == "offline":
             self.show_wizard()
+
+    def _end_life(self, *_args) -> None:
+        """The window goes for good (not hidden for a running job): queued API and icon work is dropped, so the process
+        does not wait for it."""
+
+        if self._apps_api_cached is not None:
+            self._apps_api_cached.pool.shutdown(wait=False, cancel_futures=True)
+        loader = getattr(self, "icon_loader", None)
+        if loader is not None:
+            loader.close()
+
+    def _prefetch_when_online(self) -> None:
+        """Warm the Find apps answers once, as soon as the network is there (whichever section is open)."""
+
+        if self._prefetched:
+            return
+        if self._online():
+            self._prefetched, self._prefetch_waiting = True, False
+            self.apps_api.prefetch()
+        else:
+            self._prefetch_waiting = True
+            self._watch_network()
 
     # Install flow ----------------------------------------------------------------------------
 
@@ -355,9 +502,11 @@ class MainWindow(Adw.ApplicationWindow):
         return self.jobs.busy
 
     def _start_install(self, apps: list[App], action: str, after, helper_action: str = "",
-                       helper_args: list[str] | None = None, groups: dict[str, list[str]] | None = None) -> None:
+                       helper_args: list[str] | None = None, groups: dict[str, list[str]] | None = None, *,
+                       stay: bool = False) -> None:
         """helper_args and groups: for a batch (an app list), the helper's arguments and the ids that one run reports
-        under a name of its own (InstallView)."""
+        under a name of its own (InstallView). stay: the window stays on its section (Find apps shows the progress on
+        the app) instead of moving to the install page of Suggestions."""
 
         if self._busy():
             return
@@ -366,6 +515,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.jobs.release_external()
             self.install_view = None
             self.toasts.add_toast(Adw.Toast(title=_("Authentication was cancelled. Nothing was changed.")))
+            if self.search_view is not None:
+                self.search_view.refresh_installed()   # nothing changed: the tiles of Find apps drop the job's progress
             after(None)
 
         def done(results: Results) -> None:
@@ -381,24 +532,32 @@ class MainWindow(Adw.ApplicationWindow):
 
         self.running_action = action
         self.install_view = InstallView(apps, action=action, on_done=done, on_cancelled=cancelled,
-                                        helper_action=helper_action, args=helper_args, groups=groups)
+                                        helper_action=helper_action, args=helper_args, groups=groups,
+                                        on_progress=lambda percent: self.jobs.update_external(percent))
         self._set_page("install", self.install_view)
-        self.show_section("suggest")
+        if not stay:
+            self.show_section("suggest")
         self.install_view.start()
         # The helper is taken until the page's run ends: the controller says so to the other sections.
-        self.jobs.attach_external(self.install_view.title)
+        self.jobs.attach_external(self.install_view.title, app_ids=tuple(app.id for app in apps), action=action)
 
     def _detect_after(self, results: Results, after) -> None:
         def work() -> None:
+            # Both lists before Find apps hears of it: a Flatpak list read later would show Install for a moment.
             installed = installed_apps(self.catalog)
-            GLib.idle_add(finish, installed)
+            GLib.idle_add(finish, installed, installed_flatpaks())
 
-        def finish(installed: set[str]) -> bool:
+        def finish(installed: set[str], flatpaks: set[str]) -> bool:
             self.installed = installed
+            self.flatpaks = flatpaks
             if self.hidden_install:
                 self._notify_and_quit(results)
             else:
+                if self.search_view is not None:
+                    self.search_view.refresh_installed()   # tiles of Find apps stop showing a job that ended
                 after(results)
+                if results is not None and self.scan_started:
+                    self.inventory.load(updates="local")   # Installed, Updates and the count show what changed
                 if self.pending_link is not None:
                     link, self.pending_link = self.pending_link, None
                     self.open_link(link)
@@ -558,21 +717,18 @@ class MainWindow(Adw.ApplicationWindow):
         return listbox
 
     def _store_action(self, app: App, action: str) -> None:
-        """Install or Remove of a catalog app outside the picker (Find apps): the progress shows in Suggestions like
-        any install, then the picker with what is installed now, and the section the action came from."""
-
-        back = self.section
+        """Install or Remove of a catalog app outside the picker (Find apps): the window stays where it is and the app
+        shows the progress; the picker is drawn again with what is installed now."""
 
         def after(results: Results | None) -> None:
             self.show_wizard(selection=self.wizard.selection if self.wizard is not None else None)
-            self.show_section(back)
             if results is not None:
                 self._report_change(app, action, results)
 
         if action == "remove":
-            self._confirm_remove(app, lambda: self._start_install([app], action, after))
+            self._confirm_remove(app, lambda: self._start_install([app], action, after, stay=True))
         else:
-            self._ask_then_install(app, lambda: self._start_install([app], action, after))
+            self._ask_then_install(app, lambda: self._start_install([app], action, after, stay=True))
 
     def _site_app_action(self, site, action: str) -> None:
         """Install, Open or Remove of an app of the VNLF apps site (Find apps). The catalog's own app of its Flathub id,
@@ -590,20 +746,17 @@ class MainWindow(Adw.ApplicationWindow):
             return
         flathub = flathub_app(site.flatpak_id, name=site.name, summary=site.short_desc, size_mb=1,
                               website=site.website_url)
-        back = self.section
 
         def after(results: Results | None) -> None:
             self.show_wizard(selection=self.wizard.selection if self.wizard is not None else None)
-            self.show_section(back)
-            self._refresh_flatpaks()
             if results is not None:
                 self._report_change(flathub, action, results)
 
         if action == "remove":
             self._confirm_remove(flathub, lambda: self._start_install([flathub], "remove", after,
-                                                                      helper_action="flathub-remove"))
+                                                                      helper_action="flathub-remove", stay=True))
         else:
-            self._start_install([flathub], "install", after, helper_action="flathub-install")
+            self._start_install([flathub], "install", after, helper_action="flathub-install", stay=True)
 
     def _report_change(self, app: App, action: str, results: Results) -> None:
         """How one app's install or removal went: a toast, or, when the removal was refused because other software
@@ -1002,6 +1155,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.job_running = state is not None
         self.sidebar.set_job(state)
         self.entries.on_job_change(state)
+        if self.search_view is not None:
+            self.search_view.on_job_change(state)
         if self.updates_view is not None:
             self.updates_view.on_job_change()
         if state is None and self.hidden_job:
@@ -1009,9 +1164,14 @@ class MainWindow(Adw.ApplicationWindow):
             GLib.idle_add(self._finish_hidden_job)
 
     def _on_job_clicked(self) -> None:
-        """The job bar: the page of the entry the job works on (spec 7.9), else the section the job started from."""
+        """The job bar: the page of the entry the job works on (spec 7.9); the install page of Suggestions for its own
+        job, which shows each app's progress, even when it started from Find apps; else the section the job started
+        from."""
 
         state, inventory = self.jobs.state, self.inventory.inventory
+        if state is not None and not state.entry_ids and self.install_view is not None:
+            self.show_section("suggest")
+            return
         wanted = state.entry_ids[0] if state is not None and state.entry_ids else ""
         entry = next((e for e in inventory.entries if e.id == wanted), None) if wanted and inventory else None
         if entry is None:
@@ -1036,6 +1196,7 @@ class MainWindow(Adw.ApplicationWindow):
         if not self.scan_started:
             self.scan_started = True
             GLib.timeout_add_seconds(2, self._start_scan)
+        GLib.idle_add(lambda: self._prefetch_when_online() or False)   # after the first frame: it builds the API
 
     def _start_scan(self) -> bool:
         self.inventory.load()
@@ -1061,6 +1222,7 @@ class MainWindow(Adw.ApplicationWindow):
                 self.stack.get_visible_child_name() in ("wizard", "offline"):
             self._show_reopen_hint()
             return True
+        self._end_life()
         return False
 
     def _show_reopen_hint(self) -> None:

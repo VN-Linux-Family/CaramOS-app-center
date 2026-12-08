@@ -1,6 +1,7 @@
 """Find apps (spec 7.3): the App Center's own apps first, then what the VNLF apps site has, from its read-only API.
 
-An empty search shows the site's categories and featured apps. Typing asks the site 300 ms after the last key; every
+An empty search shows the site's categories and featured apps. Typing asks the site 300 ms after the last key for what
+the box shows, with the word an input method still holds (common.Preedit), and not again for the same words; every
 request gets a number from the ResponseGate and only the newest request's answer is shown, so a slow answer never
 replaces a newer one. Every call to the site blocks, so it runs in a thread. A page of an app is pushed on a
 NavigationView: the catalog's apps use the page the picker has (detail.py), the site's apps site_detail.py.
@@ -8,22 +9,25 @@ NavigationView: the catalog's apps use the page the picker has (detail.py), the 
 
 from __future__ import annotations
 
-import threading
 from collections.abc import Callable
+from concurrent.futures import Future
 from dataclasses import replace
 
 from gi.repository import Adw, GLib, Gtk
 
-from ..i18n import _, ngettext
+from ..i18n import _
 
-from ..apps_api import ApiError, AppsApi, ResponseGate, SearchPage, SiteApp, SiteCategory, catalog_matches
-from ..catalog import App, Catalog
+from ..apps_api import (ApiError, AppsApi, ResponseGate, SearchPage, SiteApp, SiteAppDetail, SiteCategory,
+                        catalog_matches)
+from ..catalog import App, Catalog, flathub_app
 from ..flathub import fetch_app
-from .common import (background, boxed_list, clamp, generic_icon, label, open_uri, page_box, scrolled, secondary,
-                     section, set_icon_file, themed_image)
+from .categories import CategoryGrid, shown_categories
+from .common import FIND_APPS_WIDTH, JobProgress, Preedit, background, clamp, page_box, scrolled, secondary, section
+from .icons import IconLoader
 from .detail import detail_content
-from .rows import ICON_SIZE, StoreRow
+from .jobs import JobState
 from .site_detail import SiteDetailPage
+from .tiles import TILE_ICON_SIZE, AppTile, TileGrid, catalog_tile, site_tile
 
 DEBOUNCE_MS = 300
 
@@ -50,77 +54,79 @@ def error_page(error: ApiError, retry: Callable[[], None]) -> Adw.StatusPage:
     return page
 
 
-class SiteRow(Gtk.ListBoxRow):
-    """An app of the site: icon, name, one line, and Install, Installed or the download page at the right. Activating
-    the row opens the app's page."""
+def job_app_id(catalog: Catalog, site: SiteApp) -> str:
+    """The id a job names the site's app by: the catalog app's id, else the id of the Flathub app that installing it
+    builds (window._site_app_action). No network."""
 
-    def __init__(self, site: SiteApp, *, installed: bool, on_flathub: Callable[[SiteApp, str], None]) -> None:
-        super().__init__(activatable=True)
-        self.site = site
-        self.add_css_class("app-row")
-        box = Gtk.Box(spacing=12)
-        self.icon = generic_icon(ICON_SIZE)
-        box.append(self.icon)
-        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER, hexpand=True)
-        column.append(label(site.name, "row-title", lines=1))
-        if site.short_desc:
-            column.append(secondary(site.short_desc, lines=1))
-        box.append(column)
-        if site.flatpak_id and installed:
-            status = secondary(_("Installed"), wrap=False, xalign=1.0)
-            status.set_valign(Gtk.Align.CENTER)
-            box.append(status)
-        elif site.flatpak_id:
-            box.append(self._button(_("Install"), lambda: on_flathub(site, "install"),
-                                    _("Install %s") % site.name))
-        elif site.download_url or site.website_url:
-            url = site.download_url or site.website_url
-            box.append(self._button(_("Open the download page"), lambda: open_uri(self, url),
-                                    _("Open the page of %s where it is downloaded") % site.name))
-        self.set_child(box)
-        self.update_property([Gtk.AccessibleProperty.LABEL], [f"{site.name}. {site.short_desc}"])
-
-    @staticmethod
-    def _button(text: str, on_clicked: Callable[[], None], tooltip: str) -> Gtk.Button:
-        button = Gtk.Button(label=text, valign=Gtk.Align.CENTER, tooltip_text=tooltip)
-        button.add_css_class("tinted")
-        button.connect("clicked", lambda _button: on_clicked())
-        return button
+    app = catalog.app_for_site(site.flatpak_id, site.slug)
+    if app is not None:
+        return app.id
+    return flathub_app(site.flatpak_id, name=site.name, summary=site.short_desc, size_mb=1,
+                       website=site.website_url).id
 
 
-class CategoryRow(Gtk.ListBoxRow):
-    """A category of the site; its number of apps is filled in when the site has told it."""
+def _on_main(handler: Callable[[object], None]) -> Callable[[object], None]:
+    """A newer answer from the apps API comes from a pool thread: the handler runs in the main loop."""
 
-    def __init__(self, category: SiteCategory) -> None:
-        super().__init__(activatable=True)
-        self.category = category.slug
-        self.add_css_class("text-row")
-        box = Gtk.Box(spacing=12)
-        title = label(category.name, "row-title", lines=1)
-        title.set_hexpand(True)
-        box.append(title)
-        self.count = secondary("", wrap=False, xalign=1.0)
-        box.append(self.count)
-        arrow = themed_image("go-next-symbolic")
-        arrow.set_valign(Gtk.Align.CENTER)
-        box.append(arrow)
-        self.set_child(box)
-        self.update_property([Gtk.AccessibleProperty.LABEL], [category.name])
+    def newer(value) -> None:
+        def deliver() -> bool:
+            handler(value)
+            return False
+
+        GLib.idle_add(deliver)
+
+    return newer
+
+
+class _BrowseParts:
+    """The answers the start page draws from. Each is None while pending, else ("ok", value) or ("err", error)."""
+
+    def __init__(self, categories: list[SiteCategory] | None) -> None:
+        self.categories = ("ok", categories) if categories is not None else None
+        self.featured = self.home = None
+        self.drawn = False
+
+    def picks(self):
+        """The featured apps when there are some, else the home page's picks (once both are known)."""
+
+        if self.featured is None:
+            return None
+        if self.featured[0] == "ok" and self.featured[1]:
+            return self.featured
+        return self.home
+
+    def shown(self) -> tuple:
+        """(categories, picks) as the page would draw them: None for a part that is pending or failed."""
+
+        return tuple(part[1] if part is not None and part[0] == "ok" else None
+                     for part in (self.categories, self.picks()))
+
+    def pending(self) -> bool:
+        return self.categories is None or self.picks() is None
+
+    def error(self) -> ApiError:
+        """Why nothing could be shown: an offline answer from any part (the network coming back retries), else the
+        categories' error."""
+
+        errors = [part[1] for part in (self.categories, self.featured, self.home) if part is not None and part[0] == "err"]
+        return next((e for e in errors if e.kind == "offline"), errors[0])
 
 
 class SearchView(Adw.Bin):
     def __init__(self, catalog: Catalog, api: AppsApi, *, installed: Callable[[], set[str]],
                  installed_flatpaks: Callable[[], set[str]], on_catalog_action: Callable[[App, str], None],
                  on_flathub: Callable[[SiteApp, str], None], monitor=None,
-                 online: Callable[[], bool] | None = None) -> None:
+                 online: Callable[[], bool] | None = None, icons: IconLoader | None = None) -> None:
         """installed: the catalog's installed app ids; installed_flatpaks: the Flatpak ids on this computer.
         on_catalog_action(app, "install" | "remove"); on_flathub(site app, "install" | "open" | "remove").
         monitor: the network monitor (Gio.NetworkMonitor) and online(): the window's network test. While the page says
-        "No Internet connection", the network coming back asks the site again, as Try again does."""
+        "No Internet connection", the network coming back asks the site again, as Try again does.
+        icons: the window's icon loader; without one the view makes its own."""
 
         super().__init__()
         self.catalog = catalog
         self.api = api
+        self.icons = icons or IconLoader(api.icon_file)
         self._installed = installed
         self._installed_flatpaks = installed_flatpaks
         self._on_catalog_action = on_catalog_action
@@ -130,28 +136,43 @@ class SearchView(Adw.Bin):
         self.categories: list[SiteCategory] | None = None
         self.gate = ResponseGate()
         self.detail_gate = ResponseGate()
-        # What the page shows, to draw it again (a new installed state, the next page of results).
+        # What the page shows, to draw it again (the next page of results, a newer answer).
         self._state: tuple | None = None
-        self._counts: dict[str, int] = {}
-        self._rebuild: Callable[[], Adw.NavigationPage] | None = None
-        # Whether the open app is installed: the page is built again only when this changes.
-        self._installed_now: Callable[[], bool] | None = None
-        self._page_installed = False
+        # Whether the open page of a site app shows the site's answer: a newer answer builds it again, scrolled where
+        # it was.
+        self._detail_shown = False
         self._replacing = False
+        # The job that installs or removes an app, shown on the tiles and the open page of that app; the tiles on the
+        # page (each with the id a job names its app by, and how to tell whether it is installed), which change in
+        # place, and what puts the open page back to what the job says.
+        self._job: JobState | None = None
+        # The apps of the job that ended, with its last (action, percent): they keep showing it until the installed
+        # state is read again (refresh_installed), so no "Install" shows between the job's end and that.
+        self._ended: dict[str, tuple[str, int]] = {}
+        self._tiles: list[tuple[AppTile, str, Callable[[], bool]]] = []
+        # The icon loader's number for the tiles on the page (IconLoader.new_draw): icons only older tiles asked for
+        # are not fetched.
+        self._icon_draw: int | None = None
+        self._detail_apply: Callable[[], None] | None = None
         self._silent = False
         self._timer = 0
         self._started = False
         self._offline_error = False
         self._online = online
-        self._cat_lock = threading.Lock()
-        self._cat_loading = False
-        self._loaded: list[SiteCategory] | None = None
-        self._category_rows: list[CategoryRow] = []
+        self._cat_future: Future | None = None
+        self._browse: _BrowseParts | None = None
+        # The request whose results are on the page.
+        self._results_token = 0
+        # The query and category of the newest request, on its way or shown; None once it failed, so that the same
+        # words ask again.
+        self._asked: tuple[str, str] | None = None
 
         self.entry = Gtk.SearchEntry(hexpand=True, placeholder_text=_("Search apps, accents are optional"))
         self.entry.update_property([Gtk.AccessibleProperty.LABEL], [_("Search apps")])
         self.entry.connect("changed", self._on_changed)
-        self.entry.connect("activate", lambda _entry: self._search_now())
+        self.entry.connect("activate", lambda _entry: self._search_typed())
+        # The word Lotus still holds in the box counts as typed: its changes wait like changes of the text.
+        self.preedit = Preedit(self.entry, self._on_changed)
         self.entry.connect("stop-search", lambda _entry: self.entry.set_text(""))
         self.dropdown = Gtk.DropDown(model=Gtk.StringList.new([_("All categories")]),
                                      tooltip_text=_("Choose a category"))
@@ -172,6 +193,8 @@ class SearchView(Adw.Bin):
         view.add_top_bar(header)
         view.set_content(self.stack)
         self.root_page = Adw.NavigationPage(title=_("Find apps"), tag="search", child=view)
+        # Typing on the start page or the results goes to the search box; an app's page, pushed above, is not captured.
+        self.entry.set_key_capture_widget(view)
         self.navigation = Adw.NavigationView()
         self.navigation.add(self.root_page)
         self.navigation.connect("popped", self._on_popped)
@@ -196,7 +219,8 @@ class SearchView(Adw.Bin):
         return False
 
     def search(self, text: str) -> None:
-        """Look for text now (the entry waits 300 ms after the last key before it calls this)."""
+        """Look for text now, and put it in the box if the box says something else. Typing does not come here: it looks
+        for what the box shows (_search_typed)."""
 
         self._cancel_timer()
         self.query = text.strip()
@@ -218,10 +242,65 @@ class SearchView(Adw.Bin):
         self._silent = False
         self._run()
 
-    def _search_now(self) -> None:
-        self.search(self.entry.get_text())
+    def focus_search(self) -> None:
+        """Put the cursor in the search box, keeping what it says."""
 
-    def _on_changed(self, entry) -> None:
+        self._show_root()
+        self._take_focus()
+
+    def start_search(self, text: str) -> None:
+        """Look for text in every category (the words of a search on Installed that found nothing, or none for a key
+        typed on the picker): the box says it, with the cursor after it at once, so a key already on its way goes in
+        after the text, not before it."""
+
+        self._show_root()
+        self._cancel_timer()
+        self.category = ""
+        self._silent = True
+        self.entry.set_text(text)
+        self._select_category()   # puts the dropdown on "All categories"; it also ends the silence
+        self._silent = False
+        self.entry.set_position(-1)
+        self._take_focus()
+        # The same wait as for typing, so a second key typed at once joins the first in one search. (Moving the cursor
+        # may have reset an input method, whose word then ended and started a wait.)
+        self._cancel_timer()
+        self._timer = GLib.timeout_add(DEBOUNCE_MS, self._debounced)
+
+    def start_typing(self) -> Gtk.Widget:
+        """An empty search of every category with the cursor in the box, for a key typed on the picker. Returns the
+        box's text widget: the window gives it that key (EventControllerKey.forward), so the key goes through the box's
+        input method like the keys typed after it, and the box's changes search as typing in it does."""
+
+        self.start_search("")
+        return self.entry.get_delegate()
+
+    def _show_root(self) -> None:
+        """Back to the search page from an app's page left open (an install keeps the person on it): the search would
+        run behind that page, and its box could not take the cursor."""
+
+        if self.navigation.get_visible_page() is not self.root_page:
+            self.navigation.pop_to_page(self.root_page)
+
+    def _take_focus(self) -> None:
+        """The box may not be on screen yet (the section was built a moment ago): ask again once the loop runs."""
+
+        self.entry.get_delegate().grab_focus_without_selecting()
+        GLib.idle_add(self._grab_again)
+
+    def _grab_again(self) -> bool:
+        """Not in the box yet: the cursor goes there, at the end. Already in it, nothing moves: the person may be typing,
+        maybe in the middle of a Telex syllable, which moving the cursor would end (it resets the input method)."""
+
+        text = self.entry.get_delegate()
+        if not text.is_focus():
+            text.grab_focus_without_selecting()
+            self.entry.set_position(-1)
+        return False
+
+    def _on_changed(self, *_args) -> None:
+        """The box's text or the word held in it changed: the search waits for the next key."""
+
         if self._silent:
             return
         self._cancel_timer()
@@ -229,8 +308,21 @@ class SearchView(Adw.Bin):
 
     def _debounced(self) -> bool:
         self._timer = 0
-        self.search(self.entry.get_text())
+        self._search_typed()
         return False
+
+    def _search_typed(self) -> None:
+        """Look for what the box shows, the word the input method still holds included, in the chosen category (after
+        the wait, and for Enter). The box is not written to: the word would be in it twice, as text and as the preedit.
+        Nothing is asked when the newest request is for these words and this category, on its way or shown: the input
+        method committing its word, or a space typed, leaves the words as they were."""
+
+        self._cancel_timer()
+        query = self.preedit.shown_text().strip()
+        if (query, self.category) == self._asked:
+            return
+        self.query = query
+        self._run()
 
     def _cancel_timer(self) -> None:
         if self._timer:
@@ -241,7 +333,8 @@ class SearchView(Adw.Bin):
         if self._silent or self.categories is None:
             return
         index = self.dropdown.get_selected()
-        self.category = self.categories[index - 1].slug if 0 < index <= len(self.categories) else ""
+        shown = shown_categories(self.categories)   # what the dropdown lists
+        self.category = shown[index - 1].slug if 0 < index <= len(shown) else ""
         self._cancel_timer()
         self.query = self.entry.get_text().strip()
         self._run()
@@ -251,28 +344,65 @@ class SearchView(Adw.Bin):
 
         if self.categories is None:
             return
-        index = next((i + 1 for i, c in enumerate(self.categories) if c.slug == self.category), 0)
+        index = next((i + 1 for i, c in enumerate(shown_categories(self.categories)) if c.slug == self.category), 0)
         self._silent = True
         self.dropdown.set_selected(index)
         self._silent = False
 
-    def _categories(self) -> list[SiteCategory]:
-        """In a thread: the site's categories, asked once even when two threads want them."""
+    def _ask_categories(self, then: Callable[[object, Exception | None], None] | None = None) -> None:
+        """Ask the categories on the API's pool, once at a time: a second ask joins the one in flight. They fill the
+        dropdown; then(result, error) runs in the main loop after that."""
 
-        with self._cat_lock:
-            if self._loaded is None:
-                self._loaded = self.api.categories()
-            return self._loaded
+        future = self._cat_future
+        if future is None or (future.done() and future.exception() is not None):
+            try:
+                future = self._cat_future = self.api.pool.submit(self.api.categories,
+                                                                 on_newer=_on_main(self._categories_newer))
+            except RuntimeError:   # the pool was shut down: the window was destroyed
+                return
+
+        def finished(done: Future) -> None:
+            error = done.exception()
+            result = None if error is not None else done.result()
+
+            def deliver() -> bool:
+                self._categories_done(result, error)
+                if then is not None:
+                    then(result, error)
+                return False
+
+            GLib.idle_add(deliver)
+
+        future.add_done_callback(finished)
+
+    def _categories_done(self, result, error) -> None:
+        if error is None:
+            self._got_categories(result)
 
     def _got_categories(self, categories: list[SiteCategory]) -> None:
-        if self.categories is not None:
-            return
+        if self.categories is None:
+            self._set_categories(categories)
+
+    def _set_categories(self, categories: list[SiteCategory]) -> None:
         self.categories = categories
-        names = [_("All categories")] + [category.name for category in categories]
+        names = [_("All categories")] + [category.name for category in shown_categories(categories)]
         self._silent = True
         self.dropdown.set_model(Gtk.StringList.new(names))
         self._silent = False
-        self._select_category()
+        self._select_category()   # the chosen category stays chosen, found by its slug
+
+    def _categories_newer(self, categories: list[SiteCategory]) -> None:
+        """The site's categories changed since the answer the page was drawn from: the dropdown and, while the start
+        page shows, its grid say so."""
+
+        if self.categories is None:   # the first answer is not in yet; the cache keeps this one
+            return
+        self._set_categories(categories)
+        parts = self._browse
+        if parts is not None and parts.categories is not None:
+            parts.categories = ("ok", categories)
+            if self._state is not None and self._state[0] == "browse":
+                self._browse_refresh()
 
     def _run(self, page: int = 1) -> None:
         """Ask the site for what the entry and the dropdown say; the answer is shown if no newer request came."""
@@ -281,27 +411,28 @@ class SearchView(Adw.Bin):
         self._offline_error = False
         token = self.gate.next_token()
         query, category = self.query, self.category
+        self._asked = (query, category)
+        pool = self.api.pool
         self.spinner.set_visible(True)
         self.spinner.start()
         if self._state is None:
             self.stack.set_visible_child_name("loading")
-        if self.categories is None and not self._cat_loading:
-            self._cat_loading = True
-            background(self._categories, self._categories_done)
+        browsing = not query and not category
+        if self.categories is None:
+            self._ask_categories((lambda result, error: self._browse_part(token, "categories", result, error))
+                                 if browsing else None)
 
-        if not query and not category:
-            def work():
-                return self._categories(), self.api.featured()
-
-            background(work, lambda result, error: self._browse_arrived(token, result, error))
+        if browsing:
+            self._browse = parts = _BrowseParts(self.categories)
+            for name, call in (("featured", self.api.featured_only), ("home", self.api.home_picks)):
+                background(lambda call=call, name=name: call(on_newer=_on_main(
+                               lambda value, name=name: self._picks_newer(token, name, value))),
+                           lambda result, error, name=name: self._browse_part(token, name, result, error), pool=pool)
+            self._browse_refresh()   # the categories we already know draw at once
         else:
-            background(lambda: self.api.search(query, category, page),
-                       lambda result, error: self._results_arrived(token, query, category, result, error))
-
-    def _categories_done(self, result, error) -> None:
-        self._cat_loading = False
-        if error is None:
-            self._got_categories(result)
+            newer = _on_main(lambda value: self._results_newer(token, query, category, value)) if page == 1 else None
+            background(lambda: self.api.search(query, category, page, on_newer=newer),
+                       lambda result, error: self._results_arrived(token, query, category, result, error), pool=pool)
 
     def _finished(self) -> None:
         self.spinner.stop()
@@ -310,29 +441,68 @@ class SearchView(Adw.Bin):
     def _failed(self, error: Exception) -> None:
         self._finished()
         self._state = None
+        self._asked = None
         api_error = error if isinstance(error, ApiError) else ApiError("bad-answer", str(error))
         self._offline_error = api_error.kind == "offline"
         self._show(error_page(api_error, self._run), "status")
 
-    def _browse_arrived(self, token: int, result, error) -> None:
-        if not self.gate.accept(token):
-            return
+    def _browse_part(self, token: int, name: str, result, error) -> None:
+        parts = self._browse
+        if not self.gate.accept(token) or parts is None or getattr(parts, name) is not None:
+            return   # an old request, or a part that is known already
         if error is not None:
-            self._failed(error)
+            error = error if isinstance(error, ApiError) else ApiError("bad-answer", str(error))
+        before = parts.shown()
+        setattr(parts, name, ("err", error) if error is not None else ("ok", result))
+        if parts.shown() == before and before != (None, None):   # nothing new to see: no redraw
+            if not parts.pending():
+                self._finished()
             return
-        categories, featured = result
-        self._got_categories(categories)
-        self._finished()
-        self._state = ("browse", categories, featured)
-        self._draw()
-        self._load_counts(token, categories)
+        self._browse_refresh()
 
-    def _results_arrived(self, token: int, query: str, category: str, result, error) -> None:
+    def _picks_newer(self, token: int, name: str, value: list[SiteApp]) -> None:
+        parts = self._browse
+        if not self.gate.accept(token) or parts is None:
+            return
+        if getattr(parts, name) is None:   # its own answer is not in yet; the cache keeps this one
+            return
+        before = parts.shown()
+        setattr(parts, name, ("ok", value))
+        if parts.shown() != before:   # the home picks count only while featured is empty
+            self._browse_refresh()
+
+    def _browse_refresh(self) -> None:
+        """Draw the start page from the parts known so far: the first draws it alone, the others redraw it in place. A
+        part that failed is left out; all failing is the error page."""
+
+        parts = self._browse
+        known = parts.shown()
+        if known != (None, None):
+            self._state = ("browse", *known)
+            if not parts.pending():
+                self._finished()
+            self._draw(keep_scroll=parts.drawn)
+            parts.drawn = True
+        elif not parts.pending():
+            self._failed(parts.error())
+
+    def _results_newer(self, token: int, query: str, category: str, page: SearchPage) -> None:
+        """A newer page 1 of a search: it replaces the results only while they are still that search's page 1; one
+        that comes before the search's own answer is dropped (the cache has it for the next time)."""
+
+        if not self.gate.accept(token) or page.page != 1:
+            return
+        if self._results_token == token and self._state is not None and self._state[0] == "results" \
+                and self._state[3].page == 1:   # its own answer is on the page; before that, the cache keeps this one
+            self._results_arrived(token, query, category, page, None, newer=True)
+
+    def _results_arrived(self, token: int, query: str, category: str, result, error, *, newer: bool = False) -> None:
         if not self.gate.accept(token):
             return
         if error is not None:
             self._failed(error)
             return
+        self._results_token = token
         page: SearchPage = result
         self._finished()
         if page.page > 1 and self._state is not None and self._state[0] == "results":
@@ -345,7 +515,7 @@ class SearchView(Adw.Bin):
             catalog_apps = catalog_matches(self.catalog, query) if query and not category else []
             catalog_apps, site_apps = self._one_row_per_app(catalog_apps, page.apps)
             self._state = ("results", catalog_apps, site_apps, page)
-        self._draw(keep_scroll=page.page > 1)
+        self._draw(keep_scroll=page.page > 1 or newer)
 
     def _one_row_per_app(self, catalog_apps: list[App], site_apps: list[SiteApp]) -> tuple[list[App], list[SiteApp]]:
         """A site app that is one of the catalog's apps (its Flatpak id is the catalog app's id or alias, or without a
@@ -362,44 +532,6 @@ class SearchView(Adw.Bin):
                 catalog_apps.append(app)
         return catalog_apps, rest
 
-    def _load_counts(self, token: int, categories: list[SiteCategory]) -> None:
-        """One question per category, one after the other, for the number of apps beside its name."""
-
-        def work() -> None:
-            for category in categories:
-                if not self.gate.accept(token):
-                    return
-                try:
-                    count = self.api.category_count(category.slug)
-                except ApiError:
-                    continue
-
-                def deliver(slug=category.slug, count=count) -> bool:
-                    if self.gate.accept(token):
-                        self._counts[slug] = count
-                        self._set_count(slug, count)
-                    return False
-
-                GLib.idle_add(deliver)
-
-        threading.Thread(target=work, daemon=True).start()
-
-    def _set_count(self, slug: str, count: int) -> None:
-        for row in list(self._category_rows):
-            if row.category == slug:
-                self._show_count(row, count)
-
-    def _show_count(self, row: CategoryRow, count: int) -> None:
-        """The number of apps beside the category's name; a category without apps leaves the list."""
-
-        if count > 0:
-            row.count.set_label(ngettext("%d app", "%d apps", count) % count)
-            return
-        self._category_rows.remove(row)
-        parent = row.get_parent()
-        if parent is not None:
-            parent.remove(row)
-
     # Drawing ---------------------------------------------------------------------------------
 
     def _show(self, widget: Gtk.Widget, name: str) -> None:
@@ -409,23 +541,52 @@ class SearchView(Adw.Bin):
         self.stack.add_named(widget, name)
         self.stack.set_visible_child_name(name)
 
-    def refresh_installed(self) -> None:
-        """What is installed changed (an install or removal finished): draw the lists and the open page again."""
+    def _job_for(self, app_id: str) -> tuple[str, int] | None:
+        """(action, percent) when the job names this app, else None."""
 
-        if self._state is not None:
-            self._draw(keep_scroll=True)
-        if self._rebuild is not None and self.navigation.get_visible_page().get_tag() == "detail":
-            installed = self._installed_now()
-            if installed != self._page_installed:   # the same state needs the same page, not new downloads
-                self._page_installed = installed
-                self._replace_detail(self._rebuild())
+        state = self._job
+        if state is None:
+            return self._ended.get(app_id) if app_id else None
+        if not app_id or app_id not in state.app_ids:
+            return None
+        return state.action or "install", state.percent
+
+    def on_job_change(self, state: JobState | None) -> None:
+        """The window's job changed: an app it installs or removes shows its progress where its button was, until the
+        job ends."""
+
+        if state is None and self._job is not None:
+            self._ended = {app_id: (self._job.action or "install", self._job.percent) for app_id in self._job.app_ids}
+        elif state is not None:
+            self._ended = {}
+        self._job = state
+        self._update_tiles()
+        if self._detail_apply is not None:
+            self._detail_apply()
+
+    def refresh_installed(self, *, flatpaks_only: bool = False) -> None:
+        """What is installed changed (an install or removal finished): the tiles and the buttons of the open page say
+        it, in place. Nothing else on an app's page depends on it, so the page stays: no new downloads, the same
+        scroll. flatpaks_only: only the Flatpak list was read again (Find apps opened), not the catalog's installed
+        apps, so the apps of a job that ended keep showing its end until the window has read both (_detect_after)."""
+
+        if not flatpaks_only:
+            self._ended = {}
+        self._update_tiles()
+        if self._detail_apply is not None:
+            self._detail_apply()
+
+    def _update_tiles(self) -> None:
+        for tile, app_id, installed in self._tiles:
+            tile.set_state(installed(), self._job_for(app_id))
 
     def _draw(self, keep_scroll: bool = False) -> None:
         old = self.stack.get_child_by_name("page")
+        self._tiles = []
+        self._icon_draw = self.icons.new_draw()
         value = 0.0
         if keep_scroll and old is not None:
             value = old.get_vadjustment().get_value()
-        self._category_rows: list[CategoryRow] = []
         kind = self._state[0]
         if kind == "browse":
             content = self._browse_content(self._state[1], self._state[2])
@@ -436,7 +597,7 @@ class SearchView(Adw.Bin):
                                       description=GLib.markup_escape_text(_("Try other words, or pick a category."))),
                        "status")
             return
-        scroller = scrolled(clamp(content))
+        scroller = scrolled(clamp(content, FIND_APPS_WIDTH))
         self._show(scroller, "page")
         if value:
             def restore() -> bool:
@@ -445,22 +606,13 @@ class SearchView(Adw.Bin):
 
             GLib.idle_add(restore)
 
-    def _browse_content(self, categories: list[SiteCategory], featured: list[SiteApp]) -> Gtk.Widget:
+    def _browse_content(self, categories: list[SiteCategory] | None, featured: list[SiteApp] | None) -> Gtk.Widget:
         box = page_box()
-        listbox = boxed_list()
-        for category in categories:
-            if self._counts.get(category.slug) == 0:
-                continue   # a category without apps is not listed
-            row = CategoryRow(category)
-            if category.slug in self._counts:
-                self._show_count(row, self._counts[category.slug])
-            self._category_rows.append(row)
-            listbox.append(row)
-        listbox.connect("row-activated", lambda _list, row: self.open_category(row.category))
-        box.append(section(_("Categories"), listbox))
-        featured = self._one_row_per_app([], featured)[1]   # the catalog's own apps are in the picker
+        if categories is not None:
+            box.append(section(_("Categories"), CategoryGrid(categories, self.open_category)))
+        featured = self._one_row_per_app([], featured or [])[1]   # the catalog's own apps are in the picker
         if featured:
-            box.append(section(_("Featured apps"), self._site_list(featured)))
+            box.append(section(_("Featured apps"), self._site_grid(featured)))
         return box
 
     def _results_content(self, catalog_apps: list[App], site_apps: list[SiteApp], page: SearchPage) -> Gtk.Widget | None:
@@ -468,16 +620,16 @@ class SearchView(Adw.Bin):
             return None
         box = page_box()
         if catalog_apps:
-            installed = self._installed()
-            listbox = boxed_list()
+            grid = TileGrid()
             for app in catalog_apps:
-                listbox.append(StoreRow(app, app.id in installed,
-                                        on_install=lambda app_: self._on_catalog_action(app_, "install"),
-                                        on_remove=lambda app_: self._on_catalog_action(app_, "remove")))
-            listbox.connect("row-activated", lambda _list, row: self.open_catalog_app(row.app))
-            box.append(section(_("Available in App Center"), listbox))
+                tile = catalog_tile(app, installed=app.id in self._installed(), job=self._job_for(app.id),
+                                    on_open=self.open_catalog_app,
+                                    on_install=lambda app_: self._on_catalog_action(app_, "install"))
+                self._tiles.append((tile, app.id, lambda app=app: app.preinstalled or app.id in self._installed()))
+                grid.append(tile)
+            box.append(section(_("Available in App Center"), grid))
         if site_apps:
-            box.append(section(_("On the VNLF apps site"), self._site_list(site_apps)))
+            box.append(section(_("On the VNLF apps site"), self._site_grid(site_apps)))
         if page.page < page.total_pages:
             more = Gtk.Button(label=_("See more"), halign=Gtk.Align.CENTER)
             more.add_css_class("tinted")
@@ -491,22 +643,35 @@ class SearchView(Adw.Bin):
         app = self.catalog.app_for_site(site.flatpak_id, site.slug)
         return app is not None and app.id in self._installed()
 
-    def _site_list(self, apps: list[SiteApp]) -> Gtk.ListBox:
-        listbox = boxed_list()
+    def _tile_installed(self, site: SiteApp) -> bool:
+        """A site tile says Installed only for an app it can install (one with a Flatpak id); the others offer their
+        download page."""
+
+        return bool(site.flatpak_id) and self._site_installed(site)
+
+    def _site_grid(self, apps: list[SiteApp]) -> TileGrid:
+        grid = TileGrid()
         for site in apps:
-            row = SiteRow(site, installed=self._site_installed(site), on_flathub=self._on_flathub)
-            listbox.append(row)
+            app_id = job_app_id(self.catalog, site) if site.flatpak_id else ""
+            tile = site_tile(site, installed=self._tile_installed(site), job=self._job_for(app_id),
+                             on_open=self.open_app, on_flathub=self._on_flathub)
+            self._tiles.append((tile, app_id, lambda site=site: self._tile_installed(site)))
+            grid.append(tile)
             if site.icon_url:
-                self._load_icon(row)
-        listbox.connect("row-activated", lambda _list, row: self.open_app(row.site))
-        return listbox
+                self._load_icon(tile)
+        return grid
 
-    def _load_icon(self, row: SiteRow) -> None:
-        def arrived(path, error) -> None:
-            if error is None and row.get_root() is not None:
-                set_icon_file(row.icon, path)
+    def _load_icon(self, tile: AppTile) -> None:
+        loading = True   # a kept icon is given inside the call, before the tile is in a window
 
-        background(lambda: self.api.icon_file(row.site.icon_url), arrived)
+        def ready(texture) -> None:
+            if loading or tile.get_root() is not None:
+                tile.icon.set_from_paintable(texture)
+
+        # The scale is the view's own: the new tile is not in a window yet.
+        self.icons.load(tile.site.icon_url, TILE_ICON_SIZE, max(1, self.get_scale_factor()), ready,
+                        draw=self._icon_draw)
+        loading = False
 
     # Pages of apps ---------------------------------------------------------------------------
 
@@ -520,7 +685,8 @@ class SearchView(Adw.Bin):
     def _on_popped(self, _view, _page) -> None:
         if not self._replacing:
             self.detail_gate.next_token()
-            self._rebuild = None
+            self._detail_shown = False
+            self._detail_apply = None
 
     def _push_detail(self, page: Adw.NavigationPage) -> None:
         if self.navigation.get_visible_page().get_tag() == "detail":
@@ -532,8 +698,32 @@ class SearchView(Adw.Bin):
         """The page of an app of the site: the page opens at once, with its details when the site has answered."""
 
         token = self.detail_gate.next_token()
-        self._rebuild = None
+        self._detail_shown = False
+        self._detail_apply = None
         self._push_detail(self._waiting_page(site.name))
+
+        def show(result: SiteAppDetail, keep_scroll: bool = False) -> None:
+            if not result.app.icon_url and site.icon_url:
+                # The page of one app has its icon among its media, not at the top: the list's icon does for it.
+                result = replace(result, app=replace(result.app, icon_url=site.icon_url))
+
+            app_id = job_app_id(self.catalog, result.app) if result.app.flatpak_id else ""
+            value = getattr(self.navigation.get_visible_page(), "scroller", None) if keep_scroll else None
+            value = value.get_vadjustment().get_value() if value is not None else 0.0
+            page = SiteDetailPage(result, installed=self._site_installed(result.app),
+                                  on_action=lambda action: self._on_flathub(result.app, action),
+                                  fetch_size=fetch_app, fetch_shot=self.api.screenshot,
+                                  icons=self.icons, icon_scale=max(1, self.get_scale_factor()),
+                                  job=self._job_for(app_id), pool=self.api.pool)
+            self._replace_detail(page)
+            self._detail_apply = lambda: page.set_job(self._job_for(app_id), installed=self._site_installed(result.app))
+            self._detail_shown = True
+            if value:
+                def restore() -> bool:
+                    page.scroller.get_vadjustment().set_value(value)
+                    return False
+
+                GLib.idle_add(restore)
 
         def arrived(result, error) -> None:
             if not self.detail_gate.accept(token):
@@ -542,23 +732,18 @@ class SearchView(Adw.Bin):
                 api_error = error if isinstance(error, ApiError) else ApiError("bad-answer", str(error))
                 self._replace_detail(self._error_detail(site, api_error))
                 return
+            show(result)
 
-            if not result.app.icon_url and site.icon_url:
-                # The page of one app has its icon among its media, not at the top: the list's icon does for it.
-                result = replace(result, app=replace(result.app, icon_url=site.icon_url))
+        def newer(result: SiteAppDetail) -> None:
+            """The site's page of this app changed: the open page is built again, at the same place, with the job."""
 
-            def build() -> Adw.NavigationPage:
-                return SiteDetailPage(result, installed=self._site_installed(result.app),
-                                      on_action=lambda action: self._on_flathub(result.app, action),
-                                      fetch_size=fetch_app, fetch_shot=self.api.screenshot,
-                                      fetch_icon=self.api.icon_file)
+            if not self.detail_gate.accept(token):
+                return
+            # Before the request's own answer is on the page there is nothing to rebuild; the cache keeps this one.
+            if self._detail_shown and self.navigation.get_visible_page().get_tag() == "detail":
+                show(result, keep_scroll=True)
 
-            self._replace_detail(build())
-            self._rebuild = build
-            self._installed_now = lambda: self._site_installed(result.app)
-            self._page_installed = self._installed_now()
-
-        background(lambda: self.api.detail(site.slug), arrived)
+        background(lambda: self.api.detail(site.slug, on_newer=_on_main(newer)), arrived, pool=self.api.pool)
 
     @staticmethod
     def _waiting_page(title: str) -> Adw.NavigationPage:
@@ -577,21 +762,41 @@ class SearchView(Adw.Bin):
     def open_catalog_app(self, app: App) -> None:
         """The page of one of the App Center's own apps (the same page the picker shows)."""
 
-        def build() -> Adw.NavigationPage:
-            view = Adw.ToolbarView()
-            view.add_top_bar(Adw.HeaderBar())
-            view.set_content(scrolled(clamp(detail_content(app, self._catalog_action(app)))))
-            return Adw.NavigationPage(title=app.name, tag="detail", child=view)
-
         self.detail_gate.next_token()
-        self._push_detail(build())
-        self._rebuild = build
-        self._installed_now = lambda: app.preinstalled or app.id in self._installed()
-        self._page_installed = self._installed_now()
+        view = Adw.ToolbarView()
+        view.add_top_bar(Adw.HeaderBar())
+        action = self._catalog_action(app)
+        view.set_content(scrolled(clamp(detail_content(app, action))))
+        self._push_detail(Adw.NavigationPage(title=app.name, tag="detail", child=view))
+        self._detail_shown = False   # no newer answers: the catalog's pages do not come from the site
+        self._detail_apply = lambda: self._fill_catalog_action(action, app)
 
-    def _catalog_action(self, app: App) -> Gtk.Widget:
+    def _catalog_action(self, app: App) -> Gtk.Box:
         box = Gtk.Box(spacing=12, valign=Gtk.Align.CENTER)
-        if app.preinstalled or app.id in self._installed():
+        self._fill_catalog_action(box, app)
+        return box
+
+    def _fill_catalog_action(self, box: Gtk.Box, app: App) -> None:
+        """What the page of a catalog app has at the right of its name: the job's progress, else Install, or Installed
+        and Remove. Drawn again only when one of these changed (a button keeps the keyboard focus)."""
+
+        current = box.get_first_child()
+        job = self._job_for(app.id)
+        shown = (job, app.preinstalled or app.id in self._installed())
+        if getattr(box, "shown", None) == shown:
+            return
+        box.shown = shown
+        if job is not None and isinstance(current, JobProgress):
+            current.set_job(*job)
+            return
+        while current is not None:
+            box.remove(current)
+            current = box.get_first_child()
+        if job is not None:
+            progress = JobProgress()
+            progress.set_job(*job)
+            box.append(progress)
+        elif app.preinstalled or app.id in self._installed():
             status = secondary(_("Included") if app.preinstalled else _("Installed"), wrap=False)
             status.set_valign(Gtk.Align.CENTER)
             box.append(status)
@@ -605,4 +810,3 @@ class SearchView(Adw.Bin):
             install.add_css_class("suggested-action")
             install.connect("clicked", lambda _button: self._on_catalog_action(app, "install"))
             box.append(install)
-        return box

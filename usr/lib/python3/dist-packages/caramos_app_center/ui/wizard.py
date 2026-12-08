@@ -8,9 +8,9 @@ shows what the app is good at and what to know about it. Ticking an app with a w
 first asks Cancel / Learn more / Install; it stays ticked only on Install.
 
 A suggested app the user unticks is not ticked again at the next open (picker_memory.py, ticket H-1253); "Untick
-all" at the top unticks everything at once, in closed groups too, and the VNLF app site is linked at the top as well
-as at the bottom. The links to the site open it in the web browser, or call on_more(category) when the window gives
-it ("" for the whole site).
+all" at the top unticks everything at once, in closed groups too. "Find other apps" under the title calls on_find(),
+and the window opens Find apps. A key typed while the picker is on screen searches there too: the window's key
+controller sends it, so it works with the focus in the sidebar as well (MainWindow._on_key).
 """
 
 from __future__ import annotations
@@ -22,11 +22,10 @@ from gi.repository import Adw, Gtk
 from ..i18n import _, ngettext
 
 from .. import firstrun
-from ..catalog import App, Catalog, Step, localized, more_apps_url
+from ..catalog import App, Catalog, Step, localized
 from ..picker_memory import PickerMemory
 from ..plan import Plan, default_selection, format_size, group_summary, make_plan, suggested_ids
-from .common import (MORE_APPS_SITE, boxed_list, clamp, label, link_label, logo, page_box, page_title, scrolled,
-                     secondary)
+from .common import boxed_list, clamp, label, link_label, logo, page_box, page_title, paragraph, scrolled, secondary
 from .detail import detail_dialog
 from .rows import ChoiceRow, InstalledRow, NoneRow
 from .warning import ask_before_install, needs_asking
@@ -39,7 +38,7 @@ class WizardView(Adw.Bin):
                  on_remove: Callable[[App], None], on_finish: Callable[[], None],
                  on_later: Callable[[], None] | None, selection: dict[str, set[str]] | None = None,
                  agreed: set[str] | None = None, ask: Ask = ask_before_install,
-                 memory: PickerMemory | None = None, on_more: Callable[[str], None] | None = None,
+                 memory: PickerMemory | None = None, on_find: Callable[[], None] | None = None,
                  expanded: set[str] | None = None) -> None:
         super().__init__()
         self.catalog = catalog
@@ -47,7 +46,7 @@ class WizardView(Adw.Bin):
         self.on_install = on_install
         self.on_remove = on_remove
         self.on_finish = on_finish
-        self.on_more = on_more
+        self.on_find = on_find
         # The apps whose warning the user answered with Install (the window keeps the set, so a picker built again
         # after a removal does not ask twice), and how to ask (a test answers without a dialog).
         self.agreed = agreed if agreed is not None else set()
@@ -91,8 +90,6 @@ class WizardView(Adw.Bin):
             groups.append(self._group(step))
         groups.set_margin_top(4)
         content.append(groups)
-        content.append(link_label(_("Can't find the app you need?"), _("Find more on %s") % MORE_APPS_SITE,
-                                  more_apps_url(), on_open=self._more_opener("")))
 
         view = Adw.ToolbarView(bottom_bar_style=Adw.ToolbarStyle.RAISED_BORDER)
         view.add_top_bar(header)
@@ -110,13 +107,11 @@ class WizardView(Adw.Bin):
         box.append(image)
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
         texts.append(page_title(_("Pick the apps you need")))
-        texts.append(label(_("CaramOS downloads and installs them in the background while you keep using the "
-                             "computer. Add or remove apps later in the App Center."), "paragraph"))
         if firstrun.is_live_session():
-            texts.append(secondary(_("You are trying CaramOS from the USB: apps installed now are lost when the "
-                                     "computer turns off. Install CaramOS to keep them."), "paragraph"))
-        # Untick all, to clear every tick at once, and the VNLF app site under the heading as well as at the bottom,
-        # for someone who knows the app they want (ticket H-1253).
+            texts.append(paragraph(secondary(_("You are trying CaramOS from the USB: apps installed now are lost when the "
+                                     "computer turns off. Install CaramOS to keep them."), "paragraph")))
+        # Untick all, to clear every tick at once, and a link to Find apps for someone who knows the app they want
+        # (ticket H-1253).
         actions = Gtk.Box(spacing=16, margin_top=8)
         self.untick_button = Gtk.Button(label=_("Untick all"), valign=Gtk.Align.CENTER)
         # DESIGN.md: the other buttons light green, the main one forest green.
@@ -124,11 +119,10 @@ class WizardView(Adw.Bin):
         self.untick_button.set_tooltip_text(_("Untick every app you ticked."))
         self.untick_button.connect("clicked", self._on_untick_all)
         actions.append(self.untick_button)
-        site = link_label(_("Need another app?"), _("Find more on %s") % MORE_APPS_SITE, more_apps_url(),
-                          "secondary-text", "secondary", on_open=self._more_opener(""))
-        site.set_valign(Gtk.Align.CENTER)
-        site.set_hexpand(True)
-        actions.append(site)
+        find = Gtk.Button(label=_("Find other apps"), valign=Gtk.Align.CENTER, halign=Gtk.Align.START)
+        find.add_css_class("flat")
+        find.connect("clicked", lambda _button: self.on_find() if self.on_find is not None else None)
+        actions.append(find)
         texts.append(actions)
         box.append(texts)
         return box
@@ -138,19 +132,16 @@ class WizardView(Adw.Bin):
         group = Adw.ExpanderRow(title=localized(step.title), title_lines=0, subtitle_lines=0, use_markup=False)
         group.set_expanded(step.id in self.expanded)
         self.groups[step.id] = group
-        # The sentence about the step and its link come first, then the apps. "See more" opens the step's category
-        # on the VNLF app site, or the step's own page when it has one; the sentence stays secondary, the link a link.
+        # A step with a page of its own (the digital signatures) links it first, then the apps.
+        rows: list[Gtk.ListBoxRow] = []
         if step.link is not None:
-            uri, link_text, on_open = step.link.url_text(), step.link.label_text(), None
-        else:
-            uri, link_text = more_apps_url(category=step.web_category), _("See more")
-            on_open = self._more_opener(step.web_category)
-        tooltip = "" if on_open is not None else _("Open %s in the web browser") % uri.split("://", 1)[-1]
-        description = Gtk.ListBoxRow(activatable=False, selectable=False)
-        description.add_css_class("text-row")
-        description.set_child(link_label(localized(step.subtitle), link_text, uri, "secondary-text", "secondary",
-                                         tooltip=tooltip, on_open=on_open))
-        group.add_row(description)
+            uri = step.link.url_text()
+            first = Gtk.ListBoxRow(activatable=False, selectable=False)
+            first.add_css_class("text-row")
+            first.set_child(link_label("", step.link.label_text(), uri, "secondary-text", "secondary",
+                                       tooltip=_("Open %s in the web browser") % uri.split("://", 1)[-1]))
+            group.add_row(first)
+            rows.append(first)
         # The check boxes and the space where an installed app has none are one column.
         checks = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         single = step.choice == "single"
@@ -159,7 +150,8 @@ class WizardView(Adw.Bin):
         for app_id in step.apps:
             app = self.catalog.app(app_id)
             if app_id in self.installed or app.preinstalled:
-                group.add_row(InstalledRow(app, None if app.preinstalled else self.on_remove, check_sizes=checks))
+                rows.append(InstalledRow(app, None if app.preinstalled else self.on_remove, check_sizes=checks))
+                group.add_row(rows[-1])
                 continue
             row = ChoiceRow(app, single=single, group=radio if single else None, active=app_id in chosen,
                             on_info=self._show_info, check_sizes=checks)
@@ -168,12 +160,15 @@ class WizardView(Adw.Bin):
             row.check.connect("toggled", self._on_toggled, step, app_id)
             self.choice_rows[step.id].append(row)
             group.add_row(row)
+            rows.append(row)
         if single and step.allow_none:
             none_row = NoneRow(_("Not now"), group=radio, active=not chosen, check_sizes=checks)
             self.none_rows[step.id] = none_row
             group.add_row(none_row)
+            rows.append(none_row)
         # The expander keeps its rows in a list of their own; a click on a row activates that list.
-        description.get_parent().connect("row-activated", self._on_row_activated)
+        if rows:
+            rows[0].get_parent().connect("row-activated", self._on_row_activated)
         self._sync_group(step)
         return group
 
@@ -189,22 +184,13 @@ class WizardView(Adw.Bin):
 
         return {step_id for step_id, group in self.groups.items() if group.get_expanded()}
 
-    def _more_opener(self, category: str) -> Callable[[], None] | None:
-        """What a link to the VNLF app site does instead of opening the browser, when the window says."""
-
-        if self.on_more is None:
-            return None
-        return lambda: self.on_more(category)
-
     def _bar(self) -> Gtk.Widget:
         inner = Gtk.Box(spacing=18)
         inner.add_css_class("action-bar")
         totals = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
-        # One line each: the bar does not grow for wrapped text, so a narrow window ends them with "…".
+        # One line: the bar does not grow for wrapped text, so a narrow window ends it with "…".
         self.total_label = label("", "row-title", lines=1)
-        self.detail_label = secondary("", lines=1)
         totals.append(self.total_label)
-        totals.append(self.detail_label)
         inner.append(totals)
         self.install_button = Gtk.Button(valign=Gtk.Align.CENTER)
         self.install_button.add_css_class("suggested-action")
@@ -238,11 +224,6 @@ class WizardView(Adw.Bin):
             self.total_label.set_label(_("No apps selected"))
             self.install_button.set_label(_("Done"))
         self.untick_button.set_sensitive(any(self.selection.values()))
-        self.detail_label.set_visible(bool(plan.runtime_mb))
-        if plan.runtime_mb:
-            self.detail_label.set_label(_("Includes %s shared by the apps from Flathub, downloaded once.")
-                                        % format_size(plan.runtime_mb))
-            self.detail_label.set_tooltip_text(self.detail_label.get_label())
 
     def _on_install_clicked(self, _button) -> None:
         ids = self._plan().ids

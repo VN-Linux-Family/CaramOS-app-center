@@ -132,6 +132,32 @@ def failed_subject(view: updates.UpdatesView | None, result) -> tuple[str, str]:
     return "update-all", ""
 
 
+def updated_in_job(view: updates.UpdatesView | None, steps, result) -> tuple[set[str], bool]:
+    """(the ids of the app rows, whether the system part) that a finished update job updated: every item of the row (or
+    of every system package) was in the job and none failed. Nothing when the job was cancelled. view: the page as it was
+    when the job began; steps: the job's steps."""
+
+    if view is None or result.cancelled or (not result.ok and not result.failed):
+        return set(), False   # a job that failed and names nothing: no row can be said to have updated
+    sent: set[str] = set()
+    for verb, items in steps:
+        sent.update(item.partition("=")[2] if verb == "batch" else item for item in items)
+    failed = set(result.failed)
+    apt_updates = updates.upgrade_packages(view)
+
+    def items_of(entry: Entry, info: UpdateInfo) -> set[str]:
+        if info.source == "zalo":
+            return {rowmodel.ZALO_RECIPE}
+        if info.source == "flatpak":
+            return {entry.flatpak_id}
+        return set(rowmodel.entry_upgrade_packages(entry, apt_updates))
+
+    ids = {entry.id for entry, info in view.apps
+           if (items := items_of(entry, info)) and items <= sent and not items & failed}
+    names = {name for name, _old, _new in view.system}
+    return ids, bool(names) and names <= sent and not names & failed
+
+
 def _row_has(entry: Entry, info: UpdateInfo, item: str, apt_updates: dict[str, UpdateInfo]) -> bool:
     if info.source == "zalo":
         return item == rowmodel.ZALO_RECIPE

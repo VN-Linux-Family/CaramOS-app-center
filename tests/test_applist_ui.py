@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from caramos_app_center import applist, applist_flow
 from caramos_app_center.catalog import load_catalog
@@ -560,6 +560,7 @@ class WindowFlowTests(unittest.TestCase):
                                      lambda store, *, ram=False, updates="local": self.scans.append(
                                          {"ram": ram, "updates": updates})),
                         patch.object(window_module.MainWindow, "_detect_installed", lambda self: None),
+                        patch.object(window_module.MainWindow, "_apps_api", lambda self: Mock()),
                         patch.object(window_module.MainWindow, "_online", lambda self: True),
                         # After an install the window looks at this computer: not in a test.
                         patch.object(window_module, "installed_apps", lambda catalog: set()),

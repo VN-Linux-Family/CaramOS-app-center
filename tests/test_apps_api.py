@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import copy
+import gzip
 import http.client
 import io
 import json
 import os
 import tempfile
+import threading
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -29,6 +32,13 @@ def fixture(name: str):
 
 
 class FakeResponse(io.BytesIO):
+    def __init__(self, body=b"", headers=None):
+        super().__init__(body)
+        self.headers = headers or {}
+
+    def getheader(self, name, default=None):
+        return self.headers.get(name, default)
+
     def __enter__(self):
         return self
 
@@ -43,6 +53,7 @@ class FakeOpener:
         self.routes = routes or {}
         self.requests = []
         self.error = None
+        self.headers = {}
 
     def __call__(self, request, timeout=None):
         self.requests.append(request)
@@ -53,7 +64,7 @@ class FakeOpener:
         body = self.routes[path]
         if not isinstance(body, bytes):
             body = json.dumps(body).encode()
-        return FakeResponse(body)
+        return FakeResponse(body, self.headers)
 
 
 class Clock:
@@ -74,7 +85,9 @@ class Base(unittest.TestCase):
 
     def api(self, routes=None, lang="vi"):
         self.opener = FakeOpener(routes)
-        return apps_api.AppsApi(self.cache, lang=lang, opener=self.opener, version="1.2.3")
+        api = apps_api.AppsApi(self.cache, lang=lang, opener=self.opener, version="1.2.3")
+        self.addCleanup(api.pool.shutdown, wait=True)
+        return api
 
 
 class ParseTests(Base):
@@ -148,37 +161,42 @@ class ParseTests(Base):
         again = self.api({"/api/apps/x": raw}).detail("x")
         self.assertEqual(len(again.screenshots), 2)
 
-    def test_categories_and_count(self):
+    def test_categories(self):
         api = self.api({"/api/categories": fixture("categories.json")}, lang="en")
         cats = api.categories()
         self.assertEqual((cats[0].slug, cats[0].name), ("network", "Network"))
-        api = self.api({"/api/apps": fixture("search-krita.json")})
-        self.assertEqual(api.category_count("graphics"), 2)
-        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.opener.requests[0].full_url).query)
-        self.assertEqual((query["limit"], query["category"], query["lang"]), (["1"], ["graphics"], ["vi"]))
 
-    def test_featured_falls_back_to_homepage(self):
-        routes = {"/api/apps": fixture("featured.json"), "/api/apps/homepage": fixture("homepage.json")}
-        apps = self.api(routes).featured()
+    def test_categories_carry_their_app_count(self):
+        raw = [{"slug": slug, "name_vi": slug, "name_en": slug, **extra} for slug, extra in (
+            ("a", {"app_count": 5}), ("b", {"app_count": 0}), ("c", {}), ("d", {"app_count": "7"}),
+            ("e", {"app_count": True}))]
+        got = self.api({"/api/categories": raw}).categories()
+        self.assertEqual([c.app_count for c in got], [5, 0, None, None, None])
+
+    def test_home_picks_are_the_editors_picks_then_the_popular_apps(self):
         home = fixture("homepage.json")
+        apps = self.api({"/api/apps/homepage": home}).home_picks()
         want = [a["slug"] for a in home["editors_picks"]] + [a["slug"] for a in home["popular"]]
         self.assertEqual([a.slug for a in apps], want[:len(apps)])
         self.assertEqual([a.slug for a in apps][:len(home["editors_picks"])], [a["slug"] for a in home["editors_picks"]])
         self.assertTrue(apps)
+
+    def test_featured_only_asks_for_the_featured_apps_and_is_not_filled_from_home(self):
+        apps = self.api({"/api/apps": fixture("featured.json")}).featured_only()
+        self.assertEqual([], apps)
+        self.assertEqual(1, len(self.opener.requests))
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.opener.requests[0].full_url).query)
         self.assertEqual((query["featured"], query["lang"]), (["1"], ["vi"]))
 
-    def test_featured_uses_site_featured_when_present(self):
-        routes = {"/api/apps": fixture("search-krita.json")}
-        apps = self.api(routes).featured()
+    def test_featured_only_uses_what_the_site_features(self):
+        apps = self.api({"/api/apps": fixture("search-krita.json")}).featured_only()
         self.assertEqual(len(apps), 2)
         self.assertEqual(len(self.opener.requests), 1)
 
-    def test_featured_empty_homepage_picks_use_popular(self):
+    def test_home_picks_use_popular_when_the_editors_picks_are_empty(self):
         home = fixture("homepage.json")
         home["editors_picks"] = []
-        routes = {"/api/apps": fixture("featured.json"), "/api/apps/homepage": home}
-        apps = self.api(routes).featured()
+        apps = self.api({"/api/apps/homepage": home}).home_picks()
         self.assertEqual([a.slug for a in apps], [a["slug"] for a in home["popular"]])
 
 
@@ -200,6 +218,24 @@ class RequestTests(Base):
         self.assertEqual(query["lang"], ["vi"])
         self.assertEqual((query["category"], query["page"]), (["graphics"], ["2"]))
 
+    def test_the_version_is_asked_once_by_the_first_request_in_the_pool(self):
+        asked: list[str] = []
+
+        def version() -> str:   # dpkg-query: not in the main loop, where the window makes the API
+            asked.append(threading.current_thread().name)
+            return "1.2.3"
+
+        self.opener = FakeOpener({"/api/apps": fixture("search-krita.json")})
+        api = apps_api.AppsApi(self.cache, lang="vi", opener=self.opener, version=version)
+        self.addCleanup(api.pool.shutdown, wait=True)
+        self.assertEqual([], asked)
+        api.pool.submit(api.search, "krita").result(10)
+        api.pool.submit(api.search, "gimp").result(10)
+        self.assertEqual(1, len(asked))
+        self.assertTrue(asked[0].startswith("apps-api"), asked)
+        self.assertEqual(["CaramOS-App-Center/1.2.3"] * 2,
+                         [request.get_header("User-agent") for request in self.opener.requests])
+
     def test_get_only_and_nothing_personal(self):
         api = self.api({"/api/apps": fixture("search-krita.json"), "/api/apps/s": fixture("detail-discord.json"),
                         "/api/categories": fixture("categories.json")})
@@ -209,7 +245,7 @@ class RequestTests(Base):
         for request in self.opener.requests:
             self.assertEqual(request.get_method(), "GET")
             self.assertIsNone(request.data)
-            self.assertEqual(set(request.headers), {"User-agent", "Accept"})
+            self.assertEqual(set(request.headers), {"User-agent", "Accept", "Accept-encoding"})
 
     def test_network_errors_map_to_kinds(self):
         api = self.api({"/api/apps": b"{not json"})
@@ -267,7 +303,7 @@ class RequestTests(Base):
         self.opener.routes["/api/apps"] = fixture("search-krita.json")
         self.assertEqual(len(api.search("q").apps), 2)
         for path, call in (("/api/categories", lambda a: a.categories()), ("/api/apps/s", lambda a: a.detail("s")),
-                           ("/api/apps/homepage", lambda a: a.featured())):
+                           ("/api/apps/homepage", lambda a: a.home_picks())):
             self.cache = apps_api.ApiCache(Path(tempfile.mkdtemp(dir=self.dir)), clock=self.clock)
             api = self.api({path: "oops", "/api/apps": fixture("featured.json")})
             with self.assertRaises(apps_api.ApiError):
@@ -297,8 +333,12 @@ class CacheTests(Base):
         api.search("krita")
         self.assertEqual(len(self.opener.requests), 1)
         self.clock.now += 2
-        api.search("krita")
+        api.search("krita")   # stale: answered from the cache, refreshed on the pool
+        api.pool.shutdown(wait=True)
         self.assertEqual(len(self.opener.requests), 2)
+        self.clock.now += apps_api.API_STALE
+        api.pool = apps_api.ThreadPoolExecutor(max_workers=1)
+        self.addCleanup(api.pool.shutdown, wait=True)
         api.search("other")
         self.assertEqual(len(self.opener.requests), 3)
 
@@ -369,6 +409,22 @@ class CacheTests(Base):
         self.assertEqual(self.cache.get("k2", 10**9), b"x" * 100)
         self.assertEqual(self.cache.get("k3", 10**9), b"x" * 100)
 
+    def test_evict_walks_the_folder_at_most_once_a_minute(self):
+        walks = []
+        original = Path.iterdir
+
+        def counting(path):
+            if path == self.dir:
+                walks.append(self.clock.now)
+            return original(path)
+
+        self.dir.mkdir(parents=True, exist_ok=True)
+        with unittest.mock.patch.object(Path, "iterdir", counting):
+            for now in (0, 30, 61):
+                self.clock.now = now
+                self.cache.evict()
+        self.assertEqual([0, 61], walks)
+
     def test_cache_missing_directory_and_expiry(self):
         cache = apps_api.ApiCache(self.dir / "new" / "deep", clock=self.clock)
         self.assertIsNone(cache.get("k", 10))
@@ -377,6 +433,159 @@ class CacheTests(Base):
         self.clock.now += 11
         self.assertIsNone(cache.get("k", 10))
         cache.evict()
+
+
+KRITA = "/api/apps"
+CATS = "/api/categories"
+
+
+def cat_url():
+    return apps_api.API_BASE + CATS
+
+
+class StaleTests(Base):
+    def cats(self, *names):
+        return [{"slug": n, "name_vi": n, "name_en": n} for n in names]
+
+    def cached(self, old, hours):
+        self.cache.put(cat_url(), json.dumps(old).encode())
+        self.clock.now += hours * 3600
+
+    def blocking_api(self, answer):
+        """An api whose opener waits for `release` and signals `entered` when asked."""
+        self.entered, self.release = threading.Event(), threading.Event()
+        self.fetches = 0
+        outer = self
+
+        def opener(request, timeout=None):
+            outer.fetches += 1
+            outer.entered.set()
+            outer.release.wait(10)
+            return FakeResponse(json.dumps(answer).encode())
+
+        api = self.api({})
+        api.opener = opener
+        return api
+
+    def test_two_callers_of_one_stale_url_both_get_the_newer_answer_from_one_refresh(self):
+        self.cached(self.cats("a"), 2)
+        api = self.blocking_api(self.cats("a", "b"))
+        first, second = [], []
+        api.categories(on_newer=first.append)
+        self.assertTrue(self.entered.wait(10))        # the refresh is running
+        api.categories(on_newer=second.append)        # asked while it runs: joins it
+        self.release.set()
+        api.pool.shutdown(wait=True)
+        self.assertEqual(1, self.fetches)
+        self.assertEqual([["a", "b"]], [[c.slug for c in r] for r in first])
+        self.assertEqual([["a", "b"]], [[c.slug for c in r] for r in second])
+
+    def test_a_cached_answer_up_to_7_days_old_is_used_at_once(self):
+        self.cached(self.cats("a"), 2)
+        api = self.blocking_api(self.cats("a", "b"))
+        got = []
+        done = threading.Event()
+        result = api.categories(on_newer=lambda r: (got.append(r), done.set()))
+        self.assertEqual(["a"], [c.slug for c in result])   # returned while the opener has not answered
+        self.assertTrue(self.entered.wait(10))
+        self.assertEqual([], got)
+        self.release.set()
+        self.assertTrue(done.wait(10))
+        self.assertEqual(1, self.fetches)
+        self.assertEqual(["a", "b"], [c.slug for c in got[0]])
+        # a failing refresh calls nothing and the old answer stays
+        self.cached(self.cats("a", "b"), 2)
+        old_bytes = self.cache.get(cat_url(), 10**9)
+        api.pool = apps_api.ThreadPoolExecutor(max_workers=1)
+        self.addCleanup(api.pool.shutdown, wait=True)
+        api.opener = FakeOpener({})
+        api.opener.error = urllib.error.URLError("down")
+        got.clear()
+        api.categories(on_newer=got.append)
+        api.pool.shutdown(wait=True)
+        self.assertEqual([], got)
+        self.assertEqual(old_bytes, self.cache.get(cat_url(), 10**9))
+
+    def test_a_fresh_answer_is_not_refreshed(self):
+        self.cached(self.cats("a"), 1 / 6)
+        api = self.api({})
+        self.assertEqual(["a"], [c.slug for c in api.categories()])
+        api.pool.shutdown(wait=True)
+        self.assertEqual([], self.opener.requests)
+
+    def test_the_same_answer_only_renews_the_age(self):
+        self.cached(self.cats("a"), 2)
+        kept = self.cache.get(cat_url(), 10**9)
+        api = self.api({CATS: json.loads(kept)})
+        called = []
+        api.categories(on_newer=called.append)
+        api.pool.shutdown(wait=True)
+        self.assertEqual(1, len(self.opener.requests))
+        self.assertEqual([], called)
+        self.assertLess(self.cache.age(cat_url()), 5)
+        self.assertEqual(kept, self.cache.get(cat_url(), 10))
+
+    def test_an_answer_older_than_7_days_is_fetched_again(self):
+        self.cached(self.cats("a"), 8 * 24)
+        api = self.api({CATS: self.cats("z")})
+        self.assertEqual(["z"], [c.slug for c in api.categories()])
+        self.assertEqual(1, len(self.opener.requests))
+
+    def test_one_refresh_per_url_at_a_time(self):
+        self.cached(self.cats("a"), 2)
+        api = self.blocking_api(self.cats("b"))
+        api.categories()
+        self.assertTrue(self.entered.wait(10))
+        api.categories()
+        self.release.set()
+        api.pool.shutdown(wait=True)
+        self.assertEqual(1, self.fetches)
+        # the guard is cleared when the refresh ends
+        self.assertEqual({}, api._refreshing)
+
+    def test_a_raising_callback_does_not_break_the_pool(self):
+        self.cached(self.cats("a"), 2)
+        api = self.api({CATS: self.cats("b")})
+
+        def boom(_):
+            raise RuntimeError("view gone")
+
+        api.categories(on_newer=boom)
+        api.pool.shutdown(wait=True)
+        self.assertEqual({}, api._refreshing)
+        self.assertEqual(1, len(self.opener.requests))
+
+    def test_requests_ask_for_gzip_and_decompress(self):
+        api = self.api({CATS: gzip.compress(json.dumps(self.cats("g")).encode()), "/a.png": b"png"})
+        self.opener.headers = {"Content-Encoding": "gzip"}
+        self.assertEqual(["g"], [c.slug for c in api.categories()])
+        self.assertEqual("gzip", self.opener.requests[0].get_header("Accept-encoding"))
+        # icons and screenshots do not ask
+        api.icon_file("https://dl.flathub.org/a.png")
+        self.assertEqual({"User-agent", "Accept"}, set(self.opener.requests[1].headers))
+
+    def test_a_gzip_answer_over_the_limit_is_refused(self):
+        big = gzip.compress(b'["' + b"a" * (apps_api.MAX_JSON_BYTES + 10) + b'"]')
+        self.assertLess(len(big), apps_api.MAX_JSON_BYTES)
+        api = self.api({CATS: big})
+        self.opener.headers = {"Content-Encoding": "gzip"}
+        with self.assertRaises(apps_api.ApiError) as ctx:
+            api.categories()
+        self.assertEqual("bad-answer", ctx.exception.kind)
+        self.opener.routes[CATS] = b"\x1f\x8bnot gzip at all"
+        with self.assertRaises(apps_api.ApiError) as ctx:
+            api.categories()
+        self.assertEqual("bad-answer", ctx.exception.kind)
+
+    def test_api_calls_share_a_pool_of_4(self):
+        self.assertEqual(4, self.api({}).pool._max_workers)
+
+    def test_prefetch_warms_the_three_answers(self):
+        api = self.api({CATS: self.cats("a"), "/api/apps": fixture("featured.json"),
+                        "/api/apps/homepage": fixture("homepage.json")})
+        api.prefetch()
+        api.pool.shutdown(wait=True)
+        self.assertEqual(3, len(self.opener.requests))
 
 
 class IconTests(Base):

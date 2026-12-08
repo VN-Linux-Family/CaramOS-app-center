@@ -18,14 +18,12 @@ from .common import app_icon, label, secondary, size_text, themed_image
 ICON_SIZE = 40
 
 
-def _text_column(app: App, *, one_line: bool, note: str = "") -> Gtk.Box:
-    """Name (600) above the summary (secondary); note, when given, is a third line in the accent colour."""
+def _text_column(app: App, *, one_line: bool) -> Gtk.Box:
+    """Name (600) above the summary (secondary)."""
 
     column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER, hexpand=True)
     column.append(label(app.name, "row-title", lines=1 if one_line else 0))
     column.append(secondary(app.summary_text(), lines=1 if one_line else 0))
-    if note:
-        column.append(label(note, "secondary", "accent"))
     return column
 
 
@@ -63,30 +61,6 @@ def installed_controls(app: App, on_remove: Callable[[App], None] | None) -> Gtk
     return box
 
 
-class StoreRow(Gtk.ListBoxRow):
-    """An app in the store's lists. Activating the row opens the app's page; the button at the right installs or
-    removes it."""
-
-    def __init__(self, app: App, installed: bool, *, on_install: Callable[[App], None],
-                 on_remove: Callable[[App], None]) -> None:
-        super().__init__(activatable=True)
-        self.app = app
-        self.add_css_class("app-row")
-        box = _row_box()
-        box.append(app_icon(app, ICON_SIZE))
-        box.append(_text_column(app, one_line=True))
-        if installed or app.preinstalled:
-            box.append(installed_controls(app, on_remove))
-        else:
-            controls = Gtk.Box(spacing=12, valign=Gtk.Align.CENTER)
-            controls.append(_status_text(size_text(app)))
-            controls.append(_button(_("Install"), lambda: on_install(app),
-                                    tooltip=_("Install %s") % app.name))
-            box.append(controls)
-        self.set_child(box)
-        self.update_property([Gtk.AccessibleProperty.LABEL], [f"{app.name}. {app.summary_text()}"])
-
-
 class ChoiceRow(Gtk.ListBoxRow):
     """An app to pick in a first-run step: a check box, or a radio button when the step takes one app.
     Activating the row ticks it; the info button shows what the app is good at and what to know."""
@@ -106,8 +80,7 @@ class ChoiceRow(Gtk.ListBoxRow):
         box = _row_box()
         box.append(self.check)
         box.append(app_icon(app, ICON_SIZE))
-        note = _("Recommended for most people.") if app.badge == "recommended" else ""
-        box.append(_text_column(app, one_line=False, note=note))
+        box.append(_text_column(app, one_line=False))
         box.append(_status_text(size_text(app)))
         info = Gtk.Button(valign=Gtk.Align.CENTER, tooltip_text=_("More about %s") % app.name)
         info.set_child(themed_image("info-outline-symbolic", "dialog-information-symbolic"))

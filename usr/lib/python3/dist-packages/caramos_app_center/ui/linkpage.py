@@ -17,7 +17,7 @@ from .. import flatpak_ops
 from ..catalog import App
 from ..flathub import FlathubApp
 from ..plan import format_size
-from .common import app_icon, boxed_list, clamp, label, page_box, page_title, scrolled, secondary, section
+from .common import app_icon, boxed_list, clamp, label, page_box, page_title, paragraph, scrolled, secondary, section
 from .detail import detail_content, website_list
 from .rows import installed_controls
 
@@ -98,7 +98,7 @@ def catalog_page(app: App, *, installed: bool, setup: str, on_install: Callable[
     column = detail_content(app, action)
     note = setup_note(setup) if app.method == "flatpak" and not installed else ""
     if note:
-        column.append(secondary(note, "paragraph"))
+        column.append(paragraph(secondary(note, "paragraph")))
     view = Adw.ToolbarView()
     view.add_top_bar(_header(on_back))
     view.set_content(scrolled(clamp(column)))
@@ -118,7 +118,7 @@ def flathub_page(info: FlathubApp, app: App, *, installed: bool, setup: str, run
     texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER, hexpand=True)
     texts.append(page_title(info.name))
     if info.summary:
-        texts.append(label(info.summary, "paragraph"))
+        texts.append(paragraph(label(info.summary, "paragraph")))
     head.append(texts)
     column.append(head)
 
@@ -140,7 +140,7 @@ def flathub_page(info: FlathubApp, app: App, *, installed: bool, setup: str, run
         about.append(note)
     flathub_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
     for sentence in about:
-        flathub_box.append(label(sentence, "paragraph"))
+        flathub_box.append(paragraph(label(sentence, "paragraph")))
     heading = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
     heading.append(label(_("An app from Flathub"), "section-title", heading=True))
     heading.append(flathub_box)

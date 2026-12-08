@@ -9,12 +9,12 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from caramos_app_center import texts
 from caramos_app_center.inventory import parse_scan_output
 from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo
-from test_search_view import NEEDS_DISPLAY, GtkCase, wait_for
+from test_search_view import NEEDS_DISPLAY, GtkCase, typing_with_preedit, wait_for
 
 ROOT = Path(__file__).parents[1]
 FIXTURE = ROOT / "tests/data/inventory/cinnamon/scan.json"
@@ -66,8 +66,10 @@ class InstalledViewTests(GtkCase):
         self.jobs = FakeJobs()
         self.opened: list[str] = []
         self.actions: list[tuple[str, str]] = []
+        self.site_searches: list[str] = []
         view = InstalledView(self.store, self.jobs, on_open_entry=lambda entry: self.opened.append(entry.id),
-                             on_action=lambda entry, action: self.actions.append((entry.id, action)))
+                             on_action=lambda entry, action: self.actions.append((entry.id, action)),
+                             on_search_site=self.site_searches.append)
         window = self.Gtk.Window()
         window.set_child(view)
         self.addCleanup(window.destroy)
@@ -102,6 +104,111 @@ class InstalledViewTests(GtkCase):
         self.assertIn("Libraries and shared parts", self.labels(view))
         self.assertTrue(any(text.startswith("1,024 parts, about ") for text in self.labels(view)))
         self.assertIn("View", self.buttons(view))
+
+    def test_system_sections_fold_and_start_folded(self) -> None:
+        view = self.view()
+        self.show_system(view)
+        expanders = self.widgets(view, self.Adw.ExpanderRow)
+        self.assertEqual(sorted(view.section_rows(Tab.SYSTEM)), sorted(view.expanders))
+        self.assertEqual(len(view.expanders), len(expanders))
+        self.assertTrue(all(row.get_expanded() is False for row in expanders))
+        for name, rows in view.section_rows(Tab.SYSTEM).items():
+            self.assertEqual(f"{len(rows)} items" if len(rows) != 1 else "1 item", view.expanders[name].get_subtitle())
+
+    def test_an_opened_section_stays_open_after_a_redraw(self) -> None:
+        view = self.view()
+        self.show_system(view)
+        view.expanders["services"].set_expanded(True)
+        self.store.change()
+        self.assertTrue(view.expanders["services"].get_expanded())
+        self.assertFalse(view.expanders["drivers"].get_expanded())
+
+    def test_rows_in_a_folded_section_still_open_their_page(self) -> None:
+        view = self.view()
+        self.show_system(view)
+        view.expanders["drivers"].set_expanded(True)
+        first = view.section_rows(Tab.SYSTEM)["drivers"][0]
+        first.get_parent().emit("row-activated", first)
+        self.assertEqual([first.entry.id], self.opened)
+
+    def test_search_opens_sections_with_matches(self) -> None:
+        view = self.view()
+        self.show_system(view)
+        view.search("Cảm biến nhiệt độ")
+        self.assertEqual(["Cảm biến nhiệt độ"], self.names(view, Tab.SYSTEM, "services"))
+        self.assertEqual(["services"], list(view.expanders))
+        self.assertTrue(view.expanders["services"].get_expanded())
+
+    def test_clearing_the_search_restores_the_folds(self) -> None:
+        view = self.view()
+        self.show_system(view)
+        view.expanders["drivers"].set_expanded(True)
+        view.search("Cảm biến nhiệt độ")
+        view.search("")
+        self.assertEqual(["drivers"], [name for name, row in view.expanders.items() if row.get_expanded()])
+
+    def test_no_match_offers_find_apps(self) -> None:
+        view = self.view()
+        view.search("zzzz")
+        self.assertIn("Search Find apps for “zzzz”", self.buttons(view))
+        self.click(view, "Search Find apps for “zzzz”")
+        self.assertEqual(["zzzz"], self.site_searches)
+
+    def found(self, view, tab: Tab) -> list[str]:
+        return [row.entry.name for rows in view.section_rows(tab).values() for row in rows]
+
+    def test_the_list_filters_by_the_word_the_input_method_holds(self) -> None:
+        """Lotus holds the word being typed as the preedit, outside the box's text: both tabs filter by it after the
+        box's search delay, as for a change of the text, and the button of a search that found nothing passes it on.
+        The box's text stays empty until Lotus commits the word, which then is in the text only."""
+
+        for tab, word, section, name in ((Tab.YOURS, "zalo", "windows", "Zalo"),
+                                         (Tab.SYSTEM, "nhiệt", "services", "Cảm biến nhiệt độ")):
+            with self.subTest(tab.value):
+                view = self.view()
+                view.show_tab(tab)
+                view.search_bar.set_search_mode(True)
+                everything = self.found(view, tab)
+                lotus = typing_with_preedit(self, view.entry)
+                lotus.type(word)
+                self.assertEqual(everything, self.found(view, tab))   # not before the box's search delay
+                wait_for(lambda: list(view.section_rows(tab)) == [section])
+                self.assertIn(name, self.found(view, tab))
+                self.assertLess(len(self.found(view, tab)), len(everything))
+                self.assertEqual("", view.entry.get_text())
+                lotus.type("qq")
+                wait_for(lambda: "Nothing matches" in self.labels(view))
+                self.click(view, f"Search Find apps for “{word}qq”")
+                self.assertEqual([f"{word}qq"], self.site_searches)
+                self.assertEqual("", view.entry.get_text())
+                lotus.type(" ")   # Lotus commits the word
+                wait_for(lambda: view.query == f"{word}qq ")
+                self.assertEqual((f"{word}qq ", ""), (view.entry.get_text(), view.preedit.word))
+
+    def test_the_libraries_page_filters_by_the_word_the_input_method_holds(self) -> None:
+        """The box of the libraries page too: its list filters by the word held, after the box's search delay, and by
+        the same words once Lotus commits the word into the text."""
+
+        from caramos_app_center.ui.installed import LibrariesPage
+
+        entries = [e for e in FakeStore().inventory.entries if e.section == "libraries"]
+        page = LibrariesPage(entries)
+        navigation = self.Adw.NavigationView()
+        navigation.add(page)
+        window = self.Gtk.Window(child=navigation)
+        self.addCleanup(window.destroy)
+        expected = len([e for e in entries if "nen" in texts.fold(" ".join((e.name, e.explanation, *e.packages)))])
+        self.assertTrue(0 < expected < len(entries))
+        lotus = typing_with_preedit(self, page.entry)
+        lotus.type("nen")
+        self.assertEqual(len(entries), page.visible_count())   # not before the box's search delay
+        wait_for(lambda: page.visible_count() == expected)
+        self.assertEqual("", page.entry.get_text())
+        searched = []
+        page.entry.connect("search-changed", lambda entry: searched.append(entry.get_text()))
+        lotus.type(" ")   # Lotus commits the word
+        wait_for(lambda: searched)
+        self.assertEqual((["nen "], "", expected), (searched, page.preedit.word, page.visible_count()))
 
     def test_libraries_view_button_opens_the_page(self) -> None:
         view = self.view()
@@ -453,6 +560,7 @@ class WindowInstalledTests(GtkCase):
         self.addCleanup(home.cleanup)
         for patcher in (patch.dict(os.environ, {"HOME": home.name}),
                         patch.object(window_module.MainWindow, "_detect_installed", lambda self: None),
+                        patch.object(window_module.MainWindow, "_apps_api", lambda self: Mock()),
                         patch.object(window_module.MainWindow, "_online", lambda self: True)):
             patcher.start()
             self.addCleanup(patcher.stop)

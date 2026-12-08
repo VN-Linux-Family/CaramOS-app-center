@@ -281,6 +281,8 @@ class EntryActions:
 
         from .. import rowmodel
 
+        if action == "update" and result.ok and not result.cancelled:
+            self.window.inventory.drop_updates({entry.id})   # the row and the count go now; the scan says what is left
         if not self.window.get_visible():
             return   # closed meanwhile: the window's _finish_hidden_job says how it went
         # A Flatpak that was just updated must leave the Flatpak answer kept from the last check: ask the remote again.

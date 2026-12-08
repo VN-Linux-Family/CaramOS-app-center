@@ -9,9 +9,9 @@ only; one that is not a picture, or is too big to decode, is skipped.
 from __future__ import annotations
 
 import re
-import threading
 import urllib.parse
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from html import unescape
 
 import gi
@@ -23,13 +23,15 @@ from ..i18n import _, ngettext, prefers_vietnamese  # noqa: E402
 
 from ..apps_api import SITE_APP_URL, SiteApp, SiteAppDetail  # noqa: E402
 from ..plan import format_size  # noqa: E402
-from .common import (boxed_list, clamp, generic_icon, label, open_uri, page_box, page_title,  # noqa: E402
-                     picture_data_fits, scrolled, secondary, section, set_icon_file, themed_image)
+from .common import (JobProgress, background, boxed_list, clamp, generic_icon, label, open_uri, page_box, page_title,  # noqa: E402
+                     paragraph, picture_data_fits, scrolled, secondary, section, themed_image)
 from .detail import display_url  # noqa: E402
+from .icons import IconLoader  # noqa: E402
 
 MB = 1000 * 1000
 SHOT_WIDTH, SHOT_HEIGHT = 720, 420
 MAX_SHOTS = 8
+ICON_SIZE = 64   # the large icon of the page
 MAX_DESCRIPTION = 3000
 
 
@@ -98,21 +100,29 @@ class SiteDetailPage(Adw.NavigationPage):
     def __init__(self, detail: SiteAppDetail, *, installed: bool, on_action: Callable[[str], None],
                  fetch_size: Callable[[str], object] | None = None,
                  fetch_shot: Callable[[str], bytes | None] | None = None,
-                 fetch_icon: Callable[[str], object] | None = None) -> None:
+                 fetch_icon: Callable[[str], object] | None = None, icons: IconLoader | None = None,
+                 icon_scale: int = 1, job: tuple[str, int] | None = None, pool: ThreadPoolExecutor | None = None) -> None:
         """on_action gets "install", "open" or "remove". The fetch_* functions block (they run in threads): the size
-        from Flathub, a screenshot's bytes, an icon's file; without them the page asks for nothing."""
+        from Flathub, a screenshot's bytes, an icon's file; without them the page asks for nothing. The icon comes from
+        icons, the window's loader (at icon_scale), or from a loader of its own made over fetch_icon. job: (action,
+        percent) while the app is being installed or removed: its progress takes the buttons' place (set_job). pool: the
+        apps API's pool, where the fetches run; without one each fetch gets a thread."""
 
         app = detail.app
         super().__init__(title=app.name, tag="detail")
         self.app = app
         self._on_action = on_action
+        self._installed = installed
+        self._job = job
         self._gone = False
+        self._pool = pool
         self.connect("hidden", self._on_hidden)
+        self.connect("unrealize", self._on_hidden)   # taken out of the window (replaced or closed): stop fetching
 
         box = page_box()
         self.size_label = secondary("")
         self.size_label.set_visible(False)
-        box.append(self._header(app, installed))
+        box.append(self._header(app))
         box.append(self._screenshots())
         description = plain_text(app.description)
         if description:
@@ -121,11 +131,14 @@ class SiteDetailPage(Adw.NavigationPage):
 
         view = Adw.ToolbarView()
         view.add_top_bar(Adw.HeaderBar())
-        view.set_content(scrolled(clamp(box)))
+        self.scroller = scrolled(clamp(box))
+        view.set_content(self.scroller)
         self.set_child(view)
 
-        if fetch_icon is not None and app.icon_url:
-            self._fetch(lambda: fetch_icon(app.icon_url), self._icon_arrived)
+        if icons is None and fetch_icon is not None:
+            icons = IconLoader(fetch_icon, workers=1)
+        if icons is not None and app.icon_url:
+            icons.load(app.icon_url, ICON_SIZE, icon_scale, self._icon_arrived)
         if fetch_size is not None and app.flatpak_id:
             self._fetch(lambda: fetch_size(app.flatpak_id), self._size_arrived)
         if fetch_shot is not None and detail.screenshots:
@@ -133,15 +146,15 @@ class SiteDetailPage(Adw.NavigationPage):
 
     # Page parts ------------------------------------------------------------------------------
 
-    def _header(self, app: SiteApp, installed: bool) -> Gtk.Widget:
+    def _header(self, app: SiteApp) -> Gtk.Widget:
         header = Gtk.Box(spacing=16)
-        self.icon = generic_icon(64)
+        self.icon = generic_icon(ICON_SIZE)
         self.icon.set_valign(Gtk.Align.START)
         header.append(self.icon)
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER, hexpand=True)
         texts.append(page_title(app.name))
         if app.short_desc:
-            texts.append(label(app.short_desc, "paragraph"))
+            texts.append(paragraph(label(app.short_desc, "paragraph")))
         texts.append(self.size_label)
         for sentence in (made_by_sentence(app.developer, app.license), rating_sentence(app.rating, app.review_count)):
             if sentence:
@@ -150,8 +163,29 @@ class SiteDetailPage(Adw.NavigationPage):
             texts.append(secondary(_("The App Center cannot install this app yet. The developer's page explains how "
                                      "to install it.")))
         header.append(texts)
-        buttons = Gtk.Box(spacing=12, valign=Gtk.Align.START)
-        if app.flatpak_id and installed:
+        self.buttons = Gtk.Box(spacing=12, valign=Gtk.Align.START)
+        self._fill_buttons()
+        header.append(self.buttons)
+        return header
+
+    def _fill_buttons(self) -> None:
+        app, buttons = self.app, self.buttons
+        current = buttons.get_first_child()
+        if self._job is not None and app.flatpak_id:
+            if isinstance(current, JobProgress):
+                current.set_job(*self._job)
+                return
+            while current is not None:
+                buttons.remove(current)
+                current = buttons.get_first_child()
+            progress = JobProgress()
+            progress.set_job(*self._job)
+            buttons.append(progress)
+            return
+        while current is not None:
+            buttons.remove(current)
+            current = buttons.get_first_child()
+        if app.flatpak_id and self._installed:
             buttons.append(self._button(_("Open"), lambda: self._on_action("open"), "suggested-action"))
             buttons.append(self._button(_("Remove"), lambda: self._on_action("remove")))
         elif app.flatpak_id:
@@ -159,8 +193,16 @@ class SiteDetailPage(Adw.NavigationPage):
         elif app.download_url or app.website_url:
             url = app.download_url or app.website_url
             buttons.append(self._button(_("Open the download page"), lambda: open_uri(self, url), "suggested-action"))
-        header.append(buttons)
-        return header
+
+    def set_job(self, job: tuple[str, int] | None, *, installed: bool | None = None) -> None:
+        """The app is being installed or removed (job = (action, percent)) or no longer is (None): the buttons or the
+        progress. installed: what is installed now, for the buttons that come back."""
+
+        installed = self._installed if installed is None else installed
+        if (job, installed) == (self._job, self._installed):
+            return   # drawn again only when something changed (a button keeps the keyboard focus)
+        self._job, self._installed = job, installed
+        self._fill_buttons()
 
     @staticmethod
     def _button(text: str, on_clicked: Callable[[], None], *css: str) -> Gtk.Button:
@@ -222,23 +264,16 @@ class SiteDetailPage(Adw.NavigationPage):
         return not self._gone and self.get_root() is not None
 
     def _fetch(self, work: Callable[[], object], arrived: Callable[[object], None]) -> None:
-        def run() -> None:
-            try:
-                result = work()
-            except Exception:   # a failed extra (size, icon) only leaves the page without it
-                result = None
+        def done(result, error) -> None:
+            if self._alive():
+                arrived(None if error is not None else result)   # a failed extra (size) only leaves the page without it
 
-            def deliver() -> bool:
-                if self._alive():
-                    arrived(result)
-                return False
+        background(work, done, pool=self._pool)
 
-            GLib.idle_add(deliver)
-
-        threading.Thread(target=run, daemon=True).start()
-
-    def _icon_arrived(self, path) -> None:
-        set_icon_file(self.icon, path)
+    def _icon_arrived(self, texture) -> None:
+        # Not _alive(): an icon the loader keeps comes inside load(), before the page is in a window.
+        if not self._gone:
+            self.icon.set_from_paintable(texture)
 
     def _size_arrived(self, info) -> None:
         size = getattr(info, "installed_size", 0)
@@ -247,7 +282,7 @@ class SiteDetailPage(Adw.NavigationPage):
             self.size_label.set_visible(True)
 
     def _fetch_shots(self, urls: tuple[str, ...], fetch_shot: Callable[[str], bytes | None]) -> None:
-        """One thread, one screenshot after the other, so they stay in the site's order."""
+        """One job, one screenshot after the other, so they stay in the site's order."""
 
         def run() -> None:
             for url in urls:
@@ -268,7 +303,7 @@ class SiteDetailPage(Adw.NavigationPage):
 
                 GLib.idle_add(deliver)
 
-        threading.Thread(target=run, daemon=True).start()
+        background(run, lambda _result, _error: None, pool=self._pool)
 
     def _add_shot(self, pixbuf: GdkPixbuf.Pixbuf) -> None:
         picture = Gtk.Picture.new_for_paintable(Gdk.Texture.new_for_pixbuf(pixbuf))

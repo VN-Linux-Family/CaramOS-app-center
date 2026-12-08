@@ -1,3 +1,40 @@
+caramos-app-center (1.2.0) noble; urgency=medium
+
+  * Find apps opens at once. It answers from a cache up to 7 days old and
+    refreshes it in the background when it is older than 1 hour. The window
+    warms these answers as it opens with a network, and the page draws the
+    categories and the picks as each one arrives. Categories with no apps
+    are hidden.
+  * Find apps icons show faster: they load in the order of the rows, are
+    decoded at the size shown and are kept for the session. Coming back to
+    Find apps changes the tiles in place and does not draw the page again.
+  * An app being installed or removed shows its progress wherever it
+    appears: a bar and a percent in the sidebar, and "Đang cài… N%" on its
+    tile and its page in Find apps. Installing from Find apps no longer
+    moves the window to Suggestions.
+  * The Updates count goes down as soon as an update ends, and every
+    install or removal is followed by a scan of the computer.
+  * Find apps shows its categories as a compact grid of buttons with an
+    icon and a name.
+  * The Suggestions page says less: the long sentences, the group
+    subtitles and the "Xem thêm" links are gone. One link, "Tìm ứng dụng
+    khác", opens Find apps, and typing on Suggestions searches there.
+  * The two education groups are one group, "Giáo dục", with 19 apps.
+  * Installed, System tab: each section folds into one row that says how
+    many items it holds, and an Installed search with no match offers to
+    search Find apps.
+  * The window uses a Full HD screen better: it opens at 80% of the
+    monitor's width and 85% of its height, and lists grow up to 1040 px.
+  * Find apps shows its apps as tiles in up to three columns. A tile shows
+    Install, Installed, "Open the download page" or the progress of a
+    running job; the download size and Remove are on the app's page.
+  * The searches in Find apps and Installed look for the word that is
+    still being typed. Lotus keeps the word being typed apart from the
+    text of the box until a space or Enter ends it, so these searches
+    used to wait for that key. Ending the word does not search again.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 08 Dec 2026 00:03:04 +0700
+
 caramos-app-center (1.1.0) noble; urgency=medium
 
   * The Suggestions page ticks nothing for anyone and has only check boxes:

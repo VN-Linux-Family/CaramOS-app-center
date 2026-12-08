@@ -59,12 +59,18 @@ class FakeStore:
         self.error = ""
         self.loads: list[dict] = []
         self.subscribers: list = []
+        self.dropped: list = []
 
     def subscribe(self, callback) -> None:
         self.subscribers.append(callback)
 
     def load(self, *, ram: bool = False, updates: str = "local") -> None:
         self.loads.append({"ram": ram, "updates": updates})
+
+    def drop_updates(self, entry_ids, *, system: bool = False) -> None:
+        self.dropped.append((set(entry_ids), system))
+        self.updates = updates.without_updated(self.updates, entry_ids, system=system)
+        self.change()
 
     def change(self) -> None:
         for callback in self.subscribers:
@@ -227,6 +233,8 @@ class UpdatesPageTests(GtkCase):
         wait_for(lambda: self.store.loads and not self.jobs.busy)
         self.assertEqual([{"ram": False, "updates": "network"}], self.store.loads)
         self.store.loads.clear()
+        self.store.updates = make_view()   # as the scan that follows would say, were Krita still out of date
+        self.store.change()
         self.krita_row(page).buttons[0].emit("clicked")
         self.finish(self.runs[1], failed=["org.kde.krita"])
         wait_for(lambda: self.store.loads and not self.jobs.busy)
@@ -286,6 +294,64 @@ class UpdatesPageTests(GtkCase):
         self.assertEqual(("batch", ["pkg-upgrade=firefox", "pkg-upgrade=firefox-locale-vi"]), (run.action, run.ids))
         self.assertEqual("Updating Firefox", self.jobs.state.title)
 
+    def test_count_goes_down_when_the_update_job_ends(self) -> None:
+        page = self.page(FakeStore(make_view(apps=ROWS[1:3], system=[])))
+        before = updates.updates_count(self.store.updates)
+        row = next(r for r in self.widgets(page, self.Gtk.ListBoxRow) if getattr(r, "buttons", None)
+                   and "Firefox" in self.labels(r))
+        row.buttons[0].emit("clicked")
+        self.finish(self.runs[0])
+        self.assertEqual(before - 1, updates.updates_count(self.store.updates))
+        self.assertEqual([{"deb:firefox"}], [ids for ids, _system in self.store.dropped])
+        self.assertEqual(["flatpak:org.kde.krita"], [e.id for e, _ in self.store.updates.apps])
+        self.assertEqual([{"ram": False, "updates": "local"}], self.store.loads)   # the scan has not been answered
+
+    def test_a_failed_row_stays_counted(self) -> None:
+        page = self.page(FakeStore(make_view(apps=ROWS[1:3], system=[])))
+        with patch("caramos_app_center.useractions.flatpak_user", lambda *args: True):
+            self.click(page, "Update all")
+            self.finish(self.runs[0], failed=["org.kde.krita"])
+            wait_for(lambda: self.store.dropped)
+        self.assertEqual([({"deb:firefox"}, False)], self.store.dropped)
+        self.assertEqual(["flatpak:org.kde.krita"], [e.id for e, _ in self.store.updates.apps])
+
+    def test_partly_updated_system_stays_counted(self) -> None:
+        page = self.page(FakeStore(make_view(apps=[])))
+        self.click(page, "Update all")
+        self.finish(self.runs[0], failed=["libc6"])
+        self.assertEqual([], self.store.dropped)
+        self.assertEqual(2, len(self.store.updates.system))
+
+    def test_a_failed_job_that_names_no_item_drops_nothing(self) -> None:
+        page = self.page()
+        with patch("caramos_app_center.useractions.flatpak_user", lambda *args: True):
+            self.click(page, "Update all")
+            self.finish(self.runs[0], code=1)   # not ok, and no item says what failed
+            wait_for(lambda: self.store.loads and not self.jobs.busy)   # the page's _finish ran
+        self.assertEqual([], self.store.dropped)
+
+    def test_a_fully_updated_system_part_leaves(self) -> None:
+        page = self.page(FakeStore(make_view(apps=[])))
+        self.click(page, "Update all")
+        self.finish(self.runs[0])
+        self.assertEqual([(set(), True)], self.store.dropped)
+        self.assertEqual(0, updates.updates_count(self.store.updates))
+
+    def test_a_cancelled_job_drops_nothing(self) -> None:
+        page = self.page()
+        self.click(page, "Update all")
+        self.finish(self.runs[0], cancelled=True)
+        self.assertEqual([], self.store.dropped)
+
+    def test_hidden_window_still_drops_and_rescans(self) -> None:
+        page = self.page(FakeStore(make_view(apps=ROWS[1:2], system=[])))
+        self.click(page, "Update all")
+        page.get_root().set_visible(False)
+        self.finish(self.runs[0])
+        self.assertEqual([({"deb:firefox"}, False)], self.store.dropped)
+        self.assertEqual([{"ram": False, "updates": "local"}], self.store.loads)
+        self.assertEqual(0, self.changed)
+
     def test_a_user_flatpak_row_needs_no_helper(self) -> None:
         page = self.page()
         done: list[str] = []
@@ -320,6 +386,7 @@ class UpdatesPageTests(GtkCase):
         self.assertEqual(["firefox", "firefox-locale-vi"], result.failed)
         self.assertEqual({"firefox", "firefox-locale-vi"}, page.blocked)
         # The next scan shows the page again: the row says why, has no Update button, and is not sent again.
+        self.store.updates = make_view()   # what the scan would find
         self.store.change()
         page._drawn = None
         page._on_store()

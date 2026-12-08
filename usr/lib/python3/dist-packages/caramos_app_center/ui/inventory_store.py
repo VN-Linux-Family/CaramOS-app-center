@@ -46,6 +46,8 @@ class InventoryStore:
         # The running scan's timer (0 when none), and whether the timer stopped it.
         self._timer = 0
         self._stopped = False
+        # The updated rows dropped while the running scan works (drop_updates): it read the computer before.
+        self._dropped: list[tuple[set[str], bool]] = []
 
     def subscribe(self, callback: Callable[[], None]) -> None:
         self._subscribers.append(callback)
@@ -67,9 +69,26 @@ class InventoryStore:
         self._notify()
         self._spawn(ram, updates)
 
+    def drop_updates(self, entry_ids: set[str], *, system: bool = False) -> None:
+        """Updated rows leave the Updates page now (the sidebar count and the pages change at once); the scan that
+        follows the job says what is really left. A scan already running when the update ended read the computer
+        before it: its answer comes without these rows too, so the count does not go up again meanwhile."""
+
+        if self.loading:
+            self._dropped.append((set(entry_ids), system))
+        if self.updates is None:
+            return
+        from ..updates import with_updates, without_updated
+
+        self.updates = without_updated(self.updates, entry_ids, system=system)
+        if self.inventory is not None:
+            self.inventory = with_updates(self.inventory, self.updates)
+        self._notify()
+
     def _spawn(self, ram: bool, updates: str) -> None:
         from gi.repository import Gio, GLib
 
+        self._dropped = []   # this scan starts after every update ended so far
         try:
             process = Gio.Subprocess.new(self.command(ram=ram, updates=updates),
                                          Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE)
@@ -95,7 +114,7 @@ class InventoryStore:
         from gi.repository import GLib
 
         from ..inventory import parse_scan_output
-        from ..updates import with_updates
+        from ..updates import with_updates, without_updated
 
         if self._timer:
             GLib.source_remove(self._timer)
@@ -118,6 +137,9 @@ class InventoryStore:
         except ValueError as error:
             self._finish(str(error))
             return
+        if view is not None:
+            for entry_ids, system in self._dropped:   # updated while this scan ran: its rows of them are old
+                view = without_updated(view, entry_ids, system=system)
         # Each entry carries the update the Updates page offers for it: the Update buttons and the updates filter.
         self.inventory, self.updates, self.history = with_updates(inventory, view), view, history
         self._finish("")
