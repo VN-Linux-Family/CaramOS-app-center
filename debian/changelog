@@ -1,10 +1,27 @@
 caramos-app-center (1.2.0) noble; urgency=medium
 
-  * Find apps opens at once. It answers from a cache up to 7 days old and
-    refreshes it in the background when it is older than 1 hour. The window
-    warms these answers as it opens with a network, and the page draws the
-    categories and the picks as each one arrives. Categories with no apps
-    are hidden.
+  * Find apps searches on the computer. It downloads the apps site's whole
+    list of apps once, a file of about 0.45 MB (0.1 MB compressed) that the
+    site rewrites every 30 minutes; then searches, categories and picks
+    answer at once, with or without accents ("van phong" finds "văn phòng").
+    Names come first: "torrent" lists KTorrent and qBittorrent before the
+    apps that only mention torrents. Accents typed put the words written
+    with them first: "nhắn" lists the messaging apps, and the apps that only
+    say "nhanh" come last; an English name still turns up while Telex
+    changes it ("zô" finds Zoom). The list leaves out the apps' long
+    descriptions, so a search it answers with fewer than 5 apps also asks
+    the site, and the apps the site finds that have the words typed join
+    them, ranked together ("kế toán" puts GnuCash first; "teamviewer" finds
+    RustDesk; "hát" does not bring every app that says "phát"). The site's
+    answer joins at once when it is on disk; when that copy is older than 1
+    hour, the site is asked again, one search at a time, and searches typed
+    over meanwhile are skipped. The list on disk is used up to 7 days and
+    refreshed in the background when it is older than 1 hour; a refresh that
+    fails is tried again 5 minutes later. An app's page still asks the site,
+    and when the file cannot be read the site's API answers as before. The
+    window downloads the list as it opens with a network. A category lists
+    its verified apps first, then A to Z; categories with no apps are
+    hidden; a search of signs only, such as "#", finds nothing.
   * Find apps icons show faster: they load in the order of the rows, are
     decoded at the size shown and are kept for the session. Coming back to
     Find apps changes the tiles in place and does not draw the page again.
