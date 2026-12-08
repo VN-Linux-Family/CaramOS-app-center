@@ -198,9 +198,10 @@ class SiteDetailPage(Adw.NavigationPage):
         """The app is being installed or removed (job = (action, percent)) or no longer is (None): the buttons or the
         progress. installed: what is installed now, for the buttons that come back."""
 
-        self._job = job
-        if installed is not None:
-            self._installed = installed
+        installed = self._installed if installed is None else installed
+        if (job, installed) == (self._job, self._installed):
+            return   # drawn again only when something changed (a button keeps the keyboard focus)
+        self._job, self._installed = job, installed
         self._fill_buttons()
 
     @staticmethod
@@ -270,7 +271,8 @@ class SiteDetailPage(Adw.NavigationPage):
         background(work, done, pool=self._pool)
 
     def _icon_arrived(self, texture) -> None:
-        if self._alive():
+        # Not _alive(): an icon the loader keeps comes inside load(), before the page is in a window.
+        if not self._gone:
             self.icon.set_from_paintable(texture)
 
     def _size_arrived(self, info) -> None:

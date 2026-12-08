@@ -313,17 +313,28 @@ def _screenshots(raw: object) -> tuple[str, ...]:
 
 
 class AppsApi:
-    def __init__(self, cache: ApiCache, *, lang: str, opener=None, version: str) -> None:
+    def __init__(self, cache: ApiCache, *, lang: str, opener=None, version: str | Callable[[], str]) -> None:
+        """version: the App Center's version for the User-Agent, or a function that says it (dpkg-query), which the
+        first request calls once, in its own thread."""
+
         self.cache = cache
         self.lang = "en" if lang == "en" else "vi"
         # Tests pass one opener for everything; otherwise redirects stay on https (and, for icons, on ICON_HOSTS).
         self.opener = opener or _safe_opener()
         self.icon_opener = opener or _safe_opener(ICON_HOSTS)
-        self.version = version
+        self._version = version
+        self._version_lock = threading.Lock()
         # Every API call of the views runs here: a few connections, never one thread per request.
         self.pool = ThreadPoolExecutor(max_workers=API_WORKERS, thread_name_prefix="apps-api")
         self._refreshing: dict[str, list[Callable[[object], None]]] = {}
         self._refreshing_lock = threading.Lock()
+
+    @property
+    def version(self) -> str:
+        with self._version_lock:   # the first requests run side by side: one asks, the others wait for its answer
+            if callable(self._version):
+                self._version = self._version()
+            return self._version
 
     def _fetch(self, url: str, limit: int, opener=None, gzip: bool = False) -> bytes:
         headers = {"Accept": "application/json", "User-Agent": f"CaramOS-App-Center/{self.version}"}

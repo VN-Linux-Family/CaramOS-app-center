@@ -49,11 +49,17 @@ class IconLoaderTests(unittest.TestCase):
         self.fetched: list[str] = []
         self.files: dict[str, Path | None] = {}
         self.lock = threading.Lock()
+        # A fetch of a url in hold waits for its event (a slow download); fetching says that one has started.
+        self.hold: dict[str, threading.Event] = {}
+        self.fetching = threading.Event()
 
     def loader(self, **kwargs):
         def fetch(url):
             with self.lock:
                 self.fetched.append(url)
+            if url in self.hold:
+                self.fetching.set()
+                self.hold[url].wait(10)
             return self.files.get(url)
 
         loader = self.IconLoader(fetch, **kwargs)
@@ -154,6 +160,33 @@ class IconLoaderTests(unittest.TestCase):
             pump(lambda: self.fetched)
             settle()
         self.assertEqual([], got)
+
+    def test_icons_only_an_older_draw_asked_for_are_not_fetched(self) -> None:
+        for name in "abcdp":
+            self.picture(name)
+        self.hold["a"] = threading.Event()
+        loader = self.loader(workers=1)
+        got: list[str] = []
+
+        def load(name: str, draw: int | None) -> None:
+            loader.load(name, 48, 1, lambda texture: got.append(name), draw=draw)
+
+        first = loader.new_draw()
+        for name in "abc":
+            load(name, first)
+        load("p", None)   # an app's page: outside the draws
+        pump(self.fetching.is_set)   # "a" is downloading; the others wait their turn
+        second = loader.new_draw()   # a new search: its tiles are "c" and "d"
+        load("c", second)
+        load("d", second)
+        self.hold["a"].set()
+        pump(lambda: {"a", "c", "d", "p"} <= set(got))
+        settle()
+        # "a" had started; "b" only the first draw wanted; "c", asked again, kept its place before "p" and "d".
+        self.assertEqual(["a", "c", "p", "d"], self.fetched)
+        self.assertNotIn("b", got)
+        self.assertEqual(1, len(self.get(loader, "b")))   # asked again later, it comes
+        self.assertEqual(["a", "c", "p", "d", "b"], self.fetched)
 
 
 if __name__ == "__main__":

@@ -203,8 +203,13 @@ class GtkCase(unittest.TestCase):
 @NEEDS_DISPLAY
 class SearchViewTests(GtkCase):
     def view(self, api=None, **kwargs):
+        from caramos_app_center.ui import search
         from caramos_app_center.ui.search import SearchView
 
+        # An app's page asks Flathub for the download size: never from the tests.
+        flathub = patch.object(search, "fetch_app", lambda app_id: None)
+        flathub.start()
+        self.addCleanup(flathub.stop)
         self.api = api or FakeApi()
         self.addCleanup(self.api.pool.shutdown, wait=True)
         self.catalog_actions: list = []
@@ -941,6 +946,40 @@ class SearchViewTests(GtkCase):
             wait_for(shown)
             self.assertEqual(["https://dl.flathub.org/icon.png"], asked)
 
+    def test_a_new_search_does_not_wait_for_the_icons_of_the_page_before(self) -> None:
+        from caramos_app_center.ui.icons import IconLoader
+
+        with tempfile.TemporaryDirectory() as tmp:
+            good = Path(tmp) / "icon"
+            good.write_bytes(png_bytes())
+            many = [site_app(f"many{n}", f"Many {n}", icon_url=f"https://dl.flathub.org/many{n}.png") for n in range(3)]
+            zed = replace(ZED, icon_url="https://dl.flathub.org/zed.png")
+            api = FakeApi()
+            api.apps.update({"many": many, "zed": [zed]})
+            api.featured_list = api.home_list = []   # no tiles before the searches
+            asked: list[str] = []
+            downloading, downloaded = threading.Event(), threading.Event()
+
+            def icon_file(url):
+                asked.append(url)
+                if url == many[0].icon_url:   # a slow download: the other icons wait behind it
+                    downloading.set()
+                    downloaded.wait(10)
+                return good
+
+            api.icon_file = icon_file
+            icons = IconLoader(icon_file, workers=1)
+            self.addCleanup(icons.close)
+            view = self.view(api, icons=icons)
+            view.search("many")
+            wait_for(downloading.is_set)
+            view.search("zed")
+            wait_for(lambda: "Zed" in self.labels(view))
+            downloaded.set()
+            wait_for(lambda: zed.icon_url in asked)
+            settle()
+            self.assertEqual([many[0].icon_url, zed.icon_url], asked)
+
     def test_opening_a_site_app_shows_its_page_and_back_returns(self) -> None:
         view = self.view()
         view.search("krita")
@@ -1098,15 +1137,9 @@ class SearchViewTests(GtkCase):
         self.click(page, "Install")
         self.assertEqual([("zalo-full", "install")], self.catalog_actions)
 
-    def test_refresh_installed_rebuilds_the_open_page(self) -> None:
-        view = self.view()
-        view.open_app(KRITA)
-        wait_for(lambda: "Install" in self.buttons(view.navigation.get_visible_page()))
-        self.flatpaks = {"org.kde.krita"}
-        view.refresh_installed()
-        wait_for(lambda: "Remove" in self.buttons(view.navigation.get_visible_page()))
+    def test_an_install_ending_on_the_open_page_changes_its_buttons_in_place(self) -> None:
+        from caramos_app_center.ui.search import job_app_id
 
-    def test_refresh_without_a_change_keeps_the_open_page(self) -> None:
         shots: list[str] = []
         api = FakeApi()
         api.screenshot = lambda url: shots.append(url)
@@ -1115,28 +1148,31 @@ class SearchViewTests(GtkCase):
         wait_for(lambda: "Install" in self.buttons(view.navigation.get_visible_page()))
         wait_for(lambda: shots)
         page = view.navigation.get_visible_page()
+        view.refresh_installed()   # nothing changed
+        self.assertEqual(["Install"], [b for b in self.buttons(page) if b in ("Install", "Open", "Remove")])
+        view.on_job_change(self.job(job_app_id(CATALOG, KRITA), 60))
+        view.on_job_change(None)
+        self.flatpaks = {"org.kde.krita"}
         view.refresh_installed()
-        view.refresh_installed()
+        # The same page, with the buttons of an installed app: nothing is downloaded again.
+        self.assertEqual(["Open", "Remove"], [b for b in self.buttons(page) if b in ("Install", "Open", "Remove")])
         settle(0.3)
         self.assertIs(page, view.navigation.get_visible_page())
         self.assertEqual(1, len(shots))
-        # The installed state changes: the page is built again with the other buttons.
-        self.flatpaks = {"org.kde.krita"}
-        view.refresh_installed()
-        wait_for(lambda: "Remove" in self.buttons(view.navigation.get_visible_page()))
-        self.assertIsNot(page, view.navigation.get_visible_page())
 
-    def test_refresh_without_a_change_keeps_a_catalog_page(self) -> None:
+    def test_refresh_keeps_a_catalog_page(self) -> None:
         view = self.view()
         app = CATALOG.apps["telegram"]
         view.open_catalog_app(app)
         page = view.navigation.get_visible_page()
         view.refresh_installed()
         self.assertIs(page, view.navigation.get_visible_page())
+        self.assertIn("Install", self.buttons(page))
         self.installed_ids = {"telegram"}
         view.refresh_installed()
-        self.assertIsNot(page, view.navigation.get_visible_page())
-        self.assertIn("Remove", self.buttons(view.navigation.get_visible_page()))
+        self.assertIs(page, view.navigation.get_visible_page())
+        self.assertIn("Remove", self.buttons(page))
+        self.assertNotIn("Install", self.buttons(page))
 
 
 @NEEDS_DISPLAY
@@ -1290,6 +1326,19 @@ class SiteDetailTests(GtkCase):
     def test_page_title_is_the_app_name(self) -> None:
         self.assertEqual("Krita", self.page(KRITA).get_title())
 
+    def test_a_page_opened_again_shows_the_icon_the_window_keeps(self) -> None:
+        from caramos_app_center.ui.icons import IconLoader
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "icon"
+            path.write_bytes(png_bytes(128, 128))
+            icons = IconLoader(lambda url: path)
+            self.addCleanup(icons.close)
+            first = self.page(KRITA, icons=icons)
+            wait_for(lambda: first.icon.get_storage_type() == self.Gtk.ImageType.PAINTABLE)
+            again = self.page(KRITA, icons=icons)   # the loader keeps the icon: it comes while the page is made
+            self.assertEqual(self.Gtk.ImageType.PAINTABLE, again.icon.get_storage_type())
+
 
 @NEEDS_DISPLAY
 class WindowSearchTests(GtkCase):
@@ -1306,7 +1355,9 @@ class WindowSearchTests(GtkCase):
 
     def setUp(self) -> None:
         super().setUp()
+        from caramos_app_center.ui import search
         from caramos_app_center.ui import window as window_module
+        from caramos_app_center.ui.inventory_store import InventoryStore
 
         self._original_apps_api = window_module.MainWindow._apps_api
         self.window_module = window_module
@@ -1315,11 +1366,15 @@ class WindowSearchTests(GtkCase):
         self.api = FakeApi()
         self.addCleanup(self.api.pool.shutdown, wait=True)
         self.api.apps[""] = [FOTO]
+        # No scan of this computer (Installed asks for one when it opens), no Flathub request from an app's page.
         for patcher in (patch.dict(os.environ, {"HOME": home.name}),
                         patch.object(window_module.MainWindow, "_detect_installed", lambda self: None),
                         patch.object(window_module.MainWindow, "_online", lambda self: True),
                         patch.object(window_module.MainWindow, "_apps_api", lambda _window: self.api),
-                        patch.object(window_module, "installed_flatpaks", lambda: {"org.kde.krita"})):
+                        patch.object(window_module, "installed_apps", lambda catalog: set()),
+                        patch.object(window_module, "installed_flatpaks", lambda: {"org.kde.krita"}),
+                        patch.object(InventoryStore, "load", lambda store, *, ram=False, updates="local": None),
+                        patch.object(search, "fetch_app", lambda app_id: None)):
             patcher.start()
             self.addCleanup(patcher.stop)
         window = window_module.MainWindow(self.application, CATALOG, first_run=False)
@@ -1400,16 +1455,10 @@ class WindowSearchTests(GtkCase):
             self.window._store_action(CATALOG.app("vlc"), "install")
         self.assertEqual("search", self.window.section)
         self.assertIn("Installing…", self.labels(view))
-        installed = {"vlc"}
-
-        def detect(win, results, after):
-            win.installed = installed
-            after(results)
-
-        with patch.object(self.window_module.MainWindow, "_detect_after", detect):
+        with patch.object(self.window_module, "installed_apps", lambda catalog: {"vlc"}):
             self.window.install_view._on_event({"event": "done", "id": "vlc", "ok": True})
             self.window.install_view._on_exit(0, False)
-        wait_for(lambda: "Installed" in self.labels(view))
+            wait_for(lambda: "Installed" in self.labels(view))
         self.assertNotIn("Install", self.buttons(view))
         self.assertFalse([t for t in self.labels(view) if t.startswith("Installing")])
 
@@ -1418,7 +1467,7 @@ class WindowSearchTests(GtkCase):
         view._on_exit(126, True)
         self.assertFalse(self.window.jobs.busy)
         self.assertEqual("search", self.window.section)
-        wait_for(lambda: "Install" in self._zed_row_buttons())   # after() reads the installed state again
+        wait_for(lambda: "Install" in self._zed_row_buttons())   # nothing changed: the tile drops the job's progress
 
     def test_job_end_while_hidden_restores_rows(self) -> None:
         view = self._install_zed()
@@ -1427,8 +1476,7 @@ class WindowSearchTests(GtkCase):
         self.window.close()   # the job goes on in the background
         self.assertFalse(self.window.get_visible())
         self.assertTrue(self.window.hidden_job)
-        with patch.object(self.window_module.MainWindow, "_detect_after", lambda win, results, after: after(results)), \
-                patch.object(self.window_module.MainWindow, "_finish_hidden_job", lambda win: False):
+        with patch.object(self.window_module.MainWindow, "_finish_hidden_job", lambda win: False):
             view._on_event({"event": "done", "id": "org.example.Zed", "ok": True})
             view._on_exit(0, False)
         self.window.present()
@@ -1437,6 +1485,69 @@ class WindowSearchTests(GtkCase):
         texts = self._zed_row_buttons()
         self.assertFalse([text for text in texts if text.startswith("Installing")])
         self.assertTrue("Install" in texts or "Installed" in texts)
+
+    def test_a_flathub_install_from_find_apps_does_not_show_install_after_it(self) -> None:
+        """Reading the Flatpak list takes a while on a weak PC: until it is read, the tile keeps the job's end, not
+        Install."""
+
+        view = self._install_zed()
+        wait_for(lambda: self.window.flatpaks == {"org.kde.krita"})   # the list read when Find apps opened
+        reading, read = threading.Event(), threading.Event()
+
+        def flatpaks() -> set[str]:
+            reading.set()
+            read.wait(10)
+            return {"org.example.Zed"}
+
+        with patch.object(self.window_module, "installed_flatpaks", flatpaks):
+            view._on_event({"event": "done", "id": "org.example.Zed", "ok": True})
+            view._on_exit(0, False)
+            wait_for(reading.is_set)
+            settle(0.2)
+            meanwhile = self._zed_row_buttons()
+            read.set()
+            wait_for(lambda: "Installed" in self._zed_row_buttons())
+        self.assertNotIn("Install", meanwhile)
+        self.assertFalse([text for text in self._zed_row_buttons() if text.startswith("Installing")])
+
+    def test_the_job_bar_of_an_install_from_find_apps_opens_the_install_page(self) -> None:
+        """The install page of Suggestions shows how each app goes: the job bar opens it, wherever the install
+        started and wherever the person went meanwhile."""
+
+        self.window._on_detected(set())
+        self._install_zed()
+        self.window.show_section("installed")
+        self.window.sidebar.job_button.emit("clicked")
+        self.assertEqual("suggest", self.window.section)
+        self.assertEqual("install", self.window.stack.get_visible_child_name())
+
+    def test_the_picker_leaves_an_app_page_of_find_apps_for_the_search(self) -> None:
+        """An install keeps Find apps on the app's page. A key typed on the picker, or its "Find other apps" link,
+        shows the search page again, with the cursor in the box."""
+
+        self.window._on_detected(set())
+        self.window.show_section("search")
+        view = self.window.search_view
+        wait_for(lambda: "Krita" in self.labels(view))
+        for leave in (lambda: self.window.wizard.on_type("v"), self.window.wizard.on_find):
+            view.open_app(KRITA)
+            wait_for(lambda: "Links" in self.labels(view.navigation.get_visible_page()))
+            self.window.show_section("suggest")
+            leave()
+            self.assertEqual("search", self.window.section)
+            self.assertIs(view.root_page, view.navigation.get_visible_page())
+            wait_for(view.entry.get_delegate().is_focus)
+        wait_for(lambda: ("search", "v", "", 1) in self.api.calls)
+
+    def test_building_the_api_runs_no_program(self) -> None:
+        """The window builds the API in the main loop: the version its requests carry (dpkg-query) is asked by the
+        first request, in the API's pool."""
+
+        with patch.object(self.window_module.MainWindow, "_apps_api", self._original_apps_api), \
+                patch("subprocess.Popen", side_effect=AssertionError("a program ran in the main loop")) as popen:
+            api = self.window._apps_api()
+        self.addCleanup(api.pool.shutdown, wait=True)
+        popen.assert_not_called()
 
     def test_a_site_app_the_catalog_has_uses_the_catalogs_flow(self) -> None:
         telegram = site_app("tg", "Telegram", flatpak_id="org.telegram.desktop")

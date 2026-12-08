@@ -208,8 +208,9 @@ class MainWindow(Adw.ApplicationWindow):
         from ..apps_api import ApiCache, AppsApi
         from ..i18n import ui_language
 
+        # The version is asked (dpkg-query) by the first request, in the API's pool: this runs in the main loop.
         return AppsApi(ApiCache(updates.cache_dir(Path.home(), os.environ) / "api"), lang=ui_language(),
-                       version=problem._version())
+                       version=problem._version)
 
     def _find_apps(self) -> None:
         """The picker's "Find other apps" link: Find apps, with the cursor in the search box."""
@@ -428,6 +429,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.jobs.release_external()
             self.install_view = None
             self.toasts.add_toast(Adw.Toast(title=_("Authentication was cancelled. Nothing was changed.")))
+            if self.search_view is not None:
+                self.search_view.refresh_installed()   # nothing changed: the tiles of Find apps drop the job's progress
             after(None)
 
         def done(results: Results) -> None:
@@ -454,16 +457,18 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _detect_after(self, results: Results, after) -> None:
         def work() -> None:
+            # Both lists before Find apps hears of it: a Flatpak list read later would show Install for a moment.
             installed = installed_apps(self.catalog)
-            GLib.idle_add(finish, installed)
+            GLib.idle_add(finish, installed, installed_flatpaks())
 
-        def finish(installed: set[str]) -> bool:
+        def finish(installed: set[str], flatpaks: set[str]) -> bool:
             self.installed = installed
+            self.flatpaks = flatpaks
             if self.hidden_install:
                 self._notify_and_quit(results)
             else:
                 if self.search_view is not None:
-                    self.search_view.refresh_installed()   # rows of Find apps stop showing a job that ended
+                    self.search_view.refresh_installed()   # tiles of Find apps stop showing a job that ended
                 after(results)
                 if results is not None and self.scan_started:
                     self.inventory.load(updates="local")   # Installed, Updates and the count show what changed
@@ -631,7 +636,6 @@ class MainWindow(Adw.ApplicationWindow):
 
         def after(results: Results | None) -> None:
             self.show_wizard(selection=self.wizard.selection if self.wizard is not None else None)
-            self._refresh_flatpaks()
             if results is not None:
                 self._report_change(app, action, results)
 
@@ -659,7 +663,6 @@ class MainWindow(Adw.ApplicationWindow):
 
         def after(results: Results | None) -> None:
             self.show_wizard(selection=self.wizard.selection if self.wizard is not None else None)
-            self._refresh_flatpaks()
             if results is not None:
                 self._report_change(flathub, action, results)
 
@@ -1075,9 +1078,14 @@ class MainWindow(Adw.ApplicationWindow):
             GLib.idle_add(self._finish_hidden_job)
 
     def _on_job_clicked(self) -> None:
-        """The job bar: the page of the entry the job works on (spec 7.9), else the section the job started from."""
+        """The job bar: the page of the entry the job works on (spec 7.9); the install page of Suggestions for its own
+        job, which shows each app's progress, even when it started from Find apps; else the section the job started
+        from."""
 
         state, inventory = self.jobs.state, self.inventory.inventory
+        if state is not None and not state.entry_ids and self.install_view is not None:
+            self.show_section("suggest")
+            return
         wanted = state.entry_ids[0] if state is not None and state.entry_ids else ""
         entry = next((e for e in inventory.entries if e.id == wanted), None) if wanted and inventory else None
         if entry is None:

@@ -218,6 +218,24 @@ class RequestTests(Base):
         self.assertEqual(query["lang"], ["vi"])
         self.assertEqual((query["category"], query["page"]), (["graphics"], ["2"]))
 
+    def test_the_version_is_asked_once_by_the_first_request_in_the_pool(self):
+        asked: list[str] = []
+
+        def version() -> str:   # dpkg-query: not in the main loop, where the window makes the API
+            asked.append(threading.current_thread().name)
+            return "1.2.3"
+
+        self.opener = FakeOpener({"/api/apps": fixture("search-krita.json")})
+        api = apps_api.AppsApi(self.cache, lang="vi", opener=self.opener, version=version)
+        self.addCleanup(api.pool.shutdown, wait=True)
+        self.assertEqual([], asked)
+        api.pool.submit(api.search, "krita").result(10)
+        api.pool.submit(api.search, "gimp").result(10)
+        self.assertEqual(1, len(asked))
+        self.assertTrue(asked[0].startswith("apps-api"), asked)
+        self.assertEqual(["CaramOS-App-Center/1.2.3"] * 2,
+                         [request.get_header("User-agent") for request in self.opener.requests])
+
     def test_get_only_and_nothing_personal(self):
         api = self.api({"/api/apps": fixture("search-krita.json"), "/api/apps/s": fixture("detail-discord.json"),
                         "/api/categories": fixture("categories.json")})

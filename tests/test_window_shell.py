@@ -579,7 +579,8 @@ class WindowShellTests(unittest.TestCase):
         """_detect_after with the installed state read as nothing; the results `after` was given."""
 
         seen: list = []
-        with patch.object(self.window_module, "installed_apps", lambda catalog: set()):
+        with patch.object(self.window_module, "installed_apps", lambda catalog: set()), \
+                patch.object(self.window_module, "installed_flatpaks", lambda: set()):
             window._detect_after(results, seen.append)
             wait_for(lambda: seen)
         return seen

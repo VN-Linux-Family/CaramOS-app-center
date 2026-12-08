@@ -135,12 +135,11 @@ class SearchView(Adw.Bin):
         self.categories: list[SiteCategory] | None = None
         self.gate = ResponseGate()
         self.detail_gate = ResponseGate()
-        # What the page shows, to draw it again (a new installed state, the next page of results).
+        # What the page shows, to draw it again (the next page of results, a newer answer).
         self._state: tuple | None = None
-        self._rebuild: Callable[[], Adw.NavigationPage] | None = None
-        # Whether the open app is installed: the page is built again only when this changes.
-        self._installed_now: Callable[[], bool] | None = None
-        self._page_installed = False
+        # Whether the open page of a site app shows the site's answer: a newer answer builds it again, scrolled where
+        # it was.
+        self._detail_shown = False
         self._replacing = False
         # The job that installs or removes an app, shown on the tiles and the open page of that app; the tiles on the
         # page (each with the id a job names its app by, and how to tell whether it is installed), which change in
@@ -150,6 +149,9 @@ class SearchView(Adw.Bin):
         # state is read again (refresh_installed), so no "Install" shows between the job's end and that.
         self._ended: dict[str, tuple[str, int]] = {}
         self._tiles: list[tuple[AppTile, str, Callable[[], bool]]] = []
+        # The icon loader's number for the tiles on the page (IconLoader.new_draw): icons only older tiles asked for
+        # are not fetched.
+        self._icon_draw: int | None = None
         self._detail_apply: Callable[[], None] | None = None
         self._silent = False
         self._timer = 0
@@ -236,11 +238,13 @@ class SearchView(Adw.Bin):
     def focus_search(self) -> None:
         """Put the cursor in the search box, keeping what it says."""
 
+        self._show_root()
         self._take_focus()
 
     def start_search(self, text: str) -> None:
         """Look for text in every category (a key typed on the picker): the box says it, the cursor after it."""
 
+        self._show_root()
         self._cancel_timer()
         self.category = ""
         self._silent = True
@@ -250,6 +254,13 @@ class SearchView(Adw.Bin):
         self._take_focus()
         # The same wait as for typing, so a second key typed at once joins the first in one search.
         self._timer = GLib.timeout_add(DEBOUNCE_MS, self._debounced)
+
+    def _show_root(self) -> None:
+        """Back to the search page from an app's page left open (an install keeps the person on it): the search would
+        run behind that page, and its box could not take the cursor."""
+
+        if self.navigation.get_visible_page() is not self.root_page:
+            self.navigation.pop_to_page(self.root_page)
 
     def _take_focus(self) -> None:
         """The box may not be on screen yet (the section was built a moment ago): ask again once the loop runs."""
@@ -515,18 +526,14 @@ class SearchView(Adw.Bin):
             self._detail_apply()
 
     def refresh_installed(self) -> None:
-        """What is installed changed (an install or removal finished): the tiles and the open page say it, in place."""
+        """What is installed changed (an install or removal finished): the tiles and the buttons of the open page say
+        it, in place. Nothing else on an app's page depends on it, so the page stays: no new downloads, the same
+        scroll."""
 
-        had_ended = bool(self._ended)
         self._ended = {}
-        if had_ended and self._detail_apply is not None:
-            self._detail_apply()
         self._update_tiles()
-        if self._rebuild is not None and self.navigation.get_visible_page().get_tag() == "detail":
-            installed = self._installed_now()
-            if installed != self._page_installed:   # the same state needs the same page, not new downloads
-                self._page_installed = installed
-                self._replace_detail(self._rebuild())
+        if self._detail_apply is not None:
+            self._detail_apply()
 
     def _update_tiles(self) -> None:
         for tile, app_id, installed in self._tiles:
@@ -535,6 +542,7 @@ class SearchView(Adw.Bin):
     def _draw(self, keep_scroll: bool = False) -> None:
         old = self.stack.get_child_by_name("page")
         self._tiles = []
+        self._icon_draw = self.icons.new_draw()
         value = 0.0
         if keep_scroll and old is not None:
             value = old.get_vadjustment().get_value()
@@ -620,7 +628,8 @@ class SearchView(Adw.Bin):
                 tile.icon.set_from_paintable(texture)
 
         # The scale is the view's own: the new tile is not in a window yet.
-        self.icons.load(tile.site.icon_url, TILE_ICON_SIZE, max(1, self.get_scale_factor()), ready)
+        self.icons.load(tile.site.icon_url, TILE_ICON_SIZE, max(1, self.get_scale_factor()), ready,
+                        draw=self._icon_draw)
         loading = False
 
     # Pages of apps ---------------------------------------------------------------------------
@@ -635,7 +644,7 @@ class SearchView(Adw.Bin):
     def _on_popped(self, _view, _page) -> None:
         if not self._replacing:
             self.detail_gate.next_token()
-            self._rebuild = None
+            self._detail_shown = False
             self._detail_apply = None
 
     def _push_detail(self, page: Adw.NavigationPage) -> None:
@@ -648,7 +657,7 @@ class SearchView(Adw.Bin):
         """The page of an app of the site: the page opens at once, with its details when the site has answered."""
 
         token = self.detail_gate.next_token()
-        self._rebuild = None
+        self._detail_shown = False
         self._detail_apply = None
         self._push_detail(self._waiting_page(site.name))
 
@@ -658,24 +667,16 @@ class SearchView(Adw.Bin):
                 result = replace(result, app=replace(result.app, icon_url=site.icon_url))
 
             app_id = job_app_id(self.catalog, result.app) if result.app.flatpak_id else ""
-
-            def build() -> Adw.NavigationPage:
-                page = SiteDetailPage(result, installed=self._site_installed(result.app),
-                                      on_action=lambda action: self._on_flathub(result.app, action),
-                                      fetch_size=fetch_app, fetch_shot=self.api.screenshot,
-                                      icons=self.icons, icon_scale=max(1, self.get_scale_factor()),
-                                      job=self._job_for(app_id), pool=self.api.pool)
-                self._detail_apply = lambda: page.set_job(self._job_for(app_id),
-                                                          installed=self._site_installed(result.app))
-                return page
-
             value = getattr(self.navigation.get_visible_page(), "scroller", None) if keep_scroll else None
             value = value.get_vadjustment().get_value() if value is not None else 0.0
-            page = build()
+            page = SiteDetailPage(result, installed=self._site_installed(result.app),
+                                  on_action=lambda action: self._on_flathub(result.app, action),
+                                  fetch_size=fetch_app, fetch_shot=self.api.screenshot,
+                                  icons=self.icons, icon_scale=max(1, self.get_scale_factor()),
+                                  job=self._job_for(app_id), pool=self.api.pool)
             self._replace_detail(page)
-            self._rebuild = build
-            self._installed_now = lambda: self._site_installed(result.app)
-            self._page_installed = self._installed_now()
+            self._detail_apply = lambda: page.set_job(self._job_for(app_id), installed=self._site_installed(result.app))
+            self._detail_shown = True
             if value:
                 def restore() -> bool:
                     page.scroller.get_vadjustment().set_value(value)
@@ -698,7 +699,7 @@ class SearchView(Adw.Bin):
             if not self.detail_gate.accept(token):
                 return
             # Before the request's own answer is on the page there is nothing to rebuild; the cache keeps this one.
-            if self._rebuild is not None and self.navigation.get_visible_page().get_tag() == "detail":
+            if self._detail_shown and self.navigation.get_visible_page().get_tag() == "detail":
                 show(result, keep_scroll=True)
 
         background(lambda: self.api.detail(site.slug, on_newer=_on_main(newer)), arrived, pool=self.api.pool)
@@ -720,19 +721,14 @@ class SearchView(Adw.Bin):
     def open_catalog_app(self, app: App) -> None:
         """The page of one of the App Center's own apps (the same page the picker shows)."""
 
-        def build() -> Adw.NavigationPage:
-            view = Adw.ToolbarView()
-            view.add_top_bar(Adw.HeaderBar())
-            action = self._catalog_action(app)
-            self._detail_apply = lambda: self._fill_catalog_action(action, app)
-            view.set_content(scrolled(clamp(detail_content(app, action))))
-            return Adw.NavigationPage(title=app.name, tag="detail", child=view)
-
         self.detail_gate.next_token()
-        self._push_detail(build())
-        self._rebuild = build
-        self._installed_now = lambda: app.preinstalled or app.id in self._installed()
-        self._page_installed = self._installed_now()
+        view = Adw.ToolbarView()
+        view.add_top_bar(Adw.HeaderBar())
+        action = self._catalog_action(app)
+        view.set_content(scrolled(clamp(detail_content(app, action))))
+        self._push_detail(Adw.NavigationPage(title=app.name, tag="detail", child=view))
+        self._detail_shown = False   # no newer answers: the catalog's pages do not come from the site
+        self._detail_apply = lambda: self._fill_catalog_action(action, app)
 
     def _catalog_action(self, app: App) -> Gtk.Box:
         box = Gtk.Box(spacing=12, valign=Gtk.Align.CENTER)
@@ -741,10 +737,14 @@ class SearchView(Adw.Bin):
 
     def _fill_catalog_action(self, box: Gtk.Box, app: App) -> None:
         """What the page of a catalog app has at the right of its name: the job's progress, else Install, or Installed
-        and Remove."""
+        and Remove. Drawn again only when one of these changed (a button keeps the keyboard focus)."""
 
         current = box.get_first_child()
         job = self._job_for(app.id)
+        shown = (job, app.preinstalled or app.id in self._installed())
+        if getattr(box, "shown", None) == shown:
+            return
+        box.shown = shown
         if job is not None and isinstance(current, JobProgress):
             current.set_job(*job)
             return
