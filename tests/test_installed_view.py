@@ -14,7 +14,7 @@ from unittest.mock import Mock, patch
 from caramos_app_center import texts
 from caramos_app_center.inventory import parse_scan_output
 from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo
-from test_search_view import NEEDS_DISPLAY, GtkCase, wait_for
+from test_search_view import NEEDS_DISPLAY, GtkCase, typing_with_preedit, wait_for
 
 ROOT = Path(__file__).parents[1]
 FIXTURE = ROOT / "tests/data/inventory/cinnamon/scan.json"
@@ -153,6 +153,62 @@ class InstalledViewTests(GtkCase):
         self.assertIn("Search Find apps for “zzzz”", self.buttons(view))
         self.click(view, "Search Find apps for “zzzz”")
         self.assertEqual(["zzzz"], self.site_searches)
+
+    def found(self, view, tab: Tab) -> list[str]:
+        return [row.entry.name for rows in view.section_rows(tab).values() for row in rows]
+
+    def test_the_list_filters_by_the_word_the_input_method_holds(self) -> None:
+        """Lotus holds the word being typed as the preedit, outside the box's text: both tabs filter by it after the
+        box's search delay, as for a change of the text, and the button of a search that found nothing passes it on.
+        The box's text stays empty until Lotus commits the word, which then is in the text only."""
+
+        for tab, word, section, name in ((Tab.YOURS, "zalo", "windows", "Zalo"),
+                                         (Tab.SYSTEM, "nhiệt", "services", "Cảm biến nhiệt độ")):
+            with self.subTest(tab.value):
+                view = self.view()
+                view.show_tab(tab)
+                view.search_bar.set_search_mode(True)
+                everything = self.found(view, tab)
+                lotus = typing_with_preedit(self, view.entry)
+                lotus.type(word)
+                self.assertEqual(everything, self.found(view, tab))   # not before the box's search delay
+                wait_for(lambda: list(view.section_rows(tab)) == [section])
+                self.assertIn(name, self.found(view, tab))
+                self.assertLess(len(self.found(view, tab)), len(everything))
+                self.assertEqual("", view.entry.get_text())
+                lotus.type("qq")
+                wait_for(lambda: "Nothing matches" in self.labels(view))
+                self.click(view, f"Search Find apps for “{word}qq”")
+                self.assertEqual([f"{word}qq"], self.site_searches)
+                self.assertEqual("", view.entry.get_text())
+                lotus.type(" ")   # Lotus commits the word
+                wait_for(lambda: view.query == f"{word}qq ")
+                self.assertEqual((f"{word}qq ", ""), (view.entry.get_text(), view.preedit.word))
+
+    def test_the_libraries_page_filters_by_the_word_the_input_method_holds(self) -> None:
+        """The box of the libraries page too: its list filters by the word held, after the box's search delay, and by
+        the same words once Lotus commits the word into the text."""
+
+        from caramos_app_center.ui.installed import LibrariesPage
+
+        entries = [e for e in FakeStore().inventory.entries if e.section == "libraries"]
+        page = LibrariesPage(entries)
+        navigation = self.Adw.NavigationView()
+        navigation.add(page)
+        window = self.Gtk.Window(child=navigation)
+        self.addCleanup(window.destroy)
+        expected = len([e for e in entries if "nen" in texts.fold(" ".join((e.name, e.explanation, *e.packages)))])
+        self.assertTrue(0 < expected < len(entries))
+        lotus = typing_with_preedit(self, page.entry)
+        lotus.type("nen")
+        self.assertEqual(len(entries), page.visible_count())   # not before the box's search delay
+        wait_for(lambda: page.visible_count() == expected)
+        self.assertEqual("", page.entry.get_text())
+        searched = []
+        page.entry.connect("search-changed", lambda entry: searched.append(entry.get_text()))
+        lotus.type(" ")   # Lotus commits the word
+        wait_for(lambda: searched)
+        self.assertEqual((["nen "], "", expected), (searched, page.preedit.word, page.visible_count()))
 
     def test_libraries_view_button_opens_the_page(self) -> None:
         view = self.view()

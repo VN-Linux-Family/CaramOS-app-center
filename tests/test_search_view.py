@@ -162,29 +162,53 @@ _telex = None
 
 def fake_telex():
     """An input method that types like Telex for one rule, "dd" gives "đ": it holds a "d" until the next key. It keeps
-    the keys it was given and the widgets it was given as its client, and counts its resets. A text widget uses it with
-    set_property("im-module", TELEX). The class is made and registered once, after GTK is loaded."""
+    the keys it was given, the widgets it was given as its client and its contexts that have one, and counts its resets.
+    A text widget uses it with set_property("im-module", TELEX). The class is made and registered once, after GTK is
+    loaded.
+
+    In preedit mode (preedit_mode, which fake_lotus sets for one test) it types as Lotus does in CaramOS, which sets
+    Lotus to Mode="Preedit": the letters of a word are the preedit, which the text widget draws at the cursor but which
+    is not in its text, until a space or Enter commits the word. A reset drops the word, as GTK's own input method does
+    (Fcitx5 commits it first). Each change of the preedit is announced (preedit-changed), and so is its end. A context's
+    type(text) types the same way without key events."""
 
     global _telex
     if _telex is None:
-        from gi.repository import Gdk, Gio, Gtk
+        from gi.repository import Gdk, Gio, Gtk, Pango
 
         class FakeTelex(Gtk.IMContext):
             keys: list[str] = []
             clients: list = []
+            contexts: list = []
             resets = 0
+            preedit_mode = False
             held = ""
+            word = ""
+            client = None
 
             def do_set_client_widget(self, widget) -> None:
                 FakeTelex.clients.append(widget)
+                self.client = widget
+                if widget is not None:
+                    FakeTelex.contexts.append(self)
+
+            def do_get_preedit_string(self):
+                return self.word, Pango.AttrList(), len(self.word)
 
             def do_filter_keypress(self, event) -> bool:
                 if event.get_event_type() != Gdk.EventType.KEY_PRESS:
                     return False
-                char = chr(Gdk.keyval_to_unicode(event.get_keyval()) or 0)
+                keyval = event.get_keyval()
+                if FakeTelex.preedit_mode and keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+                    self.end_word("")
+                    return False   # the box then takes Enter
+                char = chr(Gdk.keyval_to_unicode(keyval) or 0)
                 if not char.isprintable():
                     return False
                 FakeTelex.keys.append(char)
+                if FakeTelex.preedit_mode:
+                    self.type(char)
+                    return True
                 if self.held == "d" and char == "d":
                     self.held = ""
                     self.emit("commit", "đ")
@@ -196,9 +220,33 @@ def fake_telex():
                     self.emit("commit", char)
                 return True
 
+            def type(self, text: str) -> None:
+                """Preedit mode: a letter joins the word held as the preedit, a space commits the word and itself."""
+
+                for char in text:
+                    if char == " ":
+                        self.end_word(" ")
+                        continue
+                    if not self.word:
+                        self.emit("preedit-start")
+                    self.word += char
+                    self.emit("preedit-changed")
+
+            def end_word(self, after: str) -> None:
+                word, self.word = self.word, ""
+                if word:
+                    self.emit("preedit-changed")
+                    self.emit("preedit-end")
+                if word + after:
+                    self.emit("commit", word + after)
+
             def do_reset(self) -> None:
                 FakeTelex.resets += 1
                 self.held = ""
+                if self.word:
+                    self.word = ""
+                    self.emit("preedit-changed")
+                    self.emit("preedit-end")
 
         # Where no other input method module is installed, GTK would pick this one for every later text widget: the
         # one it picks now is pinned in the settings, unless they name one already.
@@ -209,6 +257,28 @@ def fake_telex():
             settings.set_property("gtk-im-module", default)
         _telex = FakeTelex
     return _telex
+
+
+def fake_lotus(test: unittest.TestCase):
+    """The fake input method in preedit mode, for this test only."""
+
+    telex = fake_telex()
+    telex.preedit_mode = True
+    test.addCleanup(setattr, telex, "preedit_mode", False)
+    return telex
+
+
+def typing_with_preedit(test: unittest.TestCase, entry):
+    """Lotus in a search box: entry's text widget gets the fake input method in preedit mode, for this test only, and is
+    realized, which gives the input method the widget, and focused, as the box a person types in. Returns the context
+    the widget gives its keys to; its type(text) types a word as Lotus does."""
+
+    telex = fake_lotus(test)
+    text = entry.get_delegate()
+    text.set_property("im-module", TELEX)
+    text.realize()
+    text.grab_focus_without_selecting()
+    return next(context for context in reversed(telex.contexts) if context.client is text)
 
 
 class GtkCase(unittest.TestCase):
@@ -831,6 +901,145 @@ class SearchViewTests(GtkCase):
         view._grab_again()
         self.assertEqual(2, view.entry.get_position())
         self.assertEqual(resets, telex.resets)
+
+    def searches(self, api=None) -> list[tuple]:
+        return [call for call in (api or self.api).calls if call[0] == "search"]
+
+    def test_find_apps_searches_the_word_the_input_method_still_holds(self) -> None:
+        """Lotus holds the word being typed as the preedit: the box shows it, but its text has it only once a space or
+        Enter commits it. Find apps searches it after the same wait as a change of the text, without writing it into
+        the box, which would put it in as text, and without resetting the input method in the middle of the word."""
+
+        telex = fake_telex()
+        view = self.view()
+        wait_for(lambda: "Do hoa" in self.labels(view))   # the start page
+        lotus = typing_with_preedit(self, view.entry)
+        resets = telex.resets
+        lotus.type("zalo")
+        wait_for(lambda: "Available in App Center" in self.labels(view))
+        self.assertEqual([("search", "zalo", "", 1)], self.searches())
+        self.assertEqual(("", "zalo"), (view.entry.get_text(), view.query))
+        self.assertEqual(resets, telex.resets)
+
+    def test_committing_the_word_asks_nothing_more(self) -> None:
+        """When the input method commits the word (a space here), the text has it and the preedit is empty: the words
+        are the same, so nothing is asked again or drawn again, whether their answer is on its way or shown."""
+
+        for when in ("on its way", "shown"):
+            with self.subTest(when):
+                api = FakeApi()
+                hold = api.hold["zalo"] = threading.Event()
+                view = self.view(api)
+                self.addCleanup(hold.set)
+                wait_for(lambda: "Do hoa" in self.labels(view))
+                lotus = typing_with_preedit(self, view.entry)
+                lotus.type("zalo")
+                wait_for(lambda: ("search", "zalo", "", 1) in api.calls)
+                if when == "shown":
+                    hold.set()
+                    wait_for(lambda: "Available in App Center" in self.labels(view))
+                draws = self.record_draws(view)
+                lotus.type(" ")
+                self.assertEqual(("zalo ", ""), (view.entry.get_text(), lotus.word))
+                wait_for(lambda: not view._timer)   # the wait after the commit is over
+                hold.set()
+                wait_for(lambda: "Available in App Center" in self.labels(view))
+                settle()
+                self.assertEqual([("search", "zalo", "", 1)], self.searches(api))
+                self.assertEqual([] if when == "shown" else [False], draws)
+
+    def test_a_space_typed_after_the_words_asks_nothing_more(self) -> None:
+        """The same without an input method: a space after the words leaves them the same."""
+
+        view = self.view()
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        view.entry.set_text("krita")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        draws = self.record_draws(view)
+        view.entry.set_text("krita ")
+        wait_for(lambda: not view._timer)
+        settle()
+        self.assertEqual([("search", "krita", "", 1)], self.searches())
+        self.assertEqual([], draws)
+
+    def test_the_same_words_typed_after_an_error_ask_again(self) -> None:
+        """Only words whose answer is on its way or shown are not asked again: after the error page they are."""
+
+        api = FakeApi()
+        view = self.view(api)
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        api.error = ApiError("server")
+        view.entry.set_text("krita")
+        wait_for(lambda: "The apps site is not answering" in self.status_titles(view))
+        api.error = None
+        view.entry.set_text("krita ")
+        wait_for(lambda: "Fotollection" in self.labels(view))
+        self.assertEqual([("search", "krita", "", 1)] * 2, self.searches())
+
+    def test_the_word_held_is_searched_where_the_cursor_is(self) -> None:
+        """The box shows the word at the cursor, so it is searched there: "toán" with the cursor before it and "kế"
+        typed is "kếtoán", and the space that commits "kế " makes it "kế toán"."""
+
+        view = self.view()
+        lotus = typing_with_preedit(self, view.entry)
+        view.entry.set_text("toán")
+        wait_for(lambda: ("search", "toán", "", 1) in self.api.calls)
+        view.entry.set_position(0)
+        lotus.type("kế")
+        wait_for(lambda: ("search", "kếtoán", "", 1) in self.api.calls)
+        self.assertEqual(("toán", 0), (view.entry.get_text(), view.entry.get_position()))
+        lotus.type(" ")
+        wait_for(lambda: ("search", "kế toán", "", 1) in self.api.calls)
+        self.assertEqual(("kế toán", 3), (view.entry.get_text(), view.entry.get_position()))
+
+    def test_a_box_emptied_for_a_key_typed_on_the_picker_keeps_no_old_word(self) -> None:
+        """start_typing (for a key typed on the picker) empties the box and puts the cursor at its end, which resets the
+        input method: it drops the word it held and says so. The search after it is the empty one, not the old word,
+        and a word typed then is searched alone."""
+
+        view = self.view()
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        lotus = typing_with_preedit(self, view.entry)
+        lotus.type("zalo")
+        wait_for(lambda: ("search", "zalo", "", 1) in self.api.calls)
+        view.start_typing()
+        self.assertEqual("", lotus.word)
+        wait_for(lambda: not view._timer)
+        self.assertEqual(("", ""), (view.entry.get_text(), view.query))
+        lotus.type("vlc")
+        wait_for(lambda: ("search", "vlc", "", 1) in self.api.calls)
+        self.assertEqual([("search", "zalo", "", 1), ("search", "vlc", "", 1)], self.searches())
+
+    def test_after_the_clear_icon_the_box_still_shows_the_word_being_typed_and_searches_it(self) -> None:
+        """GTK's clear icon (there while the box has text) empties the text and leaves the input method alone: the box
+        still shows the word being typed, and Lotus goes on with it at the next key. Find apps searches what the box
+        shows."""
+
+        view = self.view()
+        lotus = typing_with_preedit(self, view.entry)
+        lotus.type("văn phòng")   # "văn " committed, "phòng" held
+        wait_for(lambda: ("search", "văn phòng", "", 1) in self.api.calls)
+        self.assertNotIn(("search", "văn", "", 1), self.api.calls)   # one wait for the text and the word held
+        view.entry.set_text("")   # what the clear icon does: gtk_search_entry_icon_release
+        wait_for(lambda: ("search", "phòng", "", 1) in self.api.calls)
+        self.assertEqual(("", "phòng"), (view.entry.get_text(), lotus.word))
+
+    def test_enter_searches_the_word_held_at_once_and_once(self) -> None:
+        """Enter searches what the box shows at once, the word held included, without writing it into the box; Enter
+        again, with the same words, asks nothing more."""
+
+        view = self.view()
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        lotus = typing_with_preedit(self, view.entry)
+        lotus.type("zalo")
+        view.entry.emit("activate")   # what Enter does
+        self.assertEqual(("", "zalo", 0), (view.entry.get_text(), view.query, view._timer))
+        wait_for(lambda: "Available in App Center" in self.labels(view))
+        draws = self.record_draws(view)
+        view.entry.emit("activate")
+        settle()
+        self.assertEqual([("search", "zalo", "", 1)], self.searches())
+        self.assertEqual([], draws)
 
     def test_focus_search_keeps_the_text(self) -> None:
         view = self.view()
@@ -1803,6 +2012,49 @@ class WindowSearchTests(GtkCase):
         wait_for(lambda: len(telex.keys) == 2 or (telex.keys and view.entry.get_text()))
         self.assertEqual(["d", "d"], telex.keys)
         self.assertEqual(("search", "đ"), (self.window.section, view.entry.get_text()))
+
+    def test_a_word_typed_on_the_picker_that_the_input_method_holds_is_searched(self) -> None:
+        """Lotus holds the letters typed on the picker as the preedit of the Find apps box, the first one included: Find
+        apps searches them all the same, while the box's text stays empty and Lotus still holds the whole word (nothing
+        reset it or made it commit)."""
+
+        telex = fake_lotus(self)
+        keyboard = self.keyboard()
+        wait_for(lambda: self.window.search_view is not None)   # built behind the picker
+        view = self.window.search_view
+        text = view.entry.get_delegate()
+        text.set_property("im-module", TELEX)
+        self.find_other_apps().grab_focus()
+        telex.keys.clear()
+        keyboard.type_text("zalo")
+        wait_for(lambda: ("search", "zalo", "", 1) in self.api.calls)
+        self.assertEqual(list("zalo"), telex.keys)
+        self.assertEqual(("search", ""), (self.window.section, view.entry.get_text()))
+        self.assertEqual([("search", "zalo", "", 1)], [call for call in self.api.calls if call[0] == "search"])
+        lotus = next(context for context in reversed(telex.contexts) if context.client is text)
+        self.assertEqual("zalo", lotus.word)
+
+    def test_escape_leaves_no_word_the_input_method_held(self) -> None:
+        """Escape empties the Find apps box. The box's text widget resets its input method first, which drops the word
+        it held (Fcitx5 commits it, and the box then empties its text): Find apps goes back to its start page, and the
+        old word is not searched again."""
+
+        telex = fake_lotus(self)
+        keyboard = self.keyboard()
+        wait_for(lambda: self.window.search_view is not None)   # built behind the picker
+        view = self.window.search_view
+        text = view.entry.get_delegate()
+        text.set_property("im-module", TELEX)
+        self.find_other_apps().grab_focus()
+        keyboard.type_text("zalo")
+        wait_for(lambda: ("search", "zalo", "", 1) in self.api.calls)
+        wait_for(lambda: "Do hoa" not in self.labels(view.stack.get_visible_child()))   # its answer is shown
+        lotus = next(context for context in reversed(telex.contexts) if context.client is text)
+        keyboard.tap("Escape")
+        wait_for(lambda: view.query == "" and not view._timer)
+        self.assertEqual(("", "", ""), (lotus.word, view.preedit.word, view.entry.get_text()))
+        wait_for(lambda: "Do hoa" in self.labels(view.stack.get_visible_child()))   # the start page
+        self.assertEqual([("search", "zalo", "", 1)], [call for call in self.api.calls if call[0] == "search"])
 
     def test_a_real_key_typed_with_the_focus_in_the_sidebar_or_nowhere_reaches_find_apps(self) -> None:
         keyboard = self.keyboard()

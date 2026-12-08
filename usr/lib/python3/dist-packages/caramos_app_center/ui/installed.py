@@ -19,7 +19,7 @@ from ..i18n import _, ngettext
 
 from .. import rowmodel, texts
 from ..model import SECTIONS, Entry, Kind, Tab
-from .common import boxed_list, clamp, label, page_box, scrolled, secondary, section, themed_image
+from .common import Preedit, boxed_list, clamp, label, page_box, scrolled, secondary, section, themed_image
 
 ICON_SIZE = 40
 # Below this width of the page the buttons of a row fold into one menu button (spec 7.4).
@@ -182,6 +182,8 @@ class LibrariesPage(Adw.NavigationPage):
         self.entry = Gtk.SearchEntry(hexpand=True, placeholder_text=_("Search here, accents are optional"))
         self.entry.update_property([Gtk.AccessibleProperty.LABEL], [_("Search libraries")])
         self.entry.connect("search-changed", self._on_typed)
+        # The word Lotus still holds in the box counts as typed, after the same wait as a change of the text.
+        self.preedit = Preedit(self.entry, self._on_typed, wait=self.entry.get_search_delay())
         card = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, child=self.listview)
         card.add_css_class("card")
         body = page_box()
@@ -194,9 +196,16 @@ class LibrariesPage(Adw.NavigationPage):
         view.add_top_bar(header)
         self.set_child(view)
 
-    def _on_typed(self, entry: Gtk.SearchEntry) -> None:
-        if not self._silent:
-            self.search(entry.get_text())
+    def _on_typed(self, *_args) -> None:
+        """The box's text or the word held in it changed: the list shows what the box shows. The box is not written to:
+        the word would be in it twice, as text and as the preedit."""
+
+        if self._silent:
+            return
+        needle = texts.fold(self.preedit.shown_text()).strip()
+        if needle != self._needle:
+            self._needle = needle
+            self.model.get_filter().changed(Gtk.FilterChange.DIFFERENT)
 
     def _matches(self, item: _LibraryItem) -> bool:
         return self._needle in item.text
@@ -335,6 +344,8 @@ class InstalledView(Adw.Bin):
         self.entry = Gtk.SearchEntry(hexpand=True, placeholder_text=_("Search this computer, accents are optional"))
         self.entry.update_property([Gtk.AccessibleProperty.LABEL], [_("Search this computer")])
         self.entry.connect("search-changed", self._on_typed)
+        # The word Lotus still holds in the box counts as typed, after the same wait as a change of the text.
+        self.preedit = Preedit(self.entry, self._on_typed, wait=self.entry.get_search_delay())
         self.search_bar = Gtk.SearchBar(child=clamp(self.entry, 560), search_mode_enabled=False)
         self.search_bar.connect_entry(self.entry)
         self.search_toggle.bind_property("active", self.search_bar, "search-mode-enabled",
@@ -429,9 +440,17 @@ class InstalledView(Adw.Bin):
             self._silent = False
         self._redraw()
 
-    def _on_typed(self, entry: Gtk.SearchEntry) -> None:
-        if not self._silent:
-            self.search(entry.get_text())
+    def _on_typed(self, *_args) -> None:
+        """The box's text or the word held in it changed: the lists show what the box shows, and so does the button of
+        a search that found nothing. The box is not written to: the word would be in it twice, as text and as the
+        preedit."""
+
+        if self._silent:
+            return
+        text = self.preedit.shown_text()
+        if text != self.query:
+            self.query = text
+            self._redraw()
 
     def show_tab(self, tab: Tab) -> None:
         self.pages.set_visible_child_name(tab.value)

@@ -140,6 +140,15 @@ class Keyboard(_XTest):
             self.xtst.XTestFakeKeyEvent(self.display, code, 0, CURRENT_TIME)
         self.x11.XSync(self.display, 0)
 
+    def tap(self, name: str) -> None:
+        """A press and a release of the key whose X keysym is called name, such as Escape."""
+
+        code = self.x11.XKeysymToKeycode(self.display, self.x11.XStringToKeysym(name.encode()))
+        assert code, name
+        self.xtst.XTestFakeKeyEvent(self.display, code, 1, CURRENT_TIME)
+        self.xtst.XTestFakeKeyEvent(self.display, code, 0, CURRENT_TIME)
+        self.x11.XSync(self.display, 0)
+
     def close(self) -> None:
         """The keyboard back to the window under the pointer, as the X server starts, then the connection closed."""
 

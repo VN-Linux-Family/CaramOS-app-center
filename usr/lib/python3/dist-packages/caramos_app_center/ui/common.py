@@ -249,6 +249,52 @@ def background(work: Callable[[], object], done: Callable[[object, Exception | N
         pass
 
 
+class Preedit:
+    """The word an input method still holds in a search box. Lotus, as CaramOS sets it up (Mode="Preedit"), keeps the
+    word being typed as the preedit: the box's text widget draws it at the cursor, but the box's text has it only once
+    Lotus commits it (a space, Enter, a click elsewhere), so the box's changed and search-changed signals miss it. GTK 4
+    has no getter for it: the text widget's preedit-changed gives the word at each change, "" once the input method
+    commits or drops it, and the text widget draws the last one it gave, so the word recorded here is the one the box
+    shows."""
+
+    def __init__(self, entry: Gtk.SearchEntry, on_change: Callable[[], None], *, wait: int = 0) -> None:
+        """on_change(): the word changed (the box's own signals tell a change of its text), at once, or wait ms after
+        the word's last change if the box is still in a window then."""
+
+        self.entry = entry
+        self.word = ""
+        self._on_change = on_change
+        self._wait = wait
+        self._timer = 0
+        entry.get_delegate().connect("preedit-changed", self._changed)
+
+    def _changed(self, _text: Gtk.Text, word: str) -> None:
+        if word == self.word:
+            return
+        self.word = word
+        if not self._wait:
+            self._on_change()
+            return
+        if self._timer:
+            GLib.source_remove(self._timer)
+        self._timer = GLib.timeout_add(self._wait, self._waited)
+
+    def _waited(self) -> bool:
+        self._timer = 0
+        if self.entry.get_root() is not None:
+            self._on_change()
+        return False
+
+    def shown_text(self) -> str:
+        """What the box shows: its text with the word at the cursor, where the text widget draws it."""
+
+        text = self.entry.get_text()
+        if not self.word:
+            return text
+        cursor = self.entry.get_position()
+        return text[:cursor] + self.word + text[cursor:]
+
+
 def logo(size: int) -> Gtk.Widget:
     path = logo_path()
     if path.is_file():

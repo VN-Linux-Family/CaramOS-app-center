@@ -1,6 +1,7 @@
 """Find apps (spec 7.3): the App Center's own apps first, then what the VNLF apps site has, from its read-only API.
 
-An empty search shows the site's categories and featured apps. Typing asks the site 300 ms after the last key; every
+An empty search shows the site's categories and featured apps. Typing asks the site 300 ms after the last key for what
+the box shows, with the word an input method still holds (common.Preedit), and not again for the same words; every
 request gets a number from the ResponseGate and only the newest request's answer is shown, so a slow answer never
 replaces a newer one. Every call to the site blocks, so it runs in a thread. A page of an app is pushed on a
 NavigationView: the catalog's apps use the page the picker has (detail.py), the site's apps site_detail.py.
@@ -21,7 +22,7 @@ from ..apps_api import (ApiError, AppsApi, ResponseGate, SearchPage, SiteApp, Si
 from ..catalog import App, Catalog, flathub_app
 from ..flathub import fetch_app
 from .categories import CategoryGrid, shown_categories
-from .common import FIND_APPS_WIDTH, JobProgress, background, clamp, page_box, scrolled, secondary, section
+from .common import FIND_APPS_WIDTH, JobProgress, Preedit, background, clamp, page_box, scrolled, secondary, section
 from .icons import IconLoader
 from .detail import detail_content
 from .jobs import JobState
@@ -162,11 +163,16 @@ class SearchView(Adw.Bin):
         self._browse: _BrowseParts | None = None
         # The request whose results are on the page.
         self._results_token = 0
+        # The query and category of the newest request, on its way or shown; None once it failed, so that the same
+        # words ask again.
+        self._asked: tuple[str, str] | None = None
 
         self.entry = Gtk.SearchEntry(hexpand=True, placeholder_text=_("Search apps, accents are optional"))
         self.entry.update_property([Gtk.AccessibleProperty.LABEL], [_("Search apps")])
         self.entry.connect("changed", self._on_changed)
-        self.entry.connect("activate", lambda _entry: self._search_now())
+        self.entry.connect("activate", lambda _entry: self._search_typed())
+        # The word Lotus still holds in the box counts as typed: its changes wait like changes of the text.
+        self.preedit = Preedit(self.entry, self._on_changed)
         self.entry.connect("stop-search", lambda _entry: self.entry.set_text(""))
         self.dropdown = Gtk.DropDown(model=Gtk.StringList.new([_("All categories")]),
                                      tooltip_text=_("Choose a category"))
@@ -213,7 +219,8 @@ class SearchView(Adw.Bin):
         return False
 
     def search(self, text: str) -> None:
-        """Look for text now (the entry waits 300 ms after the last key before it calls this)."""
+        """Look for text now, and put it in the box if the box says something else. Typing does not come here: it looks
+        for what the box shows (_search_typed)."""
 
         self._cancel_timer()
         self.query = text.strip()
@@ -255,7 +262,9 @@ class SearchView(Adw.Bin):
         self._silent = False
         self.entry.set_position(-1)
         self._take_focus()
-        # The same wait as for typing, so a second key typed at once joins the first in one search.
+        # The same wait as for typing, so a second key typed at once joins the first in one search. (Moving the cursor
+        # may have reset an input method, whose word then ended and started a wait.)
+        self._cancel_timer()
         self._timer = GLib.timeout_add(DEBOUNCE_MS, self._debounced)
 
     def start_typing(self) -> Gtk.Widget:
@@ -289,10 +298,9 @@ class SearchView(Adw.Bin):
             self.entry.set_position(-1)
         return False
 
-    def _search_now(self) -> None:
-        self.search(self.entry.get_text())
+    def _on_changed(self, *_args) -> None:
+        """The box's text or the word held in it changed: the search waits for the next key."""
 
-    def _on_changed(self, entry) -> None:
         if self._silent:
             return
         self._cancel_timer()
@@ -300,8 +308,21 @@ class SearchView(Adw.Bin):
 
     def _debounced(self) -> bool:
         self._timer = 0
-        self.search(self.entry.get_text())
+        self._search_typed()
         return False
+
+    def _search_typed(self) -> None:
+        """Look for what the box shows, the word the input method still holds included, in the chosen category (after
+        the wait, and for Enter). The box is not written to: the word would be in it twice, as text and as the preedit.
+        Nothing is asked when the newest request is for these words and this category, on its way or shown: the input
+        method committing its word, or a space typed, leaves the words as they were."""
+
+        self._cancel_timer()
+        query = self.preedit.shown_text().strip()
+        if (query, self.category) == self._asked:
+            return
+        self.query = query
+        self._run()
 
     def _cancel_timer(self) -> None:
         if self._timer:
@@ -390,6 +411,7 @@ class SearchView(Adw.Bin):
         self._offline_error = False
         token = self.gate.next_token()
         query, category = self.query, self.category
+        self._asked = (query, category)
         pool = self.api.pool
         self.spinner.set_visible(True)
         self.spinner.start()
@@ -419,6 +441,7 @@ class SearchView(Adw.Bin):
     def _failed(self, error: Exception) -> None:
         self._finished()
         self._state = None
+        self._asked = None
         api_error = error if isinstance(error, ApiError) else ApiError("bad-answer", str(error))
         self._offline_error = api_error.kind == "offline"
         self._show(error_page(api_error, self._run), "status")
