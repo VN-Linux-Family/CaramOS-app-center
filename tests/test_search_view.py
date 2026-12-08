@@ -156,6 +156,57 @@ def png_bytes(width: int = 40, height: int = 30) -> bytes:
     return pixbuf.save_to_bufferv("png", [], [])[1]
 
 
+TELEX = "caramos-test-telex"
+_telex = None
+
+
+def fake_telex():
+    """An input method that types like Telex for one rule, "dd" gives "đ": it holds a "d" until the next key. It keeps
+    the keys it was given and counts its resets. A text widget uses it with set_property("im-module", TELEX). The class
+    is made and registered once, after GTK is loaded."""
+
+    global _telex
+    if _telex is None:
+        from gi.repository import Gdk, Gio, Gtk
+
+        class FakeTelex(Gtk.IMContext):
+            keys: list[str] = []
+            resets = 0
+            held = ""
+
+            def do_filter_keypress(self, event) -> bool:
+                if event.get_event_type() != Gdk.EventType.KEY_PRESS:
+                    return False
+                char = chr(Gdk.keyval_to_unicode(event.get_keyval()) or 0)
+                if not char.isprintable():
+                    return False
+                FakeTelex.keys.append(char)
+                if self.held == "d" and char == "d":
+                    self.held = ""
+                    self.emit("commit", "đ")
+                    return True
+                if self.held:
+                    self.emit("commit", self.held)
+                self.held = "d" if char == "d" else ""
+                if not self.held:
+                    self.emit("commit", char)
+                return True
+
+            def do_reset(self) -> None:
+                FakeTelex.resets += 1
+                self.held = ""
+
+        # Where no other input method module is installed, GTK would pick this one for every later text widget: the
+        # one it picks now is pinned in the settings, unless they name one already.
+        default = Gtk.IMMulticontext().get_context_id()
+        Gio.IOExtensionPoint.implement("gtk-im-module", FakeTelex.__gtype__, TELEX, 0)
+        settings = Gtk.Settings.get_default()
+        if default and not settings.get_property("gtk-im-module"):
+            settings.set_property("gtk-im-module", default)
+        _telex = FakeTelex
+    return _telex
+
+
 class GtkCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -749,6 +800,33 @@ class SearchViewTests(GtkCase):
         # Only the debounced search for "vs": the dropdown going back to all categories asks nothing of its own.
         self.assertEqual([("search", "", "graphics", 1), ("search", "vs", "", 1)],
                          [call for call in api.calls if call[0] == "search"])
+
+    def test_start_search_puts_the_cursor_after_the_text_at_once(self) -> None:
+        """Before the main loop runs again: a key already on its way goes in after the text, not before it."""
+
+        view = self.view()
+        view.start_search("z")
+        self.assertEqual(1, view.entry.get_position())
+        view.entry.insert_text("a", view.entry.get_position())
+        self.assertEqual("za", view.entry.get_text())
+        wait_for(lambda: ("search", "za", "", 1) in self.api.calls)   # one search for both
+
+    def test_asking_for_the_focus_again_leaves_a_focused_box_alone(self) -> None:
+        """The second ask for the focus, from the main loop, finds the box focused: the person may be in the middle of a
+        word or of a Telex syllable, so the cursor stays where it is and the input method is not reset."""
+
+        telex = fake_telex()
+        view = self.view()
+        text = view.entry.get_delegate()
+        text.set_property("im-module", TELEX)
+        view.entry.set_text("kria")
+        view.entry.set_position(2)
+        text.grab_focus_without_selecting()
+        self.assertTrue(text.is_focus())
+        resets = telex.resets
+        view._grab_again()
+        self.assertEqual(2, view.entry.get_position())
+        self.assertEqual(resets, telex.resets)
 
     def test_focus_search_keeps_the_text(self) -> None:
         view = self.view()
@@ -1397,12 +1475,191 @@ class WindowSearchTests(GtkCase):
         self.assertIsNotNone(self.window.search_view)
         wait_for(lambda: ("featured",) in self.api.calls)
 
-    def test_a_key_typed_on_the_picker_searches_every_category(self) -> None:
+    def typing_controllers(self, widget) -> list:
+        """The key controllers of widget that send typing to Find apps (named for the inspector)."""
+
+        return [controller for controller in widget.observe_controllers()
+                if isinstance(controller, self.Gtk.EventControllerKey) and controller.get_name() == "search-typing"]
+
+    def press(self, keyval: int, state=None) -> bool:
+        """A key-pressed emitted on the window's typing controller: no key event comes with it, so Find apps gets the
+        key's character as text."""
+
+        from gi.repository import Gdk
+
+        controller, = self.typing_controllers(self.window)
+        return controller.emit("key-pressed", keyval, 0, Gdk.ModifierType(0) if state is None else state)
+
+    def keyboard(self):
+        """Real keys (XTEST; the test skips without it) for the window, shown on the picker with the X server's
+        keyboard."""
+
+        from x11_input import Keyboard
+
+        keyboard = Keyboard()
+        self.addCleanup(keyboard.close)
         self.window._on_detected(set())
-        self.window.wizard.on_type("v")
+        self.window.present()
+        wait_for(lambda: self.window.get_mapped() and self.window.get_surface().get_mapped())
+        keyboard.focus(self.window)
+        wait_for(self.window.is_active)
+        return keyboard
+
+    def find_other_apps(self):
+        return next(button for button in self.widgets(self.window.wizard, self.Gtk.Button)
+                    if button.get_label() == "Find other apps")
+
+    def test_a_key_typed_on_the_picker_searches_every_category(self) -> None:
+        from gi.repository import Gdk
+
+        self.window._on_detected(set())
+        self.assertTrue(self.press(Gdk.KEY_v))
         self.assertEqual("search", self.window.section)
         self.assertEqual("v", self.window.search_view.entry.get_text())
         wait_for(lambda: ("search", "v", "", 1) in self.api.calls)
+
+    def test_typing_on_suggestions_searches_find_apps(self) -> None:
+        """A printable key, not a space, with no Control, Alt or Super, and no text box focused."""
+
+        from gi.repository import Gdk
+
+        self.window._on_detected(set())
+        for state in (Gdk.ModifierType.CONTROL_MASK, Gdk.ModifierType.ALT_MASK, Gdk.ModifierType.SUPER_MASK):
+            self.assertFalse(self.press(Gdk.KEY_v, state))
+        for keyval in (Gdk.KEY_space, Gdk.KEY_Return, Gdk.KEY_Tab, Gdk.KEY_Down):   # they keep their keyboard meaning
+            self.assertFalse(self.press(keyval))
+        text_box = self.Gtk.Entry()
+        self.window.sidebar.append(text_box)   # a text box where a key could otherwise start the search
+        self.window.set_focus(text_box)
+        self.assertIsInstance(self.window.get_focus(), self.Gtk.Editable)
+        self.assertFalse(self.press(Gdk.KEY_v))
+        self.window.set_focus(None)
+        self.assertEqual("suggest", self.window.section)
+        self.assertTrue(self.press(Gdk.KEY_v))
+        self.assertEqual(("search", "v"), (self.window.section, self.window.search_view.entry.get_text()))
+
+    def test_a_key_searches_with_the_focus_in_the_picker_in_the_sidebar_or_nowhere(self) -> None:
+        """A click on the sidebar leaves the focus there, and a click on the page's empty space does not move it."""
+
+        from gi.repository import Gdk
+
+        self.window._on_detected(set())
+        places = {"picker": self.find_other_apps(), "sidebar": self.window.sidebar.rows["suggest"], "nowhere": None}
+        for (where, widget), keyval in zip(places.items(), (Gdk.KEY_p, Gdk.KEY_s, Gdk.KEY_n)):
+            with self.subTest(where):
+                self.window.show_section("suggest")
+                self.window.set_focus(widget)
+                self.assertIs(widget, self.window.get_focus())
+                self.assertTrue(self.press(keyval))
+                self.assertEqual("search", self.window.section)
+                self.assertEqual(chr(keyval), self.window.search_view.entry.get_text())
+
+    def test_a_key_does_not_search_from_a_dialog_a_popover_or_another_page(self) -> None:
+        from gi.repository import Adw, Gdk
+
+        self.window._on_detected(set())
+        self.window.present()
+        wait_for(self.window.get_mapped)
+        # A dialog over the picker (its warnings and the removal ask in one), with the focus in it.
+        dialog = Adw.AlertDialog(heading="Remove VLC?")
+        dialog.add_response("cancel", "Cancel")
+        dialog.present(self.window)
+        wait_for(lambda: self.window.get_focus() is not None
+                 and self.window.get_focus().get_ancestor(Adw.Dialog) is dialog)
+        self.assertFalse(self.press(Gdk.KEY_v))
+        self.window.set_focus(None)   # open, and not focused yet
+        self.assertFalse(self.press(Gdk.KEY_v))
+        dialog.force_close()
+        wait_for(lambda: self.window.get_visible_dialog() is None)
+        # The sidebar's menu, open, with the focus in it.
+        menu = self.widgets(self.window.sidebar, self.Gtk.MenuButton)[0]
+        menu.popup()
+        popover = menu.get_popover()
+        wait_for(lambda: self.window.get_focus() is not None
+                 and self.window.get_focus().get_ancestor(self.Gtk.Popover) is popover)
+        self.assertFalse(self.press(Gdk.KEY_v))
+        menu.popdown()
+        # A toast's button: neither the picker nor the sidebar.
+        self.window.toasts.add_toast(Adw.Toast(title="Done", button_label="Undo"))
+        wait_for(lambda: [button for button in self.widgets(self.window.toasts, self.Gtk.Button)
+                          if button.get_label() == "Undo" and button.get_mapped()])
+        undo, = [button for button in self.widgets(self.window.toasts, self.Gtk.Button) if button.get_label() == "Undo"]
+        self.window.set_focus(undo)
+        self.assertIs(undo, self.window.get_focus())
+        self.assertFalse(self.press(Gdk.KEY_v))
+        self.window.set_focus(None)
+        # A window folded into one column, showing the sidebar as its page.
+        self.window.split.set_collapsed(True)
+        self.window.split.set_show_content(False)
+        self.assertFalse(self.press(Gdk.KEY_v))
+        self.window.split.set_show_content(True)
+        self.window.split.set_collapsed(False)
+        # Another section.
+        self.window.show_section("installed")
+        self.assertFalse(self.press(Gdk.KEY_v))
+        self.assertEqual("installed", self.window.section)
+        # Suggestions during a job of the picker: the install page.
+        with patch.object(self.window_module.InstallView, "start", lambda view: None):
+            self.window._install_from_wizard(["vlc"])
+        self.assertEqual(("suggest", "install"), (self.window.section, self.window.stack.get_visible_child_name()))
+        self.assertFalse(self.press(Gdk.KEY_v))
+        self.assertEqual(("suggest", "install"), (self.window.section, self.window.stack.get_visible_child_name()))
+        self.assertIsNone(self.window.search_view)
+
+    def test_one_typing_controller_for_the_window_however_often_the_picker_is_built(self) -> None:
+        from gi.repository import Gdk
+
+        self.window._on_detected(set())
+        self.window.show_wizard()
+        self.window.show_wizard(selection={})
+        self.assertEqual(1, len(self.typing_controllers(self.window)))
+        self.assertEqual([], [controller for controller in self.window.wizard.observe_controllers()
+                              if isinstance(controller, self.Gtk.EventControllerKey)])
+        self.assertTrue(self.press(Gdk.KEY_v))
+        self.assertEqual("v", self.window.search_view.entry.get_text())
+
+    def test_keys_typed_fast_on_the_picker_reach_find_apps_in_their_order(self) -> None:
+        """Two real keys typed at once on the picker, before Find apps is even built: both reach its box in their order,
+        the cursor after them, and one search asks for both."""
+
+        keyboard = self.keyboard()
+        self.find_other_apps().grab_focus()
+        self.assertIsNone(self.window.search_view)
+        keyboard.type_text("za")
+        wait_for(lambda: self.window.search_view is not None and len(self.window.search_view.entry.get_text()) == 2)
+        entry = self.window.search_view.entry
+        self.assertEqual(("search", "za", 2), (self.window.section, entry.get_text(), entry.get_position()))
+        wait_for(lambda: ("search", "za", "", 1) in self.api.calls)
+        self.assertNotIn(("search", "z", "", 1), self.api.calls)
+
+    def test_the_first_key_typed_on_the_picker_goes_through_the_input_method(self) -> None:
+        """The key that opens Find apps reaches the box as a key, through its input method like the keys after it: with
+        Telex, "dd" typed on the picker gives "đ"."""
+
+        telex = fake_telex()
+        keyboard = self.keyboard()
+        self.window.show_section("search")   # built first, to give its box the input method
+        view = self.window.search_view
+        view.entry.get_delegate().set_property("im-module", TELEX)
+        self.window.show_section("suggest")
+        self.find_other_apps().grab_focus()
+        telex.keys.clear()
+        keyboard.type_text("dd")
+        # Both keys handled: the input method had both, or only the second when the first went in as text.
+        wait_for(lambda: len(telex.keys) == 2 or (telex.keys and view.entry.get_text()))
+        self.assertEqual(["d", "d"], telex.keys)
+        self.assertEqual(("search", "đ"), (self.window.section, view.entry.get_text()))
+
+    def test_a_real_key_typed_with_the_focus_in_the_sidebar_or_nowhere_reaches_find_apps(self) -> None:
+        keyboard = self.keyboard()
+        self.window.sidebar.rows["suggest"].grab_focus()   # where a click on Suggestions leaves it
+        keyboard.type_text("v")
+        wait_for(lambda: self.window.search_view is not None and self.window.search_view.entry.get_text() == "v")
+        self.assertEqual("search", self.window.section)
+        self.window.show_section("suggest")
+        self.window.set_focus(None)
+        keyboard.type_text("w")
+        wait_for(lambda: self.window.section == "search" and self.window.search_view.entry.get_text() == "w")
 
     def test_a_site_app_installs_from_flathub(self) -> None:
         calls: list = []
@@ -1525,11 +1782,13 @@ class WindowSearchTests(GtkCase):
         """An install keeps Find apps on the app's page. A key typed on the picker, or its "Find other apps" link,
         shows the search page again, with the cursor in the box."""
 
+        from gi.repository import Gdk
+
         self.window._on_detected(set())
         self.window.show_section("search")
         view = self.window.search_view
         wait_for(lambda: "Krita" in self.labels(view))
-        for leave in (lambda: self.window.wizard.on_type("v"), self.window.wizard.on_find):
+        for leave in (lambda: self.press(Gdk.KEY_v), self.window.wizard.on_find):
             view.open_app(KRITA)
             wait_for(lambda: "Links" in self.labels(view.navigation.get_visible_page()))
             self.window.show_section("suggest")

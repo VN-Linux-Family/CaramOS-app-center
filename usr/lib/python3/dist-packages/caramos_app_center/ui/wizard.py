@@ -9,15 +9,15 @@ first asks Cancel / Learn more / Install; it stays ticked only on Install.
 
 A suggested app the user unticks is not ticked again at the next open (picker_memory.py, ticket H-1253); "Untick
 all" at the top unticks everything at once, in closed groups too. "Find other apps" under the title calls on_find(),
-and a printable key typed anywhere on the page (not in a text box) calls on_type(that character): the window opens
-Find apps for both.
+and the window opens Find apps. A key typed while the picker is on screen searches there too: the window's key
+controller sends it, so it works with the focus in the sidebar as well (MainWindow._on_key).
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 
-from gi.repository import Adw, Gdk, Gtk
+from gi.repository import Adw, Gtk
 
 from ..i18n import _, ngettext
 
@@ -39,7 +39,7 @@ class WizardView(Adw.Bin):
                  on_later: Callable[[], None] | None, selection: dict[str, set[str]] | None = None,
                  agreed: set[str] | None = None, ask: Ask = ask_before_install,
                  memory: PickerMemory | None = None, on_find: Callable[[], None] | None = None,
-                 on_type: Callable[[str], None] | None = None, expanded: set[str] | None = None) -> None:
+                 expanded: set[str] | None = None) -> None:
         super().__init__()
         self.catalog = catalog
         self.installed = installed
@@ -47,7 +47,6 @@ class WizardView(Adw.Bin):
         self.on_remove = on_remove
         self.on_finish = on_finish
         self.on_find = on_find
-        self.on_type = on_type
         # The apps whose warning the user answered with Install (the window keeps the set, so a picker built again
         # after a removal does not ask twice), and how to ask (a test answers without a dialog).
         self.agreed = agreed if agreed is not None else set()
@@ -97,10 +96,6 @@ class WizardView(Adw.Bin):
         view.set_content(scrolled(clamp(content)))
         view.add_bottom_bar(bar)
         self.set_child(view)
-        # Typing anywhere on the page, outside a text box, looks for that app in Find apps.
-        keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.BUBBLE)
-        keys.connect("key-pressed", self._on_key)
-        self.add_controller(keys)
         self._sync_bar()
 
     # Page parts ------------------------------------------------------------------------------
@@ -188,22 +183,6 @@ class WizardView(Adw.Bin):
         """The ids of the groups that are open now."""
 
         return {step_id for step_id, group in self.groups.items() if group.get_expanded()}
-
-    def _on_key(self, _controller, keyval: int, _keycode: int, state: Gdk.ModifierType) -> bool:
-        """A printable key (not a space) with no Control, Alt or Super, and no text box focused: look for it."""
-
-        if self.on_type is None:
-            return False
-        if state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.SUPER_MASK):
-            return False
-        char = chr(Gdk.keyval_to_unicode(keyval) or 0)
-        if not char.isprintable() or char.isspace():
-            return False
-        root = self.get_root()
-        if root is not None and isinstance(root.get_focus(), Gtk.Editable):
-            return False
-        self.on_type(char)
-        return True
 
     def _bar(self) -> Gtk.Widget:
         inner = Gtk.Box(spacing=18)

@@ -119,6 +119,11 @@ class MainWindow(Adw.ApplicationWindow):
         self.add_breakpoint(narrow)
         self.toasts = Adw.ToastOverlay(child=self.split)
         self.set_content(self.toasts)
+        # A key typed on the picker searches Find apps, with the focus in the picker, in the sidebar or nowhere: one
+        # controller for the window, as the picker is built again after every install (named for the inspector).
+        typing = Gtk.EventControllerKey(name="search-typing")
+        typing.connect("key-pressed", self._on_key)
+        self.add_controller(typing)
 
         self.jobs = JobController(self._on_job_change, application=application)
         # Whether a job is running, and the section it was started from (the job bar opens it).
@@ -219,11 +224,46 @@ class MainWindow(Adw.ApplicationWindow):
         self.search_view.focus_search()
 
     def _search_for(self, text: str) -> None:
-        """A key typed on the picker, or a search on Installed that found nothing: Find apps, searching every category
-        for it."""
+        """A search on Installed that found nothing: Find apps, searching every category for its words."""
 
         self.show_section("search")
         self.search_view.start_search(text)
+
+    def _on_key(self, controller: Gtk.EventControllerKey, keyval: int, _keycode: int, state: Gdk.ModifierType) -> bool:
+        """A printable key (not a space) with no Control, Alt or Super, typed while the picker takes keys: Find apps
+        searches every category for what the person types. The key itself goes to the search box, as a search box's own
+        key capture does: it goes through the box's input method like the keys after it, so a Telex syllable can start
+        with it (Telex "dd" gives d with a stroke)."""
+
+        if state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.SUPER_MASK):
+            return False
+        char = chr(Gdk.keyval_to_unicode(keyval) or 0)
+        if not char.isprintable() or char.isspace() or not self._picker_takes_keys():
+            return False
+        self.show_section("search")
+        box = self.search_view.start_typing()
+        # A key emitted by code has no event to pass on, and a key the box did not take would be lost: its character
+        # goes in as text instead.
+        if controller.get_current_event() is None or not controller.forward(box):
+            self.search_view.start_search(char)
+        return True
+
+    def _picker_takes_keys(self) -> bool:
+        """The picker is the page on screen, with the focus in it, in the sidebar or nowhere: not in a text box, a dialog
+        (the picker's warnings and the removal ask in one) or a popover (the sidebar's menu)."""
+
+        if self.section != "suggest" or self.wizard is None or self.stack.get_visible_child() is not self.wizard:
+            return False
+        if self.split.get_collapsed() and not self.split.get_show_content():
+            return False   # folded into one column, the window shows the sidebar as its page
+        if self.get_visible_dialog() is not None:
+            return False
+        focus = self.get_focus()
+        if focus is None:
+            return True
+        if isinstance(focus, Gtk.Editable) or focus.get_ancestor(Gtk.Popover) is not None:
+            return False
+        return any(focus is part or focus.is_ancestor(part) for part in (self.wizard, self.sidebar))
 
     def _refresh_flatpaks(self) -> None:
         def work() -> None:
@@ -352,7 +392,6 @@ class MainWindow(Adw.ApplicationWindow):
                                  on_remove=self._remove_from_wizard, on_finish=self._finish_wizard,
                                  on_later=self.close if self.first_run else None, selection=selection,
                                  agreed=self.agreed, memory=self.picker_memory, on_find=self._find_apps,
-                                 on_type=self._search_for,
                                  expanded=expanded)
         self._set_page("wizard", self.wizard)
 

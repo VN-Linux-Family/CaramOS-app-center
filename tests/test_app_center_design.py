@@ -442,28 +442,6 @@ class WidgetTests(unittest.TestCase):
         button.emit("clicked")
         self.assertEqual(["find"], calls)
 
-    def test_typing_on_suggestions_searches_find_apps(self) -> None:
-        from gi.repository import Gdk, Gtk
-
-        from caramos_app_center.ui.wizard import WizardView
-
-        typed: list[str] = []
-        picker = WizardView(CATALOG, set(), on_install=lambda ids: None, on_remove=lambda app: None,
-                            on_finish=lambda: None, on_later=None, on_type=typed.append)
-        window = Gtk.Window(child=picker)
-        self.addCleanup(window.destroy)
-        controller = next(c for c in picker.observe_controllers() if isinstance(c, Gtk.EventControllerKey))
-        none = Gdk.ModifierType(0)
-        self.assertTrue(controller.emit("key-pressed", Gdk.KEY_v, 0, none))
-        self.assertEqual(["v"], typed)
-        self.assertFalse(controller.emit("key-pressed", Gdk.KEY_v, 0, Gdk.ModifierType.CONTROL_MASK))
-        self.assertFalse(controller.emit("key-pressed", Gdk.KEY_space, 0, none))
-        self.assertFalse(controller.emit("key-pressed", Gdk.KEY_Return, 0, none))
-        self.assertEqual(["v"], typed)
-        with mock.patch.object(window, "get_focus", return_value=Gtk.Entry()):
-            self.assertFalse(controller.emit("key-pressed", Gdk.KEY_v, 0, none))
-        self.assertEqual(["v"], typed)
-
     def test_a_group_opens_when_asked_and_the_picker_says_which_are_open(self) -> None:
         from caramos_app_center.ui.wizard import WizardView
 

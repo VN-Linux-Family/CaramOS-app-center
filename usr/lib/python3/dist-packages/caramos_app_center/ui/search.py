@@ -242,7 +242,9 @@ class SearchView(Adw.Bin):
         self._take_focus()
 
     def start_search(self, text: str) -> None:
-        """Look for text in every category (a key typed on the picker): the box says it, the cursor after it."""
+        """Look for text in every category (the words of a search on Installed that found nothing, or none for a key
+        typed on the picker): the box says it, with the cursor after it at once, so a key already on its way goes in
+        after the text, not before it."""
 
         self._show_root()
         self._cancel_timer()
@@ -251,9 +253,18 @@ class SearchView(Adw.Bin):
         self.entry.set_text(text)
         self._select_category()   # puts the dropdown on "All categories"; it also ends the silence
         self._silent = False
+        self.entry.set_position(-1)
         self._take_focus()
         # The same wait as for typing, so a second key typed at once joins the first in one search.
         self._timer = GLib.timeout_add(DEBOUNCE_MS, self._debounced)
+
+    def start_typing(self) -> Gtk.Widget:
+        """An empty search of every category with the cursor in the box, for a key typed on the picker. Returns the
+        box's text widget: the window gives it that key (EventControllerKey.forward), so the key goes through the box's
+        input method like the keys typed after it, and the box's changes search as typing in it does."""
+
+        self.start_search("")
+        return self.entry.get_delegate()
 
     def _show_root(self) -> None:
         """Back to the search page from an app's page left open (an install keeps the person on it): the search would
@@ -269,8 +280,13 @@ class SearchView(Adw.Bin):
         GLib.idle_add(self._grab_again)
 
     def _grab_again(self) -> bool:
-        self.entry.get_delegate().grab_focus_without_selecting()
-        self.entry.set_position(-1)
+        """Not in the box yet: the cursor goes there, at the end. Already in it, nothing moves: the person may be typing,
+        maybe in the middle of a Telex syllable, which moving the cursor would end (it resets the input method)."""
+
+        text = self.entry.get_delegate()
+        if not text.is_focus():
+            text.grab_focus_without_selecting()
+            self.entry.set_position(-1)
         return False
 
     def _search_now(self) -> None:
