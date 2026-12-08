@@ -4,20 +4,54 @@ a display. Tests run without a .mo file, so they assert the English msgids."""
 from __future__ import annotations
 
 import os
+import time
 import unittest
+from pathlib import Path
 
 from caramos_app_center.apps_api import SiteCategory
 
+ADWAITA = Path("/usr/share/icons/Adwaita")
+# The categories of the VNLF apps site.
+SLUGS = {"network", "development", "graphics", "audiovideo", "office", "game", "system", "education", "security",
+         "communication", "science", "utility"}
 NEEDS_DISPLAY = unittest.skipUnless(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"), "needs a display")
+
+
+def wait_for(condition, seconds: float = 10.0) -> None:
+    from gi.repository import GLib
+
+    context = GLib.MainContext.default()
+    deadline = time.monotonic() + seconds
+    while not condition():
+        if time.monotonic() > deadline:
+            raise AssertionError("timed out")
+        if not context.iteration(False):
+            time.sleep(0.01)
 
 
 class CategoryTests(unittest.TestCase):
     def test_category_icons_follow_the_slug(self) -> None:
         from caramos_app_center.ui.categories import category_icon
 
-        self.assertEqual("applications-internet-symbolic", category_icon("network"))
-        self.assertEqual("chat-symbolic", category_icon("communication"))
-        self.assertEqual("preferences-other-symbolic", category_icon("games"))
+        self.assertEqual(("applications-internet-symbolic", "web-browser-symbolic"), category_icon("network"))
+        self.assertEqual(("chat-symbolic", "chat-message-new-symbolic"), category_icon("communication"))
+        self.assertEqual(("applications-other-symbolic", "preferences-other-symbolic"), category_icon("games"))
+
+    @unittest.skipUnless(ADWAITA.is_dir(), "no Adwaita icon theme")
+    def test_each_category_draws_an_icon_of_its_own_in_adwaita(self) -> None:
+        """Each list ends with a name Adwaita 46 (Ubuntu noble) has, so any theme draws something, and the icons
+        Adwaita draws differ."""
+
+        from caramos_app_center.ui.categories import CATEGORY_ICONS, OTHER_ICON
+
+        self.assertEqual(SLUGS, set(CATEGORY_ICONS))
+        names = {path.name.split(".")[0] for path in ADWAITA.rglob("*-symbolic*") if path.is_file()}
+        lists = [*CATEGORY_ICONS.values(), OTHER_ICON]
+        self.assertEqual([], [icons[-1] for icons in lists if icons[-1] not in names])
+        last = [icons[-1] for icons in lists]
+        self.assertEqual(len(last), len(set(last)))
+        drawn = [next(name for name in icons if name in names) for icons in lists]
+        self.assertEqual(len(drawn), len(set(drawn)), drawn)
 
     def test_shown_categories_skip_the_empty_ones(self) -> None:
         from caramos_app_center.ui.categories import shown_categories
@@ -69,3 +103,23 @@ class GridTests(unittest.TestCase):
         self.assertEqual((2, 6), (grid.get_min_children_per_line(), grid.get_max_children_per_line()))
         buttons[1].emit("clicked")
         self.assertEqual(["c"], opened)
+
+    def test_each_category_is_one_tab_stop_that_opens_it(self) -> None:
+        from caramos_app_center.ui.categories import CategoryGrid
+
+        opened: list[str] = []
+        grid = CategoryGrid([SiteCategory(slug, slug.upper()) for slug in "abc"], opened.append)
+        window = self.Gtk.Window()
+        window.set_child(grid)
+        self.addCleanup(window.destroy)
+        window.present()   # only shown widgets take the focus
+        window.set_focus(None)
+        stops = []
+        for _ in range(3):
+            window.child_focus(self.Gtk.DirectionType.TAB_FORWARD)
+            stops.append(window.get_focus())
+        self.assertEqual(self.buttons(grid), stops)
+        for stop in stops:
+            stop.activate()   # Enter: a button clicks a moment later
+        wait_for(lambda: len(opened) == 3)
+        self.assertEqual(["a", "b", "c"], opened)

@@ -558,12 +558,6 @@ class AppsApi:
             return None
 
 
-def pick_featured(featured: list[SiteApp], home: list[SiteApp]) -> list[SiteApp]:
-    """The site's featured apps; when it features none, its home page's picks stand in."""
-
-    return featured if featured else home
-
-
 def _fold(text: str) -> str:
     text = unicodedata.normalize("NFD", text.casefold().replace("đ", "d"))
     return "".join(ch for ch in text if not unicodedata.combining(ch))

@@ -577,11 +577,6 @@ class StaleTests(Base):
             api.categories()
         self.assertEqual("bad-answer", ctx.exception.kind)
 
-    def test_featured_falls_back_to_home_picks(self):
-        home, one = [object()], [object()]
-        self.assertIs(apps_api.pick_featured([], home), home)
-        self.assertEqual(one, apps_api.pick_featured(one, home))
-
     def test_api_calls_share_a_pool_of_4(self):
         self.assertEqual(4, self.api({}).pool._max_workers)
 

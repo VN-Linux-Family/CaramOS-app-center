@@ -24,8 +24,8 @@ caramos-app-center (1.2.0) noble; urgency=medium
     many items it holds, and an Installed search with no match offers to
     search Find apps.
   * The window uses a Full HD screen better: it opens at 80% of the
-    monitor's width and 85% of its height, lists grow up to 1040 px, and
-    Find apps shows its apps as tiles in up to three columns. A tile shows
+    monitor's width and 85% of its height, and lists grow up to 1040 px.
+  * Find apps shows its apps as tiles in up to three columns. A tile shows
     Install, Installed, "Open the download page" or the progress of a
     running job; the download size and Remove are on the app's page.
 

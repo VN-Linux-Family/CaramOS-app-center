@@ -13,7 +13,7 @@ from gi.repository import Gtk
 from ..i18n import _
 
 from ..catalog import App
-from .common import JobProgress, app_icon, label, secondary, size_text, themed_image
+from .common import app_icon, label, secondary, size_text, themed_image
 
 ICON_SIZE = 40
 
@@ -59,38 +59,6 @@ def installed_controls(app: App, on_remove: Callable[[App], None] | None) -> Gtk
     box.append(_status_text(_("Installed")))
     box.append(_button(_("Remove"), lambda: on_remove(app), tooltip=_("Remove %s from this computer") % app.name))
     return box
-
-
-class StoreRow(Gtk.ListBoxRow):
-    """An app in the store's lists. Activating the row opens the app's page; the button at the right installs or
-    removes it."""
-
-    def __init__(self, app: App, installed: bool, *, on_install: Callable[[App], None],
-                 on_remove: Callable[[App], None], job: tuple[str, int] | None = None) -> None:
-        """job: (action, percent) while the app is being installed or removed: its progress takes the button's
-        place."""
-
-        super().__init__(activatable=True)
-        self.app = app
-        self.progress: JobProgress | None = None
-        self.add_css_class("app-row")
-        box = _row_box()
-        box.append(app_icon(app, ICON_SIZE))
-        box.append(_text_column(app, one_line=True))
-        if job is not None:
-            self.progress = JobProgress(compact=True)
-            self.progress.set_job(*job)
-            box.append(self.progress)
-        elif installed or app.preinstalled:
-            box.append(installed_controls(app, on_remove))
-        else:
-            controls = Gtk.Box(spacing=12, valign=Gtk.Align.CENTER)
-            controls.append(_status_text(size_text(app)))
-            controls.append(_button(_("Install"), lambda: on_install(app),
-                                    tooltip=_("Install %s") % app.name))
-            box.append(controls)
-        self.set_child(box)
-        self.update_property([Gtk.AccessibleProperty.LABEL], [f"{app.name}. {app.summary_text()}"])
 
 
 class ChoiceRow(Gtk.ListBoxRow):

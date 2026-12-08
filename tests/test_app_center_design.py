@@ -191,6 +191,13 @@ class StylesheetTests(unittest.TestCase):
             for shadow in re.findall(r"box-shadow:\s*([^;]+);", text):
                 self.assertEqual("0 0 0 1px @caramos_line_color", shadow, "lists get a thin line, nothing gets a shadow")
 
+    def test_a_tile_is_tinted_under_the_pointer(self) -> None:
+        # A tile opens the app's page, like an activatable row: the same faint tint over its card, no shadow.
+        css = re.sub(r"/\*.*?\*/", "", (DATA / "style.css").read_text(encoding="utf-8"), flags=re.DOTALL)
+        hover = re.search(r"flowboxchild\.app-tile:hover\s*\{([^}]*)\}", css)
+        self.assertIsNotNone(hover)
+        self.assertEqual("background-image: image(alpha(currentColor, 0.03));", " ".join(hover.group(1).split()))
+
 
 class SourceTests(unittest.TestCase):
     def test_rows_instead_of_cards_chips_and_badges(self) -> None:
@@ -264,6 +271,17 @@ class SourceTests(unittest.TestCase):
 
 @unittest.skipUnless(GTK, "needs GTK 4 and libadwaita with a display")
 class WidgetTests(unittest.TestCase):
+    def test_the_stylesheets_parse(self) -> None:
+        from gi.repository import Gtk
+
+        for name in ("style.css", "style-dark.css"):
+            errors: list[str] = []
+            provider = Gtk.CssProvider()
+            provider.connect("parsing-error",
+                             lambda _provider, section, error: errors.append(f"{section.to_string()}: {error.message}"))
+            provider.load_from_path(str(DATA / name))
+            self.assertEqual([], errors, name)
+
     def rows(self, widget, kind):
         found = []
         child = widget.get_first_child()

@@ -81,6 +81,10 @@ flowboxchild.app-tile {
   border-radius: 12px;
   padding: 12px 14px;
 }
+/* The tint of an activatable row under the pointer, laid over the card: the tile opens the app's page. */
+flowboxchild.app-tile:hover {
+  background-image: image(alpha(currentColor, 0.03));
+}
 flowboxchild.app-tile:focus-visible {
   outline: 2px solid @accent_color;
   outline-offset: -2px;

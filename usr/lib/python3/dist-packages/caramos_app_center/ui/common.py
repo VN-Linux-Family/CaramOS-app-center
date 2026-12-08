@@ -28,8 +28,9 @@ from ..plan import format_size  # noqa: E402
 
 SYSTEM_LOGO = Path("/usr/share/pixmaps/caramos-logo.png")
 MORE_APPS_SITE = "apps.vietnamlinuxfamily.net"
-# Content width of the list pages. It is reached only when the screen has room: below it the content narrows from
-# TIGHTENING_WIDTH on, so a 1366 px screen still shows the 720 px column it always had, and Full HD shows 1040 px.
+# Content width of the list pages, reached only when the window has room for it. Adw.Clamp eases the column from
+# TIGHTENING_WIDTH up to it as the page widens: maximized, a 1366 px screen shows a column of about 970 px and a Full
+# HD screen 1040 px. A page narrower than TIGHTENING_WIDTH uses its whole width.
 CONTENT_WIDTH = 1040
 TIGHTENING_WIDTH = 720
 # Find apps lays its apps out as tiles in up to 3 columns, so its page is wider than the list pages.
