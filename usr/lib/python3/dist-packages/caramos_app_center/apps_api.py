@@ -356,12 +356,12 @@ def _tokens(text: str) -> tuple[tuple[str, str], ...]:
     return tuple((_fold(word), word) for word in _TOKEN.findall(unicodedata.normalize("NFC", text.casefold())))
 
 
-def _starts(folded: str, typed: str, word: str, written: str) -> bool:
-    """word (written: with its accents) starts with the query's word (typed), accents ignored ("phon" finds "phòng"); a
-    word typed with accents never matches a word written without any ("nhắn" does not find "nhanh", "cốc" not
-    "Cockpit")."""
+def _page(apps: list[SiteApp], page: int) -> SearchPage:
+    """Page `page` of apps, PAGE_SIZE apps a page."""
 
-    return word.startswith(folded) and (typed == folded or written != word)
+    page = max(1, page)
+    start = (page - 1) * PAGE_SIZE
+    return SearchPage(apps[start:start + PAGE_SIZE], page, max(1, -(-len(apps) // PAGE_SIZE)), len(apps))
 
 
 @dataclass(frozen=True)
@@ -370,53 +370,71 @@ class _Entry:
     name: str                                # the name's folded words, joined by spaces
     words: str                               # " " + the folded words of all the texts, joined by spaces
     name_words: tuple[tuple[str, str], ...]  # _tokens of the name
-    texts: tuple[tuple[str, str], ...]       # _tokens of the name, both short descriptions, the developer, the Flathub id
+    texts: tuple[tuple[str, str], ...]       # _tokens of the name, then of the other texts
 
-    def rank(self, query: tuple[tuple[str, str], ...], phrase: str) -> tuple[int, int, int] | None:
-        """How well the app answers the query (_tokens), lower first: (tier, -the words matched whole, -the words
+    @classmethod
+    def of(cls, app: SiteApp, texts: tuple[str, ...]) -> _Entry:
+        """app, searched in its name, texts (its descriptions), its developer and its Flathub id."""
+
+        name_words = _tokens(app.name)
+        words = name_words + _tokens(" ".join([*texts, app.developer, app.flatpak_id]))
+        return cls(app, " ".join(folded for folded, _ in name_words), " " + " ".join(folded for folded, _ in words),
+                   name_words, words)
+
+    def rank(self, query: tuple[tuple[str, str, bool], ...],
+             phrase: str) -> tuple[bool, int, int, int, int] | None:
+        """How well the app answers the query (SiteIndex.query), lower first: (whether a word typed with accents only
+        matched words written without any, the tier, how many words did so, -the words matched whole, -the words
         matched with the accents typed); None when a word of the query is missing.
 
-        A word of the query matches a word of the texts as _starts says. A word of 4 letters or more typed without
-        accents also matches inside a word of the name ("office" finds "LibreOffice", "van" does not find "Advanced").
-        Tiers: 0 the name, 1 the name's start, 2 every word at the start of a word of the name, 3 the words together
-        in the texts, 4 the words apart, 5 a word only inside a word of the name."""
+        A word of the query matches a word of the texts that starts with it, accents ignored ("phon" finds "phòng").
+        The accents typed only order the matches: "nhắn" lists "nhắn" first, then "nhận", and the apps that only
+        have words written without accents ("nhanh") last. Telex shows such words while an English name is typed:
+        "zô" for "zoom", "fỉ" for "firefox". A word of 4 letters or more typed without accents also matches inside a
+        word of the name ("torrent" finds "qBittorrent", "van" does not find "Advanced"). Tiers: 0 the name, 1 the
+        name's start, 2 every word in the name, 3 the words together in the texts, 4 the words apart, 5 a Vietnamese
+        word (one the list writes with accents somewhere) only inside a word of the name: "nhan" in "Enhancer"."""
 
         # Most apps miss a word of the query: two substring tests turn them away before the word by word walk.
-        if not all(" " + folded in self.words or (len(folded) >= 4 and folded in self.name) for folded, _ in query):
+        if not all(" " + folded in self.words or (len(folded) >= 4 and folded in self.name) for folded, _, _ in query):
             return None
-        whole = exact = 0
-        inside = False
-        for folded, typed in query:
+        names = self.name_words
+        whole = exact = conflicts = 0
+        in_name, chance = True, False
+        for folded, typed, vietnamese in query:
             accents = typed != folded
             best = None
             for word, written in self.texts:
-                if _starts(folded, typed, word, written):
-                    found = (word == folded, accents and written.startswith(typed))
+                if word.startswith(folded):
+                    found = (not accents or written != word, word == folded, accents and written.startswith(typed))
                     if best is None or found > best:
                         best = found
-                        if found == (True, accents):   # nothing matches better
+                        if found == (True, True, accents):   # nothing matches better
                             break
+            inside = not accents and len(folded) >= 4 and any(folded in word for word, _ in names)
             if best is None:
-                if accents or len(folded) < 4 or not any(folded in word for word, _ in self.name_words):
+                if not inside:
                     return None
-                inside = True
-                continue
-            whole += best[0]
-            exact += best[1]
+                chance = chance or vietnamese
+            else:
+                conflicts += not best[0]
+                whole += best[1]
+                exact += best[2]
+            if not ((inside and not vietnamese) or any(word.startswith(folded) for word, _ in names)):
+                in_name = False
         last = len(query) - 1
-        names = self.name_words
-        if inside:
+        if chance:
             tier = 5
-        elif len(names) > last and all(_starts(f, t, w, wr) and (i == last or w == f)
-                                       for i, ((f, t), (w, wr)) in enumerate(zip(query, names))):
+        elif len(names) > last and all(word.startswith(folded) and (i == last or word == folded)
+                                       for i, ((folded, _, _), (word, _)) in enumerate(zip(query, names))):
             tier = 0 if len(names) == len(query) and names[last][0] == query[last][0] else 1
-        elif all(any(_starts(f, t, w, wr) for w, wr in names) for f, t in query):
+        elif in_name:
             tier = 2
         elif " " + phrase in self.words:
             tier = 3
         else:
             tier = 4
-        return tier, -whole, -exact
+        return conflicts > 0, tier, conflicts, -whole, -exact
 
 
 class SiteIndex:
@@ -425,6 +443,9 @@ class SiteIndex:
     def __init__(self, categories: list[SiteCategory], entries: list[_Entry]) -> None:
         self.categories = categories
         self._entries = entries   # the file's order: newest first
+        # The folded words that the list writes with accents somewhere ("nhan" from "nhắn"): typed without accents,
+        # such a word is Vietnamese, and an English name only holds it by chance ("nhan" in "Enhancer").
+        self._vietnamese = frozenset(folded for e in entries for folded, written in e.texts if folded != written)
 
     @classmethod
     def parse(cls, raw: object, lang: str) -> SiteIndex:
@@ -439,36 +460,47 @@ class SiteIndex:
                 continue
             seen.add(app.slug)
             app = replace(app, category_name=names.get(app.category_slug, app.category_name))
-            name_words = _tokens(app.name)
-            texts = name_words + _tokens(" ".join([_text(item.get("short_desc")), _text(item.get("short_desc_en")),
-                                                   app.developer, app.flatpak_id]))
-            entries.append(_Entry(app, " ".join(word for word, _ in name_words),
-                                  " " + " ".join(word for word, _ in texts), name_words, texts))
+            entries.append(_Entry.of(app, (_text(item.get("short_desc")), _text(item.get("short_desc_en")))))
         return cls(categories, entries)
 
-    @staticmethod
-    def has_words(query: str) -> bool:
-        return bool(_tokens(query))
+    def query(self, text: str) -> tuple[tuple[str, str, bool], ...]:
+        """The words of text (_tokens), each with whether it is a Vietnamese word typed without its accents."""
+
+        return tuple((folded, typed, folded in self._vietnamese) for folded, typed in _tokens(text))
+
+    def found(self, query: str, category: str = "") -> tuple[list[SiteApp], int]:
+        """(the apps that answer the query, best first; how many of them match the accents typed: the others come
+        last). With a query, ordered by _Entry.rank, then the verified apps first, then by name; a query without a word
+        ("#", "...") finds nothing. Without one, every app: the verified apps first, then by name. Unlike the site's
+        GET /api/apps, which lists the newest apps first and also reads the long descriptions."""
+
+        words = self.query(query)
+        entries = [e for e in self._entries if not category or e.app.category_slug == category]
+        if words:
+            phrase = " ".join(folded for folded, _, _ in words)
+            ranked = [(rank, e) for e in entries if (rank := e.rank(words, phrase)) is not None]
+            ranked.sort(key=lambda item: (item[0], not item[1].app.verified, item[1].name, item[1].app.slug))
+            return [e.app for _, e in ranked], sum(1 for rank, _ in ranked if not rank[0])
+        if query.strip():
+            return [], 0
+        apps = [e.app for e in sorted(entries, key=lambda e: (not e.app.verified, e.name, e.app.slug))]
+        return apps, len(apps)
 
     def search(self, query: str, category: str = "", page: int = 1) -> SearchPage:
-        """PAGE_SIZE apps a page. With a query, the best matches first (_Entry.rank), then the verified apps, then by
-        name; a query without a word ("#", "...") finds nothing. Without one, the verified apps first, then by name.
-        Unlike the site's GET /api/apps, which lists the newest apps first and also reads the long descriptions."""
+        """A page of found(query, category)."""
 
-        tokens = _tokens(query)
-        entries = [e for e in self._entries if not category or e.app.category_slug == category]
-        if tokens:
-            phrase = " ".join(word for word, _ in tokens)
-            ranked = [(rank, e) for e in entries if (rank := e.rank(tokens, phrase)) is not None]
-            ranked.sort(key=lambda item: (item[0], not item[1].app.verified, item[1].name, item[1].app.slug))
-            found = [e.app for _, e in ranked]
-        elif query.strip():
-            found = []
-        else:
-            found = [e.app for e in sorted(entries, key=lambda e: (not e.app.verified, e.name, e.app.slug))]
-        page = max(1, page)
-        start = (page - 1) * PAGE_SIZE
-        return SearchPage(found[start:start + PAGE_SIZE], page, max(1, -(-len(found) // PAGE_SIZE)), len(found))
+        return _page(self.found(query, category)[0], page)
+
+    def answers(self, app: SiteApp, query: str) -> bool:
+        """Whether an app that the site's API found answers the query as found ranks the list's apps, in its name,
+        descriptions (the long one too), developer and Flathub id, with the accents typed. The API finds the query
+        inside any word ("hát" in "phát"; "_" matches every app there)."""
+
+        words = self.query(query)
+        if not words:
+            return False
+        rank = _Entry.of(app, (app.short_desc, app.description)).rank(words, " ".join(f for f, _, _ in words))
+        return rank is not None and not rank[0]
 
     def featured(self) -> list[SiteApp]:
         return [e.app for e in self._entries if e.app.featured][:PAGE_SIZE]
@@ -518,7 +550,9 @@ class AppsApi:
         self._index_tried: float | None = None    # when this session last downloaded the list, or tried to
         self._index_ok = True                     # whether that download worked
         self._index_listeners: list[Callable[[SiteIndex], None]] | None = None   # None: no refresh runs
-        self._top_up_lock = threading.Lock()
+        self._search_seq = itertools.count(1)   # numbers the searches, oldest first
+        self._top_up_lock = threading.Lock()      # guards the fields below
+        self._top_up_seq = 0                      # the search whose top-up runs or waits
         self._top_up_running = False
         self._top_up_next: Callable[[], None] | None = None
 
@@ -614,15 +648,16 @@ class AppsApi:
             close()
 
     def _get_json(self, path: str, parse: Callable[[object], object], params: Mapping[str, object] | None = None,
-                  *, on_newer: Callable[[object], None] | None = None, cached_only: bool = False):
-        """The parsed answer. A cached answer up to API_STALE old that parses is returned at once; when it is older
-        than API_TTL it is refreshed in the background (_refresh). With none, the site is asked and a failure raises;
-        cached_only raises ApiError "offline" instead of asking."""
+                  *, on_newer: Callable[[object], None] | None = None, max_age: int = API_STALE,
+                  network: bool = True):
+        """The parsed answer. A cached answer up to max_age old that parses is returned at once; when it is older than
+        API_TTL it is refreshed in the background (_refresh). With none, the site is asked and a failure raises.
+        Without network, nothing is asked or refreshed: an answer not on disk raises ApiError "offline"."""
 
         url = API_BASE + path
         if params:
             url += "?" + urllib.parse.urlencode(params)
-        cached = self.cache.get(url, API_STALE)
+        cached = self.cache.get(url, max_age)
         if cached is not None:
             try:
                 result = parse(_loads(cached))
@@ -630,10 +665,10 @@ class AppsApi:
                 pass   # a bad file in the cache: ask the site again
             else:
                 age = self.cache.age(url)
-                if age is None or age > API_TTL:
+                if network and (age is None or age > API_TTL):
                     self._refresh(url, parse, cached, on_newer)
                 return result
-        if cached_only:
+        if not network:
             raise ApiError("offline", f"{url}: not on disk")
         result, kept = self._download(url, parse)
         if kept is not None:
@@ -824,50 +859,66 @@ class AppsApi:
     def search(self, query: str, category: str = "", page: int = 1, *,
                on_newer: Callable[[SearchPage], None] | None = None) -> SearchPage:
         """A page of the site's apps for the query (SiteIndex.search). A page 1 from the list with fewer than
-        TOP_UP_BELOW apps gets, after its own, the apps the API finds for the query that it lacks (the API also reads
-        the long descriptions): at once when the API's answer is on disk, else through on_newer when it comes."""
+        TOP_UP_BELOW apps that match the accents typed gets, after its own, the apps that the API's answer for the
+        query adds and that answer it (SiteIndex.answers): the API also reads the long descriptions. The API's answer
+        joins at once when it is on disk; when that copy is older than API_TTL, or missing, the site is asked, one
+        search at a time (_top_up_later), and its answer comes through on_newer."""
 
-        asked: list[SearchPage] = []   # pages from the list whose API answer was not on disk
+        seq = next(self._search_seq)
+        asked: list[SearchPage] = []   # pages from the list whose API answer is to be asked for
 
         def from_list(index: SiteIndex) -> SearchPage:
-            found = index.search(query, category, page)
-            if page == 1 and found.total < TOP_UP_BELOW and SiteIndex.has_words(query):
-                more = self._with_api(query, category, found, cached_only=True)
-                if more is None:
-                    asked.append(found)
-                else:
-                    found = more
-            return found
+            apps, close = index.found(query, category)
+            found = _page(apps, page)
+            if page != 1 or close >= TOP_UP_BELOW or not index.query(query):
+                return found
+            fresh = self._with_api(index, query, category, found, max_age=API_TTL)
+            if fresh is not None:
+                return fresh
+            shown = self._with_api(index, query, category, found, max_age=API_STALE) or found
+            asked.append(shown)
+            return shown
 
         first = self._indexed(from_list, on_newer, lambda: self._api_search(query, category, page, on_newer))
         if on_newer is not None and asked and asked[-1] is first:
             def top_up() -> None:
-                more = self._with_api(query, category, first, cached_only=False)
+                with self._index_lock:
+                    index = self._index
+                if index is None:
+                    return
+                own = index.search(query, category, 1)   # from the list in memory now: a refresh may have changed it
+                more = self._with_api(index, query, category, own, max_age=API_TTL, network=True)
                 if more is not None and more != first:
                     on_newer(more)
-            self._top_up_later(top_up)
+            self._top_up_later(top_up, seq)
         return first
 
-    def _with_api(self, query: str, category: str, found: SearchPage, *, cached_only: bool) -> SearchPage | None:
-        """found, then the apps of the API's page 1 for the query that found lacks; None when the API's answer is not
-        on disk (cached_only) or does not come."""
+    def _with_api(self, index: SiteIndex, query: str, category: str, found: SearchPage, *, max_age: int,
+                  network: bool = False) -> SearchPage | None:
+        """found, then the apps of the API's page 1 for the query that found lacks and that answer the query
+        (index.answers); None when the API's answer up to max_age old is not on disk (without network) or does not
+        come."""
 
         try:
-            answer = self._api_search(query, category, 1, None, cached_only=cached_only)
+            answer = self._api_search(query, category, 1, None, max_age=max_age, network=network)
         except Exception:
             return None
         known = {app.slug for app in found.apps}
-        extra = [app for app in answer.apps if app.slug not in known]
+        extra = [app for app in answer.apps if app.slug not in known and index.answers(app, query)]
         if not extra:
             return found
         apps = found.apps + extra
         return SearchPage(apps, 1, 1, len(apps))
 
-    def _top_up_later(self, job: Callable[[], None]) -> None:
-        """job on the pool, one at a time: a job that comes while one runs waits, and replaces any job already waiting
-        (only the newest search matters). A network that hangs then holds one worker, not every search's."""
+    def _top_up_later(self, job: Callable[[], None], seq: int) -> None:
+        """job on the pool, one at a time. seq: the search's number. A job that comes while one runs waits, in place of
+        any job already waiting; a job of a search older than the one that runs or waits is dropped, so the newest
+        search's job is the one left. A network that hangs then holds one worker, not every search's."""
 
         with self._top_up_lock:
+            if seq <= self._top_up_seq:
+                return
+            self._top_up_seq = seq
             if self._top_up_running:
                 self._top_up_next = job
                 return
@@ -890,8 +941,8 @@ class AppsApi:
             with self._top_up_lock:
                 self._top_up_running, self._top_up_next = False, None
 
-    def _api_search(self, query: str, category: str, page: int,
-                    on_newer: Callable[[SearchPage], None] | None, *, cached_only: bool = False) -> SearchPage:
+    def _api_search(self, query: str, category: str, page: int, on_newer: Callable[[SearchPage], None] | None, *,
+                    max_age: int = API_STALE, network: bool = True) -> SearchPage:
         params: dict[str, object] = {"limit": PAGE_SIZE, "page": page}
         if query:
             params["q"] = query
@@ -905,8 +956,8 @@ class AppsApi:
                               _count(pagination.get("totalPages")) or 1, total)
 
         # lang picks the columns the site searches (Vietnamese or English text); it defaults to English there.
-        return self._get_json("/api/apps", parse, {**params, "lang": self.lang}, on_newer=on_newer,
-                              cached_only=cached_only)
+        return self._get_json("/api/apps", parse, {**params, "lang": self.lang}, on_newer=on_newer, max_age=max_age,
+                              network=network)
 
     def featured_only(self, *, on_newer: Callable[[list[SiteApp]], None] | None = None) -> list[SiteApp]:
         """The apps the site features; empty when it features none."""

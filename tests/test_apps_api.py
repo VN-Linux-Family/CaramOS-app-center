@@ -811,12 +811,32 @@ class IndexStaleTests(Base):
     def test_the_same_list_only_renews_its_age(self):
         self.clock.now += 2 * 3600
         api = self.gated(OFFICE)
-        got = []
+        got, parsed = [], []
         api.search("calc", on_newer=got.append)
+        parse = api._parse_index
+        api._parse_index = lambda raw: (parsed.append(raw), parse(raw))[1]
         self.release.set()
         api.pool.shutdown(wait=True)
-        self.assertEqual([], got)
+        self.assertEqual(([], []), (got, parsed))   # not parsed again
         self.assertLess(self.cache.age(apps_api.INDEX_URL), 1)
+
+    def test_a_refresh_replaces_the_list_in_memory_before_the_file(self):
+        self.clock.now += 2 * 3600
+        newer = copy.deepcopy(OFFICE)
+        newer["apps"][0]["name"] = "Calc mới"
+        api = self.api({INDEX: newer}, index=True)
+        seen = []
+        put = self.cache.put
+
+        def spy(key, data):
+            if key == apps_api.INDEX_URL:
+                seen.append(api._index.search("calc mới").total)   # a caller that sees the new file sees the new list
+            put(key, data)
+
+        api.cache.put = spy
+        api.search("")
+        api.pool.shutdown(wait=True)
+        self.assertEqual([1], seen)
 
     def test_a_list_older_than_7_days_is_downloaded_again(self):
         self.clock.now += 8 * 86400
@@ -841,7 +861,8 @@ def ranked(*apps):
 
 
 class RankingTests(unittest.TestCase):
-    """Accents typed are used: a Vietnamese word does not match an English word, nor a word written without accents."""
+    """Accents typed order the matches: words with those accents first, words written without accents last. A word
+    inside an English name counts as in the name; a Vietnamese word inside one comes last."""
 
     def slugs(self, index, query):
         return [app.slug for app in index.search(query).apps]
@@ -851,22 +872,43 @@ class RankingTests(unittest.TestCase):
                        ("alien-arena", "Alien Arena", "Bắn súng nhanh"),
                        ("telegram", "Telegram", "Nhắn tin nhanh, nhóm và kênh lớn"),
                        ("signal", "Signal", "Nhắn tin bảo mật"))
-        self.assertEqual(["signal", "telegram"], self.slugs(index, "nhắn"))
-        # Without accents: whole words first, a word only inside a name last.
+        # "nhanh" is written without accents: last.
+        self.assertEqual(["signal", "telegram", "alien-arena"], self.slugs(index, "nhắn"))
+        # Without accents: whole words first, a Vietnamese word only inside a name last.
         self.assertEqual(["signal", "telegram", "alien-arena", "enhancer"], self.slugs(index, "nhan"))
 
     def test_tien_and_lien_do_not_match_inside_english_names(self):
         index = ranked(("kpatience", "KPatience", "Trò chơi bài"), ("mmex", "MMEX", "Quản lý tiền"),
-                       ("tools", "Tools", "Tiện ích nhỏ"), ("nextcloud", "Nextcloud Client", "Đồng bộ tệp"),
+                       ("apps", "Apps", "Tiện ích nhỏ"), ("nextcloud", "Nextcloud Client", "Đồng bộ tệp"),
                        ("contacts", "Contacts", "Danh bạ, liên lạc"))
-        self.assertEqual(["mmex", "tools"], self.slugs(index, "tiền"))   # "tiền" whole first, then "tiện"
+        self.assertEqual(["mmex", "apps"], self.slugs(index, "tiền"))   # "tiền" first, then "tiện", against A to Z
         self.assertEqual(["contacts"], self.slugs(index, "liên"))
-        self.assertEqual(["mmex", "tools", "kpatience"], self.slugs(index, "tien"))
+        self.assertEqual(["apps", "mmex", "kpatience"], self.slugs(index, "tien"))
+        self.assertEqual(["contacts", "nextcloud"], self.slugs(index, "lien"))
 
-    def test_a_word_with_accents_does_not_match_a_word_written_without(self):
-        index = ranked(("cockpit", "Cockpit Client", "Quản lý máy chủ"), ("coccoc", "Cốc Cốc", "Trình duyệt"))
-        self.assertEqual(["coccoc"], self.slugs(index, "cốc cốc"))
-        self.assertEqual(["coccoc", "cockpit"], self.slugs(index, "coc"))
+    def test_words_written_with_the_accents_typed_come_first_and_the_others_last(self):
+        index = ranked(("cockpit", "Cockpit Client", "Quản lý máy chủ"), ("coc", "Coc", "Trò chơi"),
+                       ("coccoc", "Cốc Cốc", "Trình duyệt"))
+        # Against the tiers and A to Z: "Coc" is the whole name, but written without accents.
+        self.assertEqual(["coccoc", "coc", "cockpit"], self.slugs(index, "cốc"))
+        self.assertEqual(["coccoc", "coc", "cockpit"], self.slugs(index, "cốc cốc"))
+        self.assertEqual(["coc", "coccoc", "cockpit"], self.slugs(index, "coc"))
+
+    def test_what_telex_shows_while_an_english_name_is_typed_still_finds_it(self):
+        index = ranked(("zoom", "Zoom", "Họp trực tuyến"), ("firefox", "Firefox", "Trình duyệt web"),
+                       ("phan-mem", "Phần mềm", "Cài phần mềm"))
+        self.assertEqual(["zoom"], self.slugs(index, "zô"))      # z-o-o
+        self.assertEqual(["firefox"], self.slugs(index, "fỉ"))   # f-i-r
+
+    def test_an_english_word_inside_a_name_counts_as_in_the_name(self):
+        index = ranked(("fragments", "Fragments", "Tải torrent"), ("ktorrent", "KTorrent", "Trình tải"),
+                       ("qbittorrent", "qBittorrent", "Tải tệp"), ("enhancer", "Enhancer", "Tăng chất lượng nhanh"),
+                       ("telegram", "Telegram", "Nhắn tin"), ("rustdesk", "RustDesk", "Remote desktop"),
+                       ("notes", "Notes", "Ghi chú trên desktop"))
+        self.assertEqual(["ktorrent", "qbittorrent", "fragments"], self.slugs(index, "torrent"))
+        self.assertEqual(["rustdesk", "notes"], self.slugs(index, "desk"))   # "desktop" in both, "desk" in one name
+        # A Vietnamese word inside "Enhancer" does not count as in its name: "nhanh" matches, "nhắn" whole first.
+        self.assertEqual(["telegram", "enhancer"], self.slugs(index, "nhan"))
 
     def test_the_name_still_comes_first(self):
         index = ranked(("notes", "Notes", "Ghi chú, văn phòng"), ("van-phong", "Văn phòng", "Ứng dụng"),
@@ -894,9 +936,31 @@ class RankingTests(unittest.TestCase):
         self.assertNotEqual([a.slug for a in before], [a.slug for a in other_day])
 
 
-RUSTDESK = {"apps": [{"slug": "rustdesk", "name": "RustDesk", "short_desc": "Điều khiển máy từ xa", "is_verified": 1},
-                     {"slug": "calc", "name": "Calc", "short_desc": "Bảng tính"}],
-            "pagination": {"page": 1, "totalPages": 1, "total": 2}}
+# What the site's API answers for a search: it reads the long descriptions too, and finds the query inside any word.
+RUSTDESK = {"apps": [{"slug": "rustdesk", "name": "RustDesk", "short_desc": "Điều khiển máy từ xa",
+                      "description": "Điều khiển máy tính từ xa, thay cho TeamViewer.", "is_verified": 1},
+                     {"slug": "calc", "name": "Calc", "short_desc": "Bảng tính"},
+                     {"slug": "qalculate", "name": "Qalculate!", "short_desc": "Máy tính khoa học",
+                      "description": "Tính nhanh, dùng thay calc."},
+                     {"slug": "phat-nhac", "name": "Phát nhạc", "short_desc": "Phát nhạc và podcast"},
+                     {"slug": "karaoke", "name": "Karaoke", "short_desc": "Hát karaoke tại nhà"},
+                     {"slug": "hat-studio", "name": "Hat Studio", "short_desc": "Phát video"}],
+            "pagination": {"page": 1, "totalPages": 1, "total": 6}}
+
+
+def apps_url(query, category=""):
+    """The API's address for page 1 of a search, as AppsApi asks it."""
+
+    params = {"limit": apps_api.PAGE_SIZE, "page": 1, "q": query, **({"category": category} if category else {}),
+              "lang": "vi"}
+    return apps_api.API_BASE + "/api/apps?" + urllib.parse.urlencode(params)
+
+
+def named_after_the_query(request):
+    """An API answer with one app named after the search's query."""
+
+    query = urllib.parse.parse_qs(urllib.parse.urlsplit(request.full_url).query)["q"][0]
+    return {"apps": [{"slug": query, "name": query.title(), "short_desc": "Mới"}]}
 
 
 class TopUpTests(Base):
@@ -908,7 +972,7 @@ class TopUpTests(Base):
         page = api.search("teamviewer", on_newer=got.append)
         self.assertEqual(0, page.total)   # at once, from the list: nothing there
         api.pool.shutdown(wait=True)
-        self.assertEqual([["rustdesk", "calc"]], [[a.slug for a in p.apps] for p in got])
+        self.assertEqual([["rustdesk"]], [[a.slug for a in p.apps] for p in got])   # the other apps lack the word
         asked = [r.full_url for r in self.opener.requests]
         self.assertEqual(apps_api.INDEX_URL, asked[0])
         self.assertIn("q=teamviewer", asked[1])
@@ -918,9 +982,10 @@ class TopUpTests(Base):
         api.search("calc", on_newer=lambda page: None)
         api.pool.shutdown(wait=True)
         api = self.api({INDEX: OFFICE, "/api/apps": RUSTDESK}, index=True)
+        api._top_up_later = lambda job, seq: self.fail("a fresh answer on disk is not asked for again")
         got = []
         page = api.search("calc", on_newer=got.append)
-        self.assertEqual(["calc", "rustdesk"], [a.slug for a in page.apps])   # the list's own first
+        self.assertEqual(["calc", "qalculate"], [a.slug for a in page.apps])   # the list's own first
         api.pool.shutdown(wait=True)
         self.assertEqual([], got)
         self.assertEqual([], self.opener.requests)   # the list and the API's answer both come from the disk
@@ -933,6 +998,13 @@ class TopUpTests(Base):
         api.search("teamviewer", page=2, on_newer=lambda page: None)
         api.pool.shutdown(wait=True)
         self.assertEqual([apps_api.INDEX_URL], [r.full_url for r in self.opener.requests])
+
+    def test_matches_without_the_accents_typed_do_not_count_as_enough(self):
+        api = self.api({INDEX: index_doc(*(site_app(f"coc-{n}", f"Coc {n}") for n in range(5))),
+                        "/api/apps": RUSTDESK}, index=True)
+        self.assertEqual(5, api.search("cốc", on_newer=lambda page: None).total)
+        api.pool.shutdown(wait=True)
+        self.assertEqual(apps_url("cốc"), self.opener.requests[-1].full_url)   # 5 "Coc", none "cốc": the API too
 
     def test_a_failing_api_leaves_the_lists_answer(self):
         api = self.api({INDEX: OFFICE, "/api/apps": urllib.error.URLError("no network")}, index=True)
@@ -951,17 +1023,129 @@ class TopUpTests(Base):
             outer.opener.requests.append(request)
             started.set()
             release.wait(10)
-            return FakeResponse(json.dumps(RUSTDESK).encode())
+            return FakeResponse(json.dumps(named_after_the_query(request)).encode())
 
         api.opener = opener
         got = []
         for query in ("aaa", "bbb", "ccc"):
-            api.search(query, on_newer=lambda page, query=query: got.append(query))
+            api.search(query, on_newer=lambda page, query=query: got.append((query, [a.slug for a in page.apps])))
             started.wait(10)
         release.set()
         api.pool.shutdown(wait=True)
-        self.assertEqual(["aaa", "ccc"], got)   # "bbb" was replaced while "aaa" ran
+        self.assertEqual([("aaa", ["aaa"]), ("ccc", ["ccc"])], got)   # "bbb" was replaced while "aaa" ran
         self.assertEqual(3, len(self.opener.requests))   # the list, then "aaa" and "ccc"
+
+    def test_the_apis_apps_join_only_when_they_answer_the_query_with_its_accents(self):
+        # The site finds "hát" inside "Phát nhạc" and "Phát video"; only an app with a word that starts with "hát"
+        # joins, not "Hat Studio", whose "Hat" is written without the accents.
+        api = self.api({INDEX: OFFICE, "/api/apps": RUSTDESK}, index=True)
+        got = []
+        api.search("hát", on_newer=got.append)
+        api.pool.shutdown(wait=True)
+        self.assertEqual([["karaoke"]], [[a.slug for a in p.apps] for p in got])
+        # An answer that adds nothing calls nothing.
+        api = self.api({INDEX: OFFICE, "/api/apps": RUSTDESK}, index=True)
+        api.search("zzz", on_newer=got.append)
+        api.pool.shutdown(wait=True)
+        self.assertEqual(1, len(got))
+        self.assertIn("q=zzz", self.opener.requests[-1].full_url)
+
+    def test_an_older_answer_on_disk_shows_at_once_and_the_site_is_asked_one_search_at_a_time(self):
+        api = self.api({INDEX: OFFICE}, index=True)
+        api.categories()   # the list, downloaded now
+        queries = ("teamv", "teamvi", "teamvie", "teamview")
+        now = self.clock.now
+        self.clock.now = now - 2 * 3600   # yesterday's typing left these answers
+        for query in queries:
+            self.cache.put(apps_url(query), json.dumps(RUSTDESK).encode())
+        self.clock.now = now
+        release, started = threading.Event(), threading.Event()
+        lock, inflight, most = threading.Lock(), [0], [0]
+        outer = self
+
+        def opener(request, timeout=None):
+            with lock:
+                outer.opener.requests.append(request)
+                inflight[0] += 1
+                most[0] = max(most[0], inflight[0])
+            started.set()
+            release.wait(10)
+            with lock:
+                inflight[0] -= 1
+            answer = copy.deepcopy(RUSTDESK)
+            answer["apps"][0]["short_desc"] = "Mới"
+            return FakeResponse(json.dumps(answer).encode())
+
+        api.opener = opener
+        api._refresh = lambda *args: self.fail("a search's answer is not refreshed outside the queue")
+        got = []
+        for query in queries:
+            page = api.search(query, on_newer=lambda page, query=query: got.append((query, page.apps[0].short_desc)))
+            self.assertEqual(["rustdesk"], [a.slug for a in page.apps])   # at once, from the disk
+            self.assertTrue(started.wait(10))
+        self.assertEqual(2, len(self.opener.requests))   # the list, then one search's answer
+        release.set()
+        api.pool.shutdown(wait=True)
+        self.assertEqual(1, most[0])
+        self.assertEqual([("teamv", "Mới"), ("teamview", "Mới")], got)   # the first one, then the newest
+
+    def test_an_older_searchs_top_up_does_not_replace_a_newer_ones(self):
+        api = self.api({})
+        release, started = threading.Event(), threading.Event()
+        ran = []
+
+        def job(name):
+            def run():
+                ran.append(name)
+                started.set()
+                release.wait(10)
+            return run
+
+        api._top_up_later(job("first"), 1)
+        self.assertTrue(started.wait(10))
+        api._top_up_later(job("newest"), 3)
+        api._top_up_later(job("older"), 2)   # its search began before the newest one: dropped
+        release.set()
+        api.pool.shutdown(wait=True)
+        self.assertEqual(["first", "newest"], ran)
+
+    def test_a_query_in_a_category_and_its_top_up(self):
+        doc = index_doc(site_app("calc", "Calc", "Bảng tính"),
+                        site_app("calc-game", "Calc Game", "Trò chơi tính nhẩm", category_slug="games"))
+        api = self.api({INDEX: doc, "/api/apps": {"apps": [
+            {"slug": "qalculate", "name": "Qalculate!", "description": "Dùng thay calc.", "category_slug": "games"}]}},
+            index=True)
+        got = []
+        self.assertEqual(["calc-game"], [a.slug for a in api.search("calc", "games", on_newer=got.append).apps])
+        api.pool.shutdown(wait=True)
+        self.assertEqual([["calc-game", "qalculate"]], [[a.slug for a in p.apps] for p in got])
+        self.assertEqual(apps_url("calc", "games"), self.opener.requests[-1].full_url)
+
+    def test_a_top_up_after_a_refresh_of_the_list_keeps_what_the_refresh_brought(self):
+        self.cache.put(apps_api.INDEX_URL, json.dumps(OFFICE).encode())
+        self.clock.now += 2 * 3600   # the list on disk is due for a refresh
+        newer = copy.deepcopy(OFFICE)
+        newer["apps"].append(site_app("zalo", "Zalo", "Nhắn tin", short_desc_en="Messenger"))
+        refreshed = threading.Event()
+        got = []
+
+        def on_newer(page):
+            got.append([a.slug for a in page.apps])
+            if "zalo" in got[-1]:
+                refreshed.set()
+
+        def opener(request, timeout=None):
+            if urllib.parse.urlsplit(request.full_url).path == INDEX:
+                return FakeResponse(json.dumps(newer).encode())
+            refreshed.wait(10)   # the API answers after the refresh of the list
+            return FakeResponse(json.dumps({"apps": [
+                {"slug": "pidgin", "name": "Pidgin", "description": "Messenger cho nhiều mạng"}]}).encode())
+
+        api = self.api({}, index=True)
+        api.opener = opener
+        self.assertEqual([], api.search("messenger", on_newer=on_newer).apps)
+        api.pool.shutdown(wait=True)
+        self.assertEqual([["zalo"], ["zalo", "pidgin"]], got)
 
 
 class IndexRaceTests(Base):
@@ -993,15 +1177,14 @@ class IndexRaceTests(Base):
         api.cache.put = lambda key, data: None   # a full disk
         for query in ("calc", "văn", "writer", "", "phòng"):
             api.search(query)
-        api.pool.shutdown(wait=True)
         self.assertEqual(1, len(self.opener.requests))
-        self.clock.now += apps_api.API_TTL + 1
-        api = self.api({INDEX: OFFICE}, index=True)
-        api.cache.put = lambda key, data: None
+        self.clock.now += apps_api.API_TTL - 1
         api.search("calc")
-        api.search("calc")
+        self.clock.now += 2
+        for query in ("calc", "văn", "writer"):
+            api.search(query)
         api.pool.shutdown(wait=True)
-        self.assertEqual(1, len(self.opener.requests))   # the new session's first download only
+        self.assertEqual(2, len(self.opener.requests))   # one more an hour later, in the same session
 
     def test_a_failing_refresh_keeps_the_list_and_waits_before_trying_again(self):
         self.cache.put(apps_api.INDEX_URL, json.dumps(OFFICE).encode())
@@ -1015,6 +1198,11 @@ class IndexRaceTests(Base):
         api.pool = apps_api.ThreadPoolExecutor(max_workers=2)
         self.addCleanup(api.pool.shutdown, wait=True)
         api.search("")
+        self.assertFalse(api._site_index()[1])   # not due within INDEX_RETRY
+        self.assertIsNone(api._refresh_index(None, api._index))   # nor started by a caller that found it due before
+        api.pool.shutdown(wait=True)
+        api.pool = apps_api.ThreadPoolExecutor(max_workers=2)
+        self.addCleanup(api.pool.shutdown, wait=True)
         self.assertEqual(1, len(self.opener.requests))   # within INDEX_RETRY: not asked again
         self.clock.now += apps_api.INDEX_RETRY + 1
         api.search("")
