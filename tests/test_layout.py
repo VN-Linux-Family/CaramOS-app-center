@@ -1,12 +1,14 @@
-"""Page widths and the window's first size (ui/common.py, ui/window.py). GTK tests skip without a display."""
+"""Page widths and the window's first size (ui/common.py, ui/window.py). GTK tests skip without a display, and the
+size tests skip where GTK 4 is not installed."""
 
 from __future__ import annotations
 
 import unittest
 
-from test_search_view import NEEDS_DISPLAY
+from test_search_view import NEEDS_DISPLAY, NEEDS_GTK
 
 
+@NEEDS_GTK
 class DefaultWindowSizeTests(unittest.TestCase):
     def test_default_window_size_follows_the_monitor(self) -> None:
         from caramos_app_center.ui.common import default_window_size

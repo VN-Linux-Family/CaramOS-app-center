@@ -1,5 +1,6 @@
 """The category icons, the categories that show, and the grid of Find apps (ui/categories.py). GTK tests skip without
-a display. Tests run without a .mo file, so they assert the English msgids."""
+a display, and every test skips where GTK 4 is not installed. Tests run without a .mo file, so they assert the English
+msgids."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ import unittest
 from pathlib import Path
 
 from caramos_app_center.apps_api import SiteCategory
+from test_search_view import NEEDS_GTK
 
 ADWAITA = Path("/usr/share/icons/Adwaita")
 # The categories of the VNLF apps site.
@@ -29,6 +31,7 @@ def wait_for(condition, seconds: float = 10.0) -> None:
             time.sleep(0.01)
 
 
+@NEEDS_GTK
 class CategoryTests(unittest.TestCase):
     def test_category_icons_follow_the_slug(self) -> None:
         from caramos_app_center.ui.categories import category_icon

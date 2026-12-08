@@ -25,6 +25,24 @@ CATALOG = load_catalog(DATA / "catalog.json", DATA / "recipes")
 NEEDS_DISPLAY = unittest.skipUnless(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"), "needs a display")
 
 
+def _gtk_typelibs() -> bool:
+    """Whether PyGObject finds GTK 4, libadwaita and GdkPixbuf, which every ui/ module needs in order to be imported.
+    The GitHub runner has PyGObject without them."""
+
+    try:
+        import gi
+
+        for namespace, version in (("Gtk", "4.0"), ("Adw", "1"), ("GdkPixbuf", "2.0")):
+            gi.require_version(namespace, version)
+    except (ImportError, ValueError):
+        return False
+    return True
+
+
+# For tests that import ui/ but need no display: they skip where GTK 4 is not installed.
+NEEDS_GTK = unittest.skipUnless(_gtk_typelibs(), "needs GTK 4 and libadwaita")
+
+
 def site_app(slug: str, name: str, **kwargs) -> SiteApp:
     values = dict(slug=slug, name=name, short_desc=f"About {name}.", description="", icon_url="", flatpak_id="",
                   download_url="", website_url="", source_code_url="", license="", developer="", rating=None,
