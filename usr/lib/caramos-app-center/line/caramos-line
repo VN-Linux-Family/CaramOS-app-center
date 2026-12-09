@@ -1,0 +1,482 @@
+#!/usr/bin/env bash
+# caramos-line: LINE for Windows, LINE's own app, on CaramOS through Wine. The App Center's "LINE" entry installs
+# Wine and the tools this needs (recipes/line); the menu entry runs `caramos-line open`, which sets LINE up for that
+# user the first time (a Wine prefix of the user's own, LINE's installer from LINE's server, checked to be signed by
+# LY Corporation) and starts it.
+#
+# Based on line-desktop 0.1.0 by michaelyshung (https://github.com/michaelyshung/line-desktop, commit 43a25c3), MIT
+# licence, copied in /usr/share/doc/caramos-app-center/copyright. Changes for CaramOS: its own data folders
+# (~/.local/share/caramos-line), the `open` command, Wine's Mono and Gecko prompts kept off, no Visual C++ runtime
+# from winetricks, no menu entry or copy of itself in the user's home (the App Center installs the menu entry), and
+# LINE's own Windows shortcut removed from the desktop after it installs.
+#
+# Unofficial: not made or supported by LY Corporation. LINE is a trademark of LY Corporation.
+set -euo pipefail
+
+APP="caramos-line"
+VERSION="1.0"
+INSTALLER_URL="https://desktop.line-scdn.net/win/new/LineInst.exe"
+
+XDG_DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+DATA_DIR="$XDG_DATA/$APP"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/$APP"
+LOG="$DATA_DIR/line.log"
+SIGN_DIR="$DATA_DIR/signing"
+FONTS_CONF="$DATA_DIR/fonts.conf"
+SHADOW_HELPER="/usr/lib/caramos-app-center/line/hide-shadows.py"
+ICON="/usr/share/caramos-app-center/icons/line.png"
+
+export WINEPREFIX="$DATA_DIR/prefix"
+export WINEARCH=win64
+export WINEDEBUG="${WINEDEBUG:--all}"
+# Keep Wine from scattering its own menu entries and file associations.
+export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}winemenubuilder.exe=d"
+# Hide colour-emoji fonts from Wine (LINE reportedly crashes on them).
+[[ -f "$FONTS_CONF" ]] && export FONTCONFIG_FILE="$FONTS_CONF"
+SIGN_MARK="$WINEPREFIX/.line-desktop-signed"
+
+c_info=$'\e[1;34m'; c_warn=$'\e[1;33m'; c_err=$'\e[1;31m'; c_off=$'\e[0m'
+[[ -t 1 ]] || { c_info=; c_warn=; c_err=; c_off=; }
+info() { printf '%s==>%s %s\n' "$c_info" "$c_off" "$*"; }
+warn() { printf '%swarning:%s %s\n' "$c_warn" "$c_off" "$*" >&2; }
+die()  { printf '%serror:%s %s\n' "$c_err" "$c_off" "$*" >&2; notify "$*"; exit 1; }
+notify() { # desktop popup only when not run from a terminal (e.g. menu entry)
+  if [[ ! -t 1 ]] && command -v notify-send >/dev/null; then notify-send -a LINE -i "$ICON" "LINE" "$1" 2>/dev/null || true; fi
+}
+
+usage() {
+  cat <<EOF
+$APP $VERSION: LINE for Windows, LINE's own app, through Wine.
+
+Usage: $APP <command>
+
+  open            Set LINE up the first time, then start it (what the menu entry runs).
+  setup           Create the Wine prefix, download and run LINE's installer.
+  run             Start LINE.
+  fix             Apply the font, DPI and Windows-version settings again and re-sign Wine's DLLs.
+  reinstall       Run LINE's installer again (to repair LINE).
+  kill            Force-quit LINE and everything in its Wine prefix.
+  winecfg         Open Wine's settings for the LINE prefix.
+  doctor          Show what is installed and the end of the log.
+
+Environment:
+  LINE_CJK_FONT    font used for Japanese/Chinese/Korean UI text
+  LINE_DPI         Wine DPI, e.g. 120 or 144 (default: from Xft.dpi, else 96)
+  LINE_UI_FONT     font used for Segoe UI, LINE's Latin UI font (default: Noto Sans)
+  LINE_KEEP_SHADOWS=1  don't run the helper that hides LINE's shadow windows
+EOF
+}
+
+# --- helpers -----------------------------------------------------------------
+
+need_wine() {
+  command -v wine >/dev/null || die "Wine is not installed. Install LINE from the CaramOS App Center."
+}
+
+line_exe() {
+  local d="$WINEPREFIX/drive_c" f
+  [[ -d "$d" ]] || return 1
+  for name in LineLauncher.exe Line.exe; do
+    f="$(find "$d" -type f -iname "$name" -ipath '*/LINE/*' 2>/dev/null | head -n1)"
+    [[ -n "$f" ]] && { printf '%s\n' "$f"; return 0; }
+  done
+  return 1
+}
+
+pick_cjk_font() {
+  local want="${LINE_CJK_FONT:-}" have
+  if [[ -z "$want" ]]; then
+    case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+      zh_HK*|zh_MO*) want="Noto Sans CJK HK" ;;
+      zh_TW*)        want="Noto Sans CJK TC" ;;
+      zh_*)          want="Noto Sans CJK SC" ;;
+      ko*)           want="Noto Sans CJK KR" ;;
+      *)             want="Noto Sans CJK JP" ;;
+    esac
+  fi
+  have="$(fc-list : family 2>/dev/null | tr ',' '\n' | sed 's/^ *//')"
+  if grep -qxF "$want" <<<"$have"; then
+    printf '%s\n' "$want"
+  else
+    grep -m1 -E '^Noto Sans CJK (JP|TC|HK|SC|KR)$' <<<"$have" || true
+  fi
+}
+
+reg_add() { wine reg add "$@" /f >/dev/null 2>&1 || warn "registry write failed: $*"; }
+
+# --- steps -------------------------------------------------------------------
+
+init_prefix() {
+  if [[ ! -f "$WINEPREFIX/system.reg" ]]; then
+    info "Creating Wine prefix in $WINEPREFIX (first run takes a minute)"
+    mkdir -p "$WINEPREFIX"
+    # LINE needs neither .NET (Mono) nor Internet Explorer (Gecko); without these overrides Wine asks to download them.
+    WINEDLLOVERRIDES="$WINEDLLOVERRIDES;mscoree,mshtml=" wineboot -i >>"$LOG" 2>&1 \
+      || die "wineboot failed; check that Wine works: wine --version"
+    wineserver -w
+  fi
+}
+
+cjk_variant() { # $1 = JP|TC|HK|SC|KR -> installed Noto CJK face, else the primary one
+  if [[ -n "$(fc-list "Noto Sans CJK $1" family 2>/dev/null)" ]]; then
+    printf 'Noto Sans CJK %s\n' "$1"
+  else
+    pick_cjk_font
+  fi
+}
+
+reg_multi_sz() { # strings... -> hex(7):.. (UTF-16LE, double-NUL terminated)
+  local hex
+  hex="$( { printf '%s\0' "$@"; printf '\0'; } | iconv -f UTF-8 -t UTF-16LE | od -An -v -tx1 | tr -s ' \n' ',' )"
+  hex="${hex#,}"; printf 'hex(7):%s\n' "${hex%,}"
+}
+
+apply_fixes() {
+  info "Setting Windows version to Windows 10"
+  winecfg -v win10 >/dev/null 2>&1 || warn "could not set Windows version"
+
+  # Colour emoji fonts (Noto Color Emoji) are reported to crash LINE under Wine.
+  # Give Wine a fontconfig view without them; emoji use Symbola instead.
+  cat >"$FONTS_CONF" <<'XML'
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+  <include ignore_missing="yes">/etc/fonts/fonts.conf</include>
+  <selectfont>
+    <rejectfont>
+      <pattern><patelt name="color"><bool>true</bool></patelt></pattern>
+    </rejectfont>
+  </selectfont>
+</fontconfig>
+XML
+  export FONTCONFIG_FILE="$FONTS_CONF"
+
+  # Build one .reg file and import it in a single regedit call.
+  local reg="$DATA_DIR/fixes.reg" cjk ui jp tc sc kr emoji file f
+  cjk="$(pick_cjk_font)"
+  ui="${LINE_UI_FONT:-}"
+  if [[ -z "$ui" ]]; then
+    for f in "Noto Sans" "Ubuntu" "Cantarell" "DejaVu Sans"; do
+      [[ -n "$(fc-list "$f" family 2>/dev/null)" ]] && { ui="$f"; break; }
+    done
+  fi
+  {
+    echo 'Windows Registry Editor Version 5.00'
+    echo
+    local section map=()
+    if [[ -n "$ui" ]]; then
+      for f in "Segoe UI" "Segoe UI Semibold" "Segoe UI Semilight" "Segoe UI Light" \
+               "Segoe UI Bold" "Segoe UI Black"; do map+=("$f=$ui"); done
+    fi
+    if [[ -n "$cjk" ]]; then
+      jp="$(cjk_variant JP)"; sc="$(cjk_variant SC)"; kr="$(cjk_variant KR)"
+      case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in zh_HK*|zh_MO*) tc="$(cjk_variant HK)";; *) tc="$(cjk_variant TC)";; esac
+      for f in "Yu Gothic UI" "Yu Gothic" "Meiryo UI" "Meiryo" "MS UI Gothic" "MS Gothic" "MS PGothic"; do map+=("$f=$jp"); done
+      for f in "Microsoft JhengHei UI" "Microsoft JhengHei" "PMingLiU" "MingLiU"; do map+=("$f=$tc"); done
+      for f in "Microsoft YaHei UI" "Microsoft YaHei" "SimSun" "NSimSun"; do map+=("$f=$sc"); done
+      for f in "Malgun Gothic" "Gulim" "Dotum"; do map+=("$f=$kr"); done
+    fi
+    [[ -n "$(fc-list Symbola family 2>/dev/null)" ]] && emoji=Symbola
+    if [[ -n "${emoji:-}" ]]; then map+=("Segoe UI Emoji=$emoji" "Segoe UI Symbol=$emoji"); fi
+    # Wine's Replacements are real font aliases (seen by DirectWrite, which LINE's
+    # Qt 6 uses); FontSubstitutes covers plain GDI lookups.
+    for section in 'HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements' \
+                   'HKEY_LOCAL_MACHINE\Software\Microsoft\Windows NT\CurrentVersion\FontSubstitutes'; do
+      printf '[%s]\n' "$section"
+      for f in "${map[@]}"; do printf '"%s"="%s"\n' "${f%%=*}" "${f#*=}"; done
+      echo
+    done
+    # Font linking: Latin UI fonts fall back to the CJK font for missing glyphs.
+    file="$( [[ -n "$cjk" ]] && fc-match -f '%{file}' "$cjk" 2>/dev/null || true)"
+    if [[ -n "$file" ]]; then
+      echo '[HKEY_LOCAL_MACHINE\Software\Microsoft\Windows NT\CurrentVersion\FontLink\SystemLink]'
+      for f in "Segoe UI" "Tahoma" "Microsoft Sans Serif" "Arial" ${ui:+"$ui"}; do
+        printf '"%s"=%s\n' "$f" "$(reg_multi_sz "$(basename "$file"),$cjk")"
+      done
+      echo
+    fi
+    # Text smoothing and DPI to match the desktop (Xft settings).
+    local rgba dpi="${LINE_DPI:-}" stype=2 orient=1
+    rgba="$(xrdb -query 2>/dev/null | sed -nE 's/^Xft\.rgba:\s*(\S+).*/\1/p' | head -n1)"
+    case "$rgba" in bgr) orient=0;; none|"") stype=1;; esac
+    [[ -z "$dpi" ]] && dpi="$(xrdb -query 2>/dev/null | sed -nE 's/^Xft\.dpi:\s*([0-9]+).*/\1/p' | head -n1)"
+    dpi="${dpi:-96}"
+    echo '[HKEY_CURRENT_USER\Control Panel\Desktop]'
+    echo '"FontSmoothing"="2"'
+    printf '"FontSmoothingType"=dword:%08x\n' "$stype"
+    printf '"FontSmoothingOrientation"=dword:%08x\n' "$orient"
+    printf '"FontSmoothingGamma"=dword:%08x\n' 1400
+    printf '"LogPixels"=dword:%08x\n' "$dpi"
+    echo
+    echo '[HKEY_CURRENT_USER\Software\Wine\X11 Driver]'
+    echo '"ClientSideWithRender"="Y"'
+  } >"$reg"
+
+  info "Fonts: UI \"${ui:-Wine default}\", CJK \"${cjk:-none}\"${emoji:+, emoji \"$emoji\"}; DPI $dpi; smoothing ${rgba:-grayscale}"
+  [[ -n "$cjk" ]] || warn "No Noto Sans CJK font found; CJK text may show as boxes. Fix: sudo apt install fonts-noto-cjk, then $APP fix"
+  [[ -n "${emoji:-}" ]] || warn "Symbola font not found; emoji may not show. Fix: sudo apt install fonts-symbola"
+  wine regedit /S "$(winepath -w "$reg")" >/dev/null 2>&1 || warn "registry import failed ($reg)"
+}
+
+# --- DLL signing ---------------------------------------------------------------
+# LINE (installer and app) refuses to start unless Windows system DLLs such as
+# gdiplus.dll and crypt32.dll carry a signature from "Microsoft Windows"
+# ("Security verification failed ... NO_SIGNATURE"). Real Windows signs these
+# through catalog files, which Wine does not implement, so even Microsoft's own
+# DLLs fail under Wine. We sign the DLL copies inside LINE's private prefix
+# with a locally generated certificate whose subject is "Microsoft Windows".
+# Nothing outside the prefix is touched, the certificate is not added to any
+# trust store, and LINE's own files are not modified.
+
+need_signing_tools() {
+  command -v openssl >/dev/null || die "openssl is required: sudo apt install openssl"
+  command -v osslsigncode >/dev/null || die "osslsigncode is required: sudo apt install osslsigncode"
+}
+
+ensure_cert() {
+  [[ -s "$SIGN_DIR/cert.pem" && -s "$SIGN_DIR/key.pem" ]] && return 0
+  mkdir -p "$SIGN_DIR"; chmod 700 "$SIGN_DIR"
+  info "Creating a local signing certificate in $SIGN_DIR"
+  ( umask 077
+    openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -sha256 \
+      -subj "/O=Microsoft Corporation/CN=Microsoft Windows" \
+      -keyout "$SIGN_DIR/key.pem" -out "$SIGN_DIR/cert.pem" >/dev/null 2>&1
+  ) || die "could not create the signing certificate"
+}
+
+# Signs each file given as an argument unless it already verifies against our
+# certificate. Runs in a child bash (via xargs), so it only uses its arguments
+# and the exported SIGN_DIR.
+_sign_batch() {
+  local f tmp cert="$SIGN_DIR/cert.pem" key="$SIGN_DIR/key.pem"
+  for f in "$@"; do
+    osslsigncode verify -CAfile "$cert" -in "$f" >/dev/null 2>&1 && continue
+    tmp="$f.ldsign"; rm -f "$tmp" "$tmp.u"
+    if ! osslsigncode sign -certs "$cert" -key "$key" -h sha256 -in "$f" -out "$tmp" >/dev/null 2>&1; then
+      # Already signed by someone else: strip that signature, then sign.
+      rm -f "$tmp"
+      osslsigncode remove-signature -in "$f" -out "$tmp.u" >/dev/null 2>&1 \
+        && osslsigncode sign -certs "$cert" -key "$key" -h sha256 -in "$tmp.u" -out "$tmp" >/dev/null 2>&1
+      rm -f "$tmp.u"
+    fi
+    if [[ -s "$tmp" ]]; then
+      chmod --reference="$f" "$tmp" 2>/dev/null || true
+      mv -f "$tmp" "$f"
+    else
+      rm -f "$tmp"; echo "unsigned: $f" >&2
+    fi
+  done
+}
+
+sign_dlls() {
+  need_signing_tools
+  ensure_cert
+  local win="$WINEPREFIX/drive_c/windows" n failed
+  [[ -d "$win/system32" ]] || die "prefix not initialised: $WINEPREFIX"
+  wineserver -k 2>/dev/null || true   # files must not be in use
+  n="$(find "$win/system32" "$win/syswow64" -maxdepth 1 -type f \( -iname '*.dll' -o -iname '*.drv' \) | wc -l)"
+  info "Signing $n Wine DLLs inside LINE's prefix (first time takes a minute)"
+  export SIGN_DIR
+  export -f _sign_batch
+  failed="$(find "$win/system32" "$win/syswow64" -maxdepth 1 -type f \( -iname '*.dll' -o -iname '*.drv' \) -print0 \
+    | xargs -0 -n 40 -P "$(nproc)" bash -c '_sign_batch "$@"' _ 2>&1 | grep -c '^unsigned:' || true)"
+  local must
+  for must in system32/gdiplus.dll syswow64/gdiplus.dll system32/crypt32.dll syswow64/crypt32.dll; do
+    [[ -f "$win/$must" ]] || continue
+    osslsigncode verify -CAfile "$SIGN_DIR/cert.pem" -in "$win/$must" >/dev/null 2>&1 \
+      || die "signing failed for $must"
+  done
+  ((failed == 0)) || warn "$failed DLLs could not be signed (usually harmless)."
+  wine --version >"$SIGN_MARK"
+}
+
+# Wine upgrades refresh the prefix's DLLs (dropping our signatures): re-sign.
+ensure_signed() {
+  [[ "$(cat "$SIGN_MARK" 2>/dev/null)" == "$(wine --version)" ]] && return 0
+  info "Wine changed since the DLLs were signed; updating the prefix and re-signing"
+  WINEDLLOVERRIDES="$WINEDLLOVERRIDES;mscoree,mshtml=" wineboot -u >/dev/null 2>&1 || true
+  sign_dlls
+}
+
+get_installer() { # $1 = optional local installer path; prints installer path
+  local src="${1:-}" dest="$CACHE_DIR/LineInst.exe"
+  mkdir -p "$CACHE_DIR"
+  if [[ -n "$src" ]]; then
+    [[ -f "$src" ]] || die "installer not found: $src"
+    dest="$src"
+  else
+    info "Downloading the official LINE installer from $INSTALLER_URL" >&2
+    curl -fL --retry 3 --proto '=https' -o "$dest.part" "$INSTALLER_URL" \
+      || die "download failed"
+    mv -f "$dest.part" "$dest"
+  fi
+  [[ "$(head -c2 "$dest")" == "MZ" ]] || die "$dest is not a Windows executable"
+  if command -v osslsigncode >/dev/null; then
+    # Check the file matches its Authenticode signature and that LINE signed
+    # it. (The full chain can't be checked: Linux CA bundles don't include
+    # code-signing roots such as GlobalSign's.)
+    local out cur calc signer
+    out="$(osslsigncode verify -in "$dest" 2>&1 || true)"
+    cur="$(sed -nE 's/^Current message digest *: *([0-9A-F]+).*/\1/p' <<<"$out" | head -n1)"
+    calc="$(sed -nE 's/^Calculated message digest *: *([0-9A-F]+).*/\1/p' <<<"$out" | head -n1)"
+    signer="$(awk '/Signer #0:/{f=1} f && /Subject:/{print; exit}' <<<"$out")"
+    if [[ -n "$cur" && "$cur" == "$calc" && "$signer" =~ O=(LY|LINE)\ Corporation ]]; then
+      info "Installer signature OK: signed by ${BASH_REMATCH[1]} Corporation" >&2
+    else
+      die "installer signature check failed; not running $dest"
+    fi
+  fi
+  printf '%s\n' "$dest"
+}
+
+run_installer() {
+  local inst="$1" exe i
+  info "Starting the LINE installer. Click through it; if LINE opens at the end, you can close it."
+  wine "$inst" >>"$LOG" 2>&1 || true
+  # The bootstrapper downloads the real app and may exit before it finishes.
+  for ((i = 0; i < 300; i++)); do
+    exe="$(line_exe || true)"
+    [[ -n "$exe" ]] && break
+    (( i == 0 )) && info "Waiting for the installation to finish..."
+    sleep 2
+  done
+  [[ -n "${exe:-}" ]] || die "LINE did not appear in the prefix after 10 minutes. See $LOG"
+  info "LINE installed: ${exe#"$WINEPREFIX"/}"
+  remove_windows_shortcut
+}
+
+# LINE's installer puts a Windows shortcut, LINE.lnk, on the desktop; it does not open on Linux. Remove it when it is
+# that small Windows file (a shortcut starts with the bytes 4C 00 00 00), not a file of the user's.
+remove_windows_shortcut() {
+  local desktop lnk
+  desktop="$(xdg-user-dir DESKTOP 2>/dev/null || true)"
+  [[ -n "$desktop" ]] || desktop="$HOME/Desktop"
+  lnk="$desktop/LINE.lnk"
+  if [[ -f "$lnk" && ! -L "$lnk" && "$(stat -c %s "$lnk")" -lt 65536 \
+        && "$(head -c4 "$lnk" | od -An -tx1 | tr -d ' \n')" == 4c000000 ]]; then
+    rm -f "$lnk"
+  fi
+}
+
+# --- commands ----------------------------------------------------------------
+
+cmd_setup() {
+  need_wine
+  mkdir -p "$DATA_DIR"
+  init_prefix
+  apply_fixes
+  need_signing_tools
+  sign_dlls
+  if line_exe >/dev/null; then
+    info "LINE is already installed in this prefix; skipping the installer (use: $APP reinstall)"
+  else
+    local inst
+    inst="$(get_installer)" || die "LINE's installer could not be downloaded or checked. See $LOG"
+    run_installer "$inst"
+  fi
+  info "Done. Open LINE from the menu, or run: $APP run"
+}
+
+cmd_reinstall() {
+  need_wine
+  mkdir -p "$DATA_DIR"
+  init_prefix
+  ensure_signed
+  local inst
+  inst="$(get_installer)" || die "LINE's installer could not be downloaded or checked. See $LOG"
+  run_installer "$inst"
+}
+
+# What the menu entry runs: the first time, set LINE up (a minute or two, then LINE's installer window) and say so on
+# the desktop, since nothing else shows meanwhile; then start LINE.
+cmd_open() {
+  need_wine
+  mkdir -p "$DATA_DIR"
+  if ! line_exe >/dev/null; then
+    if [[ "${LANGUAGE:-}:${LC_ALL:-}:${LC_MESSAGES:-}:${LANG:-}" == *vi* ]]; then
+      say "Đang chuẩn bị LINE lần đầu, mất khoảng 2 phút. Khi cửa sổ cài LINE hiện ra, bạn đánh dấu đồng ý với điều khoản của LINE rồi bấm nút màu xanh lá."
+    else
+      say "Getting LINE ready the first time; this takes about 2 minutes. When LINE's installer opens, tick that you agree to LINE's terms and press the green button."
+    fi
+    # A new process, so that set -e holds inside setup (it is off in a function called before ||).
+    "$0" setup >>"$LOG" 2>&1 || die "LINE could not be set up. See $LOG"
+  fi
+  cmd_run
+}
+
+say() { # a desktop popup, also when run from a terminal
+  info "$1"
+  if command -v notify-send >/dev/null; then notify-send -a LINE -i "$ICON" "LINE" "$1" 2>/dev/null || true; fi
+}
+
+cmd_run() {
+  need_wine
+  local exe
+  exe="$(line_exe)" || die "LINE is not installed yet. Run: $APP setup"
+  mkdir -p "$DATA_DIR"
+  ensure_signed
+  # Keep the log from growing without bound.
+  [[ -f "$LOG" ]] && (( $(stat -c %s "$LOG") > 5000000 )) && mv -f "$LOG" "$LOG.old"
+  printf '\n--- %s: starting %s\n' "$(date -Is)" "$exe" >>"$LOG"
+  start_shadow_helper
+  cd "$(dirname "$exe")"
+  exec wine "$exe" >>"$LOG" 2>&1
+}
+
+# Hides LINE's drop-shadow windows while LINE isn't the active window, so they
+# don't float over other apps as a "ghost" frame. Exits on its own after LINE.
+start_shadow_helper() {
+  [[ "${LINE_KEEP_SHADOWS:-0}" == 1 ]] && return 0
+  [[ -f "$SHADOW_HELPER" ]] && command -v python3 >/dev/null \
+    || { warn "shadow helper not found; LINE's window shadow may linger over other apps"; return 0; }
+  # Opening LINE again from the menu while it runs starts no second helper.
+  pgrep -u "$(id -u)" -f "python3 -I $SHADOW_HELPER" >/dev/null && return 0
+  setsid python3 -I "$SHADOW_HELPER" >>"$LOG" 2>&1 </dev/null &
+}
+
+cmd_fix() { need_wine; init_prefix; apply_fixes; sign_dlls; info "Fixes applied. Restart LINE to see them."; }
+
+cmd_kill() {
+  command -v wineserver >/dev/null || return 0
+  wineserver -k 2>/dev/null || true
+  [[ "${1:-}" == quiet ]] || info "Stopped LINE and its Wine processes."
+}
+
+cmd_winecfg() { need_wine; init_prefix; winecfg; }
+
+cmd_doctor() {
+  echo "$APP $VERSION"
+  echo "wine:        $(command -v wine >/dev/null && wine --version || echo 'NOT INSTALLED')"
+  echo "prefix:      $WINEPREFIX $([[ -f "$WINEPREFIX/system.reg" ]] && echo '(ok)' || echo '(not created)')"
+  echo "LINE:        $(line_exe 2>/dev/null || echo 'not installed')"
+  echo "CJK font:    $(pick_cjk_font || true)"
+  echo "osslsigncode: $(command -v osslsigncode || echo 'NOT INSTALLED (required)')"
+  echo "DLLs signed: $(cat "$SIGN_MARK" 2>/dev/null || echo no)"
+  echo "session:     ${XDG_SESSION_TYPE:-unknown} / ${XDG_CURRENT_DESKTOP:-unknown}"
+  if [[ -f "$LOG" ]]; then
+    echo "--- last 15 lines of $LOG"
+    tail -n 15 "$LOG"
+  fi
+}
+
+main() {
+  local cmd="${1:-help}"; shift || true
+  case "$cmd" in
+    open)       cmd_open ;;
+    setup)      cmd_setup ;;
+    run)        cmd_run ;;
+    fix)        cmd_fix ;;
+    reinstall)  cmd_reinstall ;;
+    kill)       cmd_kill ;;
+    winecfg)    cmd_winecfg ;;
+    doctor)     cmd_doctor ;;
+    -V|--version) echo "$APP $VERSION" ;;
+    help|-h|--help) usage ;;
+    *) usage >&2; exit 2 ;;
+  esac
+}
+
+# Sourced by the tests.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi

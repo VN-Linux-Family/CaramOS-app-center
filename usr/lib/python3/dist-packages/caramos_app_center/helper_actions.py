@@ -107,6 +107,9 @@ REINSTALL_STEPS: dict[str, tuple[str, ...]] = {
     "google-chrome": ("install",),
     # FlyGo's .deb, then the same udev rule again.
     "ky-so-da-nang": ("install",),
+    # The same caramos-line package (Wine and the menu entry) again, then apt-get install: nothing to do. Each user's
+    # LINE in ~/.local/share/caramos-line is not touched.
+    "line": ("install",),
     # Like google-chrome.
     "microsoft-edge": ("install",),
     # The debconf answers again, apt-get install (nothing to do) and fc-cache.

@@ -322,6 +322,7 @@ def source_sentence(app: App) -> str:
         "caramos": _("Comes with CaramOS."),
         "caramos-package": _("From the CaramOS software archive, about %s.") % size,
         "community": _("A Linux version made by the community, about %s.") % size,
+        "wine": _("The Windows version, run through Wine, about %s.") % size,
         "developer": _("From the developer's website, about %s.") % size,
     }[app.source]
 

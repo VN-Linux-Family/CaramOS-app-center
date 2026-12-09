@@ -141,8 +141,8 @@ class App:
     warning: InstallWarning | None = None
     # What removing it means, when that is not "it goes away" (Veyon 4.7: the computer goes back to the newer Veyon).
     remove_note: Mapping[str, str] | None = None
-    # Where a recipe takes the app from, when that is not the developer: "ubuntu" (Veyon 4.7, from Ubuntu's archive) or
-    # "caramos-package" (Veyon 4.11, from the CaramOS PPA).
+    # Where a recipe takes the app from, when that is not the developer: "ubuntu" (Veyon 4.7, from Ubuntu's archive),
+    # "caramos-package" (Veyon 4.11, from the CaramOS PPA) or "wine" (LINE: the developer's Windows app through Wine).
     recipe_source: str = ""
 
     def remove_note_text(self, environ: Mapping[str, str] | None = None) -> str:
@@ -151,7 +151,7 @@ class App:
     @property
     def source(self) -> str:
         """Where the app comes from, as its card says: flathub, ubuntu, caramos, caramos-package, developer,
-        community or website."""
+        community, wine or website."""
 
         if self.method == "recipe":
             return self.recipe_source or ("community" if self.community else "developer")
@@ -364,7 +364,8 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
     warning = _parse_warning(raw["warning"], where) if "warning" in raw else None
     remove_note = _bilingual(raw, "remove_note", where) if "remove_note" in raw else None
     recipe_source = str(raw.get("source", ""))
-    _require(recipe_source in ("", "ubuntu", "caramos-package"), f"{where}: source is ubuntu or caramos-package")
+    _require(recipe_source in ("", "ubuntu", "caramos-package", "wine"),
+             f"{where}: source is ubuntu, caramos-package or wine")
     _require(not recipe_source or method == "recipe", f"{where}: source only applies to a recipe")
     _require(warning is None or method != "preinstalled", f"{where}: an app CaramOS comes with is never installed")
     return App(

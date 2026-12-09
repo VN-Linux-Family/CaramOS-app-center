@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-08 11:50+0700\n"
+"POT-Creation-Date: 2026-12-09 23:39+0700\n"
 "PO-Revision-Date: 2026-12-05 09:30+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese <developer@vietnamlinuxfamily.net>\n"
@@ -230,10 +230,15 @@ msgstr "Bản cho Linux do cộng đồng làm, khoảng %s."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:325
 #, python-format
+msgid "The Windows version, run through Wine, about %s."
+msgstr "Bản cho Windows, chạy qua Wine, khoảng %s."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:326
+#, python-format
 msgid "From the developer's website, about %s."
 msgstr "Từ trang web của nhà phát triển, khoảng %s."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:332
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:333
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:63
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:236
 msgid "Website"
