@@ -9,11 +9,19 @@ App Center through an OTA update only get the menu entry and the Desktop launche
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 
 ENABLE_FLAG = Path("/etc/caramos-app-center/first-run")
 PROC_CMDLINE = Path("/proc/cmdline")
 MARKER_NAME = "first-run-done"
+# CaramOS's Tùy biến asks "Bạn quen dùng máy nào?" at a new account's first login (caramos-customize --first-run,
+# from 2 s). While it is open its process id is in this file of $XDG_RUNTIME_DIR, and the picker waits: one window at
+# a time. ~/.config/caramos/look/first-run is its mark (from /etc/skel), there until it closes.
+LOOK_CHOOSER = "caramos-look-first-run"
+LOOK_MARK = Path(".config/caramos/look/first-run")
+LOOK_WAIT = 15 * 60  # seconds, at most, for the chooser to close
+LOOK_START_WAIT = 20  # seconds, at most, for a chooser that has its mark but is not up yet (a slow first login)
 
 
 def marker_path(home: Path) -> Path:
@@ -59,3 +67,37 @@ def mark_done(home: Path | None = None) -> None:
     marker = marker_path(Path.home() if home is None else home)
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.touch()
+
+
+def look_chooser_open(runtime_dir: Path | None = None, proc: Path = Path("/proc")) -> bool:
+    """Whether Tùy biến's first-login chooser is open: its file names a running caramos-customize."""
+    runtime = runtime_dir or Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
+    try:
+        pid = int((runtime / LOOK_CHOOSER).read_text(encoding="utf-8").strip())
+        return b"customize" in (proc / str(pid) / "cmdline").read_bytes()
+    except (OSError, ValueError):
+        return False
+
+
+def wait_for_look_chooser(
+    *,
+    home: Path | None = None,
+    runtime_dir: Path | None = None,
+    proc: Path = Path("/proc"),
+    desktop: str | None = None,
+    sleep=time.sleep,
+    clock=time.monotonic,
+) -> None:
+    """Before the picker shows at first login: wait while Tùy biến asks which look to use (Cinnamon only)."""
+    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "") if desktop is None else desktop
+    if "X-Cinnamon" not in desktop.split(":"):
+        return
+    mark = (Path.home() if home is None else home) / LOOK_MARK
+    start = clock()
+    while clock() - start < LOOK_WAIT:
+        if look_chooser_open(runtime_dir, proc):
+            sleep(1)
+        elif mark.exists() and clock() - start < LOOK_START_WAIT:
+            sleep(1)
+        else:
+            return
