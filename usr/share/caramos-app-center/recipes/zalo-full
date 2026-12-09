@@ -8,19 +8,24 @@ install: put the newest x86_64 ZaDark build at /usr/local/bin/Zalo.AppImage and 
 remove:  remove Zalo. CaramOS 1.0.21 and later ship no Zalo, so there is no other build to go back to.
 
 The file is checked against the sha256 GitHub publishes for the asset. The newest release that has the
-build is used, so a release published without it does not stop the install. The state file is the one the
+build is used, so a release published without it does not stop the install. A connection cut in the middle (Wi-Fi
+dropping during an update, ticket H-1267) goes on from the bytes already there, up to 5 tries in all, like the CHITUP
+Office recipe. The state file is the one the
 Zalo OTA migrations write; "flavour": "full" marks the build with calls, which the catalog looks for.
 """
 
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import NamedTuple
@@ -47,6 +52,9 @@ Type=Application
 Categories=Network;Chat;
 """
 TIMEOUT = 60
+CHUNK = 1024 * 1024
+ATTEMPTS = 5
+RETRY_PAUSE = 3  # seconds, times the number of the try that failed
 
 
 class Asset(NamedTuple):
@@ -109,25 +117,80 @@ def install_call_packages() -> None:
         say(f"Could not install {', '.join(missing)}: Zalo opens, but calls need them")
 
 
+def _content_range(value: str | None) -> tuple[int, int] | None:
+    """(first byte, whole length) of a Content-Range like "bytes 30-74/75", or None."""
+
+    unit, _, rest = (value or "").partition(" ")
+    span, _, whole = rest.partition("/")
+    first = span.partition("-")[0]
+    if unit != "bytes" or not first.isdigit() or not whole.isdigit():
+        return None
+    return int(first), int(whole)
+
+
+def fetch(asset: Asset, out) -> str:
+    """Write the build into out (5-95 %) and return its sha256. A connection cut in the middle is tried again from the
+    bytes already there, up to ATTEMPTS tries in all; a server that sends the whole file again starts it over."""
+
+    digest = hashlib.sha256()
+    done = 0
+    validator = ""  # the first answer's ETag, else its Last-Modified: a resumed part must be of the same file
+    last = -1
+    for attempt in range(1, ATTEMPTS + 1):
+        if attempt > 1:
+            say(f"Download interrupted, trying again ({attempt} of {ATTEMPTS})")
+            time.sleep(RETRY_PAUSE * (attempt - 1))
+        headers = {"User-Agent": "caramos-app-center"}
+        if done:
+            headers["Range"] = f"bytes={done}-"
+            if validator:
+                headers["If-Range"] = validator
+        try:
+            request = urllib.request.Request(asset.url, headers=headers)
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+                if done and response.status == 206:
+                    if _content_range(response.headers.get("Content-Range")) != (done, asset.size):
+                        raise RuntimeError("GitHub sent the wrong part of the file")
+                else:
+                    # The whole file, from its first byte: a first answer, or a server that does not resume.
+                    done = 0
+                    digest = hashlib.sha256()
+                    out.seek(0)
+                    out.truncate()
+                    validator = response.headers.get("ETag") or response.headers.get("Last-Modified") or ""
+                while chunk := response.read(CHUNK):
+                    try:
+                        out.write(chunk)
+                    except OSError as error:  # a full disk is not worth another try
+                        raise RuntimeError(f"cannot save the download: {error}") from error
+                    digest.update(chunk)
+                    done += len(chunk)
+                    if done > asset.size:
+                        raise RuntimeError(f"{asset.name} is longer than GitHub said")
+                    percent = 5 + done * 90 // asset.size if asset.size else 5
+                    if percent != last:
+                        say(f"PROGRESS {percent}")
+                        last = percent
+        except (OSError, http.client.HTTPException) as error:
+            if isinstance(error, urllib.error.HTTPError) and error.code == 416:
+                done = 0  # the server cannot give that range: start over
+            if attempt == ATTEMPTS:
+                raise
+            continue
+        # A dropped connection can read as the end of the file, so the size GitHub gives is the only proof.
+        if done == asset.size:
+            return digest.hexdigest()
+    raise RuntimeError(f"the download stopped early at {done // 1048576} of {asset.size // 1048576} MB")
+
+
 def download(asset: Asset) -> Path:
     APPIMAGE.parent.mkdir(parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(prefix=".Zalo.AppImage.", dir=APPIMAGE.parent)
     target = Path(name)
-    digest = hashlib.sha256()
-    done = 0
     try:
-        request = urllib.request.Request(asset.url, headers={"User-Agent": "caramos-app-center"})
-        with os.fdopen(fd, "wb") as out, urllib.request.urlopen(request, timeout=TIMEOUT) as response:
-            last = -1
-            while chunk := response.read(1024 * 1024):
-                out.write(chunk)
-                digest.update(chunk)
-                done += len(chunk)
-                percent = 5 + done * 90 // asset.size if asset.size else 5
-                if percent != last:
-                    say(f"PROGRESS {percent}")
-                    last = percent
-        if done != asset.size or digest.hexdigest() != asset.sha256:
+        with os.fdopen(fd, "wb") as out:
+            sha256 = fetch(asset, out)
+        if sha256 != asset.sha256:
             raise RuntimeError(f"{asset.name} does not match the sha256 GitHub published")
         target.chmod(0o755)
         return target
@@ -176,7 +239,7 @@ def main(argv: list[str]) -> int:
             install()
         else:
             remove()
-    except (OSError, ValueError, RuntimeError) as error:
+    except (OSError, ValueError, RuntimeError, http.client.HTTPException) as error:
         # The App Center shows the last line of a failed recipe as the reason.
         say(f"Zalo could not be {'installed' if argv[1] == 'install' else 'removed'}: {error}")
         return 1
