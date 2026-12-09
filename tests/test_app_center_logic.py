@@ -177,6 +177,72 @@ class FirstRunTests(unittest.TestCase):
         self.assertLess(marked, hint)
 
 
+class LookChooserTests(unittest.TestCase):
+    """CaramOS's "Bạn quen dùng máy nào?" (Tùy biến, caramos-customize --first-run) comes before the picker."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.runtime = self.root / "run"
+        self.proc = self.root / "proc"
+        self.home = self.root / "home"
+        for d in (self.runtime, self.proc / "4242", self.proc / "77", self.home):
+            d.mkdir(parents=True)
+        (self.proc / "4242" / "cmdline").write_bytes(b"/usr/bin/python3\0/usr/bin/caramos-customize\0--first-run\0")
+        (self.proc / "77" / "cmdline").write_bytes(b"/usr/bin/bash\0")
+        self.addCleanup(self.tmp.cleanup)
+
+    def chooser(self, pid: str | None) -> None:
+        f = self.runtime / firstrun.LOOK_CHOOSER
+        if pid is None:
+            f.unlink(missing_ok=True)
+        else:
+            f.write_text(pid, encoding="utf-8")
+
+    def test_open_only_while_its_process_runs(self) -> None:
+        self.assertFalse(firstrun.look_chooser_open(self.runtime, self.proc))
+        self.chooser("4242")
+        self.assertTrue(firstrun.look_chooser_open(self.runtime, self.proc))
+        for left_behind in ("77", "999", "not a pid"):  # the process ended, or its number went to another one
+            self.chooser(left_behind)
+            self.assertFalse(firstrun.look_chooser_open(self.runtime, self.proc), left_behind)
+
+    def wait(self, ticks_open: int, *, mark: bool = False, desktop: str = "X-Cinnamon") -> float:
+        now = [0.0]
+
+        def sleep(seconds: float) -> None:
+            now[0] += seconds
+            if now[0] >= ticks_open:
+                self.chooser(None)
+        if mark:
+            (self.home / firstrun.LOOK_MARK).parent.mkdir(parents=True, exist_ok=True)
+            (self.home / firstrun.LOOK_MARK).touch()
+        firstrun.wait_for_look_chooser(home=self.home, runtime_dir=self.runtime, proc=self.proc, desktop=desktop,
+                                       sleep=sleep, clock=lambda: now[0])
+        return now[0]
+
+    def test_the_picker_waits_until_the_chooser_closes(self) -> None:
+        self.chooser("4242")
+        self.assertEqual(5, self.wait(5))
+        self.assertEqual(0, self.wait(5))  # nothing open: no wait
+
+    def test_never_for_ever(self) -> None:
+        self.chooser("4242")
+        self.assertEqual(firstrun.LOOK_WAIT, self.wait(10**6))
+        self.chooser(None)
+        self.assertEqual(firstrun.LOOK_START_WAIT, self.wait(10**6, mark=True))  # a mark but no chooser comes
+
+    def test_only_on_cinnamon(self) -> None:
+        self.chooser("4242")
+        self.assertEqual(0, self.wait(5, desktop="XFCE"))
+
+    def test_the_first_run_waits_before_its_window(self) -> None:
+        source = (ROOT / "usr/lib/python3/dist-packages/caramos_app_center/ui/app.py").read_text(encoding="utf-8")
+        main = source.split("def main(", 1)[1]
+        self.assertLess(main.index("firstrun.should_run()"), main.index("firstrun.wait_for_look_chooser()"))
+        self.assertLess(main.index("firstrun.wait_for_look_chooser()"), main.index("renderer.apply()"))
+
+
 class EventTests(unittest.TestCase):
     def test_round_trip_and_rejects_noise(self) -> None:
         stream = io.StringIO()
