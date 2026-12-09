@@ -1,3 +1,25 @@
+caramos-app-center (1.2.1) noble; urgency=medium
+
+  * Zalo goes on from where a cut download stopped. When the Wi-Fi dropped
+    in the middle of an update (ticket H-1267), the AppImage came out short
+    and the update failed with "does not match the sha256 GitHub
+    published". The recipe now asks GitHub for the rest of the file
+    (Range with If-Range), up to 5 tries in all, checks the part GitHub
+    sends, and starts again when GitHub sends the whole file. If the file
+    is still short after the last try, the log says "the download stopped
+    early at X of Y MB" instead of a wrong sha256.
+  * Installs finish what an earlier install left half-done. When a live USB
+    dropped off in the middle of the Microsoft fonts (ticket H-1263), apt
+    refused every later install with "Unmet dependencies. Try 'apt
+    --fix-broken install'", which dpkg --configure -a cannot fix. Once per
+    run, after dpkg --configure -a, the helper asks apt-get check; when
+    packages miss what they depend on, it simulates apt-get -f install and
+    runs it (with --no-remove) only when the simulation removes nothing.
+    Otherwise the log names the packages it would remove and the install
+    fails as before.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 09 Dec 2026 21:03:19 +0700
+
 caramos-app-center (1.2.0) noble; urgency=medium
 
   * Find apps searches on the computer. It downloads the apps site's whole
