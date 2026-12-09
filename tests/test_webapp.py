@@ -182,6 +182,7 @@ class HelperTests(unittest.TestCase):
     def run_helper(self, action: str, app_id: str, directory: Path, installed: set[str]) -> list[dict]:
         stream = io.StringIO()
         run = helper.Helper(CATALOG, DATA / "recipes", stream)
+        run.dependencies_broken = lambda: False  # never the test machine's own apt-get check (helper.APT_CHECK)
         run.launcher_dir = directory
         run.installed_debs = lambda packages: installed & set(packages)
         apt_calls = []
