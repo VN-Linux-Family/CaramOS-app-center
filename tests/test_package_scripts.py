@@ -175,6 +175,7 @@ class HelperRepairTests(unittest.TestCase):
         stream = io.StringIO()
         runner = helper.Helper(self.catalog, self.recipes, stream)
         runner.dpkg_interrupted = lambda: False
+        runner.dependencies_broken = lambda: False  # never the test machine's own apt-get check (helper.APT_CHECK)
         runner.repair_scripts = repair
         self.assertEqual(helper.EXIT_OK, runner.run(action, ids))
         return [json.loads(line) for line in stream.getvalue().splitlines()]

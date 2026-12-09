@@ -245,6 +245,7 @@ class HelperFlathubTests(unittest.TestCase):
     def run_flathub(self, action: str, states: list[str]) -> tuple[int, list[dict], list, list, list]:
         stream = io.StringIO()
         run = helper.Helper(CATALOG, DATA / "recipes", stream)
+        run.dependencies_broken = lambda: False  # never the test machine's own apt-get check (helper.APT_CHECK)
         states = list(states)
         run.flathub_state = lambda: states.pop(0) if len(states) > 1 else states[0]
         apt_calls, commands, installs = [], [], []
@@ -304,6 +305,7 @@ class HelperFlathubTests(unittest.TestCase):
     def test_catalog_flatpak_apps_get_flathub_too(self) -> None:
         stream = io.StringIO()
         run = helper.Helper(CATALOG, DATA / "recipes", stream)
+        run.dependencies_broken = lambda: False  # never the test machine's own apt-get check (helper.APT_CHECK)
         run.flathub_state = lambda: flatpak_ops.NO_REMOTE
         commands = []
         with patch.object(helper, "_stream", side_effect=lambda args, *_a, **_k: commands.append(args) or 0), \

@@ -74,6 +74,16 @@ DPKG_ERRORS = "Errors were encountered while processing:"
 # (CaramOS tickets H-1218, H-1221); the helper runs it first. APT looks at the same files.
 DPKG_UPDATES = Path("/var/lib/dpkg/updates")
 DPKG_CONFIGURE = ["dpkg", "--configure", "-a", "--force-confdef", "--force-confold"]
+# An install that stopped after dpkg unpacked its packages but before it installed them all leaves packages without
+# what they depend on: the live USB dropped off while the Microsoft fonts installed, ubuntu-release-upgrader-core
+# never came, and APT refused every install after it, "Unmet dependencies. Try 'apt --fix-broken install'" (CaramOS
+# ticket H-1263); dpkg --configure -a cannot finish that. apt-get check finds it, and the helper runs apt-get -f install
+# first, unless its simulation removes a package: removing something is for a person to decide.
+APT_CHECK = ["apt-get", "-o", "Debug::NoLocking=1", "check"]
+APT_UNMET = "Unmet dependencies"
+APT_FIX_SIM = ["apt-get", "-s", "-o", "Debug::NoLocking=1", *APT_KEEP_ORPHANS, "-f", "install"]
+APT_FIX = [*APT_BASE, *APT_KEEP_ORPHANS, "-f", "install"]
+APT_CHECK_TIMEOUT = 120
 FLATHUB_ACTIONS = {"flathub-install": "install", "flathub-remove": "remove"}
 # What a computer without Flatpak gets before a Flatpak app (both come with CaramOS; only someone forcing them out
 # removes them).
@@ -223,6 +233,35 @@ def removed_along(packages: tuple[str, ...] | list[str], run: Callable[[list[str
     return sorted(name for name in others if name not in automatic)
 
 
+def _run_status(args: list[str]) -> tuple[int, str]:
+    """The exit status and the output (stdout and stderr) of a command run with the recipes' environment; -1 when it
+    could not run."""
+
+    try:
+        completed = subprocess.run(args, check=False, capture_output=True, text=True, env=dict(RECIPE_ENV),
+                                   stdin=subprocess.DEVNULL, timeout=APT_CHECK_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired):
+        return -1, ""
+    return completed.returncode, completed.stdout + completed.stderr
+
+
+def dependencies_broken(run: Callable[[list[str]], tuple[int, str]] = _run_status) -> bool:
+    """Whether apt-get check finds packages without what they depend on (APT_CHECK). Any other failure of apt-get
+    check (a lock it could not open, a list it could not read) is not that."""
+
+    code, output = run(APT_CHECK)
+    return code != 0 and APT_UNMET in output
+
+
+def fix_removals(run: Callable[[list[str]], tuple[int, str]] = _run_status) -> list[str] | None:
+    """The packages apt-get -f install would remove, from its simulation (APT_FIX_SIM); None when it cannot say."""
+
+    code, output = run(APT_FIX_SIM)
+    if code != 0:
+        return None
+    return sorted({line.split()[1].split(":")[0] for line in output.splitlines() if line.startswith("Remv ")})
+
+
 def dpkg_interrupted(updates: Path = DPKG_UPDATES) -> bool:
     try:
         return any(entry.name.isdigit() for entry in updates.iterdir())
@@ -247,6 +286,9 @@ class Helper:
         self.flathub_state = flatpak_ops.flathub_state
         self.dpkg_interrupted = dpkg_interrupted
         self.dpkg_finished = False
+        self.dependencies_broken = dependencies_broken
+        self.fix_removals = fix_removals
+        self.dependencies_checked = False
         self.removed_along = removed_along
         self.repair_scripts = package_scripts.repair
         self.scripts_repaired = False
@@ -439,6 +481,29 @@ class Helper:
         if _stream(DPKG_CONFIGURE, lambda line: self._log(app, line), env=dict(RECIPE_ENV)) != 0:
             self._log(app, "dpkg could not finish the interrupted install; the install may fail")
 
+    def _fix_broken_dependencies(self, app: App) -> None:
+        """apt-get -f install, once, when an earlier install left packages without what they depend on (APT_CHECK):
+        without it every install fails. Not when it would remove a package; the install then fails as before."""
+
+        if self.dependencies_checked:
+            return
+        self.dependencies_checked = True
+        if not self.dependencies_broken():
+            return
+        removals = self.fix_removals()
+        if removals is None:
+            self._log(app, "Packages lack what they depend on, and apt-get could not say how to fix it; "
+                           "the install may fail")
+            return
+        if removals:
+            self._log(app, "Packages lack what they depend on, but apt-get -f install would remove "
+                           f"{', '.join(removals)}: leaving it as it is; the install may fail")
+            return
+        self._log(app, "An earlier install stopped half-way and left packages without what they depend on: "
+                       "finishing it first with apt-get -f install")
+        if _stream(APT_FIX, lambda line: self._log(app, line), env=dict(RECIPE_ENV)) != 0:
+            self._log(app, "apt-get -f install could not finish it; the install may fail")
+
     def _with_debconf_retry(self, app: App, work: Callable[[], None], installs: bool) -> None:
         """work(); when it installs and failed while another program kept debconf's database locked, work() once more
         after waiting for it."""
@@ -471,6 +536,7 @@ class Helper:
             if app.method != "flatpak" or action == "install":
                 self._repair_package_scripts(app)
                 self._finish_interrupted_dpkg(app)
+                self._fix_broken_dependencies(app)
             self._with_debconf_retry(app, lambda: method(app, action), action == "install")
         except Exception as exc:  # report and carry on with the next app
             broken = tuple(self.dpkg_errors.packages)
@@ -621,6 +687,7 @@ class Helper:
         try:
             self._repair_package_scripts(job)
             self._finish_interrupted_dpkg(job)
+            self._fix_broken_dependencies(job)
             if verb == "pkg-remove":
                 # Spec 7.7 step 4: the last check runs right before the removal. Once the lock is free, the package
                 # database is read, the removal simulated again, and run at once without waiting for the lock again
@@ -788,6 +855,7 @@ class Helper:
     def _recipe_remove_first(self, app: App) -> None:
         self._repair_package_scripts(app)
         self._finish_interrupted_dpkg(app)
+        self._fix_broken_dependencies(app)
         self._log(app, f"{app.name} cannot be installed twice: removing it first")
         self._recipe(app, "remove")
 

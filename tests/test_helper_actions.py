@@ -115,6 +115,7 @@ class HelperCase(unittest.TestCase):
         run.history_file = self.history_file
         run.extended_states = self.extended_states
         run.dpkg_interrupted = lambda: False
+        run.dependencies_broken = lambda: False  # never the test machine's own apt-get check (helper.APT_CHECK)
         run.dpkg_locked = lambda: False
         run.repair_scripts = lambda: []
         run.installed_apps = lambda catalog: set()

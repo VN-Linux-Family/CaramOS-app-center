@@ -5,7 +5,9 @@
 - the CaramOS installer on the live USB keeps debconf locked: an install that fails for it waits until it is
   free and tries once more, or says so; other installs do not wait;
 - a source that no longer works fails apt-get update: the install goes on with the lists there are;
-- a download cut in the middle goes on from where it stopped.
+- a download cut in the middle goes on from where it stopped;
+- an install that stopped between unpacking and configuring left packages without what they depend on (the live USB
+  dropped off in the middle, H-1263): apt-get -f install finishes it first, unless it would remove a package.
 """
 
 from __future__ import annotations
@@ -69,11 +71,14 @@ echo PROGRESS 100
         path.chmod(0o755)
 
     def run_helper(self, ids: list[str], *, installed: set[str] = frozenset(), locked=lambda: False,
-                   wait: float = 0, interrupted=lambda: False) -> tuple[int, list[dict]]:
+                   wait: float = 0, interrupted=lambda: False, broken=lambda: False,
+                   removals=lambda: []) -> tuple[int, list[dict]]:
         stream = io.StringIO()
         runner = helper.Helper(self.catalog, self.recipes, stream)
         runner.installed_apps = lambda catalog: set(installed)
         runner.dpkg_interrupted = interrupted
+        runner.dependencies_broken = broken
+        runner.fix_removals = removals
         runner.debconf_locked = locked
         runner.debconf_wait = wait
         with patch.object(helper, "DEBCONF_POLL", 0.01):
@@ -183,6 +188,7 @@ echo PROGRESS 100
 
         calls.clear()
         runner = helper.Helper(self.catalog, self.recipes, io.StringIO())
+        runner.dependencies_broken = lambda: False  # never the test machine's own apt-get check (helper.APT_CHECK)
         runner.installed_apps = lambda catalog: {"pinyin-test"}
         runner.removed_along = lambda packages: []
         with patch.object(helper, "_stream", side_effect=fake_stream):
@@ -219,6 +225,88 @@ echo PROGRESS 100
         with patch.object(helper, "_stream", side_effect=fake_stream):
             self.run_helper(["vlc-test"])
         self.assertNotIn(helper.DPKG_CONFIGURE, calls)
+
+    def fake_runs(self) -> tuple[list[list[str]], object]:
+        calls = []
+
+        def fake_stream(args, on_line, *, env=None, timeout=helper.RECIPE_TIMEOUT):
+            calls.append(args)
+            return 0
+
+        return calls, fake_stream
+
+    def test_packages_left_without_their_dependencies_are_fixed_first_once(self) -> None:
+        """The live USB dropped off while the Microsoft fonts installed: ubuntu-release-upgrader-core never came, and
+        every install after it failed, "Unmet dependencies. Try 'apt --fix-broken install'" (CaramOS ticket H-1263)."""
+
+        calls, fake_stream = self.fake_runs()
+        checks = []
+        with patch.object(helper, "_stream", side_effect=fake_stream):
+            code, events = self.run_helper(["vlc-test", "good-app"], broken=lambda: checks.append(1) or True)
+        self.assertEqual(helper.EXIT_OK, code)
+        self.assertEqual(1, len(checks))
+        self.assertEqual(helper.APT_FIX, calls[0])
+        self.assertEqual(1, calls.count(helper.APT_FIX))
+        self.assertEqual(["-f", "install"], helper.APT_FIX[-2:])
+        self.assertIn("--force-confold", " ".join(helper.APT_FIX))
+        self.assertIn("apt-get -f install", self.log_text(events))
+
+    def test_the_fix_runs_after_an_interrupted_dpkg_is_finished(self) -> None:
+        calls, fake_stream = self.fake_runs()
+        with patch.object(helper, "_stream", side_effect=fake_stream):
+            self.run_helper(["vlc-test"], interrupted=lambda: True, broken=lambda: True)
+        self.assertEqual([helper.DPKG_CONFIGURE, helper.APT_FIX], calls[:2])
+
+    def test_a_fix_that_would_remove_packages_is_left_alone(self) -> None:
+        calls, fake_stream = self.fake_runs()
+        with patch.object(helper, "_stream", side_effect=fake_stream):
+            self.run_helper(["vlc-test"], broken=lambda: True,
+                            removals=lambda: ["ttf-mscorefonts-installer", "update-manager-core"])
+        self.assertNotIn(helper.APT_FIX, calls)
+
+    def test_a_fix_apt_get_cannot_simulate_is_left_alone(self) -> None:
+        calls, fake_stream = self.fake_runs()
+        with patch.object(helper, "_stream", side_effect=fake_stream):
+            code, events = self.run_helper(["vlc-test"], broken=lambda: True, removals=lambda: None)
+        self.assertNotIn(helper.APT_FIX, calls)
+        self.assertIn("could not", self.log_text(events))
+
+    def test_sound_dependencies_are_left_alone(self) -> None:
+        calls, fake_stream = self.fake_runs()
+        simulated = []
+        with patch.object(helper, "_stream", side_effect=fake_stream):
+            self.run_helper(["vlc-test"], removals=lambda: simulated.append(1) or [])
+        self.assertNotIn(helper.APT_FIX, calls)
+        self.assertEqual([], simulated)
+
+    def test_only_unmet_dependencies_count_as_broken(self) -> None:
+        unmet = ("The following packages have unmet dependencies:\n"
+                 " update-manager-core : Depends: ubuntu-release-upgrader-core (>= 1:18.04.9) but it is not installed\n"
+                 "E: Unmet dependencies. Try 'apt --fix-broken install' with no packages (or specify a solution).\n")
+        self.assertTrue(helper.dependencies_broken(lambda args: (100, unmet)))
+        self.assertFalse(helper.dependencies_broken(lambda args: (0, "")))
+        self.assertFalse(helper.dependencies_broken(lambda args: (100, "E: Could not open lock file /var/lib/dpkg/lock")))
+        self.assertFalse(helper.dependencies_broken(lambda args: (-1, "")))
+        asked = []
+        helper.dependencies_broken(lambda args: asked.append(args) or (0, ""))
+        self.assertEqual(helper.APT_CHECK, asked[0])
+
+    def test_the_fix_simulation_names_what_it_would_remove(self) -> None:
+        fixes = ("0 upgraded, 1 newly installed, 0 to remove and 33 not upgraded.\n"
+                 "Inst ubuntu-release-upgrader-core (1:24.04.29 Ubuntu:24.04/noble-updates [all])\n"
+                 "Conf ubuntu-release-upgrader-core (1:24.04.29 Ubuntu:24.04/noble-updates [all])\n")
+        removes = ("0 upgraded, 0 newly installed, 3 to remove and 33 not upgraded.\n"
+                   "Remv ttf-mscorefonts-installer [3.8.1ubuntu1] [update-manager-core:amd64 ]\n"
+                   "Remv update-notifier-common [3.192.68.2] [update-manager-core:amd64 ]\n"
+                   "Remv update-manager-core:amd64 [1:24.04.12]\n")
+        self.assertEqual([], helper.fix_removals(lambda args: (0, fixes)))
+        self.assertEqual(["ttf-mscorefonts-installer", "update-manager-core", "update-notifier-common"],
+                         helper.fix_removals(lambda args: (0, removes)))
+        self.assertIsNone(helper.fix_removals(lambda args: (100, "E: Unable to correct problems")))
+        asked = []
+        helper.fix_removals(lambda args: asked.append(args) or (0, ""))
+        self.assertEqual(helper.APT_FIX_SIM, asked[0])
+        self.assertIn("-s", helper.APT_FIX_SIM)
 
     def test_journal_files_named_by_number_mean_interrupted(self) -> None:
         updates = self.recipes / "updates"
@@ -341,6 +429,7 @@ class RemovalGuardTests(unittest.TestCase):
         stream = io.StringIO()
         runner = helper.Helper(catalog, DATA / "recipes", stream)
         runner.dpkg_interrupted = lambda: False
+        runner.dependencies_broken = lambda: False
         runner.removed_along = lambda packages: needed
         calls = []
 

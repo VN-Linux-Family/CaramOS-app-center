@@ -237,7 +237,9 @@ class HelperRunTests(unittest.TestCase):
 
     def run_helper(self, ids: list[str]) -> tuple[int, list[dict]]:
         stream = io.StringIO()
-        code = helper.Helper(self.catalog, self.recipes, stream).run("install", ids)
+        runner = helper.Helper(self.catalog, self.recipes, stream)
+        runner.dependencies_broken = lambda: False  # never the test machine's own apt-get check (helper.APT_CHECK)
+        code = runner.run("install", ids)
         return code, [json.loads(line) for line in stream.getvalue().splitlines()]
 
     def test_streams_progress_and_logs_and_carries_on_after_a_failure(self) -> None:
@@ -275,6 +277,7 @@ class HelperRunTests(unittest.TestCase):
             on_progress(100, "")
 
         runner = helper.Helper(catalog, DATA / "recipes", stream)
+        runner.dependencies_broken = lambda: False  # never the test machine's own apt-get check (helper.APT_CHECK)
         # Flatpak and Flathub as CaramOS has them: the test must not depend on the machine running it (the CI runner
         # has no Flatpak, and the helper would try to install it).
         runner.flathub_state = lambda: helper.flatpak_ops.READY
