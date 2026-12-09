@@ -78,11 +78,12 @@ DPKG_CONFIGURE = ["dpkg", "--configure", "-a", "--force-confdef", "--force-confo
 # what they depend on: the live USB dropped off while the Microsoft fonts installed, ubuntu-release-upgrader-core
 # never came, and APT refused every install after it, "Unmet dependencies. Try 'apt --fix-broken install'" (CaramOS
 # ticket H-1263); dpkg --configure -a cannot finish that. apt-get check finds it, and the helper runs apt-get -f install
-# first, unless its simulation removes a package: removing something is for a person to decide.
+# first, unless its simulation removes a package: removing something is for a person to decide. --no-remove keeps it so
+# when another program changed the packages between the simulation and the run.
 APT_CHECK = ["apt-get", "-o", "Debug::NoLocking=1", "check"]
 APT_UNMET = "Unmet dependencies"
 APT_FIX_SIM = ["apt-get", "-s", "-o", "Debug::NoLocking=1", *APT_KEEP_ORPHANS, "-f", "install"]
-APT_FIX = [*APT_BASE, *APT_KEEP_ORPHANS, "-f", "install"]
+APT_FIX = [*APT_BASE, *APT_KEEP_ORPHANS, "--no-remove", "-f", "install"]
 APT_CHECK_TIMEOUT = 120
 FLATHUB_ACTIONS = {"flathub-install": "install", "flathub-remove": "remove"}
 # What a computer without Flatpak gets before a Flatpak app (both come with CaramOS; only someone forcing them out

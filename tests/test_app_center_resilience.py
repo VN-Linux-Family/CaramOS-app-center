@@ -249,6 +249,7 @@ echo PROGRESS 100
         self.assertEqual(1, calls.count(helper.APT_FIX))
         self.assertEqual(["-f", "install"], helper.APT_FIX[-2:])
         self.assertIn("--force-confold", " ".join(helper.APT_FIX))
+        self.assertIn("--no-remove", helper.APT_FIX)
         self.assertIn("apt-get -f install", self.log_text(events))
 
     def test_the_fix_runs_after_an_interrupted_dpkg_is_finished(self) -> None:
