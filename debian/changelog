@@ -1,3 +1,24 @@
+caramos-app-center (1.3.0) noble; urgency=medium
+
+  * LINE, in Chat and meetings (ticket H-1266). LINE has no Linux app and
+    ends LINE for Chrome on 26/1/2027, so the App Center installs Ubuntu's
+    Wine with a small package of ours, caramos-line, which puts LINE in
+    the menu. The first time a user opens it, caramos-line makes a Wine
+    folder of that user's own, downloads LINE's Windows installer from
+    LINE's server, checks that LY Corporation signed it, and shows it; LINE
+    then updates itself. caramos-line is line-desktop 0.1.0 by michaelyshung
+    (MIT licence) with changes for CaramOS. Unofficial: before it installs,
+    the App Center says that LY Corporation does not support it, that it
+    signs Wine's DLLs with a certificate it makes (LINE runs only with signed
+    system DLLs, and a LINE update may block this), and that logging in here
+    logs out LINE on another computer; its card says "The Windows version,
+    run through Wine". Tried on CaramOS 1.5.4 Xfce, from the App Center up
+    to LINE's login screen. Removing it removes caramos-line; Wine is then
+    no longer needed, and each user's LINE stays in
+    ~/.local/share/caramos-line.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 09 Dec 2026 23:33:48 +0700
+
 caramos-app-center (1.2.1) noble; urgency=medium
 
   * Zalo goes on from where a cut download stopped. When the Wi-Fi dropped

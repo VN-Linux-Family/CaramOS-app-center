@@ -22,7 +22,7 @@
       "web_category": "communication",
       "title": {"vi": "Liên lạc và họp trực tuyến", "en": "Chat and meetings"},
       "choice": "multi",
-      "apps": ["zalo-full", "telegram", "zoom", "teams", "discord"],
+      "apps": ["zalo-full", "line", "telegram", "zoom", "teams", "discord"],
       "default": []
     },
     {
@@ -289,6 +289,53 @@
       "community": true,
       "detect": {"zalo_flavour": "full"},
       "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Zalo.", "en": "Free of charge but closed source, under Zalo's terms."}}
+    },
+    {
+      "id": "line",
+      "name": "LINE",
+      "category": "chat",
+      "icon": "line.png",
+      "summary": {"vi": "Nhắn tin LINE bằng bản cho Windows của LINE, chạy qua Wine", "en": "LINE messaging with LINE's own Windows app, through Wine"},
+      "pros": {
+        "vi": ["Bản LINE chính hãng cho Windows, tải thẳng từ máy chủ của LINE", "Vẫn dùng được sau khi LINE ngừng bản cho Chrome ngày 26/1/2027", "LINE tự cập nhật như trên Windows"],
+        "en": ["LINE's own Windows app, downloaded from LINE's server", "Keeps working after LINE ends LINE for Chrome on 26/1/2027", "LINE updates itself as on Windows"]
+      },
+      "cons": {
+        "vi": ["Không chính thức: LINE không hỗ trợ Linux hay Wine, một bản cập nhật của LINE có thể làm nó ngừng chạy", "Mỗi tài khoản chỉ đăng nhập trên một máy tính cùng lúc", "Gọi thoại và gọi video chưa được thử"],
+        "en": ["Unofficial: LINE does not support Linux or Wine, and a LINE update may stop it from working", "An account can be logged in on one computer at a time", "Voice and video calls have not been tried"]
+      },
+      "size_mb": 1500,
+      "website": "https://line.me/",
+      "install": {"recipe": "line"},
+      "source": "wine",
+      "detect": {"deb": "caramos-line"},
+      "warning": {
+        "heading": {"vi": "Cài LINE qua Wine?", "en": "Install LINE through Wine?"},
+        "body": {
+          "vi": "LINE không có bản cho Linux. App Center cài Wine; lần đầu bạn mở LINE, máy tải bản LINE cho Windows từ máy chủ của LINE rồi hiện cửa sổ cài của LINE. Cách này không chính thức: LY Corporation, công ty làm LINE, không hỗ trợ nó. Bọn mình đã thử tới màn hình đăng nhập, chưa thử nhắn tin hay gọi điện.",
+          "en": "LINE has no Linux app. The App Center installs Wine; the first time you open LINE, the computer downloads LINE's Windows app from LINE's server and shows LINE's installer. This is unofficial: LY Corporation, the company behind LINE, does not support it. We have tried it up to the login screen, not messaging or calls."
+        },
+        "points": {
+          "vi": [
+            "Lần đầu mở LINE mất khoảng 2 phút. Khi cửa sổ cài của LINE hiện ra, bạn đánh dấu đồng ý với điều khoản của LINE rồi bấm nút màu xanh lá.",
+            "LINE chỉ chạy khi các tệp hệ thống của Windows có chữ ký. Vì vậy máy ký các tệp đó của Wine bằng một chứng chỉ tự tạo, chỉ trong thư mục LINE của bạn. Một bản cập nhật của LINE có thể chặn cách này bất cứ lúc nào.",
+            "Mỗi tài khoản LINE chỉ đăng nhập trên một máy tính cùng lúc. Đăng nhập ở đây thì LINE trên máy tính khác, kể cả LINE cho Chrome, bị đăng xuất.",
+            "Wine và LINE chiếm khoảng 1,5 GB ổ đĩa."
+          ],
+          "en": [
+            "The first time, LINE takes about 2 minutes to open. When LINE's installer shows, tick that you agree to LINE's terms and press the green button.",
+            "LINE only runs when Windows' system files are signed, so the computer signs Wine's copies of them with a certificate it makes, only in your LINE folder. A LINE update may block this at any time.",
+            "A LINE account can be logged in on one computer at a time. Logging in here logs out LINE on another computer, LINE for Chrome included.",
+            "Wine and LINE take about 1.5 GB of disk space."
+          ]
+        },
+        "learn_more": {"vi": "https://github.com/michaelyshung/line-desktop", "en": "https://github.com/michaelyshung/line-desktop"}
+      },
+      "remove_note": {
+        "vi": "Tin nhắn và phiên đăng nhập LINE của từng người dùng vẫn được giữ trong thư mục ~/.local/share/caramos-line. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's LINE messages and login stay in ~/.local/share/caramos-line. Delete that folder to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "LINE miễn phí nhưng mã nguồn đóng, theo điều khoản của LY Corporation. Phần chạy LINE qua Wine dựa trên line-desktop, giấy phép MIT.", "en": "LINE is free of charge but closed source, under LY Corporation's terms. The part that runs it through Wine is based on line-desktop, MIT licence."}}
     },
     {
       "id": "telegram",

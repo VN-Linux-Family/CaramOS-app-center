@@ -23,7 +23,8 @@ class ShippedCatalogTests(unittest.TestCase):
     def test_loads_with_every_recipe_present_and_executable(self) -> None:
         recipes = {app.recipe for app in self.catalog.apps.values() if app.method == "recipe"}
         self.assertEqual({"wps-office", "google-chrome", "coccoc", "microsoft-edge", "zalo-full", "zoom", "ms-fonts",
-                          "exelearning", "anydesk", "vgca-xeonline", "ky-so-da-nang", "veyon-4-11", "veyon-4-7", "chitup-office"}, recipes)
+                          "exelearning", "anydesk", "vgca-xeonline", "ky-so-da-nang", "veyon-4-11", "veyon-4-7", "chitup-office",
+                          "line"}, recipes)
 
     def test_first_run_steps_offer_the_choices_from_issue_46(self) -> None:
         steps = {step.id: step for step in self.catalog.steps}
@@ -237,6 +238,7 @@ class ShippedCatalogTests(unittest.TestCase):
         self.assertEqual("caramos", sources["firefox"])
         self.assertEqual("caramos-package", sources["caramos-business"])  # from the CaramOS PPA, not Ubuntu's
         self.assertEqual("caramos-package", sources["caramos-ky-so"])
+        self.assertEqual("wine", sources["line"])  # LINE's own Windows app, not a Linux version
 
     def test_business_apps(self) -> None:
         # CaramOS Doanh nghiệp: the company's wallpaper and shared folders, a package of the CaramOS PPA.

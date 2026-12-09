@@ -18,8 +18,16 @@ License: other
  BSD-2-clause), leocad.svg (leocad, GPL-2), tuxtype.svg (tuxtype, GPL-2),
  exelearning.png (eXeLearning's own .deb, AGPL-3+) and anydesk.svg
  (AnyDesk's own .deb; AnyDesk's trademark). spotify.png is the logo Flathub
- shows for com.spotify.Client, Spotify's trademark. The website apps show
+ shows for com.spotify.Client, Spotify's trademark. line.png is the icon of LINE's own
+ installer (LineInst.exe), LY Corporation's trademark. The website apps show
  icons of the desktop's icon theme, not the websites' logos.
+
+Files: usr/lib/caramos-app-center/line/*
+Copyright: 2026 michaelyshung
+           2026 Vietnam Linux Family
+License: MIT
+ caramos-line is line-desktop 0.1.0 (https://github.com/michaelyshung/line-desktop)
+ with changes for CaramOS; hide-shadows.py is line-desktop's own.
 
 License: GPL-3+
  This program is free software: you can redistribute it and/or modify it under
@@ -33,3 +41,22 @@ License: GPL-3+
  .
  On Debian systems, the complete text of the GNU General Public License version
  3 can be found in /usr/share/common-licenses/GPL-3.
+
+License: MIT
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.

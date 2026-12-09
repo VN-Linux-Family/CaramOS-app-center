@@ -12,7 +12,8 @@ PY_SCRIPTS := usr/bin/caramos-app-center usr/lib/caramos-app-center/caramos-app-
 	usr/share/caramos-app-center/recipes/vgca-xeonline usr/share/caramos-app-center/recipes/ky-so-da-nang \
 	usr/share/caramos-app-center/recipes/chitup-office \
 	usr/share/caramos-app-center/recipes/veyon-4-7 usr/share/caramos-app-center/recipes/veyon-4-11 \
-	usr/share/caramos-app-center/recipes/lib/veyon_versions.py
+	usr/share/caramos-app-center/recipes/lib/veyon_versions.py \
+	usr/lib/caramos-app-center/line/hide-shadows.py
 UI_SOURCES := $(sort $(wildcard usr/lib/python3/dist-packages/caramos_app_center/ui/*.py)) \
 	usr/lib/python3/dist-packages/caramos_app_center/problem.py usr/lib/python3/dist-packages/caramos_app_center/webview.py \
 	usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py \

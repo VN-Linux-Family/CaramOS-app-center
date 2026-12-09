@@ -1,0 +1,110 @@
+#!/bin/bash
+# LINE for Windows, LINE's own app, through Wine (ticket H-1266: LINE has no Linux app, and LINE for Chrome ends on
+# 26/1/2027). Unofficial: LY Corporation does not support Linux or Wine; the App Center says so before it installs.
+#
+# install: Ubuntu's Wine (9.0 on noble; LINE's installer is a 32-bit program, so wine32:i386 too), osslsigncode and
+#          the fonts LINE's text needs, through a small package of ours, caramos-line, that depends on them and puts
+#          LINE in the menu. Opening it runs /usr/lib/caramos-app-center/line/caramos-line open, which sets LINE up
+#          for that user the first time (their own Wine prefix in ~/.local/share/caramos-line, LINE's installer from
+#          LINE's server, checked to be signed by LY Corporation) and starts it. LINE then updates itself.
+# remove:  remove caramos-line. Wine was installed for it only, so apt then lists Wine as no longer needed; wine32:i386,
+#          which the recipe asked for by name, is marked the same way when the recipe installed it (not removed: a
+#          program the user installed later may need it). Each user's LINE (messages, login) stays in
+#          ~/.local/share/caramos-line.
+. /usr/share/caramos-app-center/recipes/lib/common.sh
+
+PACKAGE=caramos-line
+VERSION=1.0
+# wine32:i386 cannot be a dependency of an Architecture: all package; it is installed beside it. 9.0~: Ubuntu's
+# version is 9.0~repack-4build3, which is lower than 9.0.
+DEPENDS="wine (>= 9.0~), wine64, osslsigncode, fonts-symbola, fonts-noto-cjk, python3, libnotify-bin, xdg-user-dirs"
+STATE_DIR=/var/lib/caramos-app-center
+ADDED_WINE32="$STATE_DIR/line-added-wine32"
+
+installed() {
+    [ "$(dpkg-query -W -f='${db:Status-Abbrev}' "$1" 2>/dev/null)" = "ii " ]
+}
+
+# build_package DIR: write caramos-line's .deb into DIR and print its path.
+build_package() {
+    local root="$1/$PACKAGE" deb="$1/${PACKAGE}_${VERSION}_all.deb"
+    mkdir -p "$root/DEBIAN" "$root/usr/share/applications"
+    cat >"$root/DEBIAN/control" <<EOF
+Package: $PACKAGE
+Version: $VERSION
+Architecture: all
+Maintainer: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Depends: $DEPENDS
+Section: net
+Priority: optional
+Description: LINE for Windows through Wine, set up by the CaramOS App Center
+ Puts LINE in the menu. The first time a user opens it, it sets up LINE's own
+ Windows app for that user through Wine and then starts it. Unofficial: not
+ made or supported by LY Corporation.
+EOF
+    cat >"$root/usr/share/applications/$PACKAGE.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=LINE
+GenericName=Messenger
+GenericName[vi]=Nhắn tin
+Comment=LINE for Windows through Wine (unofficial)
+Comment[vi]=LINE bản Windows chạy qua Wine (không chính thức)
+Exec=/usr/lib/caramos-app-center/line/caramos-line open
+Icon=/usr/share/caramos-app-center/icons/line.png
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+Keywords=chat;messenger;line;nhắn tin;
+StartupNotify=true
+StartupWMClass=line.exe
+EOF
+    chmod -R u=rwX,go=rX "$root"
+    dpkg-deb --root-owner-group --build "$root" "$deb" >/dev/null
+    printf '%s\n' "$deb"
+}
+
+remove_line() {
+    if installed "$PACKAGE"; then
+        remove_packages "$PACKAGE"
+    fi
+    if [ -e "$ADDED_WINE32" ] && installed wine32:i386; then
+        apt-mark auto wine32:i386
+    fi
+    rm -f "$ADDED_WINE32"
+}
+
+install_line() {
+    local deb add_wine32=no
+    progress 2
+    if ! dpkg --print-foreign-architectures | grep -qx i386; then
+        dpkg --add-architecture i386
+    fi
+    progress 5
+    # A source that no longer works (another program's repository) fails apt-get update as a whole, though the other
+    # lists are fresh, as the helper does for apt installs.
+    "${APT_GET[@]}" update || echo "apt-get update reported errors; installing from the lists it has"
+    progress 20
+    installed wine32:i386 || add_wine32=yes
+    deb="$(build_package "$WORK_DIR")"
+    progress 25
+    "${APT_GET[@]}" install -y "$deb" wine32:i386
+    if [ "$add_wine32" = yes ]; then
+        mkdir -p "$STATE_DIR"
+        : >"$ADDED_WINE32"
+    fi
+    progress 100
+}
+
+main() {
+    require_action "${1:-}"
+    if [ "$1" = remove ]; then
+        remove_line
+    else
+        install_line
+    fi
+}
+
+# Sourced by the tests, run by the helper.
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+    main "$@"
+fi
