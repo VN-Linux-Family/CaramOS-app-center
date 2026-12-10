@@ -34,6 +34,8 @@ APP_ID = "net.vietnamlinuxfamily.CaramOSAppCenter"
 PAGES = ("suggest", "search", "installed", "updates")
 
 
+WINDOW_ICON = "caramos-logo"
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="caramos-app-center")
     # --wizard was the picker's flag while the store was the default; still accepted.
@@ -69,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
 
     gi.require_version("Gtk", "4.0")
     gi.require_version("Adw", "1")
-    from gi.repository import Adw, Gio, GLib
+    from gi.repository import Adw, Gio, GLib, Gtk
 
     from .common import load_css
     from .window import MainWindow
@@ -87,6 +89,9 @@ def main(argv: list[str] | None = None) -> int:
 
     GLib.set_prgname("caramos-app-center")
     GLib.set_application_name(_("CaramOS App Center"))
+    # The window's icon, as caramos-app-center.desktop's. Xfce's window list (the Bar's "Hiện tên cửa sổ" of Tùy
+    # biến) reads the window's own icon, which GTK 4 sets only from an icon name: it showed a blank one.
+    Gtk.Window.set_default_icon_name(WINDOW_ICON)
     application = Adw.Application(application_id=APP_ID)
     # The link to open when this process makes the window (the window checks it; an invalid one gets an error page),
     # and the section to open on.
