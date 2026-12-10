@@ -10,4 +10,3 @@ Terminal=false
 NoDisplay=true
 MimeType=x-scheme-handler/caramos-app;
 StartupNotify=true
-StartupWMClass=caramos-app-center
