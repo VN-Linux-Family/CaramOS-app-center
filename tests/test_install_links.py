@@ -315,6 +315,15 @@ class HelperFlathubTests(unittest.TestCase):
 
 
 class LauncherTests(unittest.TestCase):
+    def test_only_the_main_launcher_claims_the_window(self) -> None:
+        """One App Center icon on the taskbar: with the helpers (link, app list, Windows file) also naming the window's
+        class, Cinnamon took caramos-app-center-link.desktop for the window, and a pinned App Center got a second
+        icon beside it while the window was open."""
+
+        claims = sorted(path.name for path in (ROOT / "usr/share/applications").glob("caramos-app-center*.desktop")
+                        if "StartupWMClass=caramos-app-center" in path.read_text(encoding="utf-8").splitlines())
+        self.assertEqual(["caramos-app-center.desktop"], claims)
+
     def test_the_link_handler(self) -> None:
         desktop = (ROOT / "usr/share/applications/caramos-app-center-link.desktop").read_text(encoding="utf-8")
         lines = desktop.splitlines()

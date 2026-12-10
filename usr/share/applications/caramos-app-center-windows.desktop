@@ -10,4 +10,3 @@ Terminal=false
 NoDisplay=true
 MimeType=application/x-msdownload;application/x-ms-dos-executable;application/vnd.microsoft.portable-executable;application/x-dosexec;application/x-msi;application/x-ms-installer;application/msix;application/msixbundle;application/appx;application/appxbundle;
 StartupNotify=true
-StartupWMClass=caramos-app-center
