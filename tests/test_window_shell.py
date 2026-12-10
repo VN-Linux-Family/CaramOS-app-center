@@ -359,7 +359,8 @@ class WindowShellTests(unittest.TestCase):
         self.assertIsInstance(window.jobs, JobController)
         self.assertIsInstance(window.inventory, InventoryStore)
         split = self.find(window, self.Adw.NavigationSplitView)
-        self.assertEqual((220, 260), (split.get_min_sidebar_width(), split.get_max_sidebar_width()))
+        self.assertEqual((220, 300, 0.3), (split.get_min_sidebar_width(), split.get_max_sidebar_width(),
+                                           round(split.get_sidebar_width_fraction(), 2)))
         self.assertEqual((1080, 760), window.get_default_size())
         window._on_detected(set())
         self.assertEqual("wizard", window.stack.get_visible_child_name())
