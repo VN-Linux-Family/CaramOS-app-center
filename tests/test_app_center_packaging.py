@@ -58,6 +58,12 @@ class PackagingTests(unittest.TestCase):
         self.assertIn("NoDisplay=true", autostart)
         # CaramOS Xfce (2 GB computers, school labs) shows the first-run picker too.
         self.assertIn("OnlyShowIn=X-Cinnamon;XFCE;\n", autostart)
+        # The window's icon is the menu's (Xfce's window list reads the window's own icon).
+        app = (ROOT / "usr/lib/python3/dist-packages/caramos_app_center/ui/app.py").read_text(encoding="utf-8")
+        icon = re.search(r'^WINDOW_ICON = "([^"]+)"$', app, re.M)
+        self.assertIsNotNone(icon)
+        self.assertIn(f"Icon={icon.group(1)}\n", menu)
+        self.assertIn("Gtk.Window.set_default_icon_name(WINDOW_ICON)", app)
 
     def test_translations_are_compiled_at_build_time(self) -> None:
         rules = (ROOT / "debian/rules").read_text(encoding="utf-8")
