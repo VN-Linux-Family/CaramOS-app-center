@@ -17,10 +17,12 @@ PROC_CMDLINE = Path("/proc/cmdline")
 MARKER_NAME = "first-run-done"
 # CaramOS's Tùy biến asks "Bạn quen dùng máy nào?" at a new account's first login (caramos-customize --first-run,
 # from 2 s). While it is open its process id is in this file of $XDG_RUNTIME_DIR, and the picker waits: one window at
-# a time. ~/.config/caramos/look/first-run is its mark (from /etc/skel), there until it closes.
+# a time. ~/.config/caramos/look/first-run is its mark (from /etc/skel), there until it closes. It asks on both
+# editions, Cinnamon and Xfce.
 LOOK_CHOOSER = "caramos-look-first-run"
 LOOK_MARK = Path(".config/caramos/look/first-run")
 LOOK_WAIT = 15 * 60  # seconds, at most, for the chooser to close
+LOOK_DESKTOPS = ("X-Cinnamon", "XFCE")  # where the chooser opens
 LOOK_START_WAIT = 20  # seconds, at most, for a chooser that has its mark but is not up yet (a slow first login)
 
 
@@ -88,9 +90,9 @@ def wait_for_look_chooser(
     sleep=time.sleep,
     clock=time.monotonic,
 ) -> None:
-    """Before the picker shows at first login: wait while Tùy biến asks which look to use (Cinnamon only)."""
+    """Before the picker shows at first login: wait while Tùy biến asks which look to use (Cinnamon and Xfce)."""
     desktop = os.environ.get("XDG_CURRENT_DESKTOP", "") if desktop is None else desktop
-    if "X-Cinnamon" not in desktop.split(":"):
+    if not set(LOOK_DESKTOPS) & set(desktop.split(":")):
         return
     mark = (Path.home() if home is None else home) / LOOK_MARK
     start = clock()
