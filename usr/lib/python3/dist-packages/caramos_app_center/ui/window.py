@@ -112,7 +112,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.sections = Gtk.Stack()
         self.content = Adw.NavigationPage(title=section_title("suggest"), child=self.sections)
         self.sidebar = Sidebar(on_section=self.show_section, on_job_clicked=self._on_job_clicked)
-        self.split = Adw.NavigationSplitView(min_sidebar_width=220, max_sidebar_width=260, show_content=True)
+        # 300 px from a 1000 px window: with the window buttons on the left (Xfce, some looks of Tùy biến), the
+        # sidebar's header holds three of them and the menu, and at 260 px its title read "App Cen…".
+        self.split = Adw.NavigationSplitView(min_sidebar_width=220, max_sidebar_width=300, sidebar_width_fraction=0.3,
+                                             show_content=True)
         self.split.set_sidebar(Adw.NavigationPage(title=_("App Center"), child=self.sidebar))
         self.split.set_content(self.content)
         # Narrow windows fold into one column: the sidebar becomes the first page.
