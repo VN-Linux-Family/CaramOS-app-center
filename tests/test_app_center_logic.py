@@ -232,9 +232,11 @@ class LookChooserTests(unittest.TestCase):
         self.chooser(None)
         self.assertEqual(firstrun.LOOK_START_WAIT, self.wait(10**6, mark=True))  # a mark but no chooser comes
 
-    def test_only_on_cinnamon(self) -> None:
-        self.chooser("4242")
-        self.assertEqual(0, self.wait(5, desktop="XFCE"))
+    def test_on_both_editions_only(self) -> None:
+        for desktop, waited in (("X-Cinnamon", 5), ("XFCE", 5), ("GNOME", 0), ("", 0)):
+            with self.subTest(desktop=desktop):
+                self.chooser("4242")
+                self.assertEqual(waited, self.wait(5, desktop=desktop))
 
     def test_the_first_run_waits_before_its_window(self) -> None:
         source = (ROOT / "usr/lib/python3/dist-packages/caramos_app_center/ui/app.py").read_text(encoding="utf-8")
