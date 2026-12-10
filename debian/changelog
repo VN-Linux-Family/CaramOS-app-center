@@ -1,3 +1,14 @@
+caramos-app-center (1.3.1) noble; urgency=medium
+
+  * The first-run picker waits for CaramOS's look chooser. From CaramOS
+    1.6.0, Tùy biến asks "Bạn quen dùng máy nào?" at a new account's first
+    login, on Cinnamon and Xfce, and the picker came up on top of it. Now
+    it opens only after that window closes (at most 15 minutes), so there
+    is one window at a time. Without the chooser nothing changes: the
+    picker opens as before.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 10 Dec 2026 16:08:15 +0700
+
 caramos-app-center (1.3.0) noble; urgency=medium
 
   * LINE, in Chat and meetings (ticket H-1266). LINE has no Linux app and
