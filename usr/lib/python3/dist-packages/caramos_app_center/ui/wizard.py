@@ -73,7 +73,7 @@ class WizardView(Adw.Bin):
             chosen -= {app_id for app_id in chosen if needs_asking(catalog.app(app_id), self.agreed)}
 
         header = Adw.HeaderBar()
-        header.set_title_widget(Adw.WindowTitle(title=_("Choose apps for this computer")))
+        header.set_title_widget(Adw.WindowTitle(title=_("Suggestions")))   # the sidebar's name for the page
         if on_later is not None:
             # Autostart only: a picker the user opened closes with the window button.
             later = Gtk.Button(label=_("Later"))

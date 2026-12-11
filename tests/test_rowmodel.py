@@ -232,7 +232,7 @@ class ListTest(unittest.TestCase):
         self.assertEqual(["Ảnh", "banh", "zalo"], [e.name for e in rowmodel.sort_entries(names, "name")])
 
     def test_section_titles(self) -> None:
-        self.assertEqual("With a window", rowmodel.section_title("windows"))
+        self.assertEqual("Apps", rowmodel.section_title("windows"))
         self.assertEqual("Libraries and shared parts", rowmodel.section_title("libraries"))
         self.assertEqual("Websites", rowmodel.section_title("web"))
         self.assertEqual("odd", rowmodel.section_title("odd"))

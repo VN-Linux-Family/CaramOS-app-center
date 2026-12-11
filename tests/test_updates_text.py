@@ -30,6 +30,8 @@ class SentenceTests(unittest.TestCase):
         self.assertEqual("Version 26.11.20 is out; this computer has 26.10.11.",
                          updates_text.app_sentence(UpdateInfo("26.10.11", "26.11.20", 0, "zalo")))
         self.assertEqual("Version 5.3 is out.", updates_text.app_sentence(UpdateInfo("", "5.3", 0, "flatpak")))
+        self.assertEqual("A fix for version 4.0.5 is out.", updates_text.app_sentence(
+            UpdateInfo("4.0.5-1build5mint1+wilma", "4.0.5-1build5mint2+mint22", 0, "apt")))
         self.assertEqual("A new version is out.", updates_text.app_sentence(UpdateInfo("5.2", "", 0, "flatpak")))
 
     def test_system_sentence(self) -> None:

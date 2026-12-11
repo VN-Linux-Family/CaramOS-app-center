@@ -442,7 +442,7 @@ class UpdatesPageTests(GtkCase):
         system = page.navigation.get_visible_page()
         self.assertIsInstance(system, SystemUpdatesPage)
         labels = self.labels(system)
-        for text in ("libc6", "libcurl4t64", "Version 2.39-2 is out; this computer has 2.39-1.",
+        for text in ("libc6", "libcurl4t64", "A fix for version 2.39 is out.",
                      "2 parts, about 310 MB to download."):
             self.assertIn(text, labels)
         self.assertEqual(2, self.buttons(system).count("Update"))
