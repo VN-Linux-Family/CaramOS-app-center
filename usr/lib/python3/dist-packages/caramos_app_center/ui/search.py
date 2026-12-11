@@ -806,6 +806,7 @@ class SearchView(Adw.Bin):
         value = getattr(self.navigation.get_visible_page(), "scroller", None) if keep_scroll else None
         value = value.get_vadjustment().get_value() if value is not None else 0.0
         page = SiteDetailPage(result, installed=self._site_installed(result.app),
+                              elsewhere=self.installed_elsewhere(result.app),
                               on_action=lambda action: self._on_flathub(result.app, action),
                               fetch_size=fetch_app, fetch_shot=self.api.screenshot,
                               icons=self.icons, icon_scale=max(1, self.get_scale_factor()),
