@@ -91,3 +91,12 @@ button.row-info:focus-visible > image {
 .secondary-text {
   color: mix(@window_bg_color, black, 0.44);
 }
+
+/* The line between the two groups of the sidebar (ui/shell.py): a row that is no section, so it is low and never
+ * lights up under the pointer. */
+row.group-line {
+  min-height: 0;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  background: none;
+}

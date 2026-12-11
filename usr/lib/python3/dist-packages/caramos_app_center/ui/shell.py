@@ -18,8 +18,9 @@ SECTION_ICONS = {"suggest": "starred-symbolic", "search": "system-search-symboli
                  "installed": "view-app-grid-symbolic", "updates": "software-update-available-symbolic",
                  "startup": "system-run-symbolic", "running": "utilities-system-monitor-symbolic",
                  "system": "applications-system-symbolic"}
-# The first section of each group of the sidebar, and the group's title.
-GROUPS = {"installed": lambda: _("This computer")}
+# The first section of each group of the sidebar: a thin line above it, no title (owner 2026-12-11: a title such as
+# "This computer" says nothing to people).
+GROUPS = frozenset({"installed"})
 
 
 def section_title(section: str) -> str:
@@ -47,15 +48,15 @@ class Sidebar(Gtk.Box):
         self.count = secondary("", wrap=False)
         self.count.set_visible(False)
         self.rows: dict[str, Gtk.ListBoxRow] = {}
-        # A group's title above its first section, in a row that cannot be chosen (a header function of the list
+        # A line above a group's first section, in a row that cannot be chosen (a header function of the list
         # crashed GTK when windows were made and destroyed one after another, in the tests).
         self.headings: list[Gtk.ListBoxRow] = []
         for section in SECTIONS:
             if section in GROUPS:
-                heading = label(GROUPS[section](), "heading", "dim-label", lines=1)
-                heading.set_margin_top(12)
-                heading.set_margin_bottom(2)
-                row = Gtk.ListBoxRow(child=heading, selectable=False, activatable=False, focusable=False)
+                line = Gtk.Separator(valign=Gtk.Align.CENTER, margin_start=6, margin_end=6)
+                row = Gtk.ListBoxRow(child=line, selectable=False, activatable=False, focusable=False,
+                                     can_target=False)
+                row.add_css_class("group-line")
                 row.section = ""
                 self.headings.append(row)
                 self.listbox.append(row)
