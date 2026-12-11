@@ -98,7 +98,7 @@ def shrink(data: bytes) -> GdkPixbuf.Pixbuf | None:
 
 class SiteDetailPage(Adw.NavigationPage):
     def __init__(self, detail: SiteAppDetail, *, installed: bool, on_action: Callable[[str], None],
-                 fetch_size: Callable[[str], object] | None = None,
+                 elsewhere: bool = False, fetch_size: Callable[[str], object] | None = None,
                  fetch_shot: Callable[[str], bytes | None] | None = None,
                  fetch_icon: Callable[[str], object] | None = None, icons: IconLoader | None = None,
                  icon_scale: int = 1, job: tuple[str, int] | None = None, pool: ThreadPoolExecutor | None = None) -> None:
@@ -106,13 +106,16 @@ class SiteDetailPage(Adw.NavigationPage):
         from Flathub, a screenshot's bytes, an icon's file; without them the page asks for nothing. The icon comes from
         icons, the window's loader (at icon_scale), or from a loader of its own made over fetch_icon. job: (action,
         percent) while the app is being installed or removed: its progress takes the buttons' place (set_job). pool: the
-        apps API's pool, where the fetches run; without one each fetch gets a thread."""
+        apps API's pool, where the fetches run; without one each fetch gets a thread. elsewhere: installed another way
+        than from Flathub (SearchView.installed_elsewhere, Flameshot's package): the page says so instead of the size
+        of the Flathub copy, which this computer does not have."""
 
         app = detail.app
         super().__init__(title=app.name, tag="detail")
         self.app = app
         self._on_action = on_action
         self._installed = installed
+        self._elsewhere = elsewhere
         self._job = job
         self._gone = False
         self._pool = pool
@@ -140,7 +143,7 @@ class SiteDetailPage(Adw.NavigationPage):
             icons = IconLoader(fetch_icon, workers=1)
         if icons is not None and app.icon_url:
             icons.load(app.icon_url, ICON_SIZE, icon_scale, self._icon_arrived)
-        if fetch_size is not None and app.flatpak_id:
+        if fetch_size is not None and app.flatpak_id and not elsewhere:
             self._fetch(lambda: fetch_size(app.flatpak_id), self._size_arrived)
         if fetch_shot is not None and detail.screenshots:
             self._fetch_shots(detail.screenshots[:MAX_SHOTS], fetch_shot)
@@ -160,7 +163,9 @@ class SiteDetailPage(Adw.NavigationPage):
         for sentence in (made_by_sentence(app.developer, app.license), rating_sentence(app.rating, app.review_count)):
             if sentence:
                 texts.append(secondary(sentence))
-        if app.apt_package:
+        if self._elsewhere:
+            texts.append(secondary(_("Already installed, not from Flathub.")))
+        elif app.apt_package:
             texts.append(secondary(_("From the Ubuntu software archive.")))
         elif not app.flatpak_id:
             texts.append(secondary(_("The App Center cannot install this app yet. The developer's page explains how "

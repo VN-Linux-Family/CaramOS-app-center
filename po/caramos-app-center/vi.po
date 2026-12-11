@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-11 19:49+0700\n"
+"POT-Creation-Date: 2026-12-11 20:25+0700\n"
 "PO-Revision-Date: 2026-12-05 09:30+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese <developer@vietnamlinuxfamily.net>\n"
@@ -268,8 +268,8 @@ msgstr "Thành phần không còn dùng"
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:43
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:157
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:60
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:879
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:195
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:880
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:200
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:700
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:130
 msgid "Remove"
@@ -392,7 +392,7 @@ msgstr "Trang web mở trong cửa sổ riêng."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:334
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:160
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:288
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:293
 #, python-format
 msgid "From Flathub, about %s."
 msgstr "Từ Flathub, khoảng %s."
@@ -429,7 +429,7 @@ msgstr "Từ trang web của nhà phát triển, khoảng %s."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:347
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:63
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:241
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:246
 msgid "Website"
 msgstr "Trang web"
 
@@ -442,7 +442,7 @@ msgid "Good to know"
 msgstr "Cần biết"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:70
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:260
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:265
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/wizard.py:142
 #, python-format
 msgid "Open %s in the web browser"
@@ -624,7 +624,7 @@ msgstr "Tất cả"
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:57
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:59
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:116
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:875
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:876
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:29
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:81
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:108
@@ -946,8 +946,8 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:97
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:164
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:884
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:197
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:885
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:202
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:85
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/warning.py:54
 msgid "Install"
@@ -1041,7 +1041,7 @@ msgstr "Tiện khi đổi máy mới, hay cài giống nhau cho cả phòng máy
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:57
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:116
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:875
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:876
 msgid "Included"
 msgstr "Có sẵn"
 
@@ -1162,7 +1162,7 @@ msgid "App lists"
 msgstr "Danh sách ứng dụng"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:83
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:129
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:132
 msgid "About"
 msgstr "Giới thiệu"
 
@@ -1196,37 +1196,41 @@ msgid "Rated %(rating)s out of 5 from %(count)d review."
 msgid_plural "Rated %(rating)s out of 5 from %(count)d reviews."
 msgstr[0] "Được chấm %(rating)s trên 5 qua %(count)d lượt đánh giá."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:131
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:134
 msgid "Links"
 msgstr "Liên kết"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:164
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:167
+msgid "Already installed, not from Flathub."
+msgstr "Đã cài sẵn, không phải bản Flathub."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:169
 msgid "From the Ubuntu software archive."
 msgstr "Từ kho phần mềm Ubuntu."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:166
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:171
 msgid ""
 "The App Center cannot install this app yet. The developer's page explains "
 "how to install it."
 msgstr ""
 "App Center chưa cài được ứng dụng này. Trang của nhà làm có hướng dẫn cài."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:194
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:199
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:112
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:130
 msgid "Open"
 msgstr "Mở"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:200
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:205
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:87
 msgid "Open the download page"
 msgstr "Mở trang tải về"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:241
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:246
 msgid "Source code"
 msgstr "Mã nguồn"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:243
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:248
 msgid "See it on the VNLF apps site"
 msgstr "Xem trên trang ứng dụng VNLF"
 

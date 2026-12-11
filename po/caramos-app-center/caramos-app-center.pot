@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-11 19:49+0700\n"
+"POT-Creation-Date: 2026-12-11 20:25+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -272,8 +272,8 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:43
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:157
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:60
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:879
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:195
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:880
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:200
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:700
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:130
 msgid "Remove"
@@ -397,7 +397,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:334
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:160
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:288
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:293
 #, python-format
 msgid "From Flathub, about %s."
 msgstr ""
@@ -434,7 +434,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:347
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:63
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:241
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:246
 msgid "Website"
 msgstr ""
 
@@ -447,7 +447,7 @@ msgid "Good to know"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:70
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:260
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:265
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/wizard.py:142
 #, python-format
 msgid "Open %s in the web browser"
@@ -630,7 +630,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:57
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:59
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:116
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:875
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:876
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:29
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:81
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:108
@@ -951,8 +951,8 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:97
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:164
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:884
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:197
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:885
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:202
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:85
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/warning.py:54
 msgid "Install"
@@ -1042,7 +1042,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:57
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:116
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:875
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:876
 msgid "Included"
 msgstr ""
 
@@ -1163,7 +1163,7 @@ msgid "App lists"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:83
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:129
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:132
 msgid "About"
 msgstr ""
 
@@ -1198,36 +1198,40 @@ msgid_plural "Rated %(rating)s out of 5 from %(count)d reviews."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:131
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:134
 msgid "Links"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:164
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:167
+msgid "Already installed, not from Flathub."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:169
 msgid "From the Ubuntu software archive."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:166
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:171
 msgid ""
 "The App Center cannot install this app yet. The developer's page explains "
 "how to install it."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:194
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:199
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:112
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:130
 msgid "Open"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:200
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:205
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:87
 msgid "Open the download page"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:241
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:246
 msgid "Source code"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:243
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:248
 msgid "See it on the VNLF apps site"
 msgstr ""
 

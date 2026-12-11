@@ -1591,6 +1591,14 @@ class SiteDetailTests(GtkCase):
         gate.set()
         wait_for(lambda: "From Flathub, about 300 MB." in self.labels(page))
 
+    def test_an_app_installed_another_way_says_so_instead_of_the_flathub_size(self) -> None:
+        # Flameshot comes with CaramOS as a package: its page said "From Flathub, about 7 MB." (2026-12-11).
+        asked: list[str] = []
+        page = self.page(KRITA, installed=True, elsewhere=True, fetch_size=asked.append)
+        self.assertIn("Already installed, not from Flathub.", self.labels(page))
+        self.assertEqual([], asked)
+        self.assertIn("Remove", self.buttons(page))
+
     def test_size_failure_says_nothing(self) -> None:
         from caramos_app_center.flathub import FlathubError
 
