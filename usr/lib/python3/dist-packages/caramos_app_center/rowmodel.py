@@ -568,7 +568,8 @@ def removal_dialog(entry: Entry, plan: RemovalPlan, entries: list[Entry], owners
     if "WordProcessor" in entry.categories and not _remains(entry, entries, plan, "WordProcessor"):
         body.append(_("This computer would have no office suite left."))
     if entry.packages:
-        body.append(_("Configuration files in /etc and your data in your home folder stay."))
+        # Not "/etc": technical words only under Details (DESIGN.md); the owner saw it in the dialog on 11/12.
+        body.append(_("The app's settings for the whole computer and your files in your home folder stay."))
     else:
         body.append(_("Your data in your home folder stays."))
     details = []
