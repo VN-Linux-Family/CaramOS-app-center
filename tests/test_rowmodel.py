@@ -447,7 +447,8 @@ class DialogTest(unittest.TestCase):
         self.assertIn("nginx is running and will stop", body)
         self.assertIn("Also removed: 1 part that only nginx uses.", dialog.body)
         self.assertNotIn("nginx-common", body)
-        self.assertIn("Configuration files", body)
+        self.assertIn("The app's settings for the whole computer", body)
+        self.assertNotIn("/etc", body)   # technical words only under Details (DESIGN.md)
         self.assertIn("nginx, nginx-common", dialog.details)
 
     def test_running_comes_from_unit_states_when_given(self) -> None:

@@ -115,6 +115,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=220)
         self.section_pages: dict[str, Gtk.Widget] = {}
         self.section = ""
+        # The section an installed app's page was opened from (History, Find apps): its back button goes there.
+        self.back_section = ""
         self.sections = Gtk.Stack()
         self.content = Adw.NavigationPage(title=section_title("suggest"), child=self.sections)
         self.sidebar = Sidebar(on_section=self.show_section, on_job_clicked=self._on_job_clicked)
@@ -175,6 +177,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         if name not in SECTIONS:
             raise ValueError(f"no section {name!r}")
+        self.back_section = ""
         # Installed, Running now and System parts are one list (installed.py) seen three ways.
         built = INSTALLED_PAGES.get(name, name)
         fresh = built not in self.section_pages
@@ -255,8 +258,20 @@ class MainWindow(Adw.ApplicationWindow):
         return self.history_view
 
     def _open_entry_page(self, entry) -> None:
+        """An installed app's page, opened from another section: it lives in Installed (or System parts), and its back
+        button goes back to that section. Up to 1.3.1 it went to the Installed list (11/12: from History)."""
+
+        came_from = self.section
         self.show_section("system" if entry.tab is Tab.SYSTEM else "installed")
         self.entries.open_entry(entry)
+        if came_from and came_from not in INSTALLED_PAGES:
+            self.back_section = came_from
+
+    def _entry_page_closed(self, navigation, _page) -> None:
+        """Back from an entry page: to the section it was opened from, if any."""
+
+        if self.back_section and navigation.get_visible_page() is self.installed_view.root_page:
+            self.show_section(self.back_section)
 
     def _open_catalog_page(self, app) -> None:
         """A catalog app's page in Find apps: its Install button, warnings and notes."""
@@ -419,6 +434,7 @@ class MainWindow(Adw.ApplicationWindow):
                                             on_action=self.entries.action,
                                             on_search_site=self._search_for)
         self.installed_view.on_job_change(self.entries.row_running(self.jobs.state))
+        self.installed_view.navigation.connect("popped", self._entry_page_closed)
         return self.installed_view
 
     # Installed: after a change made from it ---------------------------------------------------

@@ -557,6 +557,26 @@ class WindowEntryTests(PageCase):
                     {"event": "done", "id": "nginx-common", "ok": True})
         self.assertEqual([f"Reinstalled {NGINX}."], self.toasts)
 
+    def test_back_from_an_entry_opened_in_history_goes_back_to_history(self) -> None:
+        # 11/12: History opened the app's page in Installed, and its back button stayed in Installed.
+        self.window.show_section("history")
+        self.window._open_entry_page(self.entry("deb:nginx"))
+        self.assertEqual("installed", self.window.section)
+        navigation = self.window.installed_view.navigation
+        self.assertEqual("deb:nginx", getattr(navigation.get_visible_page(), "entry", None).id)
+        navigation.pop()
+        self.assertEqual("history", self.window.section)
+        # Opened from Installed itself, back stays there; another section chosen meanwhile forgets History.
+        self.window.show_section("installed")
+        self.window._open_entry_page(self.entry("deb:nginx"))
+        navigation.pop()
+        self.assertEqual("installed", self.window.section)
+        self.window.show_section("history")
+        self.window._open_entry_page(self.entry("deb:nginx"))
+        self.window.show_section("updates")
+        self.assertEqual("updates", self.window.section)
+        self.assertEqual("", self.window.back_section)
+
     def test_logs_unreadable_offers_the_administrator_view(self) -> None:
         with patch.object(useractions, "read_journal", lambda unit, scope, run=None: ([], False)):
             self.window.entries.logs(self.entry("deb:nginx"), "nginx.service", "system")
