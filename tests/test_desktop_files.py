@@ -72,6 +72,17 @@ class DesktopFilesTest(unittest.TestCase):
         self.assertEqual(["nm-applet.desktop"], [item.file_name for item in self.autostart(cinnamon)])
         self.assertEqual([], self.autostart(["GNOME"]))
         self.assertFalse(df.shown_in({"NotShowIn": "GNOME;X-Cinnamon;"}, cinnamon))
+        # cinnamon-session does not start system-config-printer's applet (NotShowIn=KDE;GNOME;Cinnamon;LXDE;Unity;),
+        # and Linux Mint's Startup Applications does not list it (2026-12-11).
+        self.assertFalse(df.shown_in({"NotShowIn": "KDE;GNOME;Cinnamon;LXDE;Unity;"}, cinnamon))
+
+    def test_no_display_autostart_files_are_marked(self):
+        # Warpinator and Notes start only when their own setting says so; Linux Mint does not list them either.
+        self.put(self.system, "sticky.desktop", "[Desktop Entry]\nType=Application\nName=Notes\nExec=sticky\n"
+                                                "NoDisplay=true\n")
+        self.put(self.system, "flameshot.desktop", "[Desktop Entry]\nType=Application\nName=Flameshot\nExec=flameshot\n")
+        items = {item.file_name: item.no_display for item in self.autostart(["X-Cinnamon"])}
+        self.assertEqual({"sticky.desktop": True, "flameshot.desktop": False}, items)
 
     def test_application_dirs_order(self):
         dirs = df.application_dirs(Path("/home/u"), {})
