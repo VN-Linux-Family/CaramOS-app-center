@@ -30,7 +30,7 @@
       "web_category": "utility",
       "title": {"vi": "Tiện ích thường dùng", "en": "Everyday tools"},
       "choice": "multi",
-      "apps": ["ms-fonts", "thunderbird", "obsidian", "rustdesk", "anydesk", "openconnect", "chinese-input"],
+      "apps": ["ms-fonts", "thunderbird", "obsidian", "rustdesk", "anydesk", "ventoy", "openconnect", "chinese-input"],
       "default": []
     },
     {
@@ -515,6 +515,26 @@
       "flathub": "com.anydesk.Anydesk",
       "detect": {"deb": "anydesk"},
       "licence": {"class": "commercial", "note": {"vi": "Miễn phí cho cá nhân dùng ở nhà; công ty, trường học cần mua giấy phép của AnyDesk. Mã nguồn đóng.", "en": "Free for personal use at home; companies and schools need a licence from AnyDesk. Closed source."}}
+    },
+    {
+      "id": "ventoy",
+      "name": "Ventoy",
+      "category": "tools",
+      "icon": "ventoy.png",
+      "summary": {"vi": "Tạo USB cài Windows, Linux: chép file ISO vào USB là khởi động được, như Rufus", "en": "Makes a USB stick that installs Windows or Linux: copy ISO files onto it and boot, like Rufus"},
+      "pros": {
+        "vi": ["Một USB chứa được nhiều file ISO, lúc bật máy chọn file muốn dùng", "Thêm hay bớt ISO chỉ cần chép hoặc xóa file, không phải tạo lại USB", "Miễn phí, mã nguồn mở"],
+        "en": ["One USB stick holds many ISO files; pick one when the computer starts", "Add or remove an ISO by copying or deleting the file, without making the stick again", "Free and open source"]
+      },
+      "cons": {
+        "vi": ["Lần tạo đầu xóa sạch dữ liệu đang có trên USB", "Cửa sổ tiếng Anh, hỏi mật khẩu quản trị mỗi lần mở", "Không tự cập nhật: cài lại trong App Center để có bản mới"],
+        "en": ["Making the stick the first time erases everything on it", "English window; asks for the administrator password every time it opens", "Does not update itself: install it again from the App Center for a newer version"]
+      },
+      "size_mb": 60,
+      "website": "https://www.ventoy.net/",
+      "install": {"recipe": "ventoy"},
+      "detect": {"file": "/opt/ventoy/VentoyGUI.x86_64"},
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (GPLv3), dùng miễn phí, kể cả trong công ty.", "en": "Open source (GPLv3), free to use, also in companies."}}
     },
     {
       "id": "openconnect",

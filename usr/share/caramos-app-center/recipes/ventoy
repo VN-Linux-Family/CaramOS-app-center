@@ -1,0 +1,231 @@
+#!/usr/bin/python3 -I
+"""Install Ventoy, the tool that makes a USB stick boot any ISO copied onto it, from Ventoy's GitHub releases.
+
+install: the Linux .tar.gz of the newest stable release of ventoy/Ventoy, checked against the size and sha256 GitHub
+         publishes for it. When GitHub's API does not answer (60 requests an hour from one address), the release pinned
+         below, checked against its pinned sha256. Ventoy has no package and no repository: the archive is unpacked to
+         /opt/ventoy, and a menu launcher opens its window (VentoyGUI.x86_64, which asks for the administrator password
+         itself through pkexec, as it must write to the USB stick). Installing again replaces the old version.
+remove:  /opt/ventoy and the launcher.
+
+The download goes to a new directory that only root can read. Only regular files and folders inside the archive's own
+top folder are unpacked: no links, no device files, no paths that leave it. Nothing runs during the install.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+import tarfile
+import tempfile
+import urllib.request
+from pathlib import Path
+from typing import NamedTuple
+
+REPOSITORY = "ventoy/Ventoy"
+API_URL = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=10"
+DOWNLOAD_PREFIX = f"https://github.com/{REPOSITORY}/releases/download/"
+TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+TARGET = Path("/opt/ventoy")
+LAUNCHER = Path("/usr/share/applications/caramos-ventoy.desktop")
+PROGRAM = "VentoyGUI.x86_64"
+ICON = "WebUI/static/img/VentoyLogo.png"
+MAX_BYTES = 200 * 1024 * 1024
+MAX_MEMBERS = 2000
+TIMEOUT = 60
+
+
+class Asset(NamedTuple):
+    name: str
+    url: str
+    sha256: str
+    size: int
+    version: str
+
+
+# The newest release on 2026-12-11, for when GitHub's API does not answer.
+PINNED = Asset("ventoy-1.1.19-linux.tar.gz", DOWNLOAD_PREFIX + "v1.1.19/ventoy-1.1.19-linux.tar.gz",
+               "7eaa775fc5ecaef75ee81b5f0e98c976560db8e1d4032190ea8d70144da1e4a9", 20287824, "1.1.19")
+
+DESKTOP = """[Desktop Entry]
+Type=Application
+Name=Ventoy
+Comment=Make a USB stick that boots any ISO file copied onto it
+Comment[vi]=Tạo USB khởi động: chép file ISO vào là khởi động được
+Keywords=USB;ISO;boot;bootable;Rufus;
+Keywords[vi]=USB;ISO;khởi động;usb boot;cài win;Rufus;
+Exec={program}
+Icon={icon}
+Terminal=false
+Categories=System;Utility;
+"""
+
+
+def say(line: str) -> None:
+    print(line, flush=True)
+
+
+def newest_asset(releases: object) -> Asset:
+    """The Linux .tar.gz of the newest stable release, with the sha256 GitHub gives for it."""
+
+    found: list[tuple[tuple[int, ...], Asset]] = []
+    for release in releases if isinstance(releases, list) else []:
+        if not isinstance(release, dict) or release.get("draft") or release.get("prerelease"):
+            continue
+        tag = TAG.fullmatch(str(release.get("tag_name") or ""))
+        if tag is None:
+            continue
+        version = ".".join(tag.groups())
+        name = f"ventoy-{version}-linux.tar.gz"
+        for item in release.get("assets") or []:
+            if not isinstance(item, dict) or item.get("name") != name:
+                continue
+            digest = str(item.get("digest") or "")
+            url = str(item.get("browser_download_url") or "")
+            size = item.get("size")
+            if re.fullmatch(r"sha256:[0-9a-f]{64}", digest) and url == f"{DOWNLOAD_PREFIX}v{version}/{name}" and \
+                    isinstance(size, int) and 0 < size <= MAX_BYTES:
+                found.append((tuple(int(part) for part in tag.groups()),
+                              Asset(name, url, digest.removeprefix("sha256:"), size, version)))
+    if not found:
+        raise RuntimeError(f"no recent {REPOSITORY} release has a Linux archive with a sha256")
+    return max(found)[1]
+
+
+def fetch_releases() -> object:
+    request = urllib.request.Request(API_URL, headers={"Accept": "application/vnd.github+json",
+                                                       "User-Agent": "caramos-app-center"})
+    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        return json.load(response)
+
+
+def choose_asset() -> Asset:
+    try:
+        return newest_asset(fetch_releases())
+    except (OSError, ValueError, RuntimeError) as error:
+        say(f"GitHub's list of releases did not answer ({error}); installing Ventoy {PINNED.version}")
+        return PINNED
+
+
+def download(asset: Asset, directory: Path) -> Path:
+    """Fetch the asset into directory and check it (5-80 %)."""
+
+    target = directory / asset.name
+    digest = hashlib.sha256()
+    done = 0
+    request = urllib.request.Request(asset.url, headers={"User-Agent": "caramos-app-center"})
+    with target.open("wb") as out, urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        last = -1
+        while chunk := response.read(1024 * 1024):
+            out.write(chunk)
+            digest.update(chunk)
+            done += len(chunk)
+            if done > asset.size:
+                break
+            percent = 5 + done * 75 // asset.size
+            if percent != last:
+                say(f"PROGRESS {percent}")
+                last = percent
+    if done != asset.size or digest.hexdigest() != asset.sha256:
+        target.unlink(missing_ok=True)
+        raise RuntimeError(f"{asset.name} does not match the sha256 published for it")
+    return target
+
+
+def safe_members(archive: tarfile.TarFile, top: str) -> list[tarfile.TarInfo]:
+    """The archive's members, all regular files or folders under top/ (with or without a leading ./); anything else
+    refuses the whole archive."""
+
+    members = archive.getmembers()
+    if len(members) > MAX_MEMBERS:
+        raise RuntimeError("the archive has too many files")
+    total = 0
+    for member in members:
+        name = member.name.removeprefix("./")
+        parts = Path(name).parts
+        if name.startswith("/") or ".." in parts or not parts or parts[0] != top:
+            raise RuntimeError(f"unexpected path in the archive: {member.name!r}")
+        if not (member.isfile() or member.isdir()):
+            raise RuntimeError(f"the archive holds a link or a special file: {member.name!r}")
+        total += member.size
+        if total > 4 * MAX_BYTES:
+            raise RuntimeError("the archive unpacks to too much")
+    return members
+
+
+def unpack(archive_path: Path, version: str, parent: Path) -> Path:
+    """The archive's top folder unpacked into a new folder under parent; returns that top folder."""
+
+    top = f"ventoy-{version}"
+    staging = Path(tempfile.mkdtemp(prefix=".ventoy-new.", dir=parent))
+    with tarfile.open(archive_path, "r:gz") as archive:
+        members = safe_members(archive, top)
+        for member in members:
+            member.uid = member.gid = 0
+            member.uname = member.gname = "root"
+            member.mode = 0o755 if member.isdir() or member.mode & 0o111 else 0o644
+        archive.extractall(staging, members=members, filter="data")
+    unpacked = staging / top
+    if not (unpacked / PROGRAM).is_file():
+        shutil.rmtree(staging, ignore_errors=True)
+        raise RuntimeError(f"the archive has no {PROGRAM}")
+    return unpacked
+
+
+def install() -> None:
+    asset = choose_asset()
+    say("PROGRESS 5")
+    say(f"Downloading {asset.name}")
+    work = Path(tempfile.mkdtemp(prefix="caramos-app-center-ventoy."))
+    try:
+        archive = download(asset, work)
+        say("PROGRESS 82")
+        TARGET.parent.mkdir(parents=True, exist_ok=True)
+        unpacked = unpack(archive, asset.version, TARGET.parent)
+        (unpacked / ".caramos-version").write_text(asset.version + "\n", encoding="utf-8")
+        old = TARGET.with_name(".ventoy-old")
+        shutil.rmtree(old, ignore_errors=True)
+        if TARGET.exists():
+            os.replace(TARGET, old)
+        os.replace(unpacked, TARGET)
+        shutil.rmtree(unpacked.parent, ignore_errors=True)
+        shutil.rmtree(old, ignore_errors=True)
+        LAUNCHER.write_text(DESKTOP.format(program=TARGET / PROGRAM, icon=TARGET / ICON), encoding="utf-8")
+        LAUNCHER.chmod(0o644)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    say("PROGRESS 100")
+    say(f"Ventoy {asset.version} is installed.")
+
+
+def remove() -> None:
+    LAUNCHER.unlink(missing_ok=True)
+    shutil.rmtree(TARGET, ignore_errors=True)
+    if TARGET.exists():
+        raise RuntimeError(f"could not remove {TARGET}")
+    say("PROGRESS 100")
+    say("Ventoy is removed.")
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 2 or argv[1] not in ("install", "remove"):
+        print(f"usage: {argv[0]} install|remove", file=sys.stderr)
+        return 2
+    try:
+        if argv[1] == "install":
+            install()
+        else:
+            remove()
+    except (OSError, ValueError, RuntimeError, tarfile.TarError) as error:
+        # The App Center shows the last line of a failed recipe as the reason.
+        say(f"Ventoy could not be {'installed' if argv[1] == 'install' else 'removed'}: {error}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
