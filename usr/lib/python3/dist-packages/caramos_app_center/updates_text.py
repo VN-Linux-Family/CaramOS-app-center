@@ -45,6 +45,10 @@ def app_sentence(info: UpdateInfo) -> str:
     that a new one is out."""
 
     if info.new and info.current:
+        same = history.display_version(info.new)
+        if same and same == history.display_version(info.current):
+            # 4.0.5-1build5mint2+mint22 after 4.0.5-1build5mint1+wilma: the same version, packaged again.
+            return _("A fix for version %s is out.") % same
         return _("Version %(new)s is out; this computer has %(current)s.") % {"new": info.new, "current": info.current}
     if info.new:
         return _("Version %s is out.") % info.new

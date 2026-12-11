@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-11 19:43+0700\n"
+"POT-Creation-Date: 2026-12-11 19:49+0700\n"
 "PO-Revision-Date: 2026-12-05 09:30+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese <developer@vietnamlinuxfamily.net>\n"
@@ -234,7 +234,7 @@ msgid "Nothing in it"
 msgstr "Trống"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/cleanup.py:108
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:700
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:702
 #, python-format
 msgid "%d item"
 msgid_plural "%d items"
@@ -867,11 +867,11 @@ msgstr "Thử từ khác, hoặc chọn cách lọc khác."
 msgid "Search Find apps for “%s”"
 msgstr "Tìm “%s” trong Tìm ứng dụng"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:683
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:685
 msgid "Show stopped services too"
 msgstr "Hiện cả dịch vụ đang tắt"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:723
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:725
 #: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:116
 #: usr/lib/python3/dist-packages/caramos_app_center/plan.py:70
 #, python-format
@@ -879,13 +879,13 @@ msgid "%d app"
 msgid_plural "%d apps"
 msgstr[0] "%d ứng dụng"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:730
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:732
 #, python-format
 msgid "%(count)s part, %(size)s"
 msgid_plural "%(count)s parts, %(size)s"
 msgstr[0] "%(count)s thành phần, %(size)s"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:735
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:737
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:323
 msgid "View"
 msgstr "Xem"
@@ -1135,6 +1135,7 @@ msgid "See more"
 msgstr "Xem thêm"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:29
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/wizard.py:76
 msgid "Suggestions"
 msgstr "Gợi ý"
 
@@ -1716,10 +1717,6 @@ msgstr "Mở trang của phần mềm trên trang ứng dụng của VNLF"
 msgid "Looking for apps that do the same job…"
 msgstr "Đang tìm ứng dụng làm được việc tương tự…"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/wizard.py:76
-msgid "Choose apps for this computer"
-msgstr "Chọn ứng dụng cho máy"
-
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/wizard.py:80
 msgid "Close now and ask again at the next login"
 msgstr "Đóng lại, lần đăng nhập sau sẽ hỏi tiếp"
@@ -1981,8 +1978,8 @@ msgid "Reinstalling…"
 msgstr "Đang cài lại…"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:156
-msgid "With a window"
-msgstr "Có cửa sổ"
+msgid "Apps"
+msgstr "Ứng dụng"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:156
 msgid "Runs in the background, no window"
@@ -2453,43 +2450,48 @@ msgstr "Nhân Linux và driver đồ họa cập nhật qua Trình quản lý c�
 msgid "Last checked at %s."
 msgstr "Kiểm tra lần cuối lúc %s."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:48
+#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:51
+#, python-format
+msgid "A fix for version %s is out."
+msgstr "Có bản sửa lỗi cho phiên bản %s."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:52
 #, python-format
 msgid "Version %(new)s is out; this computer has %(current)s."
 msgstr "Có bản %(new)s, máy đang dùng %(current)s."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:50
+#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:54
 #, python-format
 msgid "Version %s is out."
 msgstr "Có bản %s."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:51
+#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:55
 msgid "A new version is out."
 msgstr "Có bản mới."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:55
+#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:59
 msgid "Needs updating through the Update Manager."
 msgstr "Cần cập nhật qua Trình quản lý cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:62
+#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:66
 #, python-format
 msgid "%(count)s part, %(size)s to download."
 msgid_plural "%(count)s parts, %(size)s to download."
 msgstr[0] "%(count)s thành phần, tải %(size)s."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:67
+#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:71
 msgid "A new version is out. It installs through the Update Center."
 msgstr "Có bản mới. Bản này cài qua Trung tâm cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:74
+#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:78
 msgid "No new versions found."
 msgstr "Chưa thấy bản mới nào."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:75
+#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:79
 msgid "Everything on this computer is up to date."
 msgstr "Mọi thứ trên máy đều đã là bản mới nhất."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:79
+#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:83
 msgid ""
 "Could not check online for new versions. Check the Internet connection, then "
 "press Check again."
@@ -2497,18 +2499,18 @@ msgstr ""
 "Không kiểm tra được bản mới qua mạng. Bạn xem lại kết nối Internet rồi bấm "
 "Kiểm tra lại."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:87
+#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:91
 #, python-format
 msgid "%d system part"
 msgid_plural "%d system parts"
 msgstr[0] "%d thành phần hệ thống"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:92
+#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:96
 #, python-format
 msgid "%(first)s and %(last)s."
 msgstr "%(first)s và %(last)s."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:96
+#: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:100
 msgid "Nothing was updated in the last 30 days."
 msgstr "Trong 30 ngày qua chưa có gì được cập nhật."
 
