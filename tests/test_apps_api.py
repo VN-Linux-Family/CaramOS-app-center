@@ -1426,6 +1426,15 @@ class MergeTests(Base):
         self.assertEqual(apps_api.catalog_matches(CATALOG, "zzzzqqqq"), [])
         accents = {a.id for a in apps_api.catalog_matches(CATALOG, "tro chuyen")}
         self.assertIn("discord", accents)
+        # What the app is for, in the words people type (2026-12-11: "quản lý học sinh" found nothing, Veyon was only
+        # in the picker). Each word of the query starts a word of the name, summary or keywords, in any order.
+        found = lambda query: [a.id for a in apps_api.catalog_matches(CATALOG, query)]
+        self.assertEqual(found("quản lý học sinh"), ["veyon-4-11", "veyon-4-7"])
+        self.assertEqual(found("hoc sinh quan ly"), ["veyon-4-11", "veyon-4-7"])
+        self.assertEqual(found("teamviewer"), ["rustdesk", "anydesk"])
+        self.assertIn("thunderbird", found("email"))
+        self.assertIn("libreoffice", found("soan thao van ban"))
+        self.assertEqual(found("oan thao"), [])   # a word's middle is not its start
 
 
 class RedirectTests(unittest.TestCase):

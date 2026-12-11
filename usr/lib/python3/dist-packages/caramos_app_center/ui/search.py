@@ -15,10 +15,11 @@ from dataclasses import replace
 
 from gi.repository import Adw, GLib, Gtk
 
-from ..i18n import _
+from ..i18n import _, prefers_vietnamese
 
+from .. import apt_apps, detect
 from ..apps_api import (ApiError, AppsApi, ResponseGate, SearchPage, SiteApp, SiteAppDetail, SiteCategory,
-                        catalog_matches)
+                        catalog_matches, site_app_of)
 from ..catalog import App, Catalog, flathub_app
 from ..flathub import fetch_app
 from .categories import CategoryGrid, shown_categories
@@ -116,12 +117,14 @@ class SearchView(Adw.Bin):
     def __init__(self, catalog: Catalog, api: AppsApi, *, installed: Callable[[], set[str]],
                  installed_flatpaks: Callable[[], set[str]], on_catalog_action: Callable[[App, str], None],
                  on_flathub: Callable[[SiteApp, str], None], monitor=None,
-                 online: Callable[[], bool] | None = None, icons: IconLoader | None = None) -> None:
+                 online: Callable[[], bool] | None = None, icons: IconLoader | None = None,
+                 load_apt_apps: Callable[[], list[apt_apps.AptApp]] | None = None) -> None:
         """installed: the catalog's installed app ids; installed_flatpaks: the Flatpak ids on this computer.
         on_catalog_action(app, "install" | "remove"); on_flathub(site app, "install" | "open" | "remove").
         monitor: the network monitor (Gio.NetworkMonitor) and online(): the window's network test. While the page says
         "No Internet connection", the network coming back asks the site again, as Try again does.
-        icons: the window's icon loader; without one the view makes its own."""
+        icons: the window's icon loader; without one the view makes its own. load_apt_apps(): the Ubuntu archive's apps
+        (apt_apps.load, blocking: it runs in a thread once); their matches show under the site's."""
 
         super().__init__()
         self.catalog = catalog
@@ -166,6 +169,12 @@ class SearchView(Adw.Bin):
         # The query and category of the newest request, on its way or shown; None once it failed, so that the same
         # words ask again.
         self._asked: tuple[str, str] | None = None
+        # The Ubuntu archive's apps once read, and which of the shown ones are installed (their packages).
+        self._load_apt_apps = load_apt_apps
+        self._apt_apps: list[apt_apps.AptApp] | None = None
+        self._apt_loading = False
+        self._debs: set[str] = set()
+        self._lang = "vi" if prefers_vietnamese() else "en"
 
         self.entry = Gtk.SearchEntry(hexpand=True, placeholder_text=_("Search apps, accents are optional"))
         self.entry.update_property([Gtk.AccessibleProperty.LABEL], [_("Search apps")])
@@ -216,7 +225,41 @@ class SearchView(Adw.Bin):
     def _first_look(self) -> bool:
         if not self._started:
             self._run()
+        self._read_apt_apps()
         return False
+
+    def _read_apt_apps(self) -> None:
+        """The Ubuntu archive's apps, read once in a thread; a search already on the page gets them when they come."""
+
+        if self._load_apt_apps is None or self._apt_loading or self._apt_apps is not None:
+            return
+        self._apt_loading = True
+
+        def done(result, error) -> None:
+            self._apt_loading = False
+            self._apt_apps = [] if error is not None else list(result)
+            if self._state is not None and self._state[0] == "results":
+                self._draw(keep_scroll=True)
+
+        background(self._load_apt_apps, done, pool=self.api.pool)
+
+    def _apt_matches(self, catalog_apps: list[App], site_apps: list[SiteApp]) -> list[SiteApp]:
+        """The archive's apps for the query, without the ones already shown (same package, launcher or name)."""
+
+        if not self._apt_apps or not self.query or self.category:
+            return []
+        # The catalog's own packages, the packages that tell an app is there (veyon-service) and the ones an app stands
+        # for (Veyon Master): installing those from Ubuntu would clash with the App Center's version.
+        packages = frozenset(
+            [t for app in self.catalog.apps.values() if app.method == "apt" for t in app.targets]
+            + [app.detect["deb"] for app in self.catalog.apps.values() if app.detect and app.detect.get("deb")]
+            + [p for app in self.catalog.apps.values() for p in app.archive_packages])
+        shown = {apt_apps.fold(app.name) for app in catalog_apps} | {apt_apps.fold(site.name) for site in site_apps}
+        found = [site_app_of(app, self._lang) for app in
+                 apt_apps.matches(self._apt_apps, self.query, self._lang, skip=packages)]
+        found = [site for site in found if apt_apps.fold(site.name) not in shown]
+        self._debs = detect.installed_debs([site.apt_package for site in found]) if found else set()
+        return found
 
     def search(self, text: str) -> None:
         """Look for text now, and put it in the box if the box says something else. Typing does not come here: it looks
@@ -572,6 +615,9 @@ class SearchView(Adw.Bin):
 
         if not flatpaks_only:
             self._ended = {}
+            shown = [tile.site.apt_package for tile, _id, _inst in self._tiles
+                     if getattr(tile, "site", None) is not None and tile.site.apt_package]
+            self._debs = detect.installed_debs(shown) if shown else set()
         self._update_tiles()
         if self._detail_apply is not None:
             self._detail_apply()
@@ -616,7 +662,8 @@ class SearchView(Adw.Bin):
         return box
 
     def _results_content(self, catalog_apps: list[App], site_apps: list[SiteApp], page: SearchPage) -> Gtk.Widget | None:
-        if not catalog_apps and not site_apps:
+        archive = self._apt_matches(catalog_apps, site_apps)
+        if not catalog_apps and not site_apps and not archive:
             return None
         box = page_box()
         if catalog_apps:
@@ -630,6 +677,8 @@ class SearchView(Adw.Bin):
             box.append(section(_("Available in App Center"), grid))
         if site_apps:
             box.append(section(_("On the VNLF apps site"), self._site_grid(site_apps)))
+        if archive:
+            box.append(section(_("In the Ubuntu software archive"), self._site_grid(archive)))
         if page.page < page.total_pages:
             more = Gtk.Button(label=_("See more"), halign=Gtk.Align.CENTER)
             more.add_css_class("tinted")
@@ -638,6 +687,8 @@ class SearchView(Adw.Bin):
         return box
 
     def _site_installed(self, site: SiteApp) -> bool:
+        if site.apt_package:
+            return site.apt_package in self._debs
         if site.flatpak_id and site.flatpak_id in self._installed_flatpaks():
             return True
         app = self.catalog.app_for_site(site.flatpak_id, site.slug)
@@ -647,12 +698,12 @@ class SearchView(Adw.Bin):
         """A site tile says Installed only for an app it can install (one with a Flatpak id); the others offer their
         download page."""
 
-        return bool(site.flatpak_id) and self._site_installed(site)
+        return bool(site.flatpak_id or site.apt_package) and self._site_installed(site)
 
     def _site_grid(self, apps: list[SiteApp]) -> TileGrid:
         grid = TileGrid()
         for site in apps:
-            app_id = job_app_id(self.catalog, site) if site.flatpak_id else ""
+            app_id = site.apt_package or (job_app_id(self.catalog, site) if site.flatpak_id else "")
             tile = site_tile(site, installed=self._tile_installed(site), job=self._job_for(app_id),
                              on_open=self.open_app, on_flathub=self._on_flathub)
             self._tiles.append((tile, app_id, lambda site=site: self._tile_installed(site)))
@@ -700,6 +751,10 @@ class SearchView(Adw.Bin):
         token = self.detail_gate.next_token()
         self._detail_shown = False
         self._detail_apply = None
+        if site.apt_package:   # an app of the Ubuntu archive: its page is all on this computer
+            self._push_detail(self._waiting_page(site.name))
+            self._show_detail(SiteAppDetail(app=site, screenshots=site.screenshots), site.apt_package)
+            return
         self._push_detail(self._waiting_page(site.name))
 
         def show(result: SiteAppDetail, keep_scroll: bool = False) -> None:
@@ -708,22 +763,7 @@ class SearchView(Adw.Bin):
                 result = replace(result, app=replace(result.app, icon_url=site.icon_url))
 
             app_id = job_app_id(self.catalog, result.app) if result.app.flatpak_id else ""
-            value = getattr(self.navigation.get_visible_page(), "scroller", None) if keep_scroll else None
-            value = value.get_vadjustment().get_value() if value is not None else 0.0
-            page = SiteDetailPage(result, installed=self._site_installed(result.app),
-                                  on_action=lambda action: self._on_flathub(result.app, action),
-                                  fetch_size=fetch_app, fetch_shot=self.api.screenshot,
-                                  icons=self.icons, icon_scale=max(1, self.get_scale_factor()),
-                                  job=self._job_for(app_id), pool=self.api.pool)
-            self._replace_detail(page)
-            self._detail_apply = lambda: page.set_job(self._job_for(app_id), installed=self._site_installed(result.app))
-            self._detail_shown = True
-            if value:
-                def restore() -> bool:
-                    page.scroller.get_vadjustment().set_value(value)
-                    return False
-
-                GLib.idle_add(restore)
+            self._show_detail(result, app_id, keep_scroll=keep_scroll)
 
         def arrived(result, error) -> None:
             if not self.detail_gate.accept(token):
@@ -744,6 +784,26 @@ class SearchView(Adw.Bin):
                 show(result, keep_scroll=True)
 
         background(lambda: self.api.detail(site.slug, on_newer=_on_main(newer)), arrived, pool=self.api.pool)
+
+    def _show_detail(self, result: SiteAppDetail, app_id: str, *, keep_scroll: bool = False) -> None:
+        """The page of a site app (or an app of the Ubuntu archive) in place of the waiting one."""
+
+        value = getattr(self.navigation.get_visible_page(), "scroller", None) if keep_scroll else None
+        value = value.get_vadjustment().get_value() if value is not None else 0.0
+        page = SiteDetailPage(result, installed=self._site_installed(result.app),
+                              on_action=lambda action: self._on_flathub(result.app, action),
+                              fetch_size=fetch_app, fetch_shot=self.api.screenshot,
+                              icons=self.icons, icon_scale=max(1, self.get_scale_factor()),
+                              job=self._job_for(app_id), pool=self.api.pool)
+        self._replace_detail(page)
+        self._detail_apply = lambda: page.set_job(self._job_for(app_id), installed=self._site_installed(result.app))
+        self._detail_shown = True
+        if value:
+            def restore() -> bool:
+                page.scroller.get_vadjustment().set_value(value)
+                return False
+
+            GLib.idle_add(restore)
 
     @staticmethod
     def _waiting_page(title: str) -> Adw.NavigationPage:
