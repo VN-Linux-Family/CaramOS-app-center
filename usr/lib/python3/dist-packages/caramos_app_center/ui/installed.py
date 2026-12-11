@@ -672,7 +672,9 @@ class InstalledView(Adw.Bin):
             # What runs and how much memory it takes; reinstalling or removing is Installed's (the row opens its page).
             buttons, status = [], ""
         return EntryRow(entry, buttons, status, rowmodel.sort_hint(entry, self.sort_key),
-                        sentence=rowmodel.row_sentence(entry, context.unit_states), on_action=self._on_action,
+                        # "Running." after each line of Running now says what the page says.
+                        sentence=entry.explanation if self.mode == "running" else
+                        rowmodel.row_sentence(entry, context.unit_states), on_action=self._on_action,
                         compact=self.compact)
 
     def _open_row(self, _listbox, row) -> None:

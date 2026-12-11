@@ -153,7 +153,7 @@ def row_buttons(entry: Entry, *, busy: bool, running: tuple[str, int | None] | N
 
 
 def section_title(section: str) -> str:
-    titles = {"windows": _("With a window"), "background": _("Runs in the background, no window"),
+    titles = {"windows": _("Apps"), "background": _("Runs in the background, no window"),
               "commands": _("Terminal commands"), "web": _("Websites"), "caramos": _("CaramOS parts"),
               "session": _("Runs with your session"), "services": _("Background services"),
               "settings": _("Settings tools"), "drivers": _("Drivers and the Linux kernel"),

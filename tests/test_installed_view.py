@@ -85,7 +85,7 @@ class InstalledViewTests(GtkCase):
         view = self.view()
         self.assertEqual(["windows", "background", "commands"], list(view.section_rows(Tab.YOURS)))
         titles = self.labels(view)
-        order = [titles.index(t) for t in ("With a window", "Runs in the background, no window",
+        order = [titles.index(t) for t in ("Apps", "Runs in the background, no window",
                                            "Terminal commands")]
         self.assertEqual(sorted(order), order)
         self.assertIn("Zalo", self.names(view, Tab.YOURS, "windows"))
@@ -541,6 +541,24 @@ class InstalledViewTests(GtkCase):
         view.set_mode("system")
         self.assertEqual(("all", "name", "system"), (view.filter_key, view.sort_key, view.pages.get_visible_child_name()))
         self.assertEqual(2, view.filter_button.get_menu_model().get_n_items())
+
+    def test_running_now_does_not_say_running_on_each_row(self) -> None:
+        def texts_of(widget):
+            found = [widget.get_label()] if isinstance(widget, self.Gtk.Label) else []
+            child = widget.get_first_child()
+            while child is not None:
+                found += texts_of(child)
+                child = child.get_next_sibling()
+            return found
+
+        def nginx_texts(view, tab):
+            rows = [row for rows in view.section_rows(tab).values() for row in rows if row.entry.name == NGINX]
+            return " ".join(texts_of(rows[0]))
+
+        view = self.view()
+        self.assertIn("Running.", nginx_texts(view, Tab.YOURS))
+        view.set_mode("running")
+        self.assertNotIn("Running.", nginx_texts(view, Tab.YOURS))
 
     def test_filter_menu_has_every_filter_and_sort(self) -> None:
         view = self.view()
