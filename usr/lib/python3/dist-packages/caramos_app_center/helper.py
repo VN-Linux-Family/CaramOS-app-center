@@ -59,6 +59,7 @@ DPKG_LOCK_WAIT = 600
 DPKG_LOCK_POLL = 1
 DPKG_LOCK_WAITING = f"Waiting for cache lock: Could not get lock {DPKG_FRONTEND_LOCK}. It is held by another program."
 APT_UPDATE = ["apt-get", *APT_LOCK_WAIT, "update"]
+APT_CLEAN = ["apt-get", *APT_LOCK_WAIT, "clean"]
 PROGRESS_RE = re.compile(r"^PROGRESS\s+(\d{1,3})\s*$")
 REASON_MAX = 300
 # debconf's database, which a running installer keeps locked (ubiquity on the live USB, Update Manager): a
@@ -606,6 +607,8 @@ class Helper:
             return self.run_service_log(args[0])
         if action == "apt-refresh" and not args:
             return self.run_apt_refresh()
+        if action == "apt-clean" and not args:
+            return self.run_apt_clean()
         if action == "batch":
             return self.run_batch(helper_actions.batch_items(args))
         raise UsageError(helper_actions.USAGE)
@@ -925,6 +928,20 @@ class Helper:
         if _stream(list(APT_UPDATE), lambda line: self._log(job, line), env=dict(RECIPE_ENV)) != 0:
             raise InstallError("apt-get update reported errors", code="refresh-errors")
         self.apt_updated = True
+
+    # apt-clean
+
+    def run_apt_clean(self) -> int:
+        """apt-get clean: the package files apt downloaded go (the Cleanup page); the events have the id "packages"."""
+
+        job = helper_actions.stand_in("packages")
+        ok = self._single(job, "apt-clean", lambda: self._apt_clean(job))
+        self._record("apt-clean", [], ok, job.id)
+        return self._finish([] if ok else [job.id])
+
+    def _apt_clean(self, job: App) -> None:
+        if _stream(list(APT_CLEAN), lambda line: self._log(job, line), env=dict(RECIPE_ENV)) != 0:
+            raise InstallError("apt-get clean reported errors", code="clean-errors")
 
     # batch
 

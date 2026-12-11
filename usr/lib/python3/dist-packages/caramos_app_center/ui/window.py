@@ -109,6 +109,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.updates_view = None
         self.startup_view = None
         self.history_view = None
+        self.cleanup_view = None
 
         # Suggestions, one page at a time; the sections built so far, in the order they opened; the open one.
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=220)
@@ -188,6 +189,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.startup_view.refresh()   # what changed meanwhile, here or in another app
         if name == "history" and not fresh:
             self.history_view.refresh()   # Install again only for what is not back on the computer
+        if name == "cleanup" and not fresh:
+            self.cleanup_view.refresh()   # measured again: other apps fill the disk too
         self.sections.set_visible_child(page)
         self.content.set_title(section_title(name))
         self.sidebar.select(name)
@@ -210,13 +213,33 @@ class MainWindow(Adw.ApplicationWindow):
         if name == "suggest":
             return self.stack
         return {"search": self._search_page, "installed": self._installed_page, "updates": self._updates_page,
-                "startup": self._startup_page, "history": self._history_page}[name]()
+                "startup": self._startup_page, "history": self._history_page,
+                "cleanup": self._cleanup_page}[name]()
 
     def _entry_of_autostart(self, file_name: str):
         inventory = self.inventory.inventory
         if inventory is None:
             return None
         return next((entry for entry in inventory.entries if file_name in entry.autostart), None)
+
+    def _cleanup_page(self) -> Gtk.Widget:
+        from .cleanup import CleanupView
+
+        self.cleanup_view = CleanupView(run_job=self._run_cleanup_job,
+                                        on_toast=lambda text: self.toasts.add_toast(Adw.Toast(title=text)))
+        return self.cleanup_view
+
+    def _run_cleanup_job(self, steps, title: str, on_done) -> bool:
+        """Cleanup's work with the password (pkg-remove, apt-clean), as Updates runs its own."""
+
+        def done(result) -> None:
+            if result.cancelled:
+                self.toasts.add_toast(Adw.Toast(title=_("Authentication was cancelled. Nothing was changed.")))
+                return
+            self.inventory.load(updates="local")   # Installed, Updates and History show what went
+            on_done(result.ok)
+
+        return self.jobs.start(steps, title=title, entry_ids=(), on_done=done)
 
     def _history_page(self) -> Gtk.Widget:
         from .history import HistoryView
