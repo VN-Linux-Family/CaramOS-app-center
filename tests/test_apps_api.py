@@ -1435,6 +1435,8 @@ class MergeTests(Base):
         self.assertIn("thunderbird", found("email"))
         self.assertIn("libreoffice", found("soan thao van ban"))
         self.assertEqual(found("oan thao"), [])   # a word's middle is not its start
+        self.assertEqual(found("usb boot"), ["ventoy"])
+        self.assertEqual(found("rufus"), ["ventoy"])
 
 
 class RedirectTests(unittest.TestCase):
