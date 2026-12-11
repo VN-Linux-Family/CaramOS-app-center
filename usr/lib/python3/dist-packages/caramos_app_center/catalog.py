@@ -32,6 +32,11 @@ FLATPAK_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+){2,}$")
 DEB_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
 METHODS = ("flatpak", "recipe", "apt", "preinstalled", "web")
 CHOICES = ("single", "multi")
+# What a recipe installs ("source" in catalog.json; the "Nguồn cài" label of ui/common.py source_label): the
+# developer's apt repository, .deb, AppImage or archive (.tar.gz), a command-line tool, the developer's Windows app
+# through Wine, a package of Ubuntu's archive, or a package of the CaramOS PPA.
+RECIPE_SOURCES = ("vendor-apt", "vendor-deb", "vendor-appimage", "vendor-archive", "cli", "wine", "ubuntu",
+                  "caramos-package")
 BADGES = ("recommended", "popular")
 # deb: the package is installed. zalo_flavour: Zalo's state file says this build. file / not_file: a file a recipe
 # writes is there / is not (Veyon 4.7's apt pin), for the two versions of one set of packages (Veyon 4.11 and 4.7).
@@ -141,8 +146,9 @@ class App:
     warning: InstallWarning | None = None
     # What removing it means, when that is not "it goes away" (Veyon 4.7: the computer goes back to the newer Veyon).
     remove_note: Mapping[str, str] | None = None
-    # Where a recipe takes the app from, when that is not the developer: "ubuntu" (Veyon 4.7, from Ubuntu's archive),
-    # "caramos-package" (Veyon 4.11, from the CaramOS PPA) or "wine" (LINE: the developer's Windows app through Wine).
+    # What a recipe installs (RECIPE_SOURCES): the developer's apt repository, .deb, AppImage or archive, a
+    # command-line tool, the developer's Windows app through Wine (LINE), or a package of Ubuntu's archive (Veyon 4.7)
+    # or of the CaramOS PPA (Veyon 4.11). Empty for a community build.
     recipe_source: str = ""
     # Words people search with that its name and summary do not say ("quản lý học sinh" for Veyon), per language.
     keywords: Mapping[str, tuple[str, ...]] | None = None
@@ -155,11 +161,11 @@ class App:
 
     @property
     def source(self) -> str:
-        """Where the app comes from, as its card says: flathub, ubuntu, caramos, caramos-package, developer,
-        community, wine or website."""
+        """Where the app comes from, as its card and tile say: flathub, ubuntu, caramos, caramos-package, website,
+        community or one of RECIPE_SOURCES."""
 
         if self.method == "recipe":
-            return self.recipe_source or ("community" if self.community else "developer")
+            return "community" if self.community else self.recipe_source
         if self.method == "apt" and self.caramos:
             return "caramos-package"
         return {"flatpak": "flathub", "apt": "ubuntu", "preinstalled": "caramos", "web": "website"}[self.method]
@@ -371,9 +377,15 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
     warning = _parse_warning(raw["warning"], where) if "warning" in raw else None
     remove_note = _bilingual(raw, "remove_note", where) if "remove_note" in raw else None
     recipe_source = str(raw.get("source", ""))
-    _require(recipe_source in ("", "ubuntu", "caramos-package", "wine"),
-             f"{where}: source is ubuntu, caramos-package or wine")
+    _require(recipe_source in ("", *RECIPE_SOURCES), f"{where}: source is one of {', '.join(RECIPE_SOURCES)}")
     _require(not recipe_source or method == "recipe", f"{where}: source only applies to a recipe")
+    # Every recipe says what it installs (owner, 2026-12-11: the "Nguồn cài" label), and a community build is not the
+    # developer's, so it has no developer source and asks first: who packages it, and that the developer does not
+    # support it.
+    _require(method != "recipe" or bool(recipe_source) != community,
+             f"{where}: a recipe has a source, or is a community build without one")
+    _require(not community or warning is not None,
+             f"{where}: a community build needs a warning: who packages it, and that the developer does not support it")
     _require(warning is None or method != "preinstalled", f"{where}: an app CaramOS comes with is never installed")
     keywords = _bilingual(raw, "keywords", where, is_list=True) if "keywords" in raw else None
     archive_packages = raw.get("archive_packages", [])

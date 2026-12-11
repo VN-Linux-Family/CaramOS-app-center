@@ -1,6 +1,7 @@
 """App tiles of Find apps: a grid of cards, each one a boxed list of one row. A tile shows the app's icon (48px), its
-name and one line about it, and at the right Install, "Installed", the download page or the job's progress. Install
-states change in place (AppTile.set_state), so the grid is drawn again only for new data.
+name, one line about it and where it is installed from ("Source: Flathub", common.source_label), and at the right
+Install, "Installed", the download page or the job's progress. Install states change in place (AppTile.set_state), so
+the grid is drawn again only for new data.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from ..i18n import _
 
 from ..apps_api import SiteApp
 from ..catalog import App
-from .common import JobProgress, app_icon, generic_icon, label, open_uri, secondary, themed_image
+from .common import JobProgress, app_icon, generic_icon, label, open_uri, secondary, source_caption, themed_image
 
 TILE_ICON_SIZE = 48
 # A tile asks for this width. GTK 4.14's FlowBox counts how many tiles fit on a line from their natural width, so the
@@ -27,9 +28,10 @@ class AppTile(Gtk.FlowBoxChild):
 
     def __init__(self, name: str, summary: str, *, on_open: Callable[[], None], on_install: Callable[[], None],
                  installed: bool, job: tuple[str, int] | None = None, installable: bool = True, url: str = "",
-                 icon: Gtk.Image | None = None) -> None:
+                 icon: Gtk.Image | None = None, source: str = "") -> None:
         """installable: the app can be installed from here; else url, when there is one, is its download page.
-        job: (action, percent) while the app is being installed or removed."""
+        job: (action, percent) while the app is being installed or removed. source: where it is installed from
+        (common.source_label), when known."""
 
         super().__init__(width_request=TILE_WIDTH, valign=Gtk.Align.START)
         self.add_css_class("app-tile")
@@ -49,7 +51,11 @@ class AppTile(Gtk.FlowBoxChild):
         texts = [title]
         if summary:
             texts.append(secondary(summary, lines=1))
-            column.append(texts[1])
+            column.append(texts[-1])
+        self.source = source
+        if source:
+            texts.append(secondary(source_caption(source), "caption", lines=1))
+            column.append(texts[-1])
         for text in texts:
             text.set_max_width_chars(1)
         box.append(column)
@@ -106,9 +112,10 @@ def site_tile(site: SiteApp, *, installed: bool, job: tuple[str, int] | None, on
         icon = themed_image(site.icon_name, "application-x-executable", size=TILE_ICON_SIZE)
         icon.set_valign(Gtk.Align.CENTER)
         icon.add_css_class("app-icon")
+    source = "flathub" if site.flatpak_id else "ubuntu" if site.apt_package else ""
     tile = AppTile(site.name, site.short_desc, on_open=lambda: on_open(site), installed=installed, icon=icon,
                    job=job if installable else None, installable=installable, url=site.download_url or site.website_url,
-                   on_install=lambda: on_flathub(site, "install"))
+                   on_install=lambda: on_flathub(site, "install"), source=source)
     tile.site = site
     return tile
 
@@ -118,7 +125,7 @@ def catalog_tile(app: App, *, installed: bool, job: tuple[str, int] | None, on_o
     """One of the App Center's own apps; the ones CaramOS comes with say Installed too."""
 
     tile = AppTile(app.name, app.summary_text(), on_open=lambda: on_open(app), installed=installed or app.preinstalled,
-                   job=job, on_install=lambda: on_install(app), icon=app_icon(app, TILE_ICON_SIZE))
+                   job=job, on_install=lambda: on_install(app), icon=app_icon(app, TILE_ICON_SIZE), source=app.source)
     tile.app = app
     return tile
 

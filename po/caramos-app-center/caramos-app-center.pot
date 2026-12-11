@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-11 23:03+0700\n"
+"POT-Creation-Date: 2026-12-11 23:16+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -387,58 +387,81 @@ msgid "Installing…"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:328
-msgid "A website that opens in your web browser."
+msgid "Flathub"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:329
+msgid "Ubuntu software archive"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:330
-msgid "A website that opens in its own window, without ads."
+msgid "Comes with CaramOS"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:331
-msgid "A website that opens in its own window."
+msgid "CaramOS software archive"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:332
+msgid "The developer's apt repository"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:333
+msgid "The developer's .deb"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:334
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:160
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:293
-#, python-format
-msgid "From Flathub, about %s."
+msgid "The developer's AppImage"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:335
-#, python-format
-msgid "From the Ubuntu software archive, about %s."
+msgid "The developer's archive"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:336
+msgid "Command-line tool (CLI)"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:337
+msgid "The Windows version through Wine"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:338
+msgid "Community build, not the developer's"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:339
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:368
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:63
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:246
+msgid "Website"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:346
+#, python-format
+msgid "Source: %s"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:355
+msgid "A website that opens in your web browser."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:357
+msgid "A website that opens in its own window, without ads."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:358
+msgid "A website that opens in its own window."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:360
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:397
 msgid "Comes with CaramOS."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:337
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:361
 #, python-format
-msgid "From the CaramOS software archive, about %s."
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:338
-#, python-format
-msgid "A Linux version made by the community, about %s."
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:339
-#, python-format
-msgid "The Windows version, run through Wine, about %s."
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:340
-#, python-format
-msgid "From the developer's website, about %s."
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:347
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:63
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:246
-msgid "Website"
+msgid "Source: %(source)s, about %(size)s."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:34
@@ -635,7 +658,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:116
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:898
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:30
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:81
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:89
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:108
 msgid "Installed"
 msgstr ""
@@ -957,7 +980,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:209
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:907
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:202
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:85
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:93
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/warning.py:54
 msgid "Install"
 msgstr ""
@@ -1000,6 +1023,12 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:154
 msgid "Installed on this computer."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:160
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:293
+#, python-format
+msgid "From Flathub, about %s."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:163
@@ -1194,7 +1223,7 @@ msgid "Asked on %s"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:211
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:85
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:93
 #, python-format
 msgid "Install %s"
 msgstr ""
@@ -1408,7 +1437,7 @@ msgid "Open"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:205
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:87
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:95
 msgid "Open the download page"
 msgstr ""
 
@@ -1529,7 +1558,7 @@ msgstr ""
 msgid "%s will start when you log in."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:88
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:96
 #, python-format
 msgid "Open the page of %s where it is downloaded"
 msgstr ""
