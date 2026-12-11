@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
   <mime-type type="application/x-caramos-apps">
-    <comment>CaramOS app list</comment>
-    <comment xml:lang="vi">Danh sách ứng dụng CaramOS</comment>
+    <comment>CaramOS app backup</comment>
+    <comment xml:lang="vi">Bản sao lưu ứng dụng CaramOS</comment>
     <sub-class-of type="application/json"/>
     <glob pattern="*.caramos-apps"/>
   </mime-type>

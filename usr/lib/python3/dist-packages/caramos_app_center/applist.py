@@ -54,7 +54,7 @@ class ImportPlan:
 
 
 def file_name(today: date) -> str:
-    return f"danh-sach-ung-dung-{today.isoformat()}{EXTENSION}"
+    return f"sao-luu-ung-dung-{today.isoformat()}{EXTENSION}"
 
 
 def caramos_version(run: detect.Runner = detect._run) -> str:

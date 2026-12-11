@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-11 21:50+0700\n"
+"POT-Creation-Date: 2026-12-11 22:00+0700\n"
 "PO-Revision-Date: 2026-12-05 09:30+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese <developer@vietnamlinuxfamily.net>\n"
@@ -121,9 +121,9 @@ msgstr "Đóng"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:131
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:286
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:31
-msgid "Install from a list"
-msgstr "Cài theo danh sách"
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:46
+msgid "Install from a backup"
+msgstr "Cài lại từ bản sao lưu"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:137
 msgid "Everything in this list is already on this computer."
@@ -152,12 +152,13 @@ msgid "Will be installed"
 msgstr "Sẽ cài"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:260
-msgid "CaramOS app lists"
-msgstr "Danh sách ứng dụng CaramOS"
+msgid "CaramOS app backups"
+msgstr "Bản sao lưu ứng dụng CaramOS"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:270
-msgid "Export app list"
-msgstr "Xuất danh sách ứng dụng"
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:43
+msgid "Back up your apps"
+msgstr "Sao lưu ứng dụng của bạn"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:318
 msgid "The list could not be saved."
@@ -1006,39 +1007,92 @@ msgstr "Để sau"
 msgid "Getting the app's details from Flathub…"
 msgstr "Đang lấy thông tin ứng dụng từ Flathub…"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:28
-msgid "Save the list of your apps"
-msgstr "Lưu danh sách ứng dụng của bạn"
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:24
+msgid "Kept"
+msgstr "Có trong bản sao lưu"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:29
-msgid ""
-"The apps you installed, in one small file. Open it on another CaramOS "
-"computer to install them all at once."
-msgstr ""
-"Các ứng dụng bạn đã cài, lưu trong một tệp nhỏ. Mở tệp đó ở máy CaramOS khác "
-"để cài lại tất cả một lần."
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:24
+msgid "Not kept"
+msgstr "Không có trong bản sao lưu"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:30
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:44
+msgid "Saves the names of the apps you installed in one small file."
+msgstr "Lưu tên các ứng dụng bạn đã cài vào một tệp nhỏ."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:44
 msgid "Save…"
 msgstr "Lưu…"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:32
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:47
 msgid ""
-"Open a list saved on another computer, choose the apps, and install them at "
-"once."
-msgstr "Mở tệp danh sách lưu từ máy khác, chọn ứng dụng rồi cài một lần."
+"Open a backup made here or on another CaramOS computer, choose the apps, and "
+"install them at once."
+msgstr "Mở bản sao lưu làm trên máy này hay một máy CaramOS khác, chọn ứng dụng rồi cài một lượt."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:33
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:48
 msgid "Open…"
 msgstr "Mở tệp…"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:35
-msgid "Take your apps to another computer"
-msgstr "Mang ứng dụng sang máy khác"
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:50
+msgid "Back up and install again"
+msgstr "Sao lưu và cài lại"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:36
-msgid "Handy for a new computer, or for every computer of a school lab."
-msgstr "Tiện khi đổi máy mới, hay cài giống nhau cho cả phòng máy."
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:51
+msgid ""
+"Handy after installing CaramOS again, for a new computer, or for every "
+"computer of a school lab."
+msgstr "Tiện khi cài lại CaramOS, khi đổi máy mới, hay cho cả phòng máy của trường."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:54
+msgid "Apps you installed from the App Center"
+msgstr "Ứng dụng bạn cài từ App Center"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:54
+msgid "Zalo, WPS Office, Google Chrome and the others you chose."
+msgstr "Zalo, WPS Office, Google Chrome và các ứng dụng khác bạn đã chọn."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:56
+msgid "Apps you installed from Flathub"
+msgstr "Ứng dụng bạn cài từ Flathub"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:56
+msgid "Installed again from Flathub."
+msgstr "Khi mở bản sao lưu, chúng được cài lại từ Flathub."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:57
+msgid "Apps you installed from the Ubuntu archive"
+msgstr "Ứng dụng bạn cài từ kho phần mềm Ubuntu"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:57
+msgid "GParted and the others you added."
+msgstr "GParted và các ứng dụng khác bạn đã thêm."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:59
+msgid "Your files and the apps' data"
+msgstr "Tệp của bạn và dữ liệu của ứng dụng"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:60
+msgid ""
+"Documents, pictures, chats, settings and passwords are not in the backup. "
+"Copy your home folder to a USB drive to keep them."
+msgstr "Tài liệu, ảnh, tin nhắn, cài đặt và mật khẩu không có trong bản sao lưu. Muốn giữ chúng, hãy chép thư mục nhà ra USB."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:62
+msgid "Apps that come with CaramOS"
+msgstr "Ứng dụng có sẵn trong CaramOS"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:63
+msgid ""
+"Firefox, Files, Notes and the other apps every CaramOS computer has already."
+msgstr "Firefox, Tệp, Ghi chú và các ứng dụng khác máy CaramOS nào cũng có sẵn."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:64
+msgid "What the backup holds"
+msgstr "Bản sao lưu có gì"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:65
+msgid "Only the names of the apps: the file is a few kilobytes."
+msgstr "Chỉ có tên các ứng dụng, nên tệp chỉ nặng vài KB."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:57
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:116
@@ -1159,8 +1213,8 @@ msgid "Cleanup"
 msgstr "Dọn dẹp"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:31
-msgid "App lists"
-msgstr "Danh sách ứng dụng"
+msgid "Back up apps"
+msgstr "Sao lưu ứng dụng"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:83
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:132
@@ -1261,7 +1315,8 @@ msgstr ""
 msgid ""
 "Switch off what you do not need right after logging in: the computer is "
 "ready sooner."
-msgstr "Tắt những gì bạn chưa cần ngay khi vừa đăng nhập để máy sẵn sàng nhanh hơn."
+msgstr ""
+"Tắt những gì bạn chưa cần ngay khi vừa đăng nhập để máy sẵn sàng nhanh hơn."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:126
 msgid "Start when their own setting is on"
