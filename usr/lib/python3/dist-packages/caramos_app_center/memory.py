@@ -60,14 +60,49 @@ def _parse_uid(status: str) -> int | None:
     return None
 
 
-def _script_path(exe: str, cmdline: str) -> str:
-    """The script an interpreter runs, so a Python tool is not counted as python3."""
+# Where a program that renamed its process (setproctitle) is looked for by that name.
+COMMAND_DIRS = (Path("/usr/bin"), Path("/usr/local/bin"))
+# Where the module of `python3 -m <module>` is looked for.
+MODULE_DIRS = (Path("/usr/lib/python3/dist-packages"),)
+_MODULE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")
+
+
+def _module_path(module: str, module_dirs: tuple[Path, ...]) -> str | None:
+    if not _MODULE_RE.match(module):
+        return None
+    relative = Path(*module.split("."))
+    for directory in module_dirs:
+        for path in (directory / relative.with_suffix(".py"), directory / relative / "__main__.py",
+                     directory / relative / "__init__.py"):
+            if path.is_file():
+                return str(path)
+    return None
+
+
+def _script_path(exe: str, cmdline: str, command_dirs: tuple[Path, ...] = COMMAND_DIRS,
+                 module_dirs: tuple[Path, ...] = MODULE_DIRS) -> str:
+    """The script an interpreter runs, so a Python tool is not counted as python3.
+
+    `python3 -m <module>` counts as the file of the module (the App Center's own scan, `python3 -m
+    caramos_app_center.inventory`, is the App Center). A program that renames its process (setproctitle: Mint's
+    Update Manager shows as "mintUpdate", its arguments blanked) leaves no script path; its new name is then looked
+    for as a command (/usr/bin/mintupdate), so it is counted as its app rather than as "Python (v3.12)"."""
 
     if not INTERPRETER_RE.match(os.path.basename(exe)):
         return exe
-    for arg in cmdline.split("\0")[1:]:
+    args = cmdline.split("\0")
+    for index, arg in enumerate(args[1:], start=1):
+        if arg == "-m" and index + 1 < len(args):
+            return _module_path(args[index + 1], module_dirs) or exe
         if arg.startswith("/") and os.path.isfile(arg):
             return arg
+    name = args[0].strip() if args else ""
+    if name and "/" not in name and not INTERPRETER_RE.match(name):
+        for directory in command_dirs:
+            for candidate in dict.fromkeys((name, name.lower())):
+                path = directory / candidate
+                if path.is_file():
+                    return str(path)
     return exe
 
 

@@ -125,6 +125,45 @@ class ReadProcessesTests(unittest.TestCase):
             self.assertEqual(got[13].exe, "/usr/bin/bash")
 
 
+class ScriptPathTests(unittest.TestCase):
+    def test_a_program_that_renamed_its_process_is_found_by_its_new_name(self):
+        """Mint's Update Manager: setproctitle("mintUpdate") blanks the arguments; /usr/bin/mintupdate starts it."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = Path(tmp)
+            (bin_dir / "mintupdate").write_text("")
+            blanked = "mintUpdate" + "\0" * 40
+            self.assertEqual(str(bin_dir / "mintupdate"),
+                             memory._script_path("/usr/bin/python3.12", blanked, (bin_dir,)))
+            # the script path still wins, and names that are not commands keep the interpreter
+            script = bin_dir / "tool.py"
+            script.write_text("")
+            self.assertEqual(str(script), memory._script_path("/usr/bin/python3.12", f"mintUpdate\0{script}\0",
+                                                              (bin_dir,)))
+            for cmdline in ("python3\0-m\0module\0", "unknown-name\0\0", "", "./relative\0"):
+                self.assertEqual("/usr/bin/python3.12", memory._script_path("/usr/bin/python3.12", cmdline,
+                                                                            (bin_dir,), (bin_dir,)), cmdline)
+            # a program that is not an interpreter is never renamed
+            self.assertEqual("/usr/bin/firefox", memory._script_path("/usr/bin/firefox", "mintupdate\0", (bin_dir,)))
+
+
+    def test_a_module_run_with_dash_m_is_its_file(self):
+        """The App Center's own scan, `nice -n 10 python3 -m caramos_app_center.inventory`, was "python3.12"."""
+
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = Path(tmp)
+            (lib / "caramos_app_center").mkdir()
+            (lib / "caramos_app_center/inventory.py").write_text("")
+            (lib / "tool").mkdir()
+            (lib / "tool/__main__.py").write_text("")
+            run = lambda cmdline: memory._script_path("/usr/bin/python3.12", cmdline, (), (lib,))
+            self.assertEqual(str(lib / "caramos_app_center/inventory.py"),
+                             run("/usr/bin/python3\0-m\0caramos_app_center.inventory\0--apt-sizes\0x\0"))
+            self.assertEqual(str(lib / "tool/__main__.py"), run("python3\0-m\0tool\0"))
+            for cmdline in ("python3\0-m\0missing\0", "python3\0-m\0../../etc/x\0", "python3\0-m\0"):
+                self.assertEqual("/usr/bin/python3.12", run(cmdline), cmdline)
+
+
 class RamByEntryTests(unittest.TestCase):
     def test_sum(self):
         with tempfile.TemporaryDirectory() as tmp:
