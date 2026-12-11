@@ -13,7 +13,7 @@ from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import replace
 
-from gi.repository import Adw, GLib, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk
 
 from ..i18n import _, prefers_vietnamese
 
@@ -132,6 +132,7 @@ class SearchView(Adw.Bin):
         self.icons = icons or IconLoader(api.icon_file)
         self._installed = installed
         self._installed_flatpaks = installed_flatpaks
+        self._desktops: set[str] | None = None   # the launchers on this computer, read when first needed
         self._on_catalog_action = on_catalog_action
         self._on_flathub = on_flathub
         self.query = ""
@@ -613,6 +614,7 @@ class SearchView(Adw.Bin):
         scroll. flatpaks_only: only the Flatpak list was read again (Find apps opened), not the catalog's installed
         apps, so the apps of a job that ended keep showing its end until the window has read both (_detect_after)."""
 
+        self._desktops = None
         if not flatpaks_only:
             self._ended = {}
             shown = [tile.site.apt_package for tile, _id, _inst in self._tiles
@@ -692,7 +694,20 @@ class SearchView(Adw.Bin):
         if site.flatpak_id and site.flatpak_id in self._installed_flatpaks():
             return True
         app = self.catalog.app_for_site(site.flatpak_id, site.slug)
-        return app is not None and app.id in self._installed()
+        if app is not None and app.id in self._installed():
+            return True
+        return self.installed_elsewhere(site)
+
+    def installed_elsewhere(self, site: SiteApp) -> bool:
+        """Installed another way under the same id: the packages of Flameshot and GNOME Calculator, which CaramOS
+        includes, ship org.flameshot.Flameshot.desktop and org.gnome.Calculator.desktop. Find apps offered their
+        Flatpak, a second copy."""
+
+        if not site.flatpak_id or site.flatpak_id in self._installed_flatpaks():
+            return False
+        if self._desktops is None:
+            self._desktops = {info.get_id() for info in Gio.AppInfo.get_all() if info.get_id()}
+        return f"{site.flatpak_id}.desktop" in self._desktops
 
     def _tile_installed(self, site: SiteApp) -> bool:
         """A site tile says Installed only for an app it can install (one with a Flatpak id); the others offer their

@@ -836,6 +836,14 @@ class MainWindow(Adw.ApplicationWindow):
         if action == "open":
             self._launch(f"{site.flatpak_id}.desktop")
             return
+        if action == "remove" and self.search_view.installed_elsewhere(site):
+            # Not the Flatpak: its page in Installed removes what is there, with that page's checks.
+            launcher = f"{site.flatpak_id}.desktop"
+            inventory = self.inventory.inventory
+            entry = next((e for e in (inventory.entries if inventory else []) if launcher in e.launchers), None)
+            if entry is not None:
+                self._open_entry_page(entry)
+            return
         flathub = flathub_app(site.flatpak_id, name=site.name, summary=site.short_desc, size_mb=1,
                               website=site.website_url)
 
