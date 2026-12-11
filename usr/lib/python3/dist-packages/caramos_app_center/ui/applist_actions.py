@@ -100,7 +100,7 @@ class AppListActions:
         self.waiting = None
         token = self.token
         window._set_page(PAGE, applist_page.loading_page())
-        window.show_section("suggest")
+        window.show_suggest_as("lists")
         from .common import background
 
         background(lambda: applist_flow.read_file(path), lambda app_list, error: self._read(token, app_list, error))
@@ -111,6 +111,7 @@ class AppListActions:
         self.token += 1
         self.waiting = None
         self.window.show_wizard(keep_choices=True)
+        self.window.show_section("lists")   # where the backup was opened, or where it belongs
 
     def _problem(self, kind: str) -> None:
         self.window._set_page(PAGE, applist_page.status_page(kind, on_back=self.back))
@@ -240,6 +241,7 @@ class AppListActions:
 
         window._start_install(apps, "install", after, helper_action=action, helper_args=args,
                               groups={"packages": plan.apt})
+        window.show_suggest_as("lists")
 
     def _show_done(self, results, apps, plan: applist.ImportPlan) -> None:
         window = self.window

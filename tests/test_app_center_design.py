@@ -65,7 +65,7 @@ SPEC_COPY = {
     "This service runs in the background, without a window. You use it through a web browser, another app, or its "
     "configuration files.":
         "Dịch vụ này chạy ngầm, không có cửa sổ. Bạn dùng nó qua trình duyệt, qua ứng dụng khác, hoặc qua tệp cấu hình.",
-    "This file is not a CaramOS app list": "Tệp này không phải danh sách ứng dụng của CaramOS",
+    "This file is not a CaramOS app backup": "Tệp này không phải bản sao lưu ứng dụng của CaramOS",
     "Removing %s would also remove %s, which CaramOS needs to run. The App Center removes nothing, and the computer "
     "stays as it is.": "Gỡ %s sẽ kéo theo %s, phần CaramOS cần để chạy. App Center không gỡ, máy không thay đổi gì.",
     "%s was added by a CaramOS update. A later update may install it again.":

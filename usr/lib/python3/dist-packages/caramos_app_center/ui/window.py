@@ -185,6 +185,14 @@ class MainWindow(Adw.ApplicationWindow):
 
     # Sections --------------------------------------------------------------------------------
 
+    def show_suggest_as(self, name: str) -> None:
+        """Suggestions' pages for the work of another section: installing a backup uses Suggestions' install pages but
+        belongs to Back up apps, so the sidebar and the title say that section. Its row still opens its own page."""
+
+        self.show_section("suggest")
+        self.sidebar.select(name)
+        self.content.set_title(section_title(name))
+
     def show_section(self, name: str) -> None:
         """Open a section of the sidebar; each one is built the first time it opens, Find apps maybe before
         (_build_find_apps)."""

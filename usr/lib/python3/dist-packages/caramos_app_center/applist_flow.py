@@ -63,15 +63,15 @@ def read_file(path: str) -> applist.AppList:
 # Sentences ---------------------------------------------------------------------------------------
 
 def problem_text(kind: str) -> tuple[str, str]:
-    """Title and description of the page that says why no list is shown: "invalid" (not a list of CaramOS), "unreadable"
-    (the file cannot be read) or "failed" (the computer's apps could not be read or checked)."""
+    """Title and description of the page that says why no backup is shown: "invalid" (not a backup of CaramOS),
+    "unreadable" (the file cannot be read) or "failed" (the computer's apps could not be read or checked)."""
 
     if kind == "invalid":
-        return (_("This file is not a CaramOS app list"),
-                _("Open a file saved with Export app list… in the App Center's menu."))
+        return (_("This file is not a CaramOS app backup"),
+                _("Open a file saved with Save… on the Back up apps page."))
     if kind == "unreadable":
         return _("The file could not be read"), _("Check that the file is still there, then try again.")
-    return _("The list could not be checked"), scan_failed_text() + " " + _("Try again in a moment.")
+    return _("The backup could not be checked"), scan_failed_text() + " " + _("Try again in a moment.")
 
 
 def scan_failed_text() -> str:
@@ -100,13 +100,13 @@ def _date_text(exported: str) -> str:
 
 
 def intro_text(app_list: applist.AppList) -> str:
-    """Where the list comes from. What the file does not say, or says in another form, is not guessed."""
+    """Where the backup comes from. What the file does not say, or says in another form, is not guessed."""
 
     edition = EDITIONS.get(app_list.edition, "")
     day = _date_text(app_list.exported)
     if not (app_list.caramos and edition and day):
-        return _("This list comes from another CaramOS computer.")
-    return _("This list comes from a CaramOS %s computer (%s), exported on %s.") % (app_list.caramos, edition, day)
+        return _("This backup comes from another CaramOS computer.")
+    return _("This backup comes from a CaramOS %s computer (%s), made on %s.") % (app_list.caramos, edition, day)
 
 
 def hint_text(count: int, total: int | None) -> str:
@@ -212,14 +212,14 @@ def read_automatic(path: Path = EXTENDED_STATES) -> set[str]:
 def export_document(entries: list[Entry], *, now: datetime, environ: Mapping[str, str],
                     run: detect.Runner = detect._run,
                     read_states: Callable[[], set[str]] = read_automatic) -> tuple[str, int]:
-    """The file's text (JSON, indent 2) and the number of apps in it. What is listed is applist.export_list's
-    rule, over every entry the scan has. Reads files and runs
+    """The file's text (JSON, indent 2) and the number of apps in it, counted as the person sees them
+    (applist.export_count). What is listed is applist.export_list's rule, over every entry the scan has. Reads files and runs
     dpkg-query: a worker thread."""
 
+    automatic = read_states()
     data = applist.export_list(entries, caramos=applist.caramos_version(run), edition=applist.edition(environ),
-                               now=now, automatic=read_states())
-    count = sum(len(data[key]) for key in ("catalog", "flathub", "apt"))
-    return json.dumps(data, indent=2, ensure_ascii=False) + "\n", count
+                               now=now, automatic=automatic)
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n", applist.export_count(entries, automatic)
 
 
 def export_path(path: str) -> str:
