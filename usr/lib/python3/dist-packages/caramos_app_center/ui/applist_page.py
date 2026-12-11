@@ -50,7 +50,7 @@ def _page(content: Gtk.Widget) -> Adw.ToolbarView:
 def loading_page() -> Gtk.Widget:
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, valign=Gtk.Align.CENTER)
     box.append(Gtk.Spinner(spinning=True, width_request=32, height_request=32))
-    box.append(label(_("Checking the list…"), "dim-label", xalign=0.5))
+    box.append(label(_("Checking the backup…"), "dim-label", xalign=0.5))
     return _page(box)
 
 
@@ -134,7 +134,7 @@ class ImportPage(Adw.Bin):
         names = names or {}
         keys = [applist_flow.item_key(kind, name) for kind, name in applist_flow.item_pairs(plan)]
         if not keys and not plan.impossible:
-            column.append(paragraph(label(_("Everything in this list is already on this computer."), "paragraph")))
+            column.append(paragraph(label(_("Everything in this backup is already on this computer."), "paragraph")))
         self._hint: Gtk.Label | None = None
         if keys:
             column.append(self._install_section())
@@ -301,9 +301,9 @@ def ask_open_path(parent: Gtk.Window, on_path: Callable[[str], None]) -> None:
 
 
 def export_dialog(parent, entries) -> None:
-    """Export app list…: ask where to save, then write the list of what this computer's person installed (JSON, indent 2)
-    in a thread, with its .caramos-apps name and in one step (applist_flow.save_export). A toast says how many apps
-    are in it, or that it could not be saved. parent is the main window."""
+    """Back up your apps, Save…: ask where to save, then write the list of what this computer's person installed (JSON,
+    indent 2) in a thread, with its .caramos-apps name and in one step (applist_flow.save_export). A toast says how
+    many apps are in it, or that it could not be saved. parent is the main window."""
 
     def chosen(path: str) -> None:
         def work() -> int:
@@ -315,9 +315,9 @@ def export_dialog(parent, entries) -> None:
 
         def done(count, error: Exception | None) -> None:
             if error is not None:
-                title = _("The list could not be saved.")
+                title = _("The backup could not be saved.")
             else:
-                title = ngettext("Saved a list of %d app.", "Saved a list of %d apps.", count) % count
+                title = ngettext("Backed up %d app.", "Backed up %d apps.", count) % count
             parent.toasts.add_toast(Adw.Toast(title=title, timeout=6))
 
         background(work, done)

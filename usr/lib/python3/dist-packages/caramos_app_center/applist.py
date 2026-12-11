@@ -76,16 +76,33 @@ def export_list(entries: list[Entry], *, caramos: str, edition: str, now: dateti
     the scan. Flatpak runtimes (they come with their apps), packages apt pulled in, foreign-architecture copies, packages
     CaramOS updates added and anything with another origin are left out."""
 
-    catalog, flathub, apt = set(), set(), set()
+    found: dict[str, set[str]] = {"catalog": set(), "flathub": set(), "apt": set()}
+    for key, items in _exported(entries, automatic):
+        found[key].update(items)
+    return {"format": FORMAT, "version": VERSION, "exported": now.isoformat(timespec="seconds"), "caramos": caramos,
+            "edition": edition, "catalog": sorted(found["catalog"]), "flathub": sorted(found["flathub"]),
+            "apt": sorted(found["apt"])}
+
+
+def export_count(entries: list[Entry], automatic: set[str]) -> int:
+    """How many apps export_list writes, as the person sees them: an app of several packages (openssh-client and
+    openssh-server are the one "SSH connections") counts once, as on the page that installs the backup."""
+
+    return len({(key, items) for key, items in _exported(entries, automatic)})
+
+
+def _exported(entries: list[Entry], automatic: set[str]):
+    """(file key, the names it gets) for each entry export_list keeps."""
+
     for entry in entries:
         if entry.origin is Origin.CATALOG and entry.catalog_id:
-            catalog.add(entry.catalog_id)
+            yield "catalog", frozenset((entry.catalog_id,))
         elif entry.origin is Origin.FLATHUB and entry.flatpak_id and entry.kind is not Kind.LIBRARY:
-            flathub.add(entry.flatpak_id)
+            yield "flathub", frozenset((entry.flatpak_id,))
         elif entry.origin in (Origin.DISTRO, Origin.CARAMOS_REPO) and entry.user_installed:
-            apt.update(p for p in entry.packages if p not in automatic and ":" not in p)
-    return {"format": FORMAT, "version": VERSION, "exported": now.isoformat(timespec="seconds"), "caramos": caramos,
-            "edition": edition, "catalog": sorted(catalog), "flathub": sorted(flathub), "apt": sorted(apt)}
+            packages = frozenset(p for p in entry.packages if p not in automatic and ":" not in p)
+            if packages:
+                yield "apt", packages
 
 
 def _items(data: dict, key: str, valid: Callable[[object], bool]) -> list[str]:

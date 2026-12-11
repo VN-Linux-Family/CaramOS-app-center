@@ -142,7 +142,7 @@ class TextTests(unittest.TestCase):
 
     def test_the_sentence_about_where_the_list_comes_from(self) -> None:
         lst = applist.parse_list(document())
-        self.assertEqual("This list comes from a CaramOS 1.5.4 computer (Cinnamon), exported on 2026-12-05.",
+        self.assertEqual("This backup comes from a CaramOS 1.5.4 computer (Cinnamon), made on 2026-12-05.",
                          applist_flow.intro_text(lst))
         with patch.object(applist_flow, "prefers_vietnamese", lambda: True):
             self.assertIn("5/12/2026", applist_flow.intro_text(lst))
@@ -151,7 +151,7 @@ class TextTests(unittest.TestCase):
         # What the file does not say, or says in a form that is not a date, is not invented.
         for odd in (dict(edition=""), dict(caramos=""), dict(exported="yesterday"), dict(exported="")):
             with self.subTest(odd):
-                self.assertEqual("This list comes from another CaramOS computer.",
+                self.assertEqual("This backup comes from another CaramOS computer.",
                                  applist_flow.intro_text(applist.parse_list(document(**odd))))
 
     def test_hint_and_button_count_the_checked_apps(self) -> None:
@@ -192,6 +192,19 @@ class ExportTests(unittest.TestCase):
                                                    now=datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc),
                                                    automatic={"nginx-common"}))
         applist.parse_list(text)   # what is written can be read back
+
+    def test_an_app_of_several_packages_counts_once(self) -> None:
+        # openssh-client and openssh-server are one "SSH connections": the toast says what the install page shows.
+        entries = [*self.ENTRIES, entry("deb:openssh", Origin.DISTRO, packages=("openssh-client", "openssh-server"),
+                                        user_installed=True)]
+        text, count = applist_flow.export_document(
+            entries, now=datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc), environ={},
+            run=lambda args: "1.5.4.7-0caramos1\n", read_states=lambda: {"nginx-common"})
+        self.assertEqual(["libfoo1", "nginx", "openssh-client", "openssh-server"], json.loads(text)["apt"])
+        self.assertEqual(5, count)
+        # An entry whose packages apt all pulled in writes nothing and counts nothing.
+        pulled = [entry("deb:git", Origin.DISTRO, packages=("git",), user_installed=True)]
+        self.assertEqual(0, applist.export_count(pulled, {"git"}))
 
     def test_automatic_packages_come_from_apts_extended_states(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -417,7 +430,7 @@ class PageTests(unittest.TestCase):
         page = self.page(self.PLAN)
         labels = self.labels(page)
         for text in ("Install from a backup", "Will be installed", "Already on this computer", "Cannot be installed",
-                     "This list comes from a CaramOS 1.5.4 computer (Cinnamon), exported on 2026-12-05.",
+                     "This backup comes from a CaramOS 1.5.4 computer (Cinnamon), made on 2026-12-05.",
                      "Not in this computer's software sources.", "Installing it would remove part of the system.",
                      "The App Center does not know this app.", "2 apps", "3 apps"):
             self.assertIn(text, labels)
@@ -483,7 +496,7 @@ class PageTests(unittest.TestCase):
         self.assertNotIn("Will be installed", labels)
         self.assertNotIn("Cannot be installed", labels)
         self.assertIn("Already on this computer", labels)
-        self.assertIn("Everything in this list is already on this computer.", labels)
+        self.assertIn("Everything in this backup is already on this computer.", labels)
         self.assertFalse(self.button(page, "Install 0 apps").get_sensitive())
 
     def test_hostile_names_are_shown_as_plain_text(self) -> None:
@@ -497,12 +510,12 @@ class PageTests(unittest.TestCase):
         from caramos_app_center.ui import applist_page
 
         status = applist_page.status_page("invalid", on_back=lambda: None)
-        self.assertEqual("This file is not a CaramOS app list", self.all(status, self.Adw.StatusPage)[0].get_title())
+        self.assertEqual("This file is not a CaramOS app backup", self.all(status, self.Adw.StatusPage)[0].get_title())
         self.assertIn("Back", [b.get_label() for b in self.all(status, self.Gtk.Button)])
         for kind in ("unreadable", "failed"):
             self.assertTrue(self.all(applist_page.status_page(kind, on_back=lambda: None), self.Adw.StatusPage)[0]
                             .get_title())
-        self.assertIn("Checking the list…", self.labels(applist_page.loading_page()))
+        self.assertIn("Checking the backup…", self.labels(applist_page.loading_page()))
         done = applist_page.done_page(3, 0, failed_list=None, on_close=lambda: None, on_retry=None, on_help=None)
         self.assertEqual("Installed 3 apps", self.all(done, self.Adw.StatusPage)[0].get_title())
         self.assertEqual(["Close"], [b.get_label() for b in self.all(done, self.Gtk.Button) if b.get_label()])
@@ -638,7 +651,7 @@ class WindowFlowTests(unittest.TestCase):
         window._start_install = lambda *args, **kwargs: started.append(args)
         for text in ("not json at all", '{"format": "something-else"}', document(apt=["--allow-unauthenticated"])):
             window.open_app_list(self.write(text))
-            self.wait(lambda: "This file is not a CaramOS app list" in self.labels(window.stack.get_visible_child()))
+            self.wait(lambda: "This file is not a CaramOS app backup" in self.labels(window.stack.get_visible_child()))
             window.open_app_list(self.write("{}"))   # the next one replaces the page
         window.open_app_list(str(self.files / "gone.caramos-apps"))
         self.wait(lambda: "The file could not be read" in self.labels(window.stack.get_visible_child()))
@@ -653,7 +666,7 @@ class WindowFlowTests(unittest.TestCase):
             simulate=lambda packages: gate.wait(5) and {}, flathub=lambda app_id: flathub_info(app_id, name="Krita"),
             apt_sizes=lambda names: {n: MB for n in names})
         window.open_app_list(self.write(document(catalog=["vlc"], flathub=["org.kde.krita"], apt=["git", "firefox"])))
-        self.wait(lambda: "Checking the list…" in self.labels(window.stack.get_visible_child()))   # the loading state
+        self.wait(lambda: "Checking the backup…" in self.labels(window.stack.get_visible_child()))   # the loading state
         self.assertEqual("applist", window.stack.get_visible_child_name())
         gate.set()
         self.wait(lambda: "Will be installed" in self.labels(window.stack.get_visible_child()))
@@ -662,7 +675,12 @@ class WindowFlowTests(unittest.TestCase):
         self.assertIn("Firefox", self.labels(page))   # already there, by the name the scan gave it
         # The sizes arrive afterwards, in the background.
         self.wait(lambda: any(t.startswith("3 apps, about") for t in self.labels(page)))
+        # The pages are Suggestions' but the work is Back up apps': the sidebar says so, and Cancel goes back there.
         self.assertEqual("suggest", window.section)
+        self.assertIs(window.sidebar.rows["lists"], window.sidebar.listbox.get_selected_row())
+        window.app_lists.back()
+        self.assertEqual("lists", window.section)
+        self.assertIs(window.sidebar.rows["lists"], window.sidebar.listbox.get_selected_row())
 
     def test_a_page_the_person_left_gets_no_answer(self) -> None:
         window = self.window([])
@@ -670,7 +688,7 @@ class WindowFlowTests(unittest.TestCase):
         window.app_lists.backend = lambda: self.actions_module.Backend(
             simulate=lambda packages: gate.wait(5) and {}, flathub=lambda app_id: None, apt_sizes=lambda names: {})
         window.open_app_list(self.write(document(apt=["git"])))
-        self.wait(lambda: "Checking the list…" in self.labels(window.stack.get_visible_child()))
+        self.wait(lambda: "Checking the backup…" in self.labels(window.stack.get_visible_child()))
         window.app_lists.back()   # Back while it is still checking
         gate.set()
         for _ in range(100):
@@ -681,7 +699,7 @@ class WindowFlowTests(unittest.TestCase):
         window = self.window()   # no scan result yet
         window.open_app_list(self.write(document(apt=["git"])))
         self.wait(lambda: self.scans != [])
-        self.assertIn("Checking the list…", self.labels(window.stack.get_visible_child()))
+        self.assertIn("Checking the backup…", self.labels(window.stack.get_visible_child()))
         window.inventory.inventory = self.inventory([])
         window.inventory.loading = False
         window._on_inventory()
@@ -694,7 +712,7 @@ class WindowFlowTests(unittest.TestCase):
         window.inventory.loading = False
         window.inventory.error = "the scan did not finish"
         window._on_inventory()
-        self.wait(lambda: "The list could not be checked" in self.labels(window.stack.get_visible_child()))
+        self.wait(lambda: "The backup could not be checked" in self.labels(window.stack.get_visible_child()))
 
     def inventory(self, entries):
         from caramos_app_center import inventory as module
@@ -859,7 +877,7 @@ class WindowFlowTests(unittest.TestCase):
                 str(target))):
             window.activate_action("win.export-list", None)
             self.wait(lambda: toasts)
-        self.assertEqual(["Saved a list of 2 apps."], toasts)
+        self.assertEqual(["Backed up 2 apps."], toasts)
         data = json.loads(target.read_text(encoding="utf-8"))
         self.assertEqual((["onlyoffice"], ["org.kde.krita"]), (data["catalog"], data["flathub"]))
         applist.parse_list(target.read_text(encoding="utf-8"))
@@ -871,7 +889,7 @@ class WindowFlowTests(unittest.TestCase):
                 str(self.files / "no" / "such" / "folder.caramos-apps"))):
             window.activate_action("win.export-list", None)
             self.wait(lambda: toasts)
-        self.assertEqual(["The list could not be saved."], toasts)
+        self.assertEqual(["The backup could not be saved."], toasts)
 
     def test_export_waits_for_the_first_scan(self) -> None:
         window = self.window()
