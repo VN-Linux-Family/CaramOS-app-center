@@ -296,7 +296,7 @@ class MainWindow(Adw.ApplicationWindow):
         from .startup import StartupView
 
         self.startup_view = StartupView(on_toast=lambda text: self.toasts.add_toast(Adw.Toast(title=text)),
-                                        entry_of=self._entry_of_autostart)
+                                        entry_of=self._entry_of_autostart, on_open_entry=self._open_entry_page)
         return self.startup_view
 
     def _search_page(self) -> Gtk.Widget:

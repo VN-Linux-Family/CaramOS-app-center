@@ -15,6 +15,8 @@ file is ours to delete or the user's own to keep.
 
 from __future__ import annotations
 
+import functools
+import gettext
 import os
 import shlex
 import shutil
@@ -53,9 +55,12 @@ class AutostartItem:
     system_path: str
     user_path: str
     ours: bool
-    # NoDisplay=true: the app's own setting decides whether it starts (Warpinator, Notes); Linux Mint's Startup
-    # Applications does not list it, and neither does the App Center's "Starts at login".
+    # NoDisplay=true: a part of the system (the input method, the network icon) or an app whose own setting decides
+    # whether it starts (Warpinator, Notes). It still starts at login; Linux Mint's Startup Applications hides it.
     no_display: bool = False
+    # AutostartCondition (or X-GNOME-Autostart-condition): "GSettings <schema> <key>", "if-exists <file>",
+    # "unless-exists <file>"; the session starts the file only when it holds.
+    condition: str = ""
 
 
 def parse_desktop(text: str) -> dict[str, str]:
@@ -78,14 +83,34 @@ def parse_desktop(text: str) -> dict[str, str]:
     return fields
 
 
+# Where Ubuntu keeps the translations a desktop file names with X-Ubuntu-Gettext-Domain (the language packs), then
+# the packages' own; GLib looks in both. Tests point it at a folder of their own.
+GETTEXT_DIRS = (Path("/usr/share/locale-langpack"), Path("/usr/share/locale"))
+
+
+@functools.lru_cache(maxsize=64)
+def _catalog(domain: str, lang: str) -> gettext.NullTranslations:
+    languages = list(dict.fromkeys((lang, lang.split("_")[0])))
+    for folder in GETTEXT_DIRS:
+        found = gettext.translation(domain, str(folder), languages, fallback=True)
+        if type(found) is not gettext.NullTranslations:   # a catalog was found
+            return found
+    return gettext.NullTranslations()
+
+
 def localized_value(fields: dict[str, str], key: str, lang: str) -> str:
-    """`key[vi_VN]`, then `key[vi]`, then `key`."""
+    """`key[vi_VN]`, then `key[vi]`, then `key` translated in the file's gettext domain (X-GNOME-Gettext-Domain,
+    X-Ubuntu-Gettext-Domain: gnome-keyring's "SSH Key Agent" is "Đại diện khóa SSH" only there), then `key`."""
 
     lang = lang.split(".")[0].split("@")[0]
     for candidate in dict.fromkeys((lang, lang.split("_")[0])):
         if candidate and (value := fields.get(f"{key}[{candidate}]")):
             return value
-    return fields.get(key, "")
+    value = fields.get(key, "")
+    domain = fields.get("X-GNOME-Gettext-Domain") or fields.get("X-Ubuntu-Gettext-Domain")
+    if value and domain and lang and not lang.startswith("en"):
+        return _catalog(domain, lang).gettext(value)
+    return value
 
 
 def desktop_names(environ: Mapping[str, str]) -> list[str]:
@@ -237,9 +262,63 @@ def scan_autostart(system_dir: Path, user_dir: Path, names: list[str], lang: str
                 user_path=str(user_dir / file_name) if in_user else "",
                 ours=in_user and _true(fields.get(OVERRIDE_KEY, "")),
                 no_display=_true(fields.get("NoDisplay", "")),
+                condition=(fields.get("AutostartCondition") or fields.get("X-GNOME-Autostart-condition") or "").strip(),
             )
         )
     return items
+
+
+# Apps that start at login only when their own setting is on: the autostart file starts them with --autostart and
+# they quit at once otherwise. File name -> the GSettings schema and key of that setting.
+OWN_SETTING = {"sticky.desktop": ("org.x.sticky", "autostart"),
+               "warpinator-autostart.desktop": ("org.x.warpinator.preferences", "autostart")}
+
+
+def own_setting(item: AutostartItem) -> tuple[str, str, bool] | None:
+    """The setting that decides whether the item starts: (schema, key, whether the App Center may switch it).
+    A known app's own "start at login" setting may be switched; a GSettings condition (the screen reader's) is only
+    shown, because switching it does more than autostart."""
+
+    if item.file_name in OWN_SETTING:
+        return (*OWN_SETTING[item.file_name], True)
+    parts = item.condition.split()
+    if len(parts) == 3 and parts[0].lower() == "gsettings":
+        return parts[1], parts[2], False
+    return None
+
+
+def file_condition_holds(item: AutostartItem, config_home: Path) -> bool:
+    """False when an if-exists / unless-exists condition stops the file (cinnamon-session and gnome-session look in
+    the user's config folder); True for every other file."""
+
+    parts = item.condition.split(None, 1)
+    if len(parts) != 2 or parts[0].lower() not in ("if-exists", "unless-exists"):
+        return True
+    path = Path(parts[1]) if parts[1].startswith("/") else config_home / parts[1]
+    return path.exists() == (parts[0].lower() == "if-exists")
+
+
+@dataclass(frozen=True)
+class StartupGroups:
+    """What starts at login, in the three groups of the Startup apps page."""
+
+    apps: list[AutostartItem]      # what Linux Mint's Startup Applications lists, on or off
+    settings: list[AutostartItem]  # hidden apps that start when their own setting is on (Notes, Warpinator)
+    system: list[AutostartItem]    # hidden parts of the system that start at every login (input method, network)
+
+
+def startup_groups(items: list[AutostartItem], config_home: Path) -> StartupGroups:
+    apps, settings, system = [], [], []
+    for item in items:
+        if not item.no_display:
+            apps.append(item)
+        elif not item.enabled or not file_condition_holds(item, config_home):
+            continue   # does not start at all
+        elif own_setting(item) is not None:
+            settings.append(item)
+        else:
+            system.append(item)
+    return StartupGroups(apps, settings, system)
 
 
 def _write_atomic(path: Path, text: str) -> None:
