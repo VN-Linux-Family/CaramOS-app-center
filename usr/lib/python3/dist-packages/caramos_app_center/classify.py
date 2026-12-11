@@ -124,6 +124,10 @@ def _bilingual(value: object) -> bool:
     return isinstance(value, dict) and all(isinstance(value.get(k), str) and value[k].strip() for k in ("vi", "en"))
 
 
+# A theme icon name for classify.json "icons": the icon of a part whose own launchers carry a wrong one.
+ICON_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,80}$")
+
+
 def _check_classify(data: object) -> dict:
     if not isinstance(data, dict) or data.get("schema") != 1:
         raise RulesError("classify.json is not a schema 1 file")
@@ -137,6 +141,9 @@ def _check_classify(data: object) -> dict:
     for key in CLASSIFY_LISTS:
         if not isinstance(data.get(key), list) or not all(isinstance(v, str) for v in data[key]):
             raise RulesError(f"classify.json: {key} must be a list of names")
+    icons = data.setdefault("icons", {})
+    if not isinstance(icons, dict) or not all(isinstance(v, str) and ICON_NAME_RE.fullmatch(v) for v in icons.values()):
+        raise RulesError("classify.json: icons must map names to theme icon names")
     return data
 
 
@@ -253,6 +260,7 @@ class _Builder:
         self.s, self.catalog, self.rules = sources, catalog, rules
         self.lang = "vi" if rules.lang.lower().startswith("vi") else "en"
         self.names: dict = rules.classify["names"]
+        self.icons: dict = rules.classify["icons"]
         self.explain: dict = rules.explain["entries"]
         self.update_added_names = set(rules.classify["caramos_update_added"])
         self.everyday = set(rules.classify["everyday_apps"])
@@ -543,7 +551,10 @@ class _Builder:
 
     def common(self, group: _Group, kind: Kind) -> dict:
         visible = self.visible(group)
-        icon = next((l.icon for l in visible + group.launchers if l.icon), "") or next(
+        # classify.json icons first: cinnamon-settings-daemon's only launcher with an icon is its hidden automount
+        # helper, whose icon is a folder.
+        icon = next((self.icons[k] for k in [group.source, *group.packages] if k in self.icons), "") or next(
+            (l.icon for l in visible + group.launchers if l.icon), "") or next(
             (a.icon for a in group.autostart if a.icon), "")
         launchers = [l.desktop_id for l in sorted(visible, key=lambda l: l.desktop_id)]
         launchers += sorted(l.desktop_id for l in group.launchers if not l.visible)

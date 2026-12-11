@@ -666,6 +666,9 @@
       "en": "PHP 8.3"
     }
   },
+  "icons": {
+    "cinnamon-settings-daemon": "preferences-desktop"
+  },
   "sections": {
     "caramos-*": "caramos",
     "fcitx5*": "caramos",

@@ -315,6 +315,41 @@ class GroupingTests(unittest.TestCase):
         self.assertEqual((Kind.SESSION, Tab.SYSTEM, "session"), (e.kind, e.tab, e.section))
         self.assertEqual("autostart", e.lock)  # the package has no lock, its autostart item has
 
+    def test_cinnamon_settings_service_has_the_settings_icon_not_its_helpers_folder(self) -> None:
+        # Its only launcher with an icon is the hidden automount helper (Icon=folder): classify.json "icons" wins.
+        auto = "/etc/xdg/autostart/cinnamon-settings-daemon-power.desktop"
+        srcs = sources(packages={"cinnamon-settings-daemon": pkg("cinnamon-settings-daemon")},
+                       baseline={"cinnamon-settings-daemon"},
+                       launchers=[launcher("csd-automount.desktop", icon="folder", visible=False)],
+                       autostart=[autostart("cinnamon-settings-daemon-power.desktop")],
+                       owners={"/usr/share/applications/csd-automount.desktop": "cinnamon-settings-daemon",
+                               auto: "cinnamon-settings-daemon"})
+        e = entries(srcs)["deb:cinnamon-settings-daemon"]
+        self.assertEqual("preferences-desktop", e.icon)
+        self.assertEqual(explained("cinnamon-settings-daemon"), e.explanation)
+
+    def test_the_welcome_screen_says_caramos_not_linux_mint(self) -> None:
+        # Mint's launcher comment is "Introduction to Linux Mint"; CaramOS rebrands the screen itself.
+        srcs = sources(packages={"mintwelcome": pkg("mintwelcome")}, baseline={"mintwelcome"},
+                       launchers=[launcher("mintwelcome.desktop", name="Màn hình Chào mừng", icon="mintwelcome",
+                                           comment="Giới thiệu Linux Mint")],
+                       autostart=[autostart("mintwelcome.desktop", name="mintwelcome")],
+                       owners={"/usr/share/applications/mintwelcome.desktop": "mintwelcome",
+                               "/etc/xdg/autostart/mintwelcome.desktop": "mintwelcome"})
+        for lang in ("vi", "en"):
+            e = entries(srcs, lang=lang)["deb:mintwelcome"]
+            self.assertEqual(explained("mintwelcome", lang), e.explanation)
+            self.assertIn("CaramOS", e.explanation)
+            self.assertNotIn("Mint", e.explanation)
+
+    def test_classify_icons_must_be_theme_icon_names(self) -> None:
+        from caramos_app_center.classify import RulesError, _check_classify
+        data = json.loads((DATA / "classify.json").read_text(encoding="utf-8"))
+        for bad in ("/usr/share/icons/x.png", "Folder Icon", ""):
+            data["icons"] = {"cinnamon-settings-daemon": bad}
+            with self.assertRaises(RulesError, msg=bad):
+                _check_classify(data)
+
     def test_drivers_firmware_and_nvidia(self) -> None:
         srcs = sources(
             packages={"linux-firmware": pkg("linux-firmware"),

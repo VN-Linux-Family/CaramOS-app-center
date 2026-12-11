@@ -49,6 +49,10 @@
       "vi": "Áp cài đặt của bạn cho phím tắt, chuột, màn hình, âm thanh và nguồn điện.",
       "en": "Applies your settings for shortcuts, mouse, screen, sound and power."
     },
+    "mintwelcome": {
+      "vi": "Mở màn hình Chào mừng của CaramOS mỗi lần bạn đăng nhập, cho tới khi bạn bỏ chọn ô hiện nó lúc khởi động.",
+      "en": "Opens the CaramOS Welcome Screen each time you log in, until you untick its show-at-startup box."
+    },
     "im-config": {
       "vi": "Khởi động bộ gõ bạn đã chọn khi bạn đăng nhập.",
       "en": "Starts the input method you chose when you log in."
