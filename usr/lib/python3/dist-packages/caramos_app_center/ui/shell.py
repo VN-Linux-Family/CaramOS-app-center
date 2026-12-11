@@ -13,12 +13,13 @@ from .. import problem
 from .common import label, scrolled, secondary
 from .jobs import JobState
 
-SECTIONS = ("suggest", "search", "installed", "updates", "history", "startup", "running", "system", "cleanup")
+SECTIONS = ("suggest", "search", "installed", "updates", "history", "startup", "running", "system", "cleanup",
+            "lists")
 SECTION_ICONS = {"suggest": "starred-symbolic", "search": "system-search-symbolic",
                  "installed": "view-app-grid-symbolic", "updates": "software-update-available-symbolic",
                  "startup": "system-run-symbolic", "running": "utilities-system-monitor-symbolic",
                  "system": "applications-system-symbolic", "history": "document-open-recent-symbolic",
-                 "cleanup": "user-trash-symbolic"}
+                 "cleanup": "user-trash-symbolic", "lists": "document-save-symbolic"}
 # The first section of each group of the sidebar: a thin line above it, no title (owner 2026-12-11: a title such as
 # "This computer" says nothing to people).
 GROUPS = frozenset({"installed"})
@@ -27,7 +28,7 @@ GROUPS = frozenset({"installed"})
 def section_title(section: str) -> str:
     return {"suggest": _("Suggestions"), "search": _("Find apps"), "installed": _("Installed"),
             "updates": _("Updates"), "startup": _("Startup apps"), "running": _("Running now"),
-            "system": _("System parts"), "history": _("History"), "cleanup": _("Cleanup")}[section]
+            "system": _("System parts"), "history": _("History"), "cleanup": _("Cleanup"), "lists": _("App lists")}[section]
 
 
 def about_dialog() -> Adw.AboutDialog:
@@ -77,14 +78,9 @@ class Sidebar(Gtk.Box):
         # Choosing the section that is already chosen shows it again on a narrow window, where it is a page.
         self.listbox.connect("row-activated", lambda _listbox, row: row.section and self.on_section(row.section))
 
-        lists = Gio.Menu()
-        lists.append(_("Export app list…"), "win.export-list")
-        lists.append(_("Install from a list…"), "win.import-list")
+        # Saving and installing app lists have their section (App lists); the menu keeps About.
         menu = Gio.Menu()
-        menu.append_section(None, lists)
-        about = Gio.Menu()
-        about.append(_("About"), "win.about")
-        menu.append_section(None, about)
+        menu.append(_("About"), "win.about")
         header = Adw.HeaderBar()
         header.set_title_widget(Adw.WindowTitle(title=_("App Center")))
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=_("Menu")))

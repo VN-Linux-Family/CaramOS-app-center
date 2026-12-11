@@ -214,13 +214,18 @@ class MainWindow(Adw.ApplicationWindow):
             return self.stack
         return {"search": self._search_page, "installed": self._installed_page, "updates": self._updates_page,
                 "startup": self._startup_page, "history": self._history_page,
-                "cleanup": self._cleanup_page}[name]()
+                "cleanup": self._cleanup_page, "lists": self._lists_page}[name]()
 
     def _entry_of_autostart(self, file_name: str):
         inventory = self.inventory.inventory
         if inventory is None:
             return None
         return next((entry for entry in inventory.entries if file_name in entry.autostart), None)
+
+    def _lists_page(self) -> Gtk.Widget:
+        from .listspage import ListsView
+
+        return ListsView()
 
     def _cleanup_page(self) -> Gtk.Widget:
         from .cleanup import CleanupView

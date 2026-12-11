@@ -346,13 +346,13 @@ class WindowShellTests(unittest.TestCase):
             window = self.window()
         # Owner 2026-12-11: more in the sidebar, "Starts at login" and the rest out of Installed's menu.
         self.assertEqual(("suggest", "search", "installed", "updates", "history", "startup", "running", "system",
-                          "cleanup"),
+                          "cleanup", "lists"),
                          self.window_module.SECTIONS)
         self.assertEqual(self.window_module.SECTIONS, app.PAGES)   # --page reads them before GTK loads
         sidebar = window.sidebar
         self.assertEqual(list(self.window_module.SECTIONS), list(sidebar.rows))
         self.assertEqual(["Suggestions", "Find apps", "Installed", "Updates", "History", "Startup apps", "Running now",
-                          "System parts", "Cleanup"], [self.labels(row)[0] for row in sidebar.rows.values()])
+                          "System parts", "Cleanup", "App lists"], [self.labels(row)[0] for row in sidebar.rows.values()])
         # Between the two groups a line, no words.
         self.assertEqual([True], [isinstance(row.get_child(), self.Gtk.Separator) for row in sidebar.headings])
         self.assertEqual([], self.labels(sidebar.headings[0]))
@@ -397,12 +397,17 @@ class WindowShellTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             window.show_section("store")
 
-    def test_the_menu_has_the_list_items_and_opens_about(self) -> None:
+    def test_app_lists_have_their_section_and_the_menu_opens_about(self) -> None:
         from caramos_app_center import problem
 
         window = self.window()
         self.assertTrue(window.lookup_action("export-list").get_enabled())
         self.assertTrue(window.lookup_action("import-list").get_enabled())
+        window.show_section("lists")
+        page = window.section_pages["lists"]
+        buttons = {button.get_label(): button.get_action_name() for button in self.buttons(page)
+                   if button.get_label()}
+        self.assertEqual({"Save…": "win.export-list", "Open…": "win.import-list"}, buttons)
         window.activate_action("win.about", None)
         dialog = window.get_visible_dialog()
         self.assertIsInstance(dialog, self.Adw.AboutDialog)
