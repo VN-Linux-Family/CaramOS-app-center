@@ -59,7 +59,7 @@ def job_app_id(catalog: Catalog, site: SiteApp) -> str:
     """The id a job names the site's app by: the catalog app's id, else the id of the Flathub app that installing it
     builds (window._site_app_action). No network."""
 
-    app = catalog.app_for_site(site.flatpak_id, site.slug)
+    app = catalog.app_for_site(site.flatpak_id, site.slug, site.app_center_id)
     if app is not None:
         return app.id
     return flathub_app(site.flatpak_id, name=site.name, summary=site.short_desc, size_mb=1,
@@ -572,7 +572,7 @@ class SearchView(Adw.Bin):
         catalog_apps = list(catalog_apps)
         rest = []
         for site in site_apps:
-            app = self.catalog.app_for_site(site.flatpak_id, site.slug)
+            app = self.catalog.app_for_site(site.flatpak_id, site.slug, site.app_center_id)
             if app is None:
                 rest.append(site)
             elif app not in catalog_apps:
@@ -715,7 +715,7 @@ class SearchView(Adw.Bin):
             return site.apt_package in self._debs
         if site.flatpak_id and site.flatpak_id in self._installed_flatpaks():
             return True
-        app = self.catalog.app_for_site(site.flatpak_id, site.slug)
+        app = self.catalog.app_for_site(site.flatpak_id, site.slug, site.app_center_id)
         if app is not None and app.id in self._installed():
             return True
         return self.installed_elsewhere(site)

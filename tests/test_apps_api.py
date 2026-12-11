@@ -1396,16 +1396,32 @@ class MergeTests(Base):
         _, rest = apps_api.merge_with_catalog(site, CATALOG, "zzzz")
         self.assertEqual(rest, [])
 
-    def site_app(self, slug, flatpak_id):
+    def site_app(self, slug, flatpak_id, app_center_id=None):
         raw = copy.deepcopy(fixture("search-krita.json")["apps"][0])
         raw["slug"], raw["flatpak_id"] = slug, flatpak_id
-        return self.api({"/api/apps": {"apps": [raw]}}).search("x").apps
+        if app_center_id is not None:
+            raw["app_center_id"] = app_center_id
+        # A query of its own: the API keeps the answers of a search.
+        return self.api({"/api/apps": {"apps": [raw]}}).search(f"x {app_center_id or ''}").apps
 
     def test_a_site_app_without_a_flathub_id_is_the_catalog_app_of_its_slug(self):
         # The site's CHITUP Office is an AppImage: no Flathub id, and the catalog's id as its slug.
         site = self.site_app("chitup-office", "")
         self.assertEqual("chitup-office", CATALOG.app_for_site("", "chitup-office").id)
         self.assertEqual(([], []), apps_api.merge_with_catalog(site, CATALOG, "zzzz"))
+
+    def test_a_site_app_is_the_catalog_app_the_site_names_for_it(self):
+        # The site's "Zalo for Linux" is the catalog's zalo-full (app_center_id): searches list it once.
+        site = self.site_app("zalo-for-linux", "", "zalo-full")
+        self.assertEqual("zalo-full", site[0].app_center_id)
+        self.assertEqual("zalo-full", CATALOG.app_for_site("", "zalo-for-linux", "zalo-full").id)
+        self.assertEqual(([], []), apps_api.merge_with_catalog(site, CATALOG, "zzzz"))
+        # An id the catalog does not have, or one that is not an id at all, leaves the app a site app.
+        for unknown in ("no-such-app", "../zalo-full", "Zalo Full"):
+            site = self.site_app("zalo-for-linux", "", unknown)
+            self.assertEqual(site, apps_api.merge_with_catalog(site, CATALOG, "zzzz")[1], unknown)
+        # A Flathub id still wins: the site cannot rename a Flathub app into a recipe.
+        self.assertEqual("klickety", CATALOG.app_for_site("org.kde.klickety", "x", "zalo-full").id)
 
     def test_a_site_app_without_a_flathub_id_or_a_catalog_slug_stays_a_site_app(self):
         site = self.site_app("fotollection", "")
