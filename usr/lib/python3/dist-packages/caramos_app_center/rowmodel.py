@@ -22,6 +22,8 @@ from .protected import RemovalPlan, load_protected, lock_context, plan_removal
 from .units import Unit, visible_by_default
 
 FILTERS = ("all", "user-installed", "preinstalled", "updates", "autostart", "running")
+# The filters whose list holds the entries of both tabs.
+BOTH_TABS = ("autostart", "running")
 SORTS = ("name", "disk", "ram")
 _PREINSTALLED = (Origin.PREINSTALLED, Origin.UPDATE_ADDED)
 _NO_UPGRADE = (Kind.KERNEL, Kind.DRIVER)
@@ -155,7 +157,7 @@ def section_title(section: str) -> str:
               "commands": _("Terminal commands"), "web": _("Websites"), "caramos": _("CaramOS parts"),
               "session": _("Runs with your session"), "services": _("Background services"),
               "settings": _("Settings tools"), "drivers": _("Drivers and the Linux kernel"),
-              "libraries": _("Libraries and shared parts")}
+              "libraries": _("Libraries and shared parts"), "running": _("Most memory first")}
     return titles.get(section, section)
 
 
@@ -178,8 +180,8 @@ def filter_entries(entries: list[Entry], *, tab: Tab, filter_key: str, query: st
     needle = texts.fold(query).strip()
     found = []
     for entry in entries:
-        # "Starts at login" lists the same programs on both tabs, all of them, like Linux Mint's Startup Applications.
-        if (entry.tab != tab and filter_key != "autostart") or entry.id in hidden \
+        # "Starts at login" and "Running" list the programs of both tabs (Running now is a page of its own).
+        if (entry.tab != tab and filter_key not in BOTH_TABS) or entry.id in hidden \
                 or not _matches(entry, filter_key, autostart_on, running):
             continue
         if needle:

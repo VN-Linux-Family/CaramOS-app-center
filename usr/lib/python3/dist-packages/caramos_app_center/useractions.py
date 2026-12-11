@@ -273,3 +273,13 @@ def remove_user_appimage(entry: Entry, home: Path) -> bool:
         except OSError:
             return False
     return True
+
+
+def add_autostart(launcher: "desktop_files.Launcher", home: Path) -> None:
+    if not _fake():
+        desktop_files.add_autostart(launcher, home / ".config" / "autostart")
+
+
+def remove_autostart(item: AutostartItem, home: Path) -> None:
+    if not _fake():
+        desktop_files.remove_autostart(item, home / ".config" / "autostart")

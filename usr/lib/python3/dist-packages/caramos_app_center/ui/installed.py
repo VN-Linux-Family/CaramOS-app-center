@@ -30,8 +30,17 @@ _KIND_ICONS = {Kind.SERVICE: "system-run", Kind.COMMAND: "utilities-terminal", K
 
 
 def _filter_names() -> dict[str, str]:
+    # "Starts at login" and "Running" have their own pages in the sidebar (Startup apps, Running now).
     return {"all": _("All"), "user-installed": _("Installed by you"), "preinstalled": _("Included with CaramOS"),
-            "updates": _("Updates available"), "autostart": _("Starts at login"), "running": _("Running")}
+            "updates": _("Updates available")}
+
+
+# How the sidebar's sections show the list: the tab, the filter that is fixed (None: the menu's), and the title.
+MODES = {"installed": (Tab.YOURS, None), "system": (Tab.SYSTEM, None), "running": (Tab.YOURS, "running")}
+
+
+def _mode_title(mode: str) -> str:
+    return {"installed": _("Installed"), "system": _("System parts"), "running": _("Running now")}[mode]
 
 
 def _sort_names() -> dict[str, str]:
@@ -328,14 +337,18 @@ class InstalledView(Adw.Bin):
                                         "applications-system-symbolic")
         self.pages.connect("notify::visible-child-name", self._on_tab)
 
-        self.switcher = Adw.ViewSwitcher(stack=self.pages, policy=Adw.ViewSwitcherPolicy.WIDE)
-        self.switcher_bar = Adw.ViewSwitcherBar(stack=self.pages)
-        self.header = Adw.HeaderBar(title_widget=self.switcher)
+        # The sidebar chooses the tab (set_mode): no switcher, the page's name as the title.
+        self.mode = "installed"
+        self.title = Adw.WindowTitle(title=_mode_title(self.mode))
+        self.header = Adw.HeaderBar(title_widget=self.title)
         self.refresh_button = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=_("Refresh"))
         self.refresh_button.update_property([Gtk.AccessibleProperty.LABEL], [_("Refresh")])
         self.refresh_button.connect("clicked", lambda _button: self.refresh())
         self.header.pack_start(self.refresh_button)
-        self.filter_button = Gtk.MenuButton(label=_("Filter"), always_show_arrow=True, menu_model=self._build_menu())
+        self._full_menu = self._build_menu()
+        self._sort_menu = Gio.Menu()
+        self._sort_menu.append_section(_("Sort by"), self._full_menu.get_item_link(1, Gio.MENU_LINK_SECTION))
+        self.filter_button = Gtk.MenuButton(label=_("Filter"), always_show_arrow=True, menu_model=self._full_menu)
         self.header.pack_end(self.filter_button)
         self.search_toggle = Gtk.ToggleButton(icon_name="system-search-symbolic", tooltip_text=_("Search this computer"))
         self.search_toggle.update_property([Gtk.AccessibleProperty.LABEL], [_("Search this computer")])
@@ -367,7 +380,6 @@ class InstalledView(Adw.Bin):
         toolbar = Adw.ToolbarView(content=self.toasts)
         toolbar.add_top_bar(self.header)
         toolbar.add_top_bar(self.search_bar)
-        toolbar.add_bottom_bar(self.switcher_bar)
         self.root_page = Adw.NavigationPage(title=_("Installed"), tag="installed", child=toolbar)
         self.navigation = Adw.NavigationView()
         self.navigation.add(self.root_page)
@@ -455,6 +467,33 @@ class InstalledView(Adw.Bin):
     def show_tab(self, tab: Tab) -> None:
         self.pages.set_visible_child_name(tab.value)
 
+    def set_mode(self, mode: str) -> None:
+        """The sidebar's Installed, System parts or Running now: the tab, the title and, for Running now, the filter
+        (fixed: the menu only sorts) and the sort by memory."""
+
+        if mode not in MODES:
+            raise ValueError(f"no mode {mode!r}")
+        if mode == self.mode and self.pages.get_visible_child_name() == MODES[mode][0].value:
+            return
+        before = self.mode
+        self.mode = mode
+        tab, fixed = MODES[mode]
+        self.title.set_title(_mode_title(mode))
+        self.root_page.set_title(_mode_title(mode))
+        if self.navigation.get_visible_page() is not self.root_page:
+            self.navigation.pop_to_page(self.root_page)
+        self.filter_button.set_menu_model(self._sort_menu if fixed else self._full_menu)
+        if fixed:
+            self.filter_key = fixed
+            self.sort_key = "ram"
+        elif MODES[before][1]:
+            self.filter_key, self.sort_key = "all", "name"
+        self._set_state_of("filter", self.filter_key if self.filter_key in _filter_names() else "all")
+        self._set_state_of("sort", self.sort_key)
+        self.filter_button.set_label(_("Sort") if fixed else _("Filter"))
+        self.show_tab(tab)
+        self._redraw()
+
     def refresh(self) -> None:
         """Scan again, with the memory each entry uses (when the section opens and for Refresh, nothing else)."""
 
@@ -521,8 +560,6 @@ class InstalledView(Adw.Bin):
 
     def _on_compact(self, *_args) -> None:
         compact = self.compact
-        self.header.set_title_widget(None if compact else self.switcher)
-        self.switcher_bar.set_reveal(compact)
         for rows in self._rows.values():
             for group in rows.values():
                 for row in group:
@@ -559,6 +596,8 @@ class InstalledView(Adw.Bin):
         by_section: dict[str, list[Entry]] = {}
         for entry in entries:
             by_section.setdefault(entry.section, []).append(entry)
+        if self.mode == "running":   # one list, the most memory first, whatever kind each one is
+            by_section = {"running": entries} if entries else {}
         rows: dict[str, list[EntryRow]] = {}
         self.stopped_button = None
         page = page_box()
@@ -566,7 +605,9 @@ class InstalledView(Adw.Bin):
         if tab is Tab.SYSTEM:
             self.expanders = {}
         names = SECTIONS[tab]
-        if self.filter_key == "autostart":   # the other tab's programs too, like Linux Mint's Startup Applications
+        if self.mode == "running":
+            names = ("running",)
+        elif self.filter_key in rowmodel.BOTH_TABS:   # the other tab's programs too
             names = list(dict.fromkeys([*SECTIONS[tab], *(n for t in SECTIONS for n in SECTIONS[t])]))
         for name in names:
             found = by_section.get(name, [])
@@ -627,6 +668,9 @@ class InstalledView(Adw.Bin):
     def _row(self, entry: Entry, context: _Context) -> EntryRow:
         buttons, status = rowmodel.row_buttons(entry, busy=self._busy, running=self._running_of(entry),
                                                home=self._home)
+        if self.mode == "running" and self._running_of(entry) is None:
+            # What runs and how much memory it takes; reinstalling or removing is Installed's (the row opens its page).
+            buttons, status = [], ""
         return EntryRow(entry, buttons, status, rowmodel.sort_hint(entry, self.sort_key),
                         sentence=rowmodel.row_sentence(entry, context.unit_states), on_action=self._on_action,
                         compact=self.compact)
