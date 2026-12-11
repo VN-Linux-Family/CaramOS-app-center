@@ -352,7 +352,9 @@ class WindowShellTests(unittest.TestCase):
         self.assertEqual(list(self.window_module.SECTIONS), list(sidebar.rows))
         self.assertEqual(["Suggestions", "Find apps", "Installed", "Updates", "Startup apps", "Running now",
                           "System parts"], [self.labels(row)[0] for row in sidebar.rows.values()])
-        self.assertEqual(["This computer"], [self.labels(row)[0] for row in sidebar.headings])
+        # Between the two groups a line, no words.
+        self.assertEqual([True], [isinstance(row.get_child(), self.Gtk.Separator) for row in sidebar.headings])
+        self.assertEqual([], self.labels(sidebar.headings[0]))
         self.assertFalse(sidebar.headings[0].get_selectable())
         self.assertEqual("suggest", window.section)
         self.assertIs(sidebar.rows["suggest"], sidebar.listbox.get_selected_row())

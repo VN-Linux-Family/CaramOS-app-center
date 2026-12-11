@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-11 18:14+0700\n"
+"POT-Creation-Date: 2026-12-11 18:29+0700\n"
 "PO-Revision-Date: 2026-12-05 09:30+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese <developer@vietnamlinuxfamily.net>\n"
@@ -15,7 +15,7 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/app.py:91
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:32
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:33
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:64
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1304
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1330
@@ -478,7 +478,7 @@ msgstr "Không gỡ được"
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:59
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:116
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:860
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:26
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:27
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:81
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:108
 msgid "Installed"
@@ -516,7 +516,7 @@ msgid "Updates available"
 msgstr "Có bản mới"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:43
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:28
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:29
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:118
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:172
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:323
@@ -525,7 +525,7 @@ msgid "System parts"
 msgstr "Thành phần hệ thống"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:43
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:27
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:28
 msgid "Running now"
 msgstr "Đang chạy"
 
@@ -806,12 +806,12 @@ msgid "Try again in a moment."
 msgstr "Bạn thử lại sau ít phút nhé."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:179
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:190
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:193
 msgid "Search apps, accents are optional"
 msgstr "Tìm ứng dụng, gõ không dấu cũng được"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:180
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:191
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:194
 msgid "Search apps"
 msgstr "Tìm ứng dụng"
 
@@ -825,7 +825,7 @@ msgid "Choose a category"
 msgstr "Chọn danh mục"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:204
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:26
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:27
 msgid "Find apps"
 msgstr "Tìm ứng dụng"
 
@@ -861,43 +861,39 @@ msgstr "Trong kho phần mềm Ubuntu"
 msgid "See more"
 msgstr "Xem thêm"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:22
-msgid "This computer"
-msgstr "Máy này"
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:26
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:27
 msgid "Suggestions"
 msgstr "Gợi ý"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:27
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:28
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:240
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:394
 msgid "Updates"
 msgstr "Cập nhật"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:27
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:28
 msgid "Startup apps"
 msgstr "Khởi động cùng máy"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:79
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:78
 msgid "Export app list…"
 msgstr "Xuất danh sách ứng dụng…"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:80
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:79
 msgid "Install from a list…"
 msgstr "Cài theo danh sách…"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:84
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:83
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:129
 msgid "About"
 msgstr "Giới thiệu"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:87
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:86
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:123
 msgid "App Center"
 msgstr "App Center"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:88
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:87
 msgid "Menu"
 msgstr "Menu"
 
@@ -958,7 +954,7 @@ msgstr "Xem trên trang ứng dụng VNLF"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:63
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:64
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:187
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:190
 msgid "Add an app"
 msgstr "Thêm ứng dụng"
 
