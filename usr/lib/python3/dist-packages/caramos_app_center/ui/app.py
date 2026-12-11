@@ -34,7 +34,7 @@ APP_ID = "net.vietnamlinuxfamily.CaramOSAppCenter"
 PAGES = ("suggest", "search", "installed", "updates", "history", "startup", "running", "system", "cleanup", "lists")
 
 
-WINDOW_ICON = "caramos-logo"
+WINDOW_ICON = "caramos-app-center"
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="caramos-app-center")

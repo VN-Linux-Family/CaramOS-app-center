@@ -9,4 +9,5 @@ usr/share/applications/caramos-app-center-app-list.desktop usr/share/application
 usr/share/mime/packages/caramos-app-center.xml usr/share/mime/packages/
 usr/share/polkit-1/actions/net.vietnamlinuxfamily.caramos-app-center.policy usr/share/polkit-1/actions/
 usr/share/locale usr/share/
+usr/share/icons/hicolor/scalable/apps/caramos-app-center.svg usr/share/icons/hicolor/scalable/apps/
 etc/xdg/autostart/caramos-app-center-first-run.desktop etc/xdg/autostart/
