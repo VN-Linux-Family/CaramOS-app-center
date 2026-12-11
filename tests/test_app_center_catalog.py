@@ -102,7 +102,7 @@ class ShippedCatalogTests(unittest.TestCase):
         self.assertEqual("org.leocad.LeoCAD", self.catalog.app("leocad").flatpak_id)
         self.assertIsNone(self.catalog.app("leocad").detect)
         self.assertEqual({"deb": "exelearning"}, dict(self.catalog.app("exelearning").detect))
-        self.assertEqual("developer", self.catalog.app("exelearning").source)
+        self.assertEqual("vendor-deb", self.catalog.app("exelearning").source)
 
     def test_websites_as_apps(self) -> None:
         sites = {app.id: app for app in self.catalog.apps.values() if app.method == "web"}
@@ -233,12 +233,17 @@ class ShippedCatalogTests(unittest.TestCase):
 
     def test_each_card_says_where_the_app_comes_from(self) -> None:
         # Zalo for Linux is built by VN-Linux-Family/zalo-for-linux, not by Zalo: its card must not say
-        # "From the developer".
+        # "From the developer". The others say what they install (owner, 2026-12-11: the source label).
         sources = {app.id: app.source for app in self.catalog.apps.values()}
         self.assertEqual("community", sources["zalo-full"])
-        for app_id in ("wps-office", "google-chrome", "microsoft-edge", "coccoc", "zoom", "exelearning", "anydesk",
-                       "vgca-xeonline", "ky-so-da-nang"):
-            self.assertEqual("developer", sources[app_id], app_id)
+        for app_id in ("wps-office", "google-chrome", "microsoft-edge", "zoom", "exelearning", "vgca-xeonline",
+                       "ky-so-da-nang"):
+            self.assertEqual("vendor-deb", sources[app_id], app_id)
+        self.assertEqual("vendor-apt", sources["coccoc"])      # coccoc-browser.list
+        self.assertEqual("vendor-apt", sources["anydesk"])     # anydesk-stable.list
+        self.assertEqual("vendor-appimage", sources["chitup-office"])
+        self.assertEqual("vendor-archive", sources["ventoy"])  # the Linux .tar.gz of ventoy/Ventoy
+        self.assertEqual("ubuntu", sources["ms-fonts"])        # Ubuntu's ttf-mscorefonts-installer
         self.assertEqual("website", sources["thecolor"])
         self.assertEqual("flathub", sources["telegram"])
         self.assertEqual("ubuntu", sources["vlc"])
@@ -305,7 +310,7 @@ class ShippedCatalogTests(unittest.TestCase):
             app = self.catalog.app(app_id)
             with self.subTest(app=app_id):
                 self.assertEqual("", app.badge)
-                self.assertEqual("developer", app.source)
+                self.assertEqual("vendor-deb", app.source)
                 self.assertEqual(step.link.url["vi"] + anchor, app.warning.learn_more["vi"])
                 self.assertEqual(step.link.url["en"] + anchor, app.warning.learn_more["en"])
                 for language in ("vi", "en"):
@@ -474,6 +479,34 @@ class ValidationTests(unittest.TestCase):
     def test_community_is_a_flag_of_recipes(self) -> None:
         self.broken(lambda d: d["apps"][0].update(community=True))   # ONLYOFFICE, from Flathub
         self.broken(lambda d: d["apps"][1].update(community="yes"))
+
+    def test_every_recipe_says_what_it_installs(self) -> None:
+        # Owner, 2026-12-11: every app has a source label. A recipe names its source; a community build has none (it
+        # is not the developer's) and asks first, saying who packages it.
+        def app(app_id):
+            return lambda d: next(a for a in d["apps"] if a["id"] == app_id)
+
+        self.broken(lambda d: app("zoom")(d).pop("source"))
+        self.broken(lambda d: app("zoom")(d).update(source="developer"))
+        self.broken(lambda d: app("zoom")(d).update(source="flathub"))
+        self.broken(lambda d: app("onlyoffice")(d).update(source="vendor-deb"))     # Flathub: no recipe source
+        self.broken(lambda d: app("zalo-full")(d).update(source="vendor-appimage"))  # community: not the developer's
+        self.broken(lambda d: app("zalo-full")(d).pop("warning"))
+        self.broken(lambda d: app("chitup-office")(d).update(community=True))        # a source and community
+
+    def test_the_community_build_says_who_packages_it(self) -> None:
+        catalog = parse_catalog(self.data, RECIPES)
+        community = [a for a in catalog.apps.values() if a.source == "community"]
+        self.assertEqual(["zalo-full"], [a.id for a in community])
+        zalo = community[0]
+        self.assertIsNone(next((s for s in catalog.steps if zalo.id in s.default), None))
+        vi, en = {"LANGUAGE": "vi", "LANG": "vi_VN.UTF-8"}, {"LANGUAGE": "en", "LANG": "en_US.UTF-8"}
+        body = zalo.warning.body_text(vi)
+        self.assertIn("Vietnam Linux Family", body)
+        self.assertIn("không phải của Zalo", body)
+        self.assertIn("Zalo không hỗ trợ", body)
+        self.assertTrue(zalo.warning.learn_more_url(vi).startswith("https://github.com/VN-Linux-Family/zalo-for-linux"))
+        self.assertIn("Zalo does not support it", zalo.warning.body_text(en))
 
     def test_recommends_is_a_flag_of_apt_packages(self) -> None:
         self.broken(lambda d: d["apps"][0].update(recommends=False))   # ONLYOFFICE, from Flathub

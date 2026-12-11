@@ -319,8 +319,35 @@ def logo(size: int) -> Gtk.Widget:
     return image
 
 
+def source_label(source: str) -> str:
+    """The source label of an app (owner, 2026-12-11): where it is installed from, in a few words. The App
+    Center's own apps say it on their tile and page, so an app from a developer's .deb is never taken for a Flathub
+    app; a community build says that it is not the developer's."""
+
+    return {
+        "flathub": _("Flathub"),
+        "ubuntu": _("Ubuntu software archive"),
+        "caramos": _("Comes with CaramOS"),
+        "caramos-package": _("CaramOS software archive"),
+        "vendor-apt": _("The developer's apt repository"),
+        "vendor-deb": _("The developer's .deb"),
+        "vendor-appimage": _("The developer's AppImage"),
+        "vendor-archive": _("The developer's archive"),
+        "cli": _("Command-line tool (CLI)"),
+        "wine": _("The Windows version through Wine"),
+        "community": _("Community build, not the developer's"),
+        "website": _("Website"),
+    }[source]
+
+
+def source_caption(source: str) -> str:
+    """The label as a tile's line: "Source: Flathub"."""
+
+    return _("Source: %s") % source_label(source)
+
+
 def source_sentence(app: App) -> str:
-    """Where the app comes from and how much it takes, as one sentence: "From Flathub, about 1.3 GB." """
+    """Where the app comes from and how much it takes, as one sentence: "Source: Flathub, about 1.3 GB." """
 
     if app.source == "website":
         # Nothing to download: a launcher for the site.
@@ -329,16 +356,10 @@ def source_sentence(app: App) -> str:
         if app.block_ads:
             return _("A website that opens in its own window, without ads.")
         return _("A website that opens in its own window.")
-    size = format_size(app.size_mb)
-    return {
-        "flathub": _("From Flathub, about %s.") % size,
-        "ubuntu": _("From the Ubuntu software archive, about %s.") % size,
-        "caramos": _("Comes with CaramOS."),
-        "caramos-package": _("From the CaramOS software archive, about %s.") % size,
-        "community": _("A Linux version made by the community, about %s.") % size,
-        "wine": _("The Windows version, run through Wine, about %s.") % size,
-        "developer": _("From the developer's website, about %s.") % size,
-    }[app.source]
+    if app.source == "caramos":
+        return _("Comes with CaramOS.")
+    return _("Source: %(source)s, about %(size)s.") % {"source": source_label(app.source),
+                                                        "size": format_size(app.size_mb)}
 
 
 def size_text(app: App) -> str:

@@ -35,6 +35,12 @@ def _catalog_with_suggestions():
         if step["id"] in ticked:
             step["default"] = ticked[step["id"]]
     next(s for s in data["steps"] if s["id"] == "office").update(choice="single", allow_none=True)
+    # Zalo was ticked then, before it asked first as a community build (owner, 2026-12-11): an app that asks is never
+    # ticked for the user.
+    zalo = next(a for a in data["apps"] if a["id"] == "zalo-full")
+    for key in ("community", "warning"):
+        zalo.pop(key)
+    zalo["source"] = "vendor-appimage"
     return parse_catalog(data, DATA / "recipes")
 
 

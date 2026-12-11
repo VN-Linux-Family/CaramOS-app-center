@@ -483,6 +483,24 @@ class WidgetTests(unittest.TestCase):
             elif not app.preinstalled:
                 self.assertIn(format_size(app.size_mb), sentence)
 
+    def test_every_app_has_a_source_label_on_its_tile(self) -> None:
+        # Owner, 2026-12-11: every app says where it is installed from, so an app from a developer's .deb or a community
+        # build is never taken for a Flathub app.
+        from caramos_app_center.catalog import RECIPE_SOURCES
+        from caramos_app_center.ui.common import source_label
+        from caramos_app_center.ui.tiles import catalog_tile
+
+        for source in (*RECIPE_SOURCES, "flathub", "caramos", "community", "website"):
+            self.assertTrue(source_label(source), source)
+        with mock.patch.dict(os.environ, {"LANGUAGE": "en_US:en"}):
+            tiles = {app_id: catalog_tile(CATALOG.app(app_id), installed=False, job=None, on_open=lambda app: None,
+                                          on_install=lambda app: None)
+                     for app_id in ("chitup-office", "zalo-full", "telegram", "coccoc")}
+            self.assertIn("Source: The developer's AppImage", self.labels(tiles["chitup-office"]))
+            self.assertIn("Source: Community build, not the developer's", self.labels(tiles["zalo-full"]))
+            self.assertIn("Source: Flathub", self.labels(tiles["telegram"]))
+            self.assertIn("Source: The developer's apt repository", self.labels(tiles["coccoc"]))
+
     def labels(self, widget) -> list[str]:
         from gi.repository import Gtk
 

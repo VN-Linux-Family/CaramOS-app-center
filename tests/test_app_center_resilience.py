@@ -56,11 +56,12 @@ echo PROGRESS 100
         data = json.loads((DATA / "catalog.json").read_text(encoding="utf-8"))
         base = next(app for app in data["apps"] if app["id"] == "zoom")
         base = {key: value for key, value in base.items() if key != "flathub"}   # each Flathub id once
+        apt_base = {key: value for key, value in base.items() if key != "source"}   # only a recipe has a source
         apps = [dict(base, id="chrome-test", install={"recipe": "broken-dpkg"}, detect={"deb": "chrome-test"}),
                 dict(base, id="good-app", install={"recipe": "good"}, detect={"deb": "good-app"}),
                 dict(base, id="fonts-test", install={"recipe": "fonts"}, detect={"deb": "fonts-test"}),
-                dict(base, id="vlc-test", install={"apt": ["vlc"]}, detect={"deb": "vlc"}),
-                dict(base, id="pinyin-test", install={"apt": ["fcitx5-chinese-addons", "fcitx5-pinyin"]},
+                dict(apt_base, id="vlc-test", install={"apt": ["vlc"]}, detect={"deb": "vlc"}),
+                dict(apt_base, id="pinyin-test", install={"apt": ["fcitx5-chinese-addons", "fcitx5-pinyin"]},
                      detect={"deb": "fcitx5-pinyin"}, recommends=False)]
         self.catalog = parse_catalog({"schema": 1, "apps": apps, "categories": data["categories"], "steps": []},
                                      self.recipes)

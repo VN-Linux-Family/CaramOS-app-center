@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-11 23:03+0700\n"
+"POT-Creation-Date: 2026-12-11 23:16+0700\n"
 "PO-Revision-Date: 2026-12-05 09:30+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese <developer@vietnamlinuxfamily.net>\n"
@@ -382,59 +382,82 @@ msgid "Installing…"
 msgstr "Đang cài…"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:328
-msgid "A website that opens in your web browser."
-msgstr "Trang web, mở bằng trình duyệt của bạn."
+msgid "Flathub"
+msgstr "Flathub"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:329
+msgid "Ubuntu software archive"
+msgstr "Kho phần mềm Ubuntu"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:330
-msgid "A website that opens in its own window, without ads."
-msgstr "Trang web mở trong cửa sổ riêng, không có quảng cáo."
+msgid "Comes with CaramOS"
+msgstr "Có sẵn trong CaramOS"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:331
-msgid "A website that opens in its own window."
-msgstr "Trang web mở trong cửa sổ riêng."
+msgid "CaramOS software archive"
+msgstr "Kho phần mềm CaramOS"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:332
+msgid "The developer's apt repository"
+msgstr "Kho apt của hãng"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:333
+msgid "The developer's .deb"
+msgstr ".deb của hãng"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:334
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:160
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:293
-#, python-format
-msgid "From Flathub, about %s."
-msgstr "Từ Flathub, khoảng %s."
+msgid "The developer's AppImage"
+msgstr "AppImage của hãng"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:335
-#, python-format
-msgid "From the Ubuntu software archive, about %s."
-msgstr "Từ kho phần mềm Ubuntu, khoảng %s."
+msgid "The developer's archive"
+msgstr "Tệp nén của hãng"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:336
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:397
-msgid "Comes with CaramOS."
-msgstr "Có sẵn trong CaramOS."
+msgid "Command-line tool (CLI)"
+msgstr "Công cụ dòng lệnh (CLI)"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:337
-#, python-format
-msgid "From the CaramOS software archive, about %s."
-msgstr "Từ kho phần mềm CaramOS, khoảng %s."
+msgid "The Windows version through Wine"
+msgstr "Bản Windows chạy qua Wine"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:338
-#, python-format
-msgid "A Linux version made by the community, about %s."
-msgstr "Bản cho Linux do cộng đồng làm, khoảng %s."
+msgid "Community build, not the developer's"
+msgstr "Bản cộng đồng, không phải của hãng"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:339
-#, python-format
-msgid "The Windows version, run through Wine, about %s."
-msgstr "Bản cho Windows, chạy qua Wine, khoảng %s."
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:340
-#, python-format
-msgid "From the developer's website, about %s."
-msgstr "Từ trang web của nhà phát triển, khoảng %s."
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:347
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:368
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:63
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:246
 msgid "Website"
 msgstr "Trang web"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:346
+#, python-format
+msgid "Source: %s"
+msgstr "Nguồn cài: %s"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:355
+msgid "A website that opens in your web browser."
+msgstr "Trang web, mở bằng trình duyệt của bạn."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:357
+msgid "A website that opens in its own window, without ads."
+msgstr "Trang web mở trong cửa sổ riêng, không có quảng cáo."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:358
+msgid "A website that opens in its own window."
+msgstr "Trang web mở trong cửa sổ riêng."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:360
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:397
+msgid "Comes with CaramOS."
+msgstr "Có sẵn trong CaramOS."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:361
+#, python-format
+msgid "Source: %(source)s, about %(size)s."
+msgstr "Nguồn cài: %(source)s, khoảng %(size)s."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:34
 msgid "Strengths"
@@ -629,7 +652,7 @@ msgstr "Tất cả"
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:116
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:898
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:30
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:81
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:89
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:108
 msgid "Installed"
 msgstr "Đã cài"
@@ -952,7 +975,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:209
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:907
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:202
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:85
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:93
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/warning.py:54
 msgid "Install"
 msgstr "Cài đặt"
@@ -998,6 +1021,12 @@ msgstr "Ứng dụng từ Flathub"
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:154
 msgid "Installed on this computer."
 msgstr "Đã cài trên máy này."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:160
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:293
+#, python-format
+msgid "From Flathub, about %s."
+msgstr "Từ Flathub, khoảng %s."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:163
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:590
@@ -1200,7 +1229,7 @@ msgid "Asked on %s"
 msgstr "Gửi ngày %s"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:211
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:85
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:93
 #, python-format
 msgid "Install %s"
 msgstr "Cài %s"
@@ -1414,7 +1443,7 @@ msgid "Open"
 msgstr "Mở"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:205
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:87
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:95
 msgid "Open the download page"
 msgstr "Mở trang tải về"
 
@@ -1542,7 +1571,7 @@ msgstr "Bỏ"
 msgid "%s will start when you log in."
 msgstr "%s sẽ tự mở khi bạn đăng nhập."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:88
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:96
 #, python-format
 msgid "Open the page of %s where it is downloaded"
 msgstr "Mở trang tải %s"
