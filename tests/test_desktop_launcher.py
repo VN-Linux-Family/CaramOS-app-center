@@ -77,13 +77,29 @@ class RefreshTests(unittest.TestCase):
 
     def test_the_login_autostart_refreshes_before_deciding_on_the_picker(self) -> None:
         with mock.patch.object(app.desktop_launcher, "refresh") as refresh, \
+                mock.patch.object(app, "_repair_autostart") as repair, \
                 mock.patch.object(app.firstrun, "should_run", return_value=False):
             self.assertEqual(0, app.main(["--first-run"]))
         refresh.assert_called_once_with()
+        repair.assert_called_once_with()
         with mock.patch.object(app.desktop_launcher, "refresh") as refresh, \
+                mock.patch.object(app, "_repair_autostart") as repair, \
                 mock.patch.object(app, "load_catalog", side_effect=app.CatalogError("x")):
             self.assertEqual(1, app.main([]))
         refresh.assert_not_called()
+        repair.assert_not_called()
+
+    def test_the_login_repair_works_in_this_accounts_autostart_folder(self) -> None:
+        folder = self.home / "config" / "autostart"
+        folder.mkdir(parents=True)
+        old = ("[Desktop Entry]\nType=Application\nName=Flameshot\nExec=flameshot\nHidden=true\n"
+               "X-GNOME-Autostart-enabled=false\nX-CaramOS-App-Center-Override=true\n")
+        (folder / "flameshot.desktop").write_text(old, encoding="utf-8")
+        for desktop, hidden in (("XFCE", "Hidden=true"), ("X-Cinnamon", "Hidden=false")):
+            with self.subTest(desktop), mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.home / "config"),
+                                                                      "XDG_CURRENT_DESKTOP": desktop}):
+                app._repair_autostart(self.home / "no-system-autostart")
+                self.assertIn(hidden, (folder / "flameshot.desktop").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

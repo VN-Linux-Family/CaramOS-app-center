@@ -195,20 +195,23 @@ class FlatpakTests(unittest.TestCase):
 
 class AutostartTests(unittest.TestCase):
     def test_toggle_autostart_round_trip(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp)
-            system = home / "sys.desktop"
-            system.write_text("[Desktop Entry]\nType=Application\nName=Zed\nName[vi]=Zét\nExec=zed\n")
-            item = AutostartItem("zed.desktop", "Zed", "", "", "zed", True, str(system), "", False)
-            useractions.toggle_autostart(item, False, home)
-            target = home / ".config" / "autostart" / "zed.desktop"
-            text = target.read_text()
-            self.assertIn("Hidden=true", text)
-            self.assertIn("X-GNOME-Autostart-enabled=false", text)
-            self.assertIn("Name[vi]=Zét", text)
-            off = AutostartItem("zed.desktop", "Zed", "", "", "zed", False, str(system), str(target), False)
-            useractions.toggle_autostart(off, True, home)
-            self.assertIn("Hidden=false", target.read_text())
+        # Off is each desktop's own switch: Linux Mint's key in Cinnamon, Session and Startup's Hidden in Xfce.
+        for desktop, hidden in (("X-Cinnamon", "Hidden=false"), ("XFCE", "Hidden=true")):
+            with self.subTest(desktop), tempfile.TemporaryDirectory() as tmp, \
+                    unittest.mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": desktop}):
+                home = Path(tmp)
+                system = home / "sys.desktop"
+                system.write_text("[Desktop Entry]\nType=Application\nName=Zed\nName[vi]=Zét\nExec=zed\n")
+                item = AutostartItem("zed.desktop", "Zed", "", "", "zed", True, str(system), "", False)
+                useractions.toggle_autostart(item, False, home)
+                target = home / ".config" / "autostart" / "zed.desktop"
+                text = target.read_text()
+                self.assertIn(hidden, text)
+                self.assertIn("X-GNOME-Autostart-enabled=false", text)
+                self.assertIn("Name[vi]=Zét", text)
+                off = AutostartItem("zed.desktop", "Zed", "", "", "zed", False, str(system), str(target), False)
+                useractions.toggle_autostart(off, True, home)
+                self.assertIn("Hidden=false", target.read_text())
 
 
 class DataSizeTests(unittest.TestCase):

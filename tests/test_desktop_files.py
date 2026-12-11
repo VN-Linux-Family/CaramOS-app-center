@@ -189,27 +189,115 @@ class DesktopFilesTest(unittest.TestCase):
         )
         self.assertEqual(self.autostart(), [])
 
-    def test_set_autostart_off_writes_both_keys_and_marker(self):
+    def test_set_autostart_off_in_cinnamon_is_linux_mints_switch(self):
+        # Linux Mint's Startup Applications switches with X-GNOME-Autostart-enabled; Hidden=true is its remove button,
+        # and App Center 1.0 to 1.3 wrote it: the entry left Mint's list (found in check round 1, 12/12).
         self.put(self.system, "autostart-sample.desktop")
         (item,) = self.autostart()
         target = self.tmp / "config" / "autostart"  # missing directory is created
-        df.set_autostart(item, False, target)
+        df.set_autostart(item, False, target, CINNAMON)
         text = (target / "autostart-sample.desktop").read_text(encoding="utf-8")
-        self.assertIn("Hidden=true", text)
+        self.assertIn("Hidden=false", text)
+        self.assertNotIn("Hidden=true", text)
         self.assertIn("X-GNOME-Autostart-enabled=false", text)
         self.assertIn(f"{df.OVERRIDE_KEY}=true", text)
         self.assertIn("Exec=synctool --background", text)
         self.assertEqual([p.name for p in target.iterdir()], ["autostart-sample.desktop"])
         (again,) = df.scan_autostart(self.system, target, CINNAMON, "vi")
         self.assertFalse(again.enabled)
+        self.assertFalse(again.hidden)   # Mint's list keeps it, switched off
         self.assertTrue(again.ours)
+        self.assertEqual(["autostart-sample.desktop"],
+                         [i.file_name for i in df.startup_groups([again], self.tmp / "config").apps])
+
+    def test_set_autostart_off_in_xfce_is_session_and_startups_box(self):
+        # xfce4-session reads Hidden (and X-XFCE-Autostart-Override), not X-GNOME-Autostart-enabled.
+        self.put(self.system, "autostart-sample.desktop")
+        (item,) = self.autostart(XFCE)
+        df.set_autostart(item, False, self.user, XFCE)
+        text = (self.user / "autostart-sample.desktop").read_text(encoding="utf-8")
+        self.assertIn("Hidden=true", text)
+        self.assertIn("X-GNOME-Autostart-enabled=false", text)
+        (again,) = self.autostart(XFCE)
+        self.assertFalse(again.enabled)
+        self.assertEqual(["autostart-sample.desktop"],   # Xfce lists it, switched off
+                         [i.file_name for i in df.startup_groups([again], self.tmp, mint=False).apps])
+        df.set_autostart(again, True, self.user, XFCE)
+        self.assertFalse((self.user / "autostart-sample.desktop").exists())
+        self.assertTrue(self.autostart(XFCE)[0].enabled)
+
+    def test_xfce_starts_what_says_x_gnome_autostart_enabled_false(self):
+        self.put(self.system, "g.desktop", "[Desktop Entry]\nType=Application\nName=G\nExec=g\n"
+                                           "X-GNOME-Autostart-enabled=false\n")
+        self.assertFalse(self.autostart(CINNAMON)[0].enabled)
+        self.assertTrue(self.autostart(XFCE)[0].enabled)
+
+    def test_hidden_entries_leave_mints_list_but_not_xfces(self):
+        self.put(self.system, "autostart-sample.desktop")
+        self.put(self.user, "autostart-sample.desktop", "[Desktop Entry]\nType=Application\nHidden=true\n")
+        (item,) = self.autostart()
+        self.assertTrue(item.hidden)
+        self.assertEqual([], df.startup_groups([item], self.tmp).apps)
+        self.assertEqual([item], df.startup_groups([item], self.tmp, mint=False).apps)
+
+    def test_the_systems_autostart_folders_follow_xdg_config_dirs(self):
+        self.assertEqual([Path("/etc/xdg/xdg-cinnamon/autostart"), Path("/etc/xdg/autostart")],
+                         df.autostart_dirs({"XDG_CONFIG_DIRS": "/etc/xdg/xdg-cinnamon:/etc/xdg:/etc/xdg"}))
+        self.assertEqual([Path("/etc/xdg/autostart")], df.autostart_dirs({}))
+        self.assertEqual([Path("/etc/xdg/autostart")], df.autostart_dirs({"XDG_CONFIG_DIRS": "relative:"}))
+
+    def test_cinnamons_own_folder_wins_as_in_linux_mints_list(self):
+        # CaramOS switches the print queue icon off for Cinnamon only, in /etc/xdg/xdg-cinnamon/autostart. Up to
+        # 12/12 the App Center read /etc/xdg/autostart alone and said it started (found in check round 1).
+        cinnamon = self.tmp / "xdg-cinnamon" / "autostart"
+        self.put(self.system, "print-applet.desktop", "[Desktop Entry]\nType=Application\nName=Print\n"
+                                                      "Exec=system-config-printer-applet\n")
+        self.put(cinnamon, "print-applet.desktop", "[Desktop Entry]\nType=Application\nName=Print\nHidden=true\n")
+        (item,) = df.scan_autostart([cinnamon, self.system], self.user, CINNAMON, "vi")
+        self.assertFalse(item.enabled)
+        self.assertEqual(str(cinnamon / "print-applet.desktop"), item.system_path)
+        groups = df.startup_groups([item], self.tmp)
+        self.assertEqual(([], [], []), (groups.apps, groups.settings, groups.system))
+        (alone,) = df.scan_autostart(self.system, self.user, CINNAMON, "vi")
+        self.assertTrue(alone.enabled)
+
+    def test_repair_brings_back_what_the_app_center_switched_off_with_hidden(self):
+        self.put(self.system, "autostart-sample.desktop")
+        old = ("[Desktop Entry]\nType=Application\nName=Đồng bộ\nExec=synctool --background\nHidden=true\n"
+               f"X-GNOME-Autostart-enabled=false\n{df.OVERRIDE_KEY}=true\n")
+        self.put(self.user, "autostart-sample.desktop", old)
+        # Mint's remove button over a system entry: it stays removed.
+        self.put(self.system, "mine.desktop", "[Desktop Entry]\nType=Application\nName=Mine\nExec=m\n")
+        theirs = "[Desktop Entry]\nType=Application\nHidden=true\n"
+        self.put(self.user, "mine.desktop", theirs)
+        # The account's own file (Flameshot's from /etc/skel) that App Center 1.3 switched off: no marker, since the
+        # file was not ours; Mint's remove button deletes such a file, so Hidden=true there was the App Center's.
+        own = ("[Desktop Entry]\nName=Flameshot\nExec=flameshot\nType=Application\nHidden=true\n"
+               "X-GNOME-Autostart-enabled=false\n")
+        self.put(self.user, "flameshot.desktop", own)
+        self.assertEqual([], df.repair_overrides(self.user, self.system, XFCE))   # in Xfce Hidden=true is the switch
+        self.assertEqual(old, (self.user / "autostart-sample.desktop").read_text(encoding="utf-8"))
+        self.assertEqual(["autostart-sample.desktop", "flameshot.desktop"],
+                         df.repair_overrides(self.user, self.system, CINNAMON))
+        self.assertEqual(theirs, (self.user / "mine.desktop").read_text(encoding="utf-8"))
+        items = {i.file_name: i for i in self.autostart()}
+        self.assertEqual((False, False, True), (items["autostart-sample.desktop"].enabled,
+                                                items["autostart-sample.desktop"].hidden,
+                                                items["autostart-sample.desktop"].ours))
+        self.assertEqual((False, False, False), (items["flameshot.desktop"].enabled, items["flameshot.desktop"].hidden,
+                                                 items["flameshot.desktop"].ours))
+        self.assertIn("Name=Flameshot", (self.user / "flameshot.desktop").read_text(encoding="utf-8"))
+        self.assertEqual([], df.repair_overrides(self.user, self.system, CINNAMON))   # once
+        item = items["autostart-sample.desktop"]
+        df.set_autostart(item, True, self.user, CINNAMON)   # and it can be switched on again
+        self.assertTrue(next(i for i in self.autostart() if i.file_name == "autostart-sample.desktop").enabled)
 
     def test_set_autostart_on_removes_only_our_override(self):
         self.put(self.system, "autostart-sample.desktop")
         (item,) = self.autostart()
-        df.set_autostart(item, False, self.user)
+        df.set_autostart(item, False, self.user, CINNAMON)
         (ours,) = self.autostart()
-        df.set_autostart(ours, True, self.user)
+        df.set_autostart(ours, True, self.user, CINNAMON)
         self.assertFalse((self.user / "autostart-sample.desktop").exists())
         self.assertTrue(self.autostart()[0].enabled)
 
@@ -220,7 +308,7 @@ class DesktopFilesTest(unittest.TestCase):
         )
         (theirs,) = self.autostart()
         self.assertFalse(theirs.ours)
-        df.set_autostart(theirs, True, self.user)
+        df.set_autostart(theirs, True, self.user, CINNAMON)
         text = (self.user / "autostart-sample.desktop").read_text(encoding="utf-8")
         self.assertIn("Hidden=false", text)
         self.assertIn("X-GNOME-Autostart-enabled=true", text)
