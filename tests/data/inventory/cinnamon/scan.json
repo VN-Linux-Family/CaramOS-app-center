@@ -44304,7 +44304,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/at-spi-dbus-bus.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "blueman.desktop",
@@ -44326,7 +44327,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/caramos-app-center-first-run.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "caramos-driver-check.desktop",
@@ -44337,7 +44339,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/caramos-driver-check.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "caramos-fcitx5-lotus-enable.desktop",
@@ -44348,7 +44351,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/caramos-fcitx5-lotus-enable.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "caramos-lab-session.desktop",
@@ -44359,7 +44363,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/caramos-lab-session.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "caramos-ota-notifier.desktop",
@@ -44370,7 +44375,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/caramos-ota-notifier.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "caramos-theme.desktop",
@@ -44381,7 +44387,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/caramos-theme.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "cinnamon-settings-daemon-a11y-settings.desktop",
@@ -44392,7 +44399,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/cinnamon-settings-daemon-a11y-settings.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "cinnamon-settings-daemon-automount.desktop",
@@ -44403,7 +44411,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/cinnamon-settings-daemon-automount.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "cinnamon-settings-daemon-background.desktop",
@@ -44414,7 +44423,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/cinnamon-settings-daemon-background.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "cinnamon-settings-daemon-clipboard.desktop",
@@ -44425,7 +44435,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/cinnamon-settings-daemon-clipboard.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "cinnamon-settings-daemon-color.desktop",
@@ -44436,7 +44447,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/cinnamon-settings-daemon-color.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "cinnamon-settings-daemon-housekeeping.desktop",
@@ -44447,7 +44459,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/cinnamon-settings-daemon-housekeeping.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "cinnamon-settings-daemon-keyboard.desktop",
@@ -44458,7 +44471,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/cinnamon-settings-daemon-keyboard.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "cinnamon-settings-daemon-media-keys.desktop",
@@ -44469,7 +44483,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/cinnamon-settings-daemon-media-keys.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "cinnamon-settings-daemon-power.desktop",
@@ -44480,7 +44495,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/cinnamon-settings-daemon-power.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "cinnamon-settings-daemon-print-notifications.desktop",
@@ -44491,7 +44507,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/cinnamon-settings-daemon-print-notifications.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "cinnamon-settings-daemon-screensaver-proxy.desktop",
@@ -44502,7 +44519,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/cinnamon-settings-daemon-screensaver-proxy.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "cinnamon-settings-daemon-settings-remap.desktop",
@@ -44513,7 +44531,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/cinnamon-settings-daemon-settings-remap.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "cinnamon-settings-daemon-smartcard.desktop",
@@ -44524,7 +44543,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/cinnamon-settings-daemon-smartcard.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "cinnamon-settings-daemon-wacom.desktop",
@@ -44535,7 +44555,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/cinnamon-settings-daemon-wacom.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "cinnamon-settings-daemon-xsettings.desktop",
@@ -44546,7 +44567,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/cinnamon-settings-daemon-xsettings.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "flameshot.desktop",
@@ -44568,7 +44590,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/geoclue-demo-agent.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "gnome-keyring-pkcs11.desktop",
@@ -44579,7 +44602,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/gnome-keyring-pkcs11.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "gnome-keyring-secrets.desktop",
@@ -44590,7 +44614,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/gnome-keyring-secrets.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "gnome-keyring-ssh.desktop",
@@ -44612,7 +44637,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/im-launch.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "mintreport.desktop",
@@ -44645,7 +44671,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/mintwelcome.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "nm-applet.desktop",
@@ -44656,7 +44683,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/nm-applet.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "nvidia-prime.desktop",
@@ -44678,7 +44706,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/orca-autostart.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "org.fcitx.Fcitx5.desktop",
@@ -44689,7 +44718,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/org.fcitx.Fcitx5.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "org.gnome.Evolution-alarm-notify.desktop",
@@ -44700,7 +44730,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/org.gnome.Evolution-alarm-notify.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "org.gnome.SettingsDaemon.DiskUtilityNotify.desktop",
@@ -44711,7 +44742,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/org.gnome.SettingsDaemon.DiskUtilityNotify.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "polkit-gnome-authentication-agent-1.desktop",
@@ -44722,7 +44754,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/polkit-gnome-authentication-agent-1.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "print-applet.desktop",
@@ -44744,7 +44777,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/sticky.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "touchegg.desktop",
@@ -44755,7 +44789,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/touchegg.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "user-dirs-update-gtk.desktop",
@@ -44766,7 +44801,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/user-dirs-update-gtk.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "warpinator-autostart.desktop",
@@ -44777,7 +44813,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/warpinator-autostart.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    },
    {
     "file_name": "xapp-sn-watcher.desktop",
@@ -44799,7 +44836,8 @@
     "enabled": true,
     "system_path": "/etc/xdg/autostart/xdg-user-dirs.desktop",
     "user_path": "",
-    "ours": false
+    "ours": false,
+    "no_display": true
    }
   ],
   "baseline_known": true,

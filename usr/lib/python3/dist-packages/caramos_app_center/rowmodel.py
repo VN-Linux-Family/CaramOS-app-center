@@ -178,7 +178,9 @@ def filter_entries(entries: list[Entry], *, tab: Tab, filter_key: str, query: st
     needle = texts.fold(query).strip()
     found = []
     for entry in entries:
-        if entry.tab != tab or entry.id in hidden or not _matches(entry, filter_key, autostart_on, running):
+        # "Starts at login" lists the same programs on both tabs, all of them, like Linux Mint's Startup Applications.
+        if (entry.tab != tab and filter_key != "autostart") or entry.id in hidden \
+                or not _matches(entry, filter_key, autostart_on, running):
             continue
         if needle:
             haystack = [entry.name, entry.explanation, *entry.packages]

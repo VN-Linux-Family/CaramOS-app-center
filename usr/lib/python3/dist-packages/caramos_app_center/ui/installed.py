@@ -266,7 +266,7 @@ class _Context:
 
 def _read_context(inventory) -> _Context:
     unit_states = {unit.name: unit.active for unit in inventory.units}
-    enabled = {item.file_name for item in inventory.autostart if item.enabled}
+    enabled = {item.file_name for item in inventory.autostart if item.enabled and not item.no_display}
     autostart_on = {e.id for e in inventory.entries if enabled.intersection(e.autostart)}
     running = {e.id for e in inventory.entries
                if e.ram_bytes is not None or any(rowmodel.unit_status(unit_states.get(u, ""))[1] == "success"
@@ -565,7 +565,10 @@ class InstalledView(Adw.Bin):
         folds = boxed_list() if tab is Tab.SYSTEM else None
         if tab is Tab.SYSTEM:
             self.expanders = {}
-        for name in SECTIONS[tab]:
+        names = SECTIONS[tab]
+        if self.filter_key == "autostart":   # the other tab's programs too, like Linux Mint's Startup Applications
+            names = list(dict.fromkeys([*SECTIONS[tab], *(n for t in SECTIONS for n in SECTIONS[t])]))
+        for name in names:
             found = by_section.get(name, [])
             if name == "libraries":
                 if found:

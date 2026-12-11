@@ -527,7 +527,11 @@ class InstalledViewTests(GtkCase):
         view = self.view()
         view.set_filter("autostart")
         found = {row.entry.name for rows in view.section_rows(Tab.YOURS).values() for row in rows}
-        self.assertEqual({"Flameshot", "Ghi chú", "Warpinator"}, found)
+        # Both tabs, without the NoDisplay files (Notes, Warpinator: their own setting decides), like Linux Mint's
+        # Startup Applications (2026-12-11: the two lists did not match).
+        self.assertEqual({"Flameshot", "Thông tin hệ thống", "Trình Quản lý Cập nhật", "Biểu tượng Bluetooth",
+                          "Biểu tượng ở khay hệ thống", "Kho mật khẩu", "Máy in", "Chuyển card đồ họa NVIDIA"}, found)
+        self.assertEqual(found, {row.entry.name for rows in view.section_rows(Tab.SYSTEM).values() for row in rows})
 
     def test_filter_menu_has_every_filter_and_sort(self) -> None:
         view = self.view()

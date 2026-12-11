@@ -53,6 +53,9 @@ class AutostartItem:
     system_path: str
     user_path: str
     ours: bool
+    # NoDisplay=true: the app's own setting decides whether it starts (Warpinator, Notes); Linux Mint's Startup
+    # Applications does not list it, and neither does the App Center's "Starts at login".
+    no_display: bool = False
 
 
 def parse_desktop(text: str) -> dict[str, str]:
@@ -108,6 +111,8 @@ def shown_in(fields: dict[str, str], names: list[str]) -> bool:
         # cinnamon-session and the Cinnamon menu take GNOME's OnlyShowIn but not its NotShowIn: nm-applet, whose
         # autostart file says NotShowIn=KDE;GNOME;, runs in Cinnamon.
         current.discard("gnome")
+        # ...and they skip a file that says NotShowIn=Cinnamon (the print queue applet of system-config-printer).
+        current.add("cinnamon")
     return not (_list(fields.get("NotShowIn", "")) & current)
 
 
@@ -231,6 +236,7 @@ def scan_autostart(system_dir: Path, user_dir: Path, names: list[str], lang: str
                 system_path=str(system_dir / file_name) if in_system else "",
                 user_path=str(user_dir / file_name) if in_user else "",
                 ours=in_user and _true(fields.get(OVERRIDE_KEY, "")),
+                no_display=_true(fields.get("NoDisplay", "")),
             )
         )
     return items
