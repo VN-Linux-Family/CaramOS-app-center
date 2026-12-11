@@ -66,3 +66,31 @@ class WidgetTests(unittest.TestCase):
         self.assertTrue(text.get_wrap())
         self.assertEqual(0.0, text.get_xalign())
         self.assertEqual(Gtk.Align.START, text.get_halign())
+
+
+@NEEDS_DISPLAY
+class ThemeIconTests(unittest.TestCase):
+    """GTK looks for every name in a theme before the themes it inherits: an app's own icon that only hicolor has must
+    not lose to a fallback the theme draws."""
+
+    def test_the_first_name_the_theme_has_wins(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        from gi.repository import Gdk, Gtk
+
+        from caramos_app_center.ui.common import theme_icon
+
+        folder = tempfile.mkdtemp()
+        icon = Path(folder, "hicolor", "48x48", "apps", "caramos-test-own-icon.png")
+        icon.parent.mkdir(parents=True)
+        icon.write_bytes(Path("/usr/share/icons/hicolor/48x48/apps").glob("*.png").__next__().read_bytes()
+                         if any(Path("/usr/share/icons/hicolor/48x48/apps").glob("*.png")) else b"")
+        theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+        theme.add_search_path(folder)
+        if not theme.has_icon("caramos-test-own-icon"):
+            self.skipTest("no hicolor picture to copy")
+        first = lambda *names: theme_icon(*names).get_names()[0]   # noqa: E731  (a themed icon adds -symbolic)
+        self.assertEqual("caramos-test-own-icon", first("caramos-test-own-icon", "application-x-executable"))
+        self.assertEqual("application-x-executable", first("caramos-test-no-such-icon", "application-x-executable"))
+        self.assertEqual("application-x-executable", first("", "application-x-executable"))
