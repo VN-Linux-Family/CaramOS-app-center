@@ -342,6 +342,20 @@ class GroupingTests(unittest.TestCase):
             self.assertIn("CaramOS", e.explanation)
             self.assertNotIn("Mint", e.explanation)
 
+    def test_an_autostart_file_cinnamon_reads_from_caramos_copy_stays_with_its_package(self) -> None:
+        # CaramOS's copy in /etc/xdg/xdg-cinnamon/autostart (a migration's file, no package) hides the package's
+        # file: the entry still belongs to the package, with its name, and does not become a lone English row.
+        copy = dataclasses.replace(autostart("org.gnome.Evolution-alarm-notify.desktop",
+                                             name="Events and Tasks Reminders", exec_="/usr/bin/caramos-alarm"),
+                                   system_path="/etc/xdg/xdg-cinnamon/autostart/org.gnome.Evolution-alarm-notify.desktop",
+                                   hidden_system_paths=("/etc/xdg/autostart/org.gnome.Evolution-alarm-notify.desktop",))
+        srcs = sources(packages={"evolution-data-server": pkg("evolution-data-server")},
+                       baseline={"evolution-data-server"}, autostart=[copy],
+                       owners={"/etc/xdg/autostart/org.gnome.Evolution-alarm-notify.desktop": "evolution-data-server"})
+        found = entries(srcs)
+        self.assertEqual(("org.gnome.Evolution-alarm-notify.desktop",), found["deb:evolution-data-server"].autostart)
+        self.assertNotIn("Events and Tasks Reminders", [e.name for e in found.values()])
+
     def test_classify_icons_must_be_theme_icon_names(self) -> None:
         from caramos_app_center.classify import RulesError, _check_classify
         data = json.loads((DATA / "classify.json").read_text(encoding="utf-8"))

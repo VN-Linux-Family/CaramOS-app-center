@@ -22,11 +22,13 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+from pathlib import Path
 
 from ..i18n import _
 
-from .. import app_requests, desktop_launcher, firstrun, renderer
+from .. import app_requests, desktop_files, desktop_launcher, firstrun, renderer
 from ..catalog import CatalogError, data_dir, load_catalog
 
 APP_ID = "net.vietnamlinuxfamily.CaramOSAppCenter"
@@ -52,11 +54,21 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return args
 
 
+def _repair_autostart(system_dir: Path | None = None) -> None:
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    system = [system_dir] if system_dir is not None else desktop_files.autostart_dirs(os.environ)
+    try:
+        desktop_files.repair_overrides(config / "autostart", system, desktop_files.desktop_names(os.environ))
+    except OSError:
+        pass
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
 
     if args.first_run:
         desktop_launcher.refresh()  # every login: the Desktop copy of the launcher gets the App Center's icon
+        _repair_autostart()  # every login: what App Center 1.0 to 1.3 switched off in Cinnamon is back in Mint's list
         app_requests.start_login_check()  # answers to "Ask for an app": a notification, in a process of its own
     if args.first_run and not firstrun.should_run():
         return 0

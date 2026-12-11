@@ -82,7 +82,8 @@ def _systemctl(scope: str) -> list[str]:
 
 def toggle_autostart(item: AutostartItem, enabled: bool, home: Path) -> None:
     if not _fake():
-        desktop_files.set_autostart(item, enabled, home / ".config" / "autostart")
+        desktop_files.set_autostart(item, enabled, home / ".config" / "autostart",
+                                    desktop_files.desktop_names(os.environ))
 
 
 # --- Flatpaks of this account

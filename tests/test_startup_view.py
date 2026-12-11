@@ -157,6 +157,18 @@ class StartupViewTests(StartupFiles, GtkCase):
         self.assertIn("Parts of the system that start at login", labels)
         self.assertIn("Start when their own setting is on", labels)
 
+    def test_what_app_center_1_3_hid_comes_back_switched_off_as_in_mints_list(self):
+        # App Center 1.0 to 1.3 switched an entry off with Hidden=true: in Cinnamon it left Linux Mint's Startup
+        # Applications and this page (found in check round 1, 12/12).
+        (self.config / "autostart" / "own.desktop").write_text(
+            "[Desktop Entry]\nType=Application\nName=Own app\nExec=own\nHidden=true\n"
+            "X-GNOME-Autostart-enabled=false\n", encoding="utf-8")
+        view = self.view()
+        self.assertIn("Own app", self.titles(view))
+        (item,) = [i for i in view.items if i.file_name == "own.desktop"]
+        self.assertFalse(item.enabled)
+        self.assertIn("Hidden=false", (self.config / "autostart" / "own.desktop").read_text(encoding="utf-8"))
+
     def test_one_row_per_entry_and_a_click_opens_it(self):
         csd = SimpleNamespace(id="deb:cinnamon-settings-daemon", name="Cinnamon settings service", explanation="",
                               autostart=("cinnamon-settings-daemon-color.desktop",

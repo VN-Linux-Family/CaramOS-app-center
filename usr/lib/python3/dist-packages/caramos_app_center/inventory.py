@@ -198,8 +198,10 @@ def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: R
 
     def autostart() -> list[AutostartItem]:
         config = Path(environ.get("XDG_CONFIG_HOME") or home / ".config")
-        found = desktop_files.scan_autostart(_rooted(root, "/etc/xdg/autostart"), config / "autostart", names, lang)
+        system = [_rooted(root, d) for d in desktop_files.autostart_dirs(environ)]
+        found = desktop_files.scan_autostart(system, config / "autostart", names, lang)
         return [replace(item, system_path=_unrooted(root, item.system_path),
+                        hidden_system_paths=tuple(_unrooted(root, p) for p in item.hidden_system_paths),
                         user_path=_unrooted(root, item.user_path)) for item in found]
 
     def apt() -> dict[str, aptview.AptView]:
@@ -221,7 +223,8 @@ def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: R
         # fragment is elsewhere (/run, generators) stays unowned.
         found_launchers, found_autostart = dep("launchers", []), dep("autostart", [])
         paths = {l.path for l in found_launchers} | {f"{webapp.LAUNCHER_DIR}/{l.desktop_id}" for l in found_launchers}
-        paths |= {i.system_path for i in found_autostart} | set(units.unit_file_paths(root))
+        paths |= {p for i in found_autostart for p in (i.system_path, *i.hidden_system_paths)}
+        paths |= set(units.unit_file_paths(root))
         if not dep("dpkg", {}):
             return {}
         return _owners_of(paths, run, known_owners, learned_owners if cache_dir is not None else None, home_path)
@@ -509,6 +512,10 @@ def scan_output(inventory: Inventory, updates_view: UpdatesView | None, recent: 
     }, ensure_ascii=False, separators=(",", ":"))
 
 
+def _autostart_from_dict(data: dict) -> AutostartItem:
+    return AutostartItem(**{**data, "hidden_system_paths": tuple(data.get("hidden_system_paths", ()))})
+
+
 def parse_scan_output(text: str) -> tuple[Inventory, UpdatesView | None, list[DayGroup]]:
     """Raises ValueError on text that is not a schema 1 scan."""
 
@@ -518,7 +525,7 @@ def parse_scan_output(text: str) -> tuple[Inventory, UpdatesView | None, list[Da
             raise ValueError(f"unknown scan schema {data['schema']!r}")
         body = data["inventory"]
         inventory = Inventory([entry_from_dict(e) for e in body["entries"]], [_unit_from_dict(u) for u in body["units"]],
-                              [AutostartItem(**a) for a in body["autostart"]], bool(body["baseline_known"]),
+                              [_autostart_from_dict(a) for a in body["autostart"]], bool(body["baseline_known"]),
                               body["apt_lists_age_hours"], body["scanned_at"], list(body["errors"]),
                               changes=[history.change_day_from_dict(day) for day in body.get("changes", [])])
         updates_view = updates.view_from_dict(data["updates"]) if data["updates"] is not None else None

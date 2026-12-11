@@ -25,7 +25,6 @@ from ..protected import load_protected
 from .common import Preedit, boxed_list, clamp, page_box, scrolled, secondary, section, theme_icon
 
 ICON_SIZE = 32
-SYSTEM_AUTOSTART = Path("/etc/xdg/autostart")
 
 
 def _icon(name: str, size: int = ICON_SIZE) -> Gtk.Image:
@@ -39,20 +38,22 @@ def _icon(name: str, size: int = ICON_SIZE) -> Gtk.Image:
     return image
 
 
-def startup_items(home: Path, environ=os.environ, system_dir: Path = SYSTEM_AUTOSTART) -> list[AutostartItem]:
+def startup_items(home: Path, environ=os.environ, system_dir: Path | None = None) -> list[AutostartItem]:
     """What Startup Applications lists for this account, by name."""
 
     return startup_groups(home, environ, system_dir).apps
 
 
 def startup_groups(home: Path, environ=os.environ,
-                   system_dir: Path = SYSTEM_AUTOSTART) -> desktop_files.StartupGroups:
+                   system_dir: Path | None = None) -> desktop_files.StartupGroups:
     """Everything that starts at login for this account, in the page's three groups, each by name."""
 
     names = desktop_files.desktop_names(environ)
     config = Path(environ.get("XDG_CONFIG_HOME") or home / ".config")
-    items = desktop_files.scan_autostart(system_dir, config / "autostart", names, i18n.ui_language(environ))
-    groups = desktop_files.startup_groups(items, config)
+    system_dirs = [system_dir] if system_dir is not None else desktop_files.autostart_dirs(environ)
+    desktop_files.repair_overrides(config / "autostart", system_dirs, names)   # also at each login (app.py --first-run)
+    items = desktop_files.scan_autostart(system_dirs, config / "autostart", names, i18n.ui_language(environ))
+    groups = desktop_files.startup_groups(items, config, mint=not desktop_files.is_xfce(names))
     by_name = lambda found: sorted(found, key=lambda item: texts.fold(item.name))
     return desktop_files.StartupGroups(by_name(groups.apps), by_name(groups.settings), by_name(groups.system))
 

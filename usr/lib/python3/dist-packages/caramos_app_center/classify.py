@@ -455,7 +455,8 @@ class _Builder:
                 target.units.append(unit)
         alone: list[AutostartItem] = []
         for item in self.s.autostart:
-            target = by_package.get(self.owner(item.system_path))
+            owner = next(filter(None, map(self.owner, (item.system_path, *item.hidden_system_paths))), "")
+            target = by_package.get(owner)
             if target:
                 target.autostart.append(item)
             else:

@@ -8,9 +8,12 @@ higher directory hides the lower one, and a `Hidden=true` file deletes the launc
 `OnlyShowIn` and `NotShowIn` are respected for the running session (`XDG_CURRENT_DESKTOP`; in Cinnamon, the way Cinnamon
 itself reads them: see `desktop_names` and `shown_in`).
 
-Turning autostart off writes `<user_dir>/<same file name>` with `Hidden=true` (Cinnamon and Xfce both read it) and
-`X-GNOME-Autostart-enabled=false` (Cinnamon also reads it), plus a marker key so turning it on again knows whether the
-file is ours to delete or the user's own to keep.
+Turning autostart off writes `<user_dir>/<same file name>` the way the desktop's own Startup Applications does, plus a
+marker key so turning it on again knows whether the file is ours to delete or the user's own to keep:
+`X-GNOME-Autostart-enabled=false` in Cinnamon (Linux Mint's switch), `Hidden=true` in Xfce (Session and Startup's
+box; xfce4-session reads no other key). In Cinnamon `Hidden=true` is what Startup Applications' remove button writes
+over a system entry: the entry leaves its list. App Center 1.0 to 1.3 wrote it there too, so `repair_overrides` turns
+those files into Linux Mint's switch again.
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ import os
 import shlex
 import shutil
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -61,6 +64,12 @@ class AutostartItem:
     # AutostartCondition (or X-GNOME-Autostart-condition): "GSettings <schema> <key>", "if-exists <file>",
     # "unless-exists <file>"; the session starts the file only when it holds.
     condition: str = ""
+    # Hidden=true: it never starts. Xfce's Session and Startup lists it, switched off; Linux Mint's Startup
+    # Applications does not list it at all (its remove button writes it).
+    hidden: bool = False
+    # Files of the same name in later system folders, which system_path hides: CaramOS's copy in
+    # /etc/xdg/xdg-cinnamon/autostart belongs to no package, the file under it does (the package says what it is).
+    hidden_system_paths: tuple[str, ...] = ()
 
 
 def parse_desktop(text: str) -> dict[str, str]:
@@ -152,6 +161,22 @@ def application_dirs(home: Path, environ: Mapping[str, str]) -> list[Path]:
     ]
 
 
+def autostart_dirs(environ: Mapping[str, str]) -> list[Path]:
+    """The system's autostart folders, the first one winning, as the session reads them: Cinnamon's session has
+    XDG_CONFIG_DIRS=/etc/xdg/xdg-cinnamon:/etc/xdg, and CaramOS switches some entries off for Cinnamon only in
+    /etc/xdg/xdg-cinnamon/autostart (the print queue icon)."""
+
+    dirs: list[Path] = []
+    for part in (environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":"):
+        if part.startswith("/") and Path(part) / "autostart" not in dirs:
+            dirs.append(Path(part) / "autostart")
+    return dirs or [Path("/etc/xdg/autostart")]
+
+
+def _system_dirs(system_dir: Path | Sequence[Path]) -> list[Path]:
+    return [system_dir] if isinstance(system_dir, Path) else list(system_dir)
+
+
 def _read(path: Path) -> dict[str, str] | None:
     try:
         return parse_desktop(path.read_text(encoding="utf-8"))
@@ -226,30 +251,42 @@ def scan_launchers(dirs: list[Path], names: list[str], lang: str) -> list[Launch
     return found
 
 
-def _autostart_fields(system_dir: Path, user_dir: Path, file_name: str) -> tuple[dict[str, str], bool, bool] | None:
-    system = _read(system_dir / file_name) if (system_dir / file_name).is_file() else None
+def _autostart_fields(system_dirs: list[Path], user_dir: Path,
+                      file_name: str) -> tuple[dict[str, str], list[Path], bool] | None:
+    """The fields of an entry, the user's file over the system's, and the system files of that name, the one it
+    comes from first: the first system folder that has it wins (/etc/xdg/xdg-cinnamon/autostart over
+    /etc/xdg/autostart)."""
+
+    system_paths = [d / file_name for d in system_dirs if (d / file_name).is_file()]
+    system = _read(system_paths[0]) if system_paths else None
     user = _read(user_dir / file_name) if (user_dir / file_name).is_file() else None
     if system is None and user is None:
         return None
-    return {**(system or {}), **(user or {})}, system is not None, user is not None
+    return {**(system or {}), **(user or {})}, system_paths if system is not None else [], user is not None
 
 
-def scan_autostart(system_dir: Path, user_dir: Path, names: list[str], lang: str) -> list[AutostartItem]:
+def scan_autostart(system_dir: Path | Sequence[Path], user_dir: Path, names: list[str],
+                   lang: str) -> list[AutostartItem]:
+    """system_dir: the system's autostart folder, or its folders with the first one winning (autostart_dirs)."""
+
+    system_dirs = _system_dirs(system_dir)
     file_names: set[str] = set()
-    for base in (system_dir, user_dir):
+    for base in (*system_dirs, user_dir):
         try:
             file_names.update(path.name for path in base.glob("*.desktop"))
         except OSError:
             pass
     items: list[AutostartItem] = []
     for file_name in sorted(file_names):
-        loaded = _autostart_fields(system_dir, user_dir, file_name)
+        loaded = _autostart_fields(system_dirs, user_dir, file_name)
         if loaded is None:
             continue
-        fields, in_system, in_user = loaded
+        fields, system_paths, in_user = loaded
         if fields.get("Type", "Application") != "Application" or not shown_in(fields, names):
             continue
-        enabled = not _true(fields.get("Hidden", "")) and fields.get("X-GNOME-Autostart-enabled", "").lower() != "false"
+        hidden = _true(fields.get("Hidden", ""))
+        # xfce4-session starts a file that says X-GNOME-Autostart-enabled=false; cinnamon-session does not.
+        enabled = not hidden and (is_xfce(names) or fields.get("X-GNOME-Autostart-enabled", "").lower() != "false")
         items.append(
             AutostartItem(
                 file_name=file_name,
@@ -258,14 +295,20 @@ def scan_autostart(system_dir: Path, user_dir: Path, names: list[str], lang: str
                 icon=fields.get("Icon", ""),
                 exec=fields.get("Exec", ""),
                 enabled=enabled,
-                system_path=str(system_dir / file_name) if in_system else "",
+                system_path=str(system_paths[0]) if system_paths else "",
                 user_path=str(user_dir / file_name) if in_user else "",
                 ours=in_user and _true(fields.get(OVERRIDE_KEY, "")),
                 no_display=_true(fields.get("NoDisplay", "")),
                 condition=(fields.get("AutostartCondition") or fields.get("X-GNOME-Autostart-condition") or "").strip(),
+                hidden=hidden,
+                hidden_system_paths=tuple(str(path) for path in system_paths[1:]),
             )
         )
     return items
+
+
+def is_xfce(names: list[str]) -> bool:
+    return "XFCE" in names
 
 
 # Apps that start at login only when their own setting is on: the autostart file starts them with --autostart and
@@ -307,11 +350,15 @@ class StartupGroups:
     system: list[AutostartItem]    # hidden parts of the system that start at every login (input method, network)
 
 
-def startup_groups(items: list[AutostartItem], config_home: Path) -> StartupGroups:
+def startup_groups(items: list[AutostartItem], config_home: Path, *, mint: bool = True) -> StartupGroups:
+    """mint: Linux Mint's Startup Applications is the list (Cinnamon), which leaves out what is Hidden; Xfce's Session
+    and Startup lists it, switched off."""
+
     apps, settings, system = [], [], []
     for item in items:
         if not item.no_display:
-            apps.append(item)
+            if not (mint and item.hidden):
+                apps.append(item)
         elif not item.enabled or not file_condition_holds(item, config_home):
             continue   # does not start at all
         elif own_setting(item) is not None:
@@ -337,7 +384,10 @@ def _write_atomic(path: Path, text: str) -> None:
         raise
 
 
-def set_autostart(item: AutostartItem, enabled: bool, user_dir: Path) -> None:
+def set_autostart(item: AutostartItem, enabled: bool, user_dir: Path, names: list[str]) -> None:
+    """Switch an item as the session's own Startup Applications would (the module's docstring). names: the session's
+    desktop names (desktop_names)."""
+
     target = user_dir / item.file_name
     if enabled and item.ours:
         try:
@@ -354,13 +404,45 @@ def set_autostart(item: AutostartItem, enabled: bool, user_dir: Path) -> None:
             fields.update(_read(Path(source)) or {})
     for key in ("Hidden", "X-GNOME-Autostart-enabled", OVERRIDE_KEY):
         fields.pop(key, None)
-    fields["Hidden"] = "false" if enabled else "true"
+    fields["Hidden"] = "true" if not enabled and is_xfce(names) else "false"
     fields["X-GNOME-Autostart-enabled"] = "true" if enabled else "false"
     if item.ours or not target.is_file():
         fields[OVERRIDE_KEY] = "true"  # a file we create (or already made) is ours to delete later
     fields.setdefault("Type", "Application")
     body = "".join(f"{key}={value}\n" for key, value in fields.items())
     _write_atomic(target, f"{_ENTRY_GROUP}\n{body}")
+
+
+def repair_overrides(user_dir: Path, system_dir: Path | Sequence[Path], names: list[str]) -> list[str]:
+    """In Cinnamon, what App Center 1.0 to 1.3 switched off with Hidden=true becomes Linux Mint's switched-off entry
+    (X-GNOME-Autostart-enabled=false): Startup Applications lists it again, still off, and it still does not start.
+    Those are the files with our marker, and the account's own files with no system file under them (Flameshot's,
+    from /etc/skel): Mint's remove button deletes such a file instead of hiding it. A hidden file over a system entry
+    without our marker is Mint's remove and stays. Returns the file names changed; nothing in Xfce, where
+    Hidden=true is the switch."""
+
+    if is_xfce(names):
+        return []
+    changed = []
+    try:
+        paths = sorted(user_dir.glob("*.desktop"))
+    except OSError:
+        return []
+    for path in paths:
+        fields = _read(path) if path.is_file() and not path.is_symlink() else None
+        if not fields or not _true(fields.get("Hidden", "")):
+            continue
+        if not _true(fields.get(OVERRIDE_KEY, "")) and any((d / path.name).exists() for d in _system_dirs(system_dir)):
+            continue
+        fields["Hidden"] = "false"
+        fields["X-GNOME-Autostart-enabled"] = "false"
+        body = "".join(f"{key}={value}\n" for key, value in fields.items())
+        try:
+            _write_atomic(path, f"{_ENTRY_GROUP}\n{body}")
+        except OSError:
+            continue
+        changed.append(path.name)
+    return changed
 
 
 def add_autostart(launcher: Launcher, user_dir: Path) -> str:
