@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-11 20:46+0700\n"
+"POT-Creation-Date: 2026-12-11 21:50+0700\n"
 "PO-Revision-Date: 2026-12-05 09:30+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese <developer@vietnamlinuxfamily.net>\n"
@@ -141,7 +141,7 @@ msgstr "Không cài được"
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/cleanup.py:140
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:42
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:62
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:145
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:259
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/warning.py:52
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:715
 msgid "Cancel"
@@ -276,6 +276,7 @@ msgid "Remove"
 msgstr "Gỡ"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/cleanup.py:119
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:136
 #, python-format
 msgid "%d part"
 msgid_plural "%d parts"
@@ -1079,12 +1080,12 @@ msgid "Try again in a moment."
 msgstr "Bạn thử lại sau ít phút nhé."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:180
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:193
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:307
 msgid "Search apps, accents are optional"
 msgstr "Tìm ứng dụng, gõ không dấu cũng được"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:181
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:194
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:308
 msgid "Search apps"
 msgstr "Tìm ứng dụng"
 
@@ -1234,69 +1235,117 @@ msgstr "Mã nguồn"
 msgid "See it on the VNLF apps site"
 msgstr "Xem trên trang ứng dụng VNLF"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:63
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:64
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:190
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:91
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:92
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:304
 msgid "Add an app"
 msgstr "Thêm ứng dụng"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:84
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:115
 msgid "Nothing starts at login"
 msgstr "Không có gì tự mở khi đăng nhập"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:85
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:116
 msgid "Start when you log in"
 msgstr "Tự mở khi đăng nhập"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:86
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:117
+msgid ""
+"The same list as Startup Applications. Switch off what you do not need right "
+"after logging in: the computer is ready sooner."
+msgstr ""
+"Giống hệt danh sách trong Ứng dụng Khởi chạy. Tắt những gì bạn chưa cần ngay "
+"khi vừa đăng nhập để máy sẵn sàng nhanh hơn."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:119
 msgid ""
 "Switch off what you do not need right after logging in: the computer is "
-"ready sooner. Apps whose own settings start them are not listed here."
-msgstr ""
-"Tắt những gì bạn không cần ngay khi vừa đăng nhập để máy sẵn sàng nhanh hơn. "
-"Ứng dụng tự mở theo cài đặt riêng của nó không nằm ở đây."
+"ready sooner."
+msgstr "Tắt những gì bạn chưa cần ngay khi vừa đăng nhập để máy sẵn sàng nhanh hơn."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:92
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:126
+msgid "Start when their own setting is on"
+msgstr "Tự mở khi bạn bật trong ứng dụng"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:127
+msgid ""
+"These apps start at login only when you turn it on in the app. Startup "
+"Applications does not list them."
+msgstr ""
+"Các ứng dụng này chỉ tự mở khi bạn bật trong cài đặt của chính chúng. Ứng "
+"dụng Khởi chạy không hiện chúng."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:129
+msgid "These apps start at login only when you turn it on in the app."
+msgstr "Các ứng dụng này chỉ tự mở khi bạn bật trong cài đặt của chính chúng."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:135
+msgid "Parts of the system that start at login"
+msgstr "Thành phần hệ thống tự chạy khi đăng nhập"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:138
+msgid ""
+"The computer needs them every time you log in, so Startup Applications does "
+"not list them. Click one to see what it does."
+msgstr ""
+"Máy cần chúng mỗi lần đăng nhập nên Ứng dụng Khởi chạy không hiện ra. Bấm "
+"vào một mục để xem nó làm gì."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:140
+msgid ""
+"The computer needs them every time you log in. Click one to see what it does."
+msgstr "Máy cần chúng mỗi lần đăng nhập. Bấm vào một mục để xem nó làm gì."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:146
 #, python-format
 msgid "%(on)d of %(all)d on"
 msgstr "Đang bật %(on)d/%(all)d"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:115
-msgid "Take it off this list"
-msgstr "Bỏ khỏi danh sách"
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:116
-#, python-format
-msgid "Take %s off this list"
-msgstr "Bỏ %s khỏi danh sách"
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:121
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:173
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:235
 #, python-format
 msgid "Start %s at login"
 msgstr "Mở %s khi đăng nhập"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:139
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:157
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:168
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:178
+msgid "On"
+msgstr "Đang bật"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:178
+msgid "Off"
+msgstr "Đang tắt"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:229
+msgid "Take it off this list"
+msgstr "Bỏ khỏi danh sách"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:230
+#, python-format
+msgid "Take %s off this list"
+msgstr "Bỏ %s khỏi danh sách"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:253
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:271
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:282
 #, python-format
 msgid "%s could not be changed."
 msgstr "Không đổi được %s."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:143
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:257
 #, python-format
 msgid "Take %s off the list?"
 msgstr "Bỏ %s khỏi danh sách?"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:144
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:258
 msgid ""
 "It no longer starts when you log in. The app itself stays on the computer."
 msgstr "Ứng dụng sẽ không tự mở khi đăng nhập nữa. Ứng dụng vẫn còn trên máy."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:146
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:260
 msgid "Take off"
 msgstr "Bỏ"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:171
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:285
 #, python-format
 msgid "%s will start when you log in."
 msgstr "%s sẽ tự mở khi bạn đăng nhập."

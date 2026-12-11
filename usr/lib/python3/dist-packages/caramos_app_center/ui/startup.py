@@ -1,7 +1,12 @@
-"""Startup apps: the programs that start when this account logs in, as Linux Mint's Startup Applications lists them
-(autostart files without NoDisplay, shown in this session), each with a switch; apps can be added, and the ones this
-account added can be taken away. The page reads the autostart folders itself: it does not wait for the scan of the
-computer (inventory_store.py), and it reads them again whenever it opens or something changes.
+"""Startup apps: everything that starts when this account logs in, in three groups (desktop_files.startup_groups):
+- what Linux Mint's Startup Applications lists (autostart files without NoDisplay, shown in this session), each with a
+  switch; apps can be added, and the ones this account added can be taken away;
+- apps that start only when their own setting is on (Notes, Warpinator), with that setting;
+- the parts of the system that start at every login and that Mint hides (the input method, the network icon), one row
+  per Installed entry, each opening the entry's page.
+Up to 11/12 the page showed only the first group, so the Vietnamese input method seemed not to start at all.
+The page reads the autostart folders itself: it does not wait for the scan of the computer (inventory_store.py), and
+it reads them again whenever it opens or something changes.
 """
 
 from __future__ import annotations
@@ -10,7 +15,7 @@ import os
 from collections.abc import Callable
 from pathlib import Path
 
-from gi.repository import Adw, GLib, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk
 
 from ..i18n import _
 
@@ -37,28 +42,51 @@ def _icon(name: str, size: int = ICON_SIZE) -> Gtk.Image:
 def startup_items(home: Path, environ=os.environ, system_dir: Path = SYSTEM_AUTOSTART) -> list[AutostartItem]:
     """What Startup Applications lists for this account, by name."""
 
+    return startup_groups(home, environ, system_dir).apps
+
+
+def startup_groups(home: Path, environ=os.environ,
+                   system_dir: Path = SYSTEM_AUTOSTART) -> desktop_files.StartupGroups:
+    """Everything that starts at login for this account, in the page's three groups, each by name."""
+
     names = desktop_files.desktop_names(environ)
     config = Path(environ.get("XDG_CONFIG_HOME") or home / ".config")
     items = desktop_files.scan_autostart(system_dir, config / "autostart", names, i18n.ui_language(environ))
-    shown = [item for item in items if not item.no_display]
-    return sorted(shown, key=lambda item: texts.fold(item.name))
+    groups = desktop_files.startup_groups(items, config)
+    by_name = lambda found: sorted(found, key=lambda item: texts.fold(item.name))
+    return desktop_files.StartupGroups(by_name(groups.apps), by_name(groups.settings), by_name(groups.system))
+
+
+def gsettings(schema: str) -> Gio.Settings | None:
+    """The settings of an installed schema, or None when the app that has it is not installed."""
+
+    source = Gio.SettingsSchemaSource.get_default()
+    found = source.lookup(schema, True) if source is not None else None
+    return Gio.Settings.new(schema) if found is not None else None
 
 
 class StartupView(Gtk.Box):
     """The page. home: whose autostart folder it changes; on_toast(text) says what happened."""
 
     def __init__(self, *, home: Path | None = None, on_toast: Callable[[str], None] | None = None,
-                 entry_of: Callable[[str], object] | None = None) -> None:
+                 entry_of: Callable[[str], object] | None = None,
+                 on_open_entry: Callable[[object], None] | None = None,
+                 settings_of: Callable[[str], Gio.Settings | None] = gsettings) -> None:
         """entry_of(file name): the entry of Installed that the autostart file belongs to, once the scan of the
-        computer is done (None before, or for none): its name and icon are the ones Installed shows."""
+        computer is done (None before, or for none): its name and icon are the ones Installed shows.
+        on_open_entry(entry): opens the page of a part of the system. settings_of(schema): an app's settings."""
 
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.home = home or Path.home()
         self._entry_of = entry_of or (lambda _name: None)
         self._on_toast = on_toast or (lambda _text: None)
+        self._on_open_entry = on_open_entry or (lambda _entry: None)
+        self._settings_of = settings_of
         self.locks = load_protected()
         self.items: list[AutostartItem] = []
+        self.groups = desktop_files.StartupGroups([], [], [])
         self.rows: dict[str, Adw.ActionRow] = {}
+        self.system_rows: list[Adw.ActionRow] = []
 
         add = Gtk.Button(icon_name="list-add-symbolic", tooltip_text=_("Add an app"))
         add.update_property([Gtk.AccessibleProperty.LABEL], [_("Add an app")])
@@ -72,7 +100,10 @@ class StartupView(Gtk.Box):
         self.refresh()
 
     def refresh(self) -> None:
-        self.items = startup_items(self.home)
+        self.groups = startup_groups(self.home)
+        # Linux Mint's Startup Applications is Cinnamon's; Xfce's Session and Startup lists every file.
+        mint = "X-Cinnamon" in desktop_files.desktop_names(os.environ)
+        self.items = self.groups.apps
         page = page_box()
         listbox = boxed_list()
         self.rows = {}
@@ -83,8 +114,31 @@ class StartupView(Gtk.Box):
         if not self.items:
             listbox.append(Adw.ActionRow(title=_("Nothing starts at login")))
         page.append(section(_("Start when you log in"), listbox, hint=self._count_text(),
-                            description=_("Switch off what you do not need right after logging in: the computer is "
-                                          "ready sooner. Apps whose own settings start them are not listed here.")))
+                            description=_("The same list as Startup Applications. Switch off what you do not need "
+                                          "right after logging in: the computer is ready sooner.") if mint else
+                            _("Switch off what you do not need right after logging in: the computer is ready "
+                              "sooner.")))
+        settings = [row for item in self.groups.settings if (row := self._setting_row(item)) is not None]
+        if settings:
+            listbox = boxed_list()
+            for row in settings:
+                listbox.append(row)
+            page.append(section(_("Start when their own setting is on"), listbox,
+                                description=_("These apps start at login only when you turn it on in the app. "
+                                              "Startup Applications does not list them.") if mint else
+                                _("These apps start at login only when you turn it on in the app.")))
+        self.system_rows = self._system_rows()
+        if self.system_rows:
+            listbox = boxed_list()
+            for row in self.system_rows:
+                listbox.append(row)
+            page.append(section(_("Parts of the system that start at login"), listbox,
+                                hint=i18n.ngettext("%d part", "%d parts", len(self.system_rows))
+                                % len(self.system_rows),
+                                description=_("The computer needs them every time you log in, so Startup "
+                                              "Applications does not list them. Click one to see what it does.")
+                                if mint else _("The computer needs them every time you log in. Click one to see "
+                                               "what it does.")))
         self.body.set_child(scrolled(clamp(page)))
 
     def _count_text(self) -> str:
@@ -92,15 +146,75 @@ class StartupView(Gtk.Box):
         return _("%(on)d of %(all)d on") % {"on": on, "all": len(self.items)}
 
     def _name(self, item: AutostartItem) -> str:
-        """An app added by the person keeps its own name; a program of the system reads as Installed names it."""
+        """An app added by the person keeps its own name; a program of the system reads as Installed names it, unless
+        its entry starts several files: then the file's own name says which one (gnome-keyring's SSH key agent is not
+        the whole password store)."""
 
         entry = self._entry_of(item.file_name)
-        return item.name if entry is None or desktop_files.removable(item) else entry.name
+        if entry is None or desktop_files.removable(item) or len(getattr(entry, "autostart", ())) > 1:
+            return item.name
+        return entry.name
+
+    def _setting_row(self, item: AutostartItem) -> Adw.ActionRow | None:
+        """An app that starts when its own setting is on, with that setting; None when its settings are missing."""
+
+        schema, key, switchable = desktop_files.own_setting(item)
+        settings = self._settings_of(schema)
+        if settings is None or key not in settings.props.settings_schema.list_keys():
+            return None
+        entry = self._entry_of(item.file_name)
+        about = entry.explanation if entry is not None and entry.explanation else item.comment
+        row = Adw.ActionRow(title=GLib.markup_escape_text(self._name(item)),
+                            subtitle=GLib.markup_escape_text(about), subtitle_lines=2)
+        row.add_prefix(self._item_icon(item, entry))
+        on = settings.get_boolean(key)
+        if switchable:
+            switch = Gtk.Switch(active=on, valign=Gtk.Align.CENTER)
+            switch.update_property([Gtk.AccessibleProperty.LABEL], [_("Start %s at login") % item.name])
+            switch.connect("notify::active", lambda sw, _p: settings.set_boolean(key, sw.get_active()))
+            row.add_suffix(switch)
+            row.set_activatable_widget(switch)
+        else:
+            row.add_suffix(secondary(_("On") if on else _("Off"), wrap=False))
+        row.settings = settings   # kept alive with the row, so the switch keeps writing to it
+        return row
+
+    def _system_rows(self) -> list[Adw.ActionRow]:
+        """One row per Installed entry (Cinnamon's settings service starts 15 files), or per file before the scan."""
+
+        rows: dict[str, Adw.ActionRow] = {}
+        for item in self.groups.system:
+            entry = self._entry_of(item.file_name)
+            key = getattr(entry, "id", "") or item.file_name
+            if key in rows:
+                continue
+            name = entry.name if entry is not None else item.name
+            about = entry.explanation if entry is not None and entry.explanation else item.comment
+            row = Adw.ActionRow(title=GLib.markup_escape_text(name), subtitle=GLib.markup_escape_text(about),
+                                subtitle_lines=2)
+            row.add_prefix(self._item_icon(item, entry))
+            if entry is not None:
+                row.add_suffix(Gtk.Image(icon_name="go-next-symbolic", valign=Gtk.Align.CENTER))
+                row.set_activatable(True)
+                row.connect("activated", lambda _row, entry=entry: self._on_open_entry(entry))
+            row.sort_name = texts.fold(name)
+            rows[key] = row
+        return sorted(rows.values(), key=lambda row: row.sort_name)
+
+    @staticmethod
+    def _item_icon(item: AutostartItem, entry) -> Gtk.Image:
+        if entry is not None:
+            from .installed import entry_icon
+
+            return entry_icon(entry, ICON_SIZE)
+        return _icon(item.icon)
 
     def _row(self, item: AutostartItem) -> Adw.ActionRow:
         entry = self._entry_of(item.file_name)
         name = self._name(item)
-        about = entry.explanation if entry is not None and entry.explanation else item.comment
+        # The entry's words describe the whole entry: one of its several files says what it does itself.
+        whole = entry is not None and entry.explanation and len(getattr(entry, "autostart", ())) <= 1
+        about = entry.explanation if whole else item.comment
         row = Adw.ActionRow(title=GLib.markup_escape_text(name), subtitle=GLib.markup_escape_text(about),
                             subtitle_lines=2)
         if entry is not None:
