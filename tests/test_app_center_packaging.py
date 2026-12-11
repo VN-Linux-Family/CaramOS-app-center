@@ -32,7 +32,9 @@ class PackagingTests(unittest.TestCase):
 
     def test_runtime_dependencies(self) -> None:
         control = (ROOT / "debian/control").read_text(encoding="utf-8")
-        for package in ("gir1.2-gtk-4.0", "gir1.2-adw-1", "gir1.2-flatpak-1.0", "flatpak", "curl", "gnupg", "pkexec"):
+        # libnotify-bin: notify-send, for the answers to "Ask for an app" at login (app_requests.py).
+        for package in ("gir1.2-gtk-4.0", "gir1.2-adw-1", "gir1.2-flatpak-1.0", "flatpak", "curl", "gnupg", "pkexec",
+                        "libnotify-bin"):
             self.assertRegex(control, rf"(?m)^ {re.escape(package)},?$")
         # python3-apt ships apt_pkg, which the scan reads apt's cache with (aptview.py): a dependency while a module
         # imports it.
