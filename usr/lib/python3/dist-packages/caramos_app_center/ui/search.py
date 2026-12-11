@@ -118,13 +118,15 @@ class SearchView(Adw.Bin):
                  installed_flatpaks: Callable[[], set[str]], on_catalog_action: Callable[[App, str], None],
                  on_flathub: Callable[[SiteApp, str], None], monitor=None,
                  online: Callable[[], bool] | None = None, icons: IconLoader | None = None,
-                 load_apt_apps: Callable[[], list[apt_apps.AptApp]] | None = None) -> None:
+                 load_apt_apps: Callable[[], list[apt_apps.AptApp]] | None = None,
+                 on_ask: Callable[[str], None] | None = None) -> None:
         """installed: the catalog's installed app ids; installed_flatpaks: the Flatpak ids on this computer.
         on_catalog_action(app, "install" | "remove"); on_flathub(site app, "install" | "open" | "remove").
         monitor: the network monitor (Gio.NetworkMonitor) and online(): the window's network test. While the page says
         "No Internet connection", the network coming back asks the site again, as Try again does.
         icons: the window's icon loader; without one the view makes its own. load_apt_apps(): the Ubuntu archive's apps
-        (apt_apps.load, blocking: it runs in a thread once); their matches show under the site's."""
+        (apt_apps.load, blocking: it runs in a thread once); their matches show under the site's. on_ask(words): the
+        "Ask for an app" section with the words typed, for a search that finds nothing or not the app wanted."""
 
         super().__init__()
         self.catalog = catalog
@@ -172,6 +174,7 @@ class SearchView(Adw.Bin):
         self._asked: tuple[str, str] | None = None
         # The Ubuntu archive's apps once read, and which of the shown ones are installed (their packages).
         self._load_apt_apps = load_apt_apps
+        self._on_ask = on_ask
         self._apt_apps: list[apt_apps.AptApp] | None = None
         self._apt_loading = False
         self._debs: set[str] = set()
@@ -641,9 +644,13 @@ class SearchView(Adw.Bin):
         else:
             content = self._results_content(*self._state[1:])
         if content is None:
-            self._show(Adw.StatusPage(icon_name="system-search-symbolic", title=_("Nothing found"),
-                                      description=GLib.markup_escape_text(_("Try other words, or pick a category."))),
-                       "status")
+            status = Adw.StatusPage(icon_name="system-search-symbolic", title=_("Nothing found"),
+                                    description=GLib.markup_escape_text(
+                                        _("Try other words, or ask the Vietnam Linux Family to look for this app.")
+                                        if self._can_ask() else _("Try other words, or pick a category.")))
+            if self._can_ask():
+                status.set_child(_status_button(_("Ask for this app"), lambda: self._on_ask(self.query)))
+            self._show(status, "status")
             return
         scroller = scrolled(clamp(content, FIND_APPS_WIDTH))
         self._show(scroller, "page")
@@ -686,7 +693,22 @@ class SearchView(Adw.Bin):
             more.add_css_class("tinted")
             more.connect("clicked", lambda _button: self._run(page.page + 1))
             box.append(more)
+        elif self._can_ask():
+            box.append(self._ask_line())
         return box
+
+    def _can_ask(self) -> bool:
+        return self._on_ask is not None and bool(self.query.strip())
+
+    def _ask_line(self) -> Gtk.Widget:
+        """Under the last results: not the app wanted? Ask for it."""
+
+        line = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER, margin_top=12)
+        line.append(secondary(_("Not the app you need?"), wrap=False))
+        button = Gtk.Button(label=_("Ask for an app"))
+        button.connect("clicked", lambda _button: self._on_ask(self.query))
+        line.append(button)
+        return line
 
     def _site_installed(self, site: SiteApp) -> bool:
         if site.apt_package:

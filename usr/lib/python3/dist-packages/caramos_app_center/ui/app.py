@@ -26,12 +26,12 @@ import sys
 
 from ..i18n import _
 
-from .. import desktop_launcher, firstrun, renderer
+from .. import app_requests, desktop_launcher, firstrun, renderer
 from ..catalog import CatalogError, data_dir, load_catalog
 
 APP_ID = "net.vietnamlinuxfamily.CaramOSAppCenter"
 # The window's sections (window.SECTIONS), here too: the arguments are read before GTK is loaded.
-PAGES = ("suggest", "search", "installed", "updates", "history", "startup", "running", "system", "cleanup", "lists")
+PAGES = ("suggest", "search", "requests", "installed", "updates", "history", "startup", "running", "system", "cleanup", "lists")
 
 
 WINDOW_ICON = "caramos-app-center"
@@ -57,6 +57,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.first_run:
         desktop_launcher.refresh()  # every login: the Desktop copy of the launcher gets the App Center's icon
+        app_requests.start_login_check()  # answers to "Ask for an app": a notification, in a process of its own
     if args.first_run and not firstrun.should_run():
         return 0
     if args.first_run:

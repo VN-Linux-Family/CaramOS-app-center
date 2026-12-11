@@ -110,6 +110,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.startup_view = None
         self.history_view = None
         self.cleanup_view = None
+        self.requests_view = None
 
         # Suggestions, one page at a time; the sections built so far, in the order they opened; the open one.
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=220)
@@ -168,6 +169,19 @@ class MainWindow(Adw.ApplicationWindow):
         # The autostarted picker opens on the picker, whatever page was asked for.
         self.show_section("suggest" if first_run else page)
         self._detect_installed()
+        self._count_answers()
+
+    def _count_answers(self) -> None:
+        """The answers to "Ask for an app" not seen yet, on the sidebar (the login check may have brought some)."""
+
+        from ..app_requests import Store
+
+        try:
+            unseen = len(Store.load().unseen())
+        except OSError:
+            unseen = 0
+        if self.section != "requests":
+            self.sidebar.set_request_count(unseen)
 
     # Sections --------------------------------------------------------------------------------
 
@@ -194,6 +208,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.history_view.refresh()   # Install again only for what is not back on the computer
         if name == "cleanup" and not fresh:
             self.cleanup_view.refresh()   # measured again: other apps fill the disk too
+        if name == "requests":
+            self.requests_view.refresh()   # what the apps site answered meanwhile
         self.sections.set_visible_child(page)
         self.content.set_title(section_title(name))
         self.sidebar.select(name)
@@ -217,7 +233,20 @@ class MainWindow(Adw.ApplicationWindow):
             return self.stack
         return {"search": self._search_page, "installed": self._installed_page, "updates": self._updates_page,
                 "startup": self._startup_page, "history": self._history_page,
-                "cleanup": self._cleanup_page, "lists": self._lists_page}[name]()
+                "cleanup": self._cleanup_page, "lists": self._lists_page, "requests": self._requests_page}[name]()
+
+    def _requests_page(self) -> Gtk.Widget:
+        from .requests import RequestsView
+
+        self.requests_view = RequestsView(on_install=lambda link: self.open_link(link, back="requests"),
+                                          on_seen=self.sidebar.set_request_count)
+        return self.requests_view
+
+    def ask_for_app(self, name: str) -> None:
+        """From Find apps, when a search finds nothing: the "Ask for an app" form with the words typed there."""
+
+        self.show_section("requests")
+        self.requests_view.ask(name)
 
     def _entry_of_autostart(self, file_name: str):
         inventory = self.inventory.inventory
@@ -309,7 +338,8 @@ class MainWindow(Adw.ApplicationWindow):
                                       installed_flatpaks=lambda: self.flatpaks, on_catalog_action=self._store_action,
                                       on_flathub=self._site_app_action, monitor=self.network,
                                       online=self._online, icons=self.icon_loader,
-                                      load_apt_apps=lambda: apt_apps.load(updates.cache_dir(Path.home(), os.environ)))
+                                      load_apt_apps=lambda: apt_apps.load(updates.cache_dir(Path.home(), os.environ)),
+                                      on_ask=self.ask_for_app)
         self._refresh_flatpaks()
         return self.search_view
 
@@ -946,9 +976,10 @@ class MainWindow(Adw.ApplicationWindow):
 
     # Install links ---------------------------------------------------------------------------
 
-    def open_link(self, raw: str) -> None:
+    def open_link(self, raw: str, back: str = "") -> None:
         """Show the page for an install link: the app's card when the App Center suggests it, else what Flathub says
-        about it. A link that comes while the apps are being checked or installed waits for that."""
+        about it. A link that comes while the apps are being checked or installed waits for that. back: the section
+        its Back button opens ("requests": an answer of "Ask for an app")."""
 
         if not self.detected or (self.install_view is not None and self.install_view.running):
             if self.install_view is not None and self.install_view.running:
@@ -956,8 +987,12 @@ class MainWindow(Adw.ApplicationWindow):
             self.pending_link = raw
             return
         current = self.stack.get_visible_child_name()
-        if current in ("wizard", "windows"):
+        if back:
+            self.link_back = back
+        elif current in ("wizard", "windows"):
             self.link_back = current
+        elif self.link_back == "requests":
+            self.link_back = ""   # a link from elsewhere: not back to that section
         self.link_token += 1
         self._show_link(raw)
         # After the link's page is in place: Suggestions shows it rather than making the picker first.
@@ -984,6 +1019,8 @@ class MainWindow(Adw.ApplicationWindow):
             self._fetch_flathub(link.app_id)
 
     def _link_back_action(self):
+        if self.link_back == "requests":
+            return lambda: self.show_section("requests")
         if self.link_back == "wizard" and self.wizard is not None:
             return lambda: self.show_wizard(keep_choices=True)
         if self.link_back == "windows" and self.windows_state is not None:
