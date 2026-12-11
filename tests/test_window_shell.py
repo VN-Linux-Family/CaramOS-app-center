@@ -352,7 +352,7 @@ class WindowShellTests(unittest.TestCase):
         sidebar = window.sidebar
         self.assertEqual(list(self.window_module.SECTIONS), list(sidebar.rows))
         self.assertEqual(["Suggestions", "Find apps", "Installed", "Updates", "History", "Startup apps", "Running now",
-                          "System parts", "Cleanup", "App lists"], [self.labels(row)[0] for row in sidebar.rows.values()])
+                          "System parts", "Cleanup", "Back up apps"], [self.labels(row)[0] for row in sidebar.rows.values()])
         # Between the two groups a line, no words.
         self.assertEqual([True], [isinstance(row.get_child(), self.Gtk.Separator) for row in sidebar.headings])
         self.assertEqual([], self.labels(sidebar.headings[0]))

@@ -416,7 +416,7 @@ class PageTests(unittest.TestCase):
     def test_import_page_sections_and_button_label(self) -> None:
         page = self.page(self.PLAN)
         labels = self.labels(page)
-        for text in ("Install from a list", "Will be installed", "Already on this computer", "Cannot be installed",
+        for text in ("Install from a backup", "Will be installed", "Already on this computer", "Cannot be installed",
                      "This list comes from a CaramOS 1.5.4 computer (Cinnamon), exported on 2026-12-05.",
                      "Not in this computer's software sources.", "Installing it would remove part of the system.",
                      "The App Center does not know this app.", "2 apps", "3 apps"):
@@ -885,7 +885,7 @@ class WindowFlowTests(unittest.TestCase):
             window.inventory.loading = False
             window._on_inventory()
         self.assertEqual(1, len(asked))
-        self.assertRegex(asked[0], r"^danh-sach-ung-dung-\d{4}-\d\d-\d\d\.caramos-apps$")
+        self.assertRegex(asked[0], r"^sao-luu-ung-dung-\d{4}-\d\d-\d\d\.caramos-apps$")
 
     def test_export_when_the_scan_fails_says_so(self) -> None:
         window = self.window()

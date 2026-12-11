@@ -28,7 +28,7 @@ GROUPS = frozenset({"installed"})
 def section_title(section: str) -> str:
     return {"suggest": _("Suggestions"), "search": _("Find apps"), "installed": _("Installed"),
             "updates": _("Updates"), "startup": _("Startup apps"), "running": _("Running now"),
-            "system": _("System parts"), "history": _("History"), "cleanup": _("Cleanup"), "lists": _("App lists")}[section]
+            "system": _("System parts"), "history": _("History"), "cleanup": _("Cleanup"), "lists": _("Back up apps")}[section]
 
 
 def about_dialog() -> Adw.AboutDialog:

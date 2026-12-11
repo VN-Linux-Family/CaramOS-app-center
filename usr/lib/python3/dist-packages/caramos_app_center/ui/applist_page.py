@@ -128,7 +128,7 @@ class ImportPage(Adw.Bin):
 
         column = page_box()
         head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        head.append(page_title(_("Install from a list")))
+        head.append(page_title(_("Install from a backup")))
         head.append(paragraph(label(applist_flow.intro_text(app_list), "paragraph")))
         column.append(head)
         names = names or {}
@@ -257,7 +257,7 @@ class ImportPage(Adw.Bin):
 
 def _app_list_filters() -> tuple[Gio.ListStore, Gtk.FileFilter]:
     file_filter = Gtk.FileFilter()
-    file_filter.set_name(_("CaramOS app lists"))
+    file_filter.set_name(_("CaramOS app backups"))
     file_filter.add_pattern(f"*{applist.EXTENSION}")
     filters = Gio.ListStore.new(Gtk.FileFilter)
     filters.append(file_filter)
@@ -267,7 +267,7 @@ def _app_list_filters() -> tuple[Gio.ListStore, Gtk.FileFilter]:
 def ask_save_path(parent: Gtk.Window, name: str, on_path: Callable[[str], None]) -> None:
     """Ask where to save: on_path gets the chosen path ("" when it is not a local one); nothing when it is dismissed."""
 
-    dialog = Gtk.FileDialog(title=_("Export app list"), initial_name=name)
+    dialog = Gtk.FileDialog(title=_("Back up your apps"), initial_name=name)
     filters, default = _app_list_filters()
     dialog.set_filters(filters)
     dialog.set_default_filter(default)
@@ -283,7 +283,7 @@ def ask_save_path(parent: Gtk.Window, name: str, on_path: Callable[[str], None])
 
 
 def ask_open_path(parent: Gtk.Window, on_path: Callable[[str], None]) -> None:
-    dialog = Gtk.FileDialog(title=_("Install from a list"))
+    dialog = Gtk.FileDialog(title=_("Install from a backup"))
     filters, default = _app_list_filters()
     dialog.set_filters(filters)
     dialog.set_default_filter(default)
