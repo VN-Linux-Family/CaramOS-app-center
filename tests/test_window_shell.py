@@ -336,7 +336,7 @@ class WindowShellTests(unittest.TestCase):
         with patch.object(self.window_module, "monitor_size", return_value=None):
             self.assertEqual((1080, 760), self.window().get_default_size())
 
-    def test_window_has_four_sections_and_opens_on_suggest(self) -> None:
+    def test_window_has_its_sections_in_groups_and_opens_on_suggest(self) -> None:
         from caramos_app_center.ui.inventory_store import InventoryStore
         from caramos_app_center.ui.jobs import JobController
 
@@ -344,12 +344,16 @@ class WindowShellTests(unittest.TestCase):
 
         with patch.object(self.window_module, "monitor_size", return_value=None):
             window = self.window()
-        self.assertEqual(("suggest", "search", "installed", "updates"), self.window_module.SECTIONS)
+        # Owner 2026-12-11: more in the sidebar, "Starts at login" and the rest out of Installed's menu.
+        self.assertEqual(("suggest", "search", "installed", "updates", "startup", "running", "system"),
+                         self.window_module.SECTIONS)
         self.assertEqual(self.window_module.SECTIONS, app.PAGES)   # --page reads them before GTK loads
         sidebar = window.sidebar
         self.assertEqual(list(self.window_module.SECTIONS), list(sidebar.rows))
-        self.assertEqual(["Suggestions", "Find apps", "Installed", "Updates"],
-                         [self.labels(row)[0] for row in sidebar.rows.values()])
+        self.assertEqual(["Suggestions", "Find apps", "Installed", "Updates", "Startup apps", "Running now",
+                          "System parts"], [self.labels(row)[0] for row in sidebar.rows.values()])
+        self.assertEqual(["This computer"], [self.labels(row)[0] for row in sidebar.headings])
+        self.assertFalse(sidebar.headings[0].get_selectable())
         self.assertEqual("suggest", window.section)
         self.assertIs(sidebar.rows["suggest"], sidebar.listbox.get_selected_row())
         self.assertIs(window.stack, window.sections.get_visible_child())

@@ -533,11 +533,20 @@ class InstalledViewTests(GtkCase):
                           "Biểu tượng ở khay hệ thống", "Kho mật khẩu", "Máy in", "Chuyển card đồ họa NVIDIA"}, found)
         self.assertEqual(found, {row.entry.name for rows in view.section_rows(Tab.SYSTEM).values() for row in rows})
 
+    def test_running_now_lists_both_tabs_by_memory_and_only_sorts(self) -> None:
+        view = self.view()
+        view.set_mode("running")
+        self.assertEqual(("running", "ram", "Running now"), (view.filter_key, view.sort_key, view.title.get_title()))
+        self.assertEqual(1, view.filter_button.get_menu_model().get_n_items())   # Sort by only
+        view.set_mode("system")
+        self.assertEqual(("all", "name", "system"), (view.filter_key, view.sort_key, view.pages.get_visible_child_name()))
+        self.assertEqual(2, view.filter_button.get_menu_model().get_n_items())
+
     def test_filter_menu_has_every_filter_and_sort(self) -> None:
         view = self.view()
         labels = view.menu_labels()
-        self.assertEqual(["All", "Installed by you", "Included with CaramOS", "Updates available",
-                          "Starts at login", "Running"], labels["filter"])
+        # Starts at login and Running have pages of their own in the sidebar.
+        self.assertEqual(["All", "Installed by you", "Included with CaramOS", "Updates available"], labels["filter"])
         self.assertEqual(["Name", "Disk space", "RAM in use"], labels["sort"])
 
 

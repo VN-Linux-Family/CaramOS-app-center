@@ -76,6 +76,31 @@ class DesktopFilesTest(unittest.TestCase):
         # and Linux Mint's Startup Applications does not list it (2026-12-11).
         self.assertFalse(df.shown_in({"NotShowIn": "KDE;GNOME;Cinnamon;LXDE;Unity;"}, cinnamon))
 
+    def test_add_and_remove_an_app_at_login(self):
+        # Startup apps (ui/startup.py): an app of the menu added like Mint's Startup Applications adds one, then taken
+        # away again; a system file can only be switched off.
+        self.put(self.tmp / "apps", "org.example.Notes.desktop", "[Desktop Entry]\nType=Application\nName=Notes\n"
+                                                         "Name[vi]=Ghi chú\nExec=notes %U\nIcon=notes\nCategories=Office;\n"
+                                                         "MimeType=text/plain;\n")
+        launcher = next(l for l in df.scan_launchers([self.tmp / "apps"], ["X-Cinnamon"], "vi")
+                        if l.desktop_id == "org.example.Notes.desktop")
+        self.assertEqual("org.example.Notes.desktop", df.add_autostart(launcher, self.user))
+        text = (self.user / "org.example.Notes.desktop").read_text()
+        self.assertIn("Name[vi]=Ghi chú\n", text)
+        self.assertIn("Exec=notes %U\n", text)
+        self.assertIn("X-GNOME-Autostart-enabled=true\n", text)
+        self.assertNotIn("MimeType", text)
+        self.assertNotIn(df.OVERRIDE_KEY, text)
+        item = next(i for i in self.autostart(["X-Cinnamon"]) if i.file_name == "org.example.Notes.desktop")
+        self.assertTrue(item.enabled and df.removable(item))
+        df.remove_autostart(item, self.user)
+        self.assertFalse((self.user / "org.example.Notes.desktop").exists())
+        self.put(self.system, "blueman.desktop", "[Desktop Entry]\nType=Application\nName=Blueman\nExec=blueman-applet\n")
+        system = next(i for i in self.autostart(["X-Cinnamon"]) if i.file_name == "blueman.desktop")
+        self.assertFalse(df.removable(system))
+        with self.assertRaises(ValueError):
+            df.remove_autostart(system, self.user)
+
     def test_no_display_autostart_files_are_marked(self):
         # Warpinator and Notes start only when their own setting says so; Linux Mint does not list them either.
         self.put(self.system, "sticky.desktop", "[Desktop Entry]\nType=Application\nName=Notes\nExec=sticky\n"

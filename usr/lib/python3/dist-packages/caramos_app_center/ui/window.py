@@ -26,6 +26,7 @@ from .. import apt_apps, firstrun, flatpak_ops, links, problem, updates, windows
 from ..catalog import App, Catalog, apt_app, data_dir, flathub_app
 from ..detect import flatpak_app_installed, flatpak_runtime_installed, installed_apps, installed_flatpaks
 from ..flathub import FlathubApp, FlathubError, fetch_app, fetch_icon
+from ..model import Tab
 from ..picker_memory import PickerMemory, memory_file
 from ..plan import suggested_ids
 from .common import (MORE_APPS_SITE, app_icon, boxed_list, clamp, default_window_size, label, monitor_size, open_uri,
@@ -42,6 +43,8 @@ from .windowspage import Asking, Choice, windows_loading_page, windows_page
 from .wizard import WizardView
 
 MB = 1000 * 1000
+# The sections of the sidebar that show the Installed list, and the page they share.
+INSTALLED_PAGES = {"installed": "installed", "running": "installed", "system": "installed"}
 # The Flathub apps a Windows file's page shows at most (each one is a question to Flathub).
 MAX_FLATHUB_CHOICES = 6
 
@@ -104,6 +107,7 @@ class MainWindow(Adw.ApplicationWindow):
         # Installed and Updates, once opened.
         self.installed_view = None
         self.updates_view = None
+        self.startup_view = None
 
         # Suggestions, one page at a time; the sections built so far, in the order they opened; the open one.
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=220)
@@ -169,13 +173,18 @@ class MainWindow(Adw.ApplicationWindow):
 
         if name not in SECTIONS:
             raise ValueError(f"no section {name!r}")
-        fresh = name not in self.section_pages
-        page = self._built_section(name)
+        # Installed, Running now and System parts are one list (installed.py) seen three ways.
+        built = INSTALLED_PAGES.get(name, name)
+        fresh = built not in self.section_pages
+        page = self._built_section(built)
         self.section = name
         if name == "search" and self.search_view is not None and not fresh:
             self._refresh_flatpaks()   # what was installed meanwhile
-        if name == "installed":
+        if built == "installed":
+            self.installed_view.set_mode(name)
             self.installed_view.refresh()   # every time the section opens: the memory in use is measured then
+        if name == "startup" and not fresh:
+            self.startup_view.refresh()   # what changed meanwhile, here or in another app
         self.sections.set_visible_child(page)
         self.content.set_title(section_title(name))
         self.sidebar.select(name)
@@ -197,7 +206,21 @@ class MainWindow(Adw.ApplicationWindow):
     def _section_page(self, name: str) -> Gtk.Widget:
         if name == "suggest":
             return self.stack
-        return {"search": self._search_page, "installed": self._installed_page, "updates": self._updates_page}[name]()
+        return {"search": self._search_page, "installed": self._installed_page, "updates": self._updates_page,
+                "startup": self._startup_page}[name]()
+
+    def _entry_of_autostart(self, file_name: str):
+        inventory = self.inventory.inventory
+        if inventory is None:
+            return None
+        return next((entry for entry in inventory.entries if file_name in entry.autostart), None)
+
+    def _startup_page(self) -> Gtk.Widget:
+        from .startup import StartupView
+
+        self.startup_view = StartupView(on_toast=lambda text: self.toasts.add_toast(Adw.Toast(title=text)),
+                                        entry_of=self._entry_of_autostart)
+        return self.startup_view
 
     def _search_page(self) -> Gtk.Widget:
         from .icons import IconLoader
@@ -1209,7 +1232,7 @@ class MainWindow(Adw.ApplicationWindow):
         if entry is None:
             self.show_section(self.job_section)
             return
-        self.show_section("installed")
+        self.show_section("system" if entry.tab is Tab.SYSTEM else "installed")
         self.entries.open_entry(entry)
 
     def _on_inventory(self) -> None:
@@ -1218,6 +1241,8 @@ class MainWindow(Adw.ApplicationWindow):
 
             self.sidebar.set_update_count(updates.updates_count(self.inventory.updates))
         self.entries.refresh_page()
+        if self.startup_view is not None and self.inventory.inventory is not None:
+            self.startup_view.refresh()   # the names and icons of Installed
         self.app_lists.on_inventory()
 
     def _on_map(self, _window) -> None:

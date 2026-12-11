@@ -282,3 +282,36 @@ def set_autostart(item: AutostartItem, enabled: bool, user_dir: Path) -> None:
     fields.setdefault("Type", "Application")
     body = "".join(f"{key}={value}\n" for key, value in fields.items())
     _write_atomic(target, f"{_ENTRY_GROUP}\n{body}")
+
+
+def add_autostart(launcher: Launcher, user_dir: Path) -> str:
+    """Start an app at login, as Linux Mint's Startup Applications adds one: a file of this account's own in
+    `user_dir`, named after the launcher, that runs the launcher's command. Returns its file name; an app that
+    already starts at login from a file of that name is switched on instead."""
+
+    fields = _read(Path(launcher.path)) or {}
+    keep = {key: value for key, value in fields.items()
+            if key.split("[")[0] in ("Name", "Comment", "Icon", "Exec", "TryExec", "Path", "Terminal")}
+    keep.update(Type="Application", Hidden="false")
+    keep["X-GNOME-Autostart-enabled"] = "true"
+    keep.pop(OVERRIDE_KEY, None)
+    name = launcher.desktop_id
+    body = "".join(f"{key}={value}\n" for key, value in keep.items())
+    _write_atomic(user_dir / name, f"{_ENTRY_GROUP}\n{body}")
+    return name
+
+
+def removable(item: AutostartItem) -> bool:
+    """A file of this account's own with no system file under it (one the person or an app added): taking it away
+    stops the program for good. A system file can only be switched off."""
+
+    return bool(item.user_path) and not item.system_path and not item.ours
+
+
+def remove_autostart(item: AutostartItem, user_dir: Path) -> None:
+    if not removable(item):
+        raise ValueError(f"{item.file_name} is not this account's own")
+    try:
+        (user_dir / item.file_name).unlink()
+    except FileNotFoundError:
+        pass

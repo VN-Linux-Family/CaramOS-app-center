@@ -13,14 +13,19 @@ from .. import problem
 from .common import label, scrolled, secondary
 from .jobs import JobState
 
-SECTIONS = ("suggest", "search", "installed", "updates")
+SECTIONS = ("suggest", "search", "installed", "updates", "startup", "running", "system")
 SECTION_ICONS = {"suggest": "starred-symbolic", "search": "system-search-symbolic",
-                 "installed": "view-app-grid-symbolic", "updates": "software-update-available-symbolic"}
+                 "installed": "view-app-grid-symbolic", "updates": "software-update-available-symbolic",
+                 "startup": "system-run-symbolic", "running": "utilities-system-monitor-symbolic",
+                 "system": "applications-system-symbolic"}
+# The first section of each group of the sidebar, and the group's title.
+GROUPS = {"installed": lambda: _("This computer")}
 
 
 def section_title(section: str) -> str:
     return {"suggest": _("Suggestions"), "search": _("Find apps"), "installed": _("Installed"),
-            "updates": _("Updates")}[section]
+            "updates": _("Updates"), "startup": _("Startup apps"), "running": _("Running now"),
+            "system": _("System parts")}[section]
 
 
 def about_dialog() -> Adw.AboutDialog:
@@ -42,7 +47,18 @@ class Sidebar(Gtk.Box):
         self.count = secondary("", wrap=False)
         self.count.set_visible(False)
         self.rows: dict[str, Gtk.ListBoxRow] = {}
+        # A group's title above its first section, in a row that cannot be chosen (a header function of the list
+        # crashed GTK when windows were made and destroyed one after another, in the tests).
+        self.headings: list[Gtk.ListBoxRow] = []
         for section in SECTIONS:
+            if section in GROUPS:
+                heading = label(GROUPS[section](), "heading", "dim-label", lines=1)
+                heading.set_margin_top(12)
+                heading.set_margin_bottom(2)
+                row = Gtk.ListBoxRow(child=heading, selectable=False, activatable=False, focusable=False)
+                row.section = ""
+                self.headings.append(row)
+                self.listbox.append(row)
             box = Gtk.Box(spacing=12)
             # A symbolic icon before each section, as in caramos-looks (owner 2026-12-11: every CaramOS app like it).
             box.append(Gtk.Image(icon_name=SECTION_ICONS[section]))
@@ -57,7 +73,7 @@ class Sidebar(Gtk.Box):
             self.listbox.append(row)
         self.listbox.connect("row-selected", self._on_row_selected)
         # Choosing the section that is already chosen shows it again on a narrow window, where it is a page.
-        self.listbox.connect("row-activated", lambda _listbox, row: self.on_section(row.section))
+        self.listbox.connect("row-activated", lambda _listbox, row: row.section and self.on_section(row.section))
 
         lists = Gio.Menu()
         lists.append(_("Export app list…"), "win.export-list")
