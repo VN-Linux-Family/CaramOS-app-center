@@ -1147,8 +1147,8 @@ msgid ""
 "Double-click App Center on the Desktop, or look for “App Center” in the "
 "Start menu."
 msgstr ""
-"Nhấp đúp biểu tượng App Center trên màn hình Desktop, hoặc tìm “App Center” "
-"trong menu Start."
+"Nhấp đúp biểu tượng App Center trên màn hình nền, hoặc tìm “App Center” trong "
+"menu Start."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1235
 msgid "Got it"
