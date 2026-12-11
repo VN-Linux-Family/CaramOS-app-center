@@ -157,12 +157,14 @@ class ParseTests(unittest.TestCase):
             ("service", "stop", "nginx.service"): Request("service", ("stop", "nginx.service")),
             ("service-log", "cups.service"): Request("service-log", ("cups.service",)),
             ("apt-refresh",): Request("apt-refresh", ()),
+            ("apt-clean",): Request("apt-clean", ()),
         }
         for argv, request in accepted.items():
             self.assertEqual(request, parse_request(list(argv)))
         rejected = (["pkg-remove", "-rf"], ["pkg-upgrade"], ["pkg-upgrade", *(f"pkg{n}" for n in range(2001))],
                     ["pkg-upgrade", "firefox", "firefox"], ["service", "stop", "../x.service"],
-                    ["service", "poke", "x.service"], ["apt-refresh", "x"], ["flathub-update", "not_an_id"])
+                    ["service", "poke", "x.service"], ["apt-refresh", "x"], ["flathub-update", "not_an_id"],
+                    ["apt-clean", "x"])
         for argv in rejected:
             with self.assertRaises(helper.UsageError, msg=argv[:3]):
                 parse_request(argv)
@@ -1037,6 +1039,16 @@ class RefreshAndBatchTests(HelperCase):
         self.assertEqual([{"action": "apt-refresh", "items": [], "ok": True},
                           {"action": "apt-refresh", "items": [], "ok": False}], self.records())
 
+    def test_apt_clean(self) -> None:
+        self.assertEqual(helper.EXIT_OK, self.dispatch("apt-clean"))
+        self.assertEqual([["apt-get", "-o", LOCK, "clean"]], self.commands)
+        self.assertEqual({"event": "done", "id": "packages", "ok": True}, self.done("packages"))
+        self.on_command = lambda args: (["E: Could not open lock file"], 100)
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("apt-clean"))
+        self.assertEqual("clean-errors", self.done("packages")["code"])
+        self.assertEqual([{"action": "apt-clean", "items": [], "ok": True},
+                          {"action": "apt-clean", "items": [], "ok": False}], self.records())
+
     def test_batch_runs_groups_in_order_with_one_helper_run(self) -> None:
         self.query.answers[sim("install", "--only-upgrade", "--no-remove", "--", "htop")] = SIM_OK
         self.flatpaks = {"x.y.Z"}
@@ -1120,7 +1132,7 @@ class FakeHelperTests(unittest.TestCase):
         events = self.run_fake("pkg-upgrade", "a", "b")
         self.assertEqual(["a", "b"], [event["id"] for event in events if event["event"] == "done"])
         self.assertEqual("packages", events[0]["id"])
-        for argv in (["service", "stop", "nginx.service"], ["service-log", "cups.service"], ["apt-refresh"],
+        for argv in (["service", "stop", "nginx.service"], ["service-log", "cups.service"], ["apt-refresh"], ["apt-clean"],
                      ["recipe-reinstall", "zalo-full"], ["flathub-update", "a.b.C", "d.e.F"],
                      ["batch", "install=gimp", "pkg-install=htop", "pkg-upgrade=vim"]):
             events = self.run_fake(*argv)

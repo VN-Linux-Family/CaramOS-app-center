@@ -7,6 +7,7 @@ the request, the commands, and reading their answers. helper.Helper runs them an
     service start|stop|restart|enable|disable <unit>                a loaded .service or .timer, enabled or disabled
     service-log <unit>
     apt-refresh
+    apt-clean                                                        the downloaded package files go (Cleanup page)
     batch <verb>=<value>...                                          several groups, one password
 
 The helper runs as root on the request of a program in the user's session, so the request is checked whole before any
@@ -76,7 +77,7 @@ _INST = re.compile(r"^Inst (\S+)", re.MULTILINE)
 USAGE = ("usage: caramos-app-center-helper install|remove <app-id>... | flathub-install|flathub-remove|flathub-update|"
          "flathub-reinstall <flathub-app-id>... | pkg-upgrade|pkg-reinstall|pkg-remove|pkg-install <package>... | "
          "recipe-reinstall <app-id> | service start|stop|restart|enable|disable <unit> | service-log <unit> | "
-         "apt-refresh | batch <verb>=<value>...")
+         "apt-refresh | apt-clean | batch <verb>=<value>...")
 # The English reason in the done event of an item refused with this code; the window words it from the code.
 ERRORS = {
     "locked": "this would remove something the system needs",
@@ -229,9 +230,9 @@ def parse_request(argv: list[str]) -> Request:
     elif action == "service-log":
         if len(args) != 1 or not is_unit_name(args[0]):
             raise helper.UsageError("usage: caramos-app-center-helper service-log <unit>")
-    elif action == "apt-refresh":
+    elif action in ("apt-refresh", "apt-clean"):
         if args:
-            raise helper.UsageError("apt-refresh takes no arguments")
+            raise helper.UsageError(f"{action} takes no arguments")
     elif action == "batch":
         batch_groups(batch_items(args))
     else:
