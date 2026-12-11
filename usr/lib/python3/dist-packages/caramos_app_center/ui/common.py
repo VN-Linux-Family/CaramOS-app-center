@@ -348,16 +348,11 @@ def boxed_list() -> Gtk.ListBox:
 
 
 def section(title: str, listbox: Gtk.Widget, *, hint: str = "", description: str | Gtk.Widget = "") -> Gtk.Box:
-    """A titled group: an orange mark and the title (with a hint at the right), an optional description, then the
-    list 8px below."""
+    """A titled group like libadwaita's PreferencesGroup, as in caramos-looks (Customize): the title (with a hint at the right), an
+    optional description, then the list 8px below."""
 
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     head = Gtk.Box(spacing=12)
-    # A short mark in the orange of the CaramOS logo before the title (DESIGN.md).
-    mark = Gtk.Box(valign=Gtk.Align.CENTER)
-    mark.add_css_class("section-mark")
-    mark.set_margin_end(-2)
-    head.append(mark)
     heading = section_title(title)
     heading.set_hexpand(True)
     head.append(heading)

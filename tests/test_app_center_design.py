@@ -169,17 +169,14 @@ class StylesheetTests(unittest.TestCase):
     def colors(self, name: str) -> dict[str, str]:
         return dict(re.findall(r"@define-color\s+(\w+)\s+([^;]+);", (DATA / name).read_text(encoding="utf-8")))
 
-    def test_caramos_colours_only_where_design_md_puts_them(self) -> None:
-        brand = {"accent_bg_color", "accent_fg_color", "accent_color", "caramos_line_color",
-                 # 2/12/2026: light green secondary buttons, the orange mark and the chosen category.
-                 "caramos_tint", "caramos_tint_hover", "caramos_tint_active", "caramos_chosen"}
-        for name, accent in (("style.css", ("#2b6a44", "#ffffff", "#276140")),
-                             ("style-dark.css", ("#3a855a", "#ffffff", "#8ccfa5"))):
-            colors = self.colors(name)
-            self.assertEqual(accent, (colors["accent_bg_color"], colors["accent_fg_color"], colors["accent_color"]))
-            # No header bar, window or card colours of its own: libadwaita's surfaces stay.
-            self.assertLessEqual(set(colors), brand | {"caramos_orange"})
-        self.assertEqual("#f9a825", self.colors("style.css")["caramos_orange"])   # the logo's orange
+    def test_system_accent_and_no_colours_of_its_own(self) -> None:
+        # Owner 2026-12-11: every CaramOS app like Tùy biến (caramos-looks), which keeps libadwaita's colours: the
+        # system's accent, grey buttons and sidebar, no orange mark. Only the thin line of the lists is its own.
+        for name in ("style.css", "style-dark.css"):
+            self.assertEqual({"caramos_line_color"}, set(self.colors(name)), name)
+            text = (DATA / name).read_text(encoding="utf-8")
+            for gone in ("section-mark", "button.tinted", "navigation-sidebar"):
+                self.assertNotIn(gone, text, name)
 
     def test_system_font_in_two_weights_without_decoration(self) -> None:
         for name in ("style.css", "style-dark.css"):

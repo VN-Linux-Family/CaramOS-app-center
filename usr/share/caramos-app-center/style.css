@@ -1,36 +1,10 @@
-/* CaramOS App Center, after CaramOS's design rules (DESIGN.md in the CaramOS repository): libadwaita's own
- * header bars, surfaces and lists, with CaramOS's colours used lightly: forest green for the main button, a light
- * green for the other buttons, and the orange of the CaramOS logo for the short mark before a section title and the
- * chosen row of a sidebar. The font is the system's (Be Vietnam Pro): this file only sets sizes and the two weights,
- * 400 and 600.
+/* CaramOS App Center, styled like caramos-looks (Customize), the owner's model for every CaramOS app (2026-12-11):
+ * libadwaita's own header bars, sidebars, lists, buttons and the system's accent colour, nothing tinted. The font is
+ * the system's (Be Vietnam Pro): this file only sets sizes and the spacing of the rows the App Center draws itself.
  * style-dark.css has the dark values and is loaded on top when the system uses a dark style.
  * The rules here win over libadwaita's whatever their selectors, so they stay narrow. */
 
-@define-color accent_bg_color #2b6a44;
-@define-color accent_fg_color #ffffff;
-@define-color accent_color #276140;
 @define-color caramos_line_color rgba(0, 0, 0, 0.09);
-@define-color caramos_orange #f9a825;
-@define-color caramos_tint alpha(#2b6a44, 0.10);
-@define-color caramos_tint_hover alpha(#2b6a44, 0.16);
-@define-color caramos_tint_active alpha(#2b6a44, 0.24);
-@define-color caramos_chosen alpha(#f9a825, 0.18);
-
-/* Two weights. libadwaita's titles are 700 to 800 and its buttons bold. */
-.title-1,
-.title-2,
-.title-3,
-.title-4,
-.heading,
-headerbar .title,
-windowtitle .title,
-button {
-  font-weight: 600;
-}
-button.link,
-button.card {
-  font-weight: inherit;
-}
 
 /* Type scale */
 .page-title {
@@ -39,11 +13,10 @@ button.card {
   line-height: 1.25;
 }
 .section-title {
-  font-size: 1.15em;
   font-weight: 600;
 }
 .row-title {
-  font-weight: 600;
+  font-weight: inherit;
 }
 .secondary {
   font-size: 0.92em;
@@ -117,34 +90,4 @@ button.row-info:focus-visible > image {
  * opaque: the colour .dim-label text has on the window background. style-dark.css has the dark one. */
 .secondary-text {
   color: mix(@window_bg_color, black, 0.44);
-}
-
-/* The short orange mark before a section title. */
-.section-mark {
-  min-width: 4px;
-  min-height: 18px;
-  border-radius: 2px;
-  background-color: @caramos_orange;
-}
-
-/* The buttons other than the main one: light green with green text instead of grey. */
-button.tinted {
-  background-color: @caramos_tint;
-  color: @accent_color;
-}
-button.tinted:hover {
-  background-color: @caramos_tint_hover;
-}
-button.tinted:active {
-  background-color: @caramos_tint_active;
-}
-button.tinted:disabled {
-  background-color: alpha(currentColor, 0.06);
-  color: alpha(@window_fg_color, 0.5);
-}
-
-/* The chosen row of a sidebar (the window's sections): a light orange instead of grey. */
-.navigation-sidebar > row:selected,
-.navigation-sidebar > row:selected:hover {
-  background-color: @caramos_chosen;
 }

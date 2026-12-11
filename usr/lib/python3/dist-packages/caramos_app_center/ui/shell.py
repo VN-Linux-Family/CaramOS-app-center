@@ -14,6 +14,8 @@ from .common import label, scrolled, secondary
 from .jobs import JobState
 
 SECTIONS = ("suggest", "search", "installed", "updates")
+SECTION_ICONS = {"suggest": "starred-symbolic", "search": "system-search-symbolic",
+                 "installed": "view-app-grid-symbolic", "updates": "software-update-available-symbolic"}
 
 
 def section_title(section: str) -> str:
@@ -42,6 +44,8 @@ class Sidebar(Gtk.Box):
         self.rows: dict[str, Gtk.ListBoxRow] = {}
         for section in SECTIONS:
             box = Gtk.Box(spacing=12)
+            # A symbolic icon before each section, as in caramos-looks (owner 2026-12-11: every CaramOS app like it).
+            box.append(Gtk.Image(icon_name=SECTION_ICONS[section]))
             title = label(section_title(section), lines=1)
             title.set_hexpand(True)
             box.append(title)
