@@ -13,11 +13,11 @@ from .. import problem
 from .common import label, scrolled, secondary
 from .jobs import JobState
 
-SECTIONS = ("suggest", "search", "installed", "updates", "startup", "running", "system")
+SECTIONS = ("suggest", "search", "installed", "updates", "history", "startup", "running", "system")
 SECTION_ICONS = {"suggest": "starred-symbolic", "search": "system-search-symbolic",
                  "installed": "view-app-grid-symbolic", "updates": "software-update-available-symbolic",
                  "startup": "system-run-symbolic", "running": "utilities-system-monitor-symbolic",
-                 "system": "applications-system-symbolic"}
+                 "system": "applications-system-symbolic", "history": "document-open-recent-symbolic"}
 # The first section of each group of the sidebar: a thin line above it, no title (owner 2026-12-11: a title such as
 # "This computer" says nothing to people).
 GROUPS = frozenset({"installed"})
@@ -26,7 +26,7 @@ GROUPS = frozenset({"installed"})
 def section_title(section: str) -> str:
     return {"suggest": _("Suggestions"), "search": _("Find apps"), "installed": _("Installed"),
             "updates": _("Updates"), "startup": _("Startup apps"), "running": _("Running now"),
-            "system": _("System parts")}[section]
+            "system": _("System parts"), "history": _("History")}[section]
 
 
 def about_dialog() -> Adw.AboutDialog:

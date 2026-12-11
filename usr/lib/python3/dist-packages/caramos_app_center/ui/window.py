@@ -108,6 +108,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.installed_view = None
         self.updates_view = None
         self.startup_view = None
+        self.history_view = None
 
         # Suggestions, one page at a time; the sections built so far, in the order they opened; the open one.
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=220)
@@ -185,6 +186,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.installed_view.refresh()   # every time the section opens: the memory in use is measured then
         if name == "startup" and not fresh:
             self.startup_view.refresh()   # what changed meanwhile, here or in another app
+        if name == "history" and not fresh:
+            self.history_view.refresh()   # Install again only for what is not back on the computer
         self.sections.set_visible_child(page)
         self.content.set_title(section_title(name))
         self.sidebar.select(name)
@@ -207,13 +210,44 @@ class MainWindow(Adw.ApplicationWindow):
         if name == "suggest":
             return self.stack
         return {"search": self._search_page, "installed": self._installed_page, "updates": self._updates_page,
-                "startup": self._startup_page}[name]()
+                "startup": self._startup_page, "history": self._history_page}[name]()
 
     def _entry_of_autostart(self, file_name: str):
         inventory = self.inventory.inventory
         if inventory is None:
             return None
         return next((entry for entry in inventory.entries if file_name in entry.autostart), None)
+
+    def _history_page(self) -> Gtk.Widget:
+        from .history import HistoryView
+
+        self.history_view = HistoryView(self.inventory, self.catalog, installed=lambda: self.installed,
+                                        on_open_entry=self._open_entry_page, on_open_app=self._open_catalog_page,
+                                        on_install_package=self._install_package_again)
+        return self.history_view
+
+    def _open_entry_page(self, entry) -> None:
+        self.show_section("system" if entry.tab is Tab.SYSTEM else "installed")
+        self.entries.open_entry(entry)
+
+    def _open_catalog_page(self, app) -> None:
+        """A catalog app's page in Find apps: its Install button, warnings and notes."""
+
+        self.show_section("search")
+        self.search_view.open_catalog_app(app)
+
+    def _install_package_again(self, package: str, name: str) -> None:
+        """History's Install again for an app of the Ubuntu archive, as Find apps installs one."""
+
+        app = apt_app(package, name=name, summary="")
+
+        def after(results: Results | None) -> None:
+            self.show_wizard(selection=self.wizard.selection if self.wizard is not None else None)
+            if results is not None:
+                self._report_change(app, "install", results)
+
+        self._start_install([app], "install", after, helper_action="pkg-install", helper_args=[app.id],
+                            groups={"packages": [app.id]}, stay=True)
 
     def _startup_page(self) -> Gtk.Widget:
         from .startup import StartupView
@@ -1243,6 +1277,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.entries.refresh_page()
         if self.startup_view is not None and self.inventory.inventory is not None:
             self.startup_view.refresh()   # the names and icons of Installed
+        if self.history_view is not None:
+            self.history_view.refresh()
         self.app_lists.on_inventory()
 
     def _on_map(self, _window) -> None:

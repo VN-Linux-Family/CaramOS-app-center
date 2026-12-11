@@ -20,13 +20,13 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
-from . import (aptview, desktop_files, detect, flatpak_info, history, i18n, memory, pkgdb, protected, scan_cache, units,
-               updates, webapp, zalo_release)
+from . import (apt_apps, aptview, desktop_files, detect, flatpak_info, history, i18n, memory, pkgdb, protected,
+               scan_cache, units, updates, webapp, zalo_release)
 from .catalog import Catalog, data_dir, load_catalog
 from .classify import ZALO_APPIMAGE, Rules, Sources, build_entries, load_rules
 from .desktop_files import AutostartItem, Launcher
 from .detect import Runner
-from .history import DayGroup
+from .history import ChangeDay, DayGroup
 from .model import Entry, entry_from_dict, entry_to_dict
 from .pkgdb import Package
 from .units import Unit
@@ -55,6 +55,8 @@ class Inventory:
     errors: list[str]
     # What the scan read, for the updates and history steps; not part of the JSON the window gets.
     sources: Sources | None = field(default=None, compare=False, repr=False)
+    # The History page: what was installed, removed and updated (history.change_days).
+    changes: list[ChangeDay] = field(default_factory=list)
 
 
 def _rooted(root: Path, path: str | Path) -> Path:
@@ -371,9 +373,36 @@ def scan(*, catalog: Catalog, rules: Rules, home: Path, environ: Mapping[str, st
             errors.append("ram")
         if timings is not None:
             timings["ram"] = round(time.monotonic() - started, 3)
+    try:
+        changes = history.change_days(entries, catalog.apps.values(), sources.apt_events, sources.flatpak_events,
+                                      sources.app_center_records,
+                                      datetime.fromisoformat(scanned_at) if scanned_at else datetime.now(),
+                                      archive=lambda: _archive_apps(cache_dir, root, i18n.ui_language(environ)),
+                                      since=None if scanned_at else _installed_at(root))
+    except Exception:  # noqa: BLE001 - a log that cannot be read must not cost the whole scan
+        changes = []
+        errors.append("history")
     return Inventory(entries, sources.units, sources.autostart, sources.baseline is not None,
                      aptview.apt_lists_age_hours(_rooted(root, aptview.STAMP), _rooted(root, aptview.LISTS)),
-                     scanned_at or datetime.now().astimezone().isoformat(timespec="seconds"), errors, sources)
+                     scanned_at or datetime.now().astimezone().isoformat(timespec="seconds"), errors, sources, changes)
+
+
+def _installed_at(root: Path) -> datetime | None:
+    """When the system was installed: the installer writes the baseline last, after its own apt runs."""
+
+    try:
+        return datetime.fromtimestamp(_rooted(root, pkgdb.BASELINE).stat().st_mtime)
+    except OSError:
+        return None
+
+
+def _archive_apps(cache_dir: Path | None, root: Path, lang: str) -> dict[str, tuple[str, str]]:
+    """{package: (name, icon name)} of the Ubuntu archive's apps (apt_apps.py's cache, the one Find apps fills)."""
+
+    if cache_dir is None:
+        return {}
+    dirs = [_rooted(root, folder) for folder in apt_apps.YAML_DIRS]
+    return {app.package: (app.name(lang), app.icon_name) for app in apt_apps.load(cache_dir, dirs)}
 
 
 def _unit_to_dict(unit: Unit) -> dict:
@@ -473,6 +502,7 @@ def scan_output(inventory: Inventory, updates_view: UpdatesView | None, recent: 
             "apt_lists_age_hours": inventory.apt_lists_age_hours,
             "scanned_at": inventory.scanned_at,
             "errors": inventory.errors,
+            "changes": [history.change_day_to_dict(day) for day in inventory.changes],
         },
         "updates": updates.view_to_dict(updates_view) if updates_view is not None else None,
         "history": [history.group_to_dict(group) for group in recent],
@@ -489,7 +519,8 @@ def parse_scan_output(text: str) -> tuple[Inventory, UpdatesView | None, list[Da
         body = data["inventory"]
         inventory = Inventory([entry_from_dict(e) for e in body["entries"]], [_unit_from_dict(u) for u in body["units"]],
                               [AutostartItem(**a) for a in body["autostart"]], bool(body["baseline_known"]),
-                              body["apt_lists_age_hours"], body["scanned_at"], list(body["errors"]))
+                              body["apt_lists_age_hours"], body["scanned_at"], list(body["errors"]),
+                              changes=[history.change_day_from_dict(day) for day in body.get("changes", [])])
         updates_view = updates.view_from_dict(data["updates"]) if data["updates"] is not None else None
         recent = [history.group_from_dict(g) for g in data["history"]]
     except (KeyError, TypeError) as error:
