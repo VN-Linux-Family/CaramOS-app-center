@@ -10,14 +10,14 @@ import os
 from collections.abc import Callable
 from pathlib import Path
 
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, GLib, Gtk
 
 from ..i18n import _
 
 from .. import desktop_files, i18n, rowmodel, texts, useractions
 from ..desktop_files import AutostartItem, Launcher
 from ..protected import load_protected
-from .common import Preedit, boxed_list, clamp, page_box, scrolled, secondary, section
+from .common import Preedit, boxed_list, clamp, page_box, scrolled, secondary, section, theme_icon
 
 ICON_SIZE = 32
 SYSTEM_AUTOSTART = Path("/etc/xdg/autostart")
@@ -30,7 +30,7 @@ def _icon(name: str, size: int = ICON_SIZE) -> Gtk.Image:
         image.set_from_file(name)
     else:
         names = [name] if name and not name.startswith("/") else []
-        image.set_from_gicon(Gio.ThemedIcon.new_from_names([*names, "application-x-executable"]))
+        image.set_from_gicon(theme_icon(*names, "application-x-executable"))
     return image
 
 

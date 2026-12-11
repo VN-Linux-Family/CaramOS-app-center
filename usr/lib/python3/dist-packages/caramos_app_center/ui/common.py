@@ -154,10 +154,25 @@ def link_label(text: str, link_text: str, uri: str, *classes: str, tooltip: str 
     return widget
 
 
+def theme_icon(*names: str) -> Gio.Icon:
+    """The first of the names the icon theme has. GTK looks for every name in a theme before it looks in the themes
+    that theme inherits, so with all the names at once a fallback the theme draws beats an app's own icon that only
+    hicolor has: CopyQ, Sticky Notes and App Center itself showed Tela-circle's plain icon."""
+
+    names = [name for name in names if name]
+    display = Gdk.Display.get_default()
+    if display is not None:
+        theme = Gtk.IconTheme.get_for_display(display)
+        for name in names:
+            if theme.has_icon(name):
+                return Gio.ThemedIcon.new(name)
+    return Gio.ThemedIcon.new_from_names(names or ["application-x-executable"])
+
+
 def themed_image(*names: str, size: int = 16) -> Gtk.Image:
     """An icon from the icon theme, trying names in order (icon themes do not all have the newer names)."""
 
-    image = Gtk.Image.new_from_gicon(Gio.ThemedIcon.new_from_names(list(names)))
+    image = Gtk.Image.new_from_gicon(theme_icon(*names))
     image.set_pixel_size(size)
     return image
 
@@ -168,8 +183,7 @@ def app_icon(app: App, size: int) -> Gtk.Image:
         image = Gtk.Image.new_from_file(str(path))
     else:
         # An icon of the theme; one that another theme lacks ("tangram" is Tela-circle's) falls back to a plain one.
-        names = [app.icon_name, "application-x-executable"] if app.icon_name else ["application-x-executable"]
-        image = Gtk.Image.new_from_gicon(Gio.ThemedIcon.new_from_names(names))
+        image = Gtk.Image.new_from_gicon(theme_icon(app.icon_name, "application-x-executable"))
     image.set_pixel_size(size)
     image.set_valign(Gtk.Align.CENTER)
     image.add_css_class("app-icon")
