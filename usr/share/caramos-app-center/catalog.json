@@ -552,6 +552,7 @@
       "website": "https://www.ventoy.net/",
       "install": {"recipe": "ventoy"},
       "detect": {"file": "/opt/ventoy/VentoyGUI.x86_64"},
+      "keywords": {"vi": ["tạo usb boot", "usb cài win", "rufus", "ghi file iso"], "en": ["bootable usb", "usb boot", "rufus", "iso to usb"]},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (GPLv3), dùng miễn phí, kể cả trong công ty.", "en": "Open source (GPLv3), free to use, also in companies."}}
     },
     {
