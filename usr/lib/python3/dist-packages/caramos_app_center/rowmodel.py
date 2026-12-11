@@ -425,7 +425,7 @@ def _capital(text: str) -> str:
 
 
 def detail_facts(entry: Entry, *, last_update: datetime | None, now: datetime) -> list[tuple[str, str]]:
-    """The rows of "On this computer" on the detail page. A date appears only for what the person installed:
+    """The rows of "Install details" on the detail page. A date appears only for what the person installed:
     for what came with CaramOS, or was added by an update, the date is the ISO's and says nothing."""
 
     facts = [(_("Source"), _source(entry))]

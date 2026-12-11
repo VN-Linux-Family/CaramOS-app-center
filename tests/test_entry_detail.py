@@ -105,7 +105,7 @@ class EntryDetailPageTests(PageCase):
         wait_for(lambda: page.units_read)
         labels = self.labels(page)
         for text in (NGINX, "Service", "Status", "Running since 9:02 today.", "Start with the computer",
-                     "Logs", "On this computer", "Details"):
+                     "Logs", "Install details", "Details"):
             self.assertIn(text, labels)
         # Spec 7.6, ruling R60: the unit's name is only in Details.
         self.assertEqual([], [text for text in self.labels(page.service_slot) if "nginx.service" in text])

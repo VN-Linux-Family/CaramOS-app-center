@@ -1207,6 +1207,29 @@ class SearchViewTests(GtkCase):
         self.assertIn("Installed", self.labels(view))
         self.assertNotIn("Install", self.buttons(view))
 
+    def test_an_app_installed_from_its_package_says_installed(self) -> None:
+        """Flameshot's package ships org.flameshot.Flameshot.desktop: no second copy from Flathub."""
+
+        from caramos_app_center.ui import search
+
+        class Info:
+            def __init__(self, desktop_id):
+                self.desktop_id = desktop_id
+
+            def get_id(self):
+                return self.desktop_id
+
+        view = self.view()
+        with patch.object(search.Gio.AppInfo, "get_all", lambda: [Info("org.kde.krita.desktop")]):
+            view.search("krita")
+            wait_for(lambda: "Fotollection" in self.labels(view))
+            self.assertIn("Installed", self.labels(view))
+            self.assertNotIn("Install", self.buttons(view))
+            site = site_app("krita", "Krita", flatpak_id="org.kde.krita")
+            self.assertTrue(view.installed_elsewhere(site))
+            self.flatpaks = {"org.kde.krita"}   # the Flatpak itself: not "elsewhere", its own Remove
+            self.assertFalse(view.installed_elsewhere(site))
+
     def test_garbage_icon_keeps_the_generic_icon(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             bad = Path(tmp) / "icon"

@@ -301,7 +301,7 @@ class EntryDetailPage(Adw.NavigationPage):
             row = Adw.ActionRow(title=title, subtitle=value, use_markup=False)
             row.add_css_class("property")
             listbox.append(row)
-        self._fill(self.facts_slot, section(_("On this computer"), listbox))
+        self._fill(self.facts_slot, section(_("Install details"), listbox))
 
     def _draw_services(self) -> None:
         names = self.entry.units
