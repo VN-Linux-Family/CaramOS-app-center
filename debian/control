@@ -25,7 +25,8 @@ Depends: ${misc:Depends},
  pkexec,
  curl,
  file,
- gnupg
+ gnupg,
+ libnotify-bin
 Description: CaramOS App Center: install, update and remove apps
  The App Center of CaramOS has four sections:
   * Suggestions: an office suite, web browsers, chat apps and everyday

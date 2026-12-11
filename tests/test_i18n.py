@@ -25,7 +25,8 @@ UI_SOURCES = sorted((DIST / "caramos_app_center/ui").glob("*.py")) + [DIST / "ca
                                                                       DIST / "caramos_app_center/rowmodel.py",
                                                                       DIST / "caramos_app_center/updates_text.py",
                                                                       DIST / "caramos_app_center/applist_flow.py",
-                                                                      DIST / "caramos_app_center/plan.py"]
+                                                                      DIST / "caramos_app_center/plan.py",
+                                                                      DIST / "caramos_app_center/app_requests.py"]
 VIETNAMESE = re.compile(r"[À-ỹĐđ]")
 
 

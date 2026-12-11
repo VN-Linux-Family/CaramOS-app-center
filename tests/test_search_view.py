@@ -533,6 +533,25 @@ class SearchViewTests(GtkCase):
         view = self.view()
         view.search("qqqq")
         wait_for(lambda: "Nothing found" in [p.get_title() for p in self.widgets(view, self.Adw.StatusPage)])
+        self.assertNotIn("Ask for this app", self.buttons(view))   # the window did not offer to ask
+
+    def test_no_results_offers_to_ask_for_the_app(self) -> None:
+        # Owner 2026-12-11: a search that finds nothing has "Nhờ tìm app", with the words typed.
+        asked = []
+        view = self.view(on_ask=asked.append)
+        view.search("qqqq")
+        wait_for(lambda: "Nothing found" in [p.get_title() for p in self.widgets(view, self.Adw.StatusPage)])
+        self.click(view, "Ask for this app")
+        self.assertEqual(["qqqq"], asked)
+
+    def test_results_end_with_asking_for_another_app(self) -> None:
+        asked = []
+        view = self.view(on_ask=asked.append)
+        view.search("krita")
+        wait_for(lambda: "Ask for an app" in self.buttons(view))
+        self.assertIn("Not the app you need?", self.labels(view))
+        self.click(view, "Ask for an app")
+        self.assertEqual(["krita"], asked)
 
     def test_empty_query_shows_categories(self) -> None:
         view = self.view()

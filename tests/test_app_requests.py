@@ -1,0 +1,380 @@
+"""Ask for an app (owner 2026-12-11): app_requests.py and the section that shows it (ui/requests.py)."""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import tempfile
+import unittest
+import urllib.error
+from pathlib import Path
+from unittest.mock import patch
+
+from caramos_app_center import app_requests
+from caramos_app_center.app_requests import AppRequest, FoundApp, RequestError, Store
+from test_search_view import NEEDS_DISPLAY, GtkCase, wait_for
+
+ID1 = "a" * 32
+ID2 = "b" * 32
+ID3 = "c" * 32
+
+
+class FakeSite:
+    """The apps site: what each URL answers, and what was asked."""
+
+    def __init__(self, answer=None, error: RequestError | None = None) -> None:
+        self.answer = answer
+        self.error = error
+        self.calls: list[tuple[str, dict | None]] = []
+
+    def __call__(self, url: str, body: dict | None) -> object:
+        self.calls.append((url, body))
+        if self.error is not None:
+            raise self.error
+        return self.answer(url, body) if callable(self.answer) else self.answer
+
+
+def found(slug="chitup-office", name="CHITUP Office", install_id="chitup-office") -> dict:
+    return {"slug": slug, "name": name, "install_id": install_id, "url": f"https://apps.vietnamlinuxfamily.net/app/{slug}"}
+
+
+class TempStore(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "caramos-app-center" / "app-requests.json"
+        env = patch.dict(os.environ, {"XDG_CONFIG_HOME": folder.name}, clear=False)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop(app_requests.API_OVERRIDE, None)
+
+
+class SendTests(TempStore):
+    def test_sends_only_the_name_and_the_note_cleaned(self) -> None:
+        site = FakeSite({"request": {"id": ID1, "state": "searching", "app": None}, "counted": True})
+        request = app_requests.send("  Lark\n Suite ", "  for work\tchats ", http=site, now=100.0)
+        self.assertEqual([("https://apps-api.vietnamlinuxfamily.net/api/app-requests",
+                           {"name": "Lark Suite", "note": "for work chats"})], site.calls)
+        self.assertEqual(AppRequest(id=ID1, name="Lark Suite", note="for work chats", asked=100.0), request)
+
+    def test_no_note_no_note_field(self) -> None:
+        self.assertEqual({"name": "Zed"}, app_requests.request_body("Zed", "   "))
+        self.assertEqual(app_requests.NOTE_MAX, len(app_requests.request_body("Zed", "x" * 900)["note"]))
+
+    def test_a_name_needs_two_letters_and_nothing_is_sent_without(self) -> None:
+        site = FakeSite({})
+        for name in ("", " x ", "!!", "-"):
+            with self.subTest(name=name), self.assertRaises(RequestError):
+                app_requests.send(name, http=site)
+        self.assertEqual([], site.calls)
+        self.assertTrue(app_requests.name_ok("QQ"))
+
+    def test_a_name_already_found_comes_back_with_its_app(self) -> None:
+        site = FakeSite({"request": {"id": ID1, "state": "found", "app": found()}})
+        request = app_requests.send("Lark", http=site)
+        self.assertEqual("found", request.state)
+        self.assertEqual("caramos-app://install/chitup-office", request.app.link)
+        self.assertEqual("https://apps.vietnamlinuxfamily.net/app/chitup-office", request.app.url)
+        self.assertTrue(request.seen)
+
+    def test_found_without_an_app_waits(self) -> None:
+        site = FakeSite({"request": {"id": ID1, "state": "found", "app": None}})
+        self.assertEqual("searching", app_requests.send("Lark", http=site).state)
+
+    def test_an_install_id_that_is_not_one_is_dropped(self) -> None:
+        for bad in ("../etc", "chitup office", "a" * 60, "caramos-app://install/x", 5):
+            with self.subTest(bad=bad):
+                site = FakeSite({"request": {"id": ID1, "state": "found", "app": found(install_id=bad)}})
+                app = app_requests.send("Lark", http=site).app
+                self.assertEqual(("", ""), (app.install_id, app.link))
+        site = FakeSite({"request": {"id": ID1, "state": "found", "app": found(install_id="dev.zed.Zed")}})
+        self.assertEqual("caramos-app://install/dev.zed.Zed", app_requests.send("Zed", http=site).app.link)
+
+    def test_odd_answers_are_refused(self) -> None:
+        for answer in (None, [], {"request": {"id": "nope", "state": "searching"}}, {"request": "x"}):
+            with self.subTest(answer=answer), self.assertRaises(RequestError) as caught:
+                app_requests.send("Lark", http=FakeSite(answer))
+            self.assertEqual("refused", caught.exception.kind)
+
+    def test_the_site_can_be_another_for_tests(self) -> None:
+        with patch.dict(os.environ, {app_requests.API_OVERRIDE: "http://192.168.122.1:8799/api/"}):
+            self.assertEqual("http://192.168.122.1:8799/api", app_requests.api_base())
+        with patch.dict(os.environ, {app_requests.API_OVERRIDE: "file:///etc"}):
+            self.assertEqual(app_requests.API, app_requests.api_base())
+
+
+class HttpTests(unittest.TestCase):
+    def urlopen(self, error=None, data=b"{}"):
+        def fake(request, timeout):
+            self.requests.append(request)
+            if error is not None:
+                raise error
+            return io.BytesIO(data)
+
+        self.requests = []
+        return patch.object(app_requests.urllib.request, "urlopen", fake)
+
+    def test_errors_have_kinds(self) -> None:
+        cases = ((urllib.error.HTTPError("u", 429, "", {}, None), "rate-limited"),
+                 (urllib.error.HTTPError("u", 400, "", {}, None), "refused"),
+                 (urllib.error.URLError("no route"), "network"), (TimeoutError(), "network"))
+        for error, kind in cases:
+            with self.subTest(kind=kind), self.urlopen(error), self.assertRaises(RequestError) as caught:
+                app_requests._http("https://x/api/app-requests", {"name": "Lark"})
+            self.assertEqual(kind, caught.exception.kind)
+        with self.urlopen(data=b"not json"), self.assertRaises(RequestError):
+            app_requests._http("https://x/api/app-requests", None)
+
+    def test_a_post_is_json_with_the_app_center_user_agent(self) -> None:
+        with self.urlopen(data=b'{"ok": 1}'), patch.object(app_requests, "_user_agent", lambda: "CaramOS-App-Center/9"):
+            self.assertEqual({"ok": 1}, app_requests._http("https://x/api/app-requests", {"name": "Lark"}))
+        request = self.requests[0]
+        self.assertEqual(("POST", b'{"name": "Lark"}', "application/json", "CaramOS-App-Center/9"),
+                         (request.get_method(), request.data, request.get_header("Content-type"),
+                          request.get_header("User-agent")))
+
+
+class StoreTests(TempStore):
+    def test_saved_and_read_again(self) -> None:
+        store = Store.load()
+        self.assertEqual(self.path, store.path)
+        store.add(AppRequest(id=ID1, name="Lark", note="chat", asked=5.0))
+        store.add(AppRequest(id=ID2, name="Zed", asked=6.0, state="found",
+                             app=FoundApp("zed", "Zed", "dev.zed.Zed"), answered=7.0, seen=False))
+        store.checked = 8.0
+        store.save()
+        again = Store.load()
+        self.assertEqual(store.requests, again.requests)
+        self.assertEqual(["Zed", "Lark"], [r.name for r in again.requests])
+        self.assertEqual(8.0, again.checked)
+        self.assertEqual([], [p.name for p in self.path.parent.iterdir() if p.name.startswith(".")])
+
+    def test_a_broken_file_is_an_empty_list(self) -> None:
+        self.path.parent.mkdir(parents=True)
+        for text in ("{", "[]", '{"requests": [{"id": "x", "name": "y"}, 5]}'):
+            self.path.write_text(text)
+            self.assertEqual([], Store.load().requests)
+
+    def test_asking_again_moves_it_up_and_keeps_an_answer(self) -> None:
+        store = Store(self.path)
+        store.add(AppRequest(id=ID1, name="Lark", state="no_linux"))
+        store.add(AppRequest(id=ID2, name="Zed"))
+        store.add(AppRequest(id=ID1, name="lark", asked=9.0))
+        self.assertEqual([(ID1, "no_linux", 9.0), (ID2, "searching", 0.0)],
+                         [(r.id, r.state, r.asked) for r in store.requests])
+
+    def test_keeps_the_newest_fifty(self) -> None:
+        store = Store(self.path)
+        for n in range(60):
+            store.add(AppRequest(id=f"{n:032x}", name=f"app {n}"))
+        self.assertEqual(app_requests.MAX_KEPT, len(store.requests))
+        self.assertEqual("app 59", store.requests[0].name)
+
+    def test_answers_count_once_and_are_seen_once(self) -> None:
+        store = Store(self.path, [AppRequest(id=ID1, name="Lark"), AppRequest(id=ID2, name="Zed"),
+                                  AppRequest(id=ID3, name="Old", state="no_linux")])
+        fresh = store.apply({ID1: ("found", FoundApp("chitup-office", "CHITUP Office", "chitup-office")),
+                             ID2: ("searching", None), ID3: ("no_linux", None)}, now=50.0)
+        self.assertEqual([ID1], [r.id for r in fresh])
+        self.assertEqual((False, 50.0), (fresh[0].seen, fresh[0].answered))
+        self.assertEqual([ID1], [r.id for r in store.unseen()])
+        self.assertEqual(50.0, store.checked)
+        self.assertEqual([], store.apply({ID1: ("found", fresh[0].app)}))   # the same answer again: nothing new
+        self.assertTrue(store.mark_seen())
+        self.assertFalse(store.mark_seen())
+        self.assertEqual([], store.unseen())
+
+
+class StatusTests(TempStore):
+    def test_asks_by_id_and_reads_the_answers(self) -> None:
+        site = FakeSite({"requests": [
+            {"id": ID1, "state": "found", "app": found()},
+            {"id": ID2, "state": "no_linux", "app": None},
+            {"id": ID3, "state": "found", "app": None},              # no page: asked again later
+            {"id": "d" * 32, "state": "found", "app": found()},      # not asked
+            {"id": ID3, "state": "gone"}, "junk"]})
+        answers = app_requests.statuses([ID1, ID2, ID3, "not-an-id"], http=site)
+        self.assertEqual({ID1: ("found", FoundApp("chitup-office", "CHITUP Office", "chitup-office")),
+                          ID2: ("no_linux", None)}, answers)
+        self.assertEqual(f"https://apps-api.vietnamlinuxfamily.net/api/app-requests/status?ids={ID1}%2C{ID2}%2C{ID3}",
+                         site.calls[0][0])
+        self.assertIsNone(site.calls[0][1])
+
+    def test_nothing_to_ask_asks_nothing(self) -> None:
+        site = FakeSite({})
+        self.assertEqual({}, app_requests.statuses(["x"], http=site))
+        store = Store(self.path, [AppRequest(id=ID1, name="Lark", state="no_linux")])
+        self.assertEqual([], app_requests.refresh(store, http=site))
+        self.assertEqual([], site.calls)
+
+    def test_refresh_saves(self) -> None:
+        store = Store(self.path, [AppRequest(id=ID1, name="Lark")])
+        site = FakeSite({"requests": [{"id": ID1, "state": "no_linux", "app": None}]})
+        fresh = app_requests.refresh(store, http=site, now=70.0)
+        self.assertEqual(["no_linux"], [r.state for r in fresh])
+        saved = json.loads(self.path.read_text())
+        self.assertEqual((70.0, "no_linux", False), (saved["checked"], saved["requests"][0]["state"],
+                                                     saved["requests"][0]["seen"]))
+
+
+class LoginTests(TempStore):
+    def test_due_only_with_waiting_requests_and_not_too_often(self) -> None:
+        store = Store(self.path)
+        self.assertFalse(app_requests.due(store, now=10_000.0))
+        store.requests = [AppRequest(id=ID1, name="Lark")]
+        self.assertTrue(app_requests.due(store, now=10_000.0))
+        store.checked = 10_000.0 - 60
+        self.assertFalse(app_requests.due(store, now=10_000.0))
+        store.checked = 10_000.0 - app_requests.LOGIN_EVERY
+        self.assertTrue(app_requests.due(store, now=10_000.0))
+        store.checked = 20_000.0   # a clock set back
+        self.assertTrue(app_requests.due(store, now=10_000.0))
+
+    def test_tells_about_new_answers(self) -> None:
+        store = Store(self.path, [AppRequest(id=ID1, name="Lark")])
+        told = []
+        site = FakeSite({"requests": [{"id": ID1, "state": "found", "app": found()}]})
+        self.assertEqual(0, app_requests.at_login(store=store, http=site, notify=lambda *text: told.append(text)))
+        self.assertEqual([("Lark is in the App Center now",
+                           "The app you asked for was found. Open the App Center to install it.")], told)
+        self.assertEqual(1, len(Store.load().unseen()))
+        # Checked: not again at the next login soon after.
+        self.assertEqual(0, app_requests.at_login(http=site, notify=lambda *text: told.append(text)))
+        self.assertEqual(1, len(site.calls))
+
+    def test_no_answer_no_network_or_an_error_tells_nothing(self) -> None:
+        told = []
+        notify = lambda *text: told.append(text)
+        store = Store(self.path, [AppRequest(id=ID1, name="Lark")])
+        site = FakeSite({"requests": [{"id": ID1, "state": "searching", "app": None}]})
+        app_requests.at_login(store=store, http=site, notify=notify, wait_network=lambda: False)
+        self.assertEqual([], site.calls)
+        app_requests.at_login(store=store, http=site, notify=notify)
+        app_requests.at_login(store=Store(self.path, [AppRequest(id=ID2, name="Zed")]),
+                              http=FakeSite(error=RequestError("network")), notify=notify)
+        self.assertEqual([], told)
+
+    def test_notice_texts(self) -> None:
+        lark = AppRequest(id=ID1, name="Lark", state="no_linux")
+        self.assertEqual("No Linux version of Lark yet", app_requests.notice_text([lark])[0])
+        both = [lark, AppRequest(id=ID2, name="Zed", state="found", app=FoundApp("zed", "Zed"))]
+        self.assertEqual(("2 apps you asked for have an answer", "Lark, Zed"), app_requests.notice_text(both))
+
+    def test_the_check_starts_its_own_process_only_when_due(self) -> None:
+        with patch("subprocess.Popen") as popen:
+            app_requests.start_login_check()
+            popen.assert_not_called()
+            store = Store(self.path, [AppRequest(id=ID1, name="Lark")])
+            store.save()
+            app_requests.start_login_check()
+        command = popen.call_args.args[0]
+        self.assertEqual(["-m", "caramos_app_center.app_requests", "--at-login"], command[1:])
+        self.assertTrue(popen.call_args.kwargs["start_new_session"])
+
+
+@NEEDS_DISPLAY
+class RequestsViewTests(GtkCase, TempStore):
+    def setUp(self) -> None:
+        GtkCase.setUp(self)
+        TempStore.setUp(self)
+
+    def view(self, store=None, send=None, statuses=None):
+        from caramos_app_center.ui.requests import RequestsView
+
+        self.installs, self.seen = [], []
+        view = RequestsView(on_install=self.installs.append, on_seen=self.seen.append, store=store or Store(self.path),
+                            send=send or (lambda name, note: AppRequest(id=ID1, name=name, note=note, asked=1.0)),
+                            statuses=statuses or (lambda ids: {}))
+        window = self.Gtk.Window()
+        window.set_child(view)
+        self.addCleanup(window.destroy)
+        return view
+
+    def test_sends_and_lists_the_request(self) -> None:
+        sent = []
+        view = self.view(send=lambda name, note: sent.append((name, note)) or AppRequest(id=ID1, name=name, note=note))
+        self.assertFalse(view.button.get_sensitive())
+        view.ask("  Lark  Suite ")
+        self.assertEqual("Lark Suite", view.name.get_text())
+        self.assertTrue(view.button.get_sensitive())
+        view.note.set_text("chat at work")
+        view.button.emit("clicked")
+        wait_for(lambda: "Asked from this computer" in self.labels(view))
+        self.assertEqual([("Lark Suite", "chat at work")], sent)
+        self.assertIn("Being looked for", self.labels(view))
+        self.assertEqual(("", ""), (view.name.get_text(), view.note.get_text()))
+        self.assertEqual([ID1], [r.id for r in Store.load().requests])
+        self.assertIn("Sends only the name and the note you type: nothing about you or this computer.",
+                      self.labels(view))
+
+    def test_a_failed_send_says_why_and_keeps_the_words(self) -> None:
+        def fail(name, note):
+            raise RequestError("rate-limited")
+
+        view = self.view(send=fail)
+        view.ask("Lark")
+        view.button.emit("clicked")
+        wait_for(lambda: view.sent_error.get_visible())
+        self.assertEqual("This computer asked many times today. Try again tomorrow.", view.sent_error.get_label())
+        self.assertEqual("Lark", view.name.get_text())
+        self.assertTrue(view.button.get_sensitive())
+
+    def test_found_apps_install_and_other_answers_say_so(self) -> None:
+        store = Store(self.path, [
+            AppRequest(id=ID1, name="Lark", state="found", app=FoundApp("chitup-office", "CHITUP Office",
+                                                                         "chitup-office"), seen=False),
+            AppRequest(id=ID2, name="Photoshop", state="no_linux", seen=False),
+            AppRequest(id=ID3, name="Zed", state="found", app=FoundApp("zed", "Zed"))])
+        store.save()
+        asked = []
+        view = self.view(store=store, statuses=lambda ids: asked.append(ids) or {})
+        view.refresh()
+        view.refresh()   # the sidebar's second call for the same click asks nothing more
+        wait_for(lambda: not view.checking)
+        self.assertEqual([[ID1, ID3]], asked)
+        self.assertEqual([0], self.seen[-1:])
+        self.assertEqual([], Store.load().unseen())
+        labels = self.labels(view)
+        for text in ("Found", "No Linux version yet", "Lark", "Photoshop"):
+            self.assertIn(text, labels)
+        self.assertTrue(any(text.startswith("Found as CHITUP Office") for text in labels))   # another name
+        self.assertFalse(any(text.startswith("Found as Zed") for text in labels))
+        self.click(view, "Install")
+        self.assertEqual(["caramos-app://install/chitup-office"], self.installs)
+        self.assertIn("See the page", self.buttons(view))   # found, but nothing the App Center installs
+
+    def test_an_answer_shows_once_the_site_says_it(self) -> None:
+        Store(self.path, [AppRequest(id=ID1, name="Photoshop")]).save()
+        view = self.view(statuses=lambda ids: {ID1: ("no_linux", None)})
+        view.refresh()
+        view.refresh()
+        wait_for(lambda: not view.checking)
+        self.assertIn("No Linux version yet", self.labels(view))
+        self.assertNotIn("Being looked for", self.labels(view))
+        saved = Store.load().requests[0]
+        self.assertEqual(("no_linux", True), (saved.state, saved.seen))
+
+    def test_answers_that_cannot_be_read_say_so(self) -> None:
+        Store(self.path, [AppRequest(id=ID1, name="Photoshop")]).save()
+
+        def fail(ids):
+            raise RequestError("refused")
+
+        view = self.view(statuses=fail)
+        view.refresh()
+        wait_for(lambda: not view.checking)
+        self.assertIn("Could not read the answers from the apps site. Try again later.", self.labels(view))
+        self.assertIn("Being looked for", self.labels(view))
+
+    def test_remove_takes_it_off_the_list(self) -> None:
+        store = Store(self.path, [AppRequest(id=ID1, name="Lark", state="no_linux")])
+        view = self.view(store=store)
+        remove = [b for b in self.widgets(view, self.Gtk.Button) if b.get_tooltip_text() == "Remove from this list"]
+        remove[0].emit("clicked")
+        self.assertNotIn("Lark", self.labels(view))
+        self.assertEqual([], Store.load().requests)
+
+
+if __name__ == "__main__":
+    unittest.main()

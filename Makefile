@@ -19,7 +19,7 @@ UI_SOURCES := $(sort $(wildcard usr/lib/python3/dist-packages/caramos_app_center
 	usr/lib/python3/dist-packages/caramos_app_center/problem.py usr/lib/python3/dist-packages/caramos_app_center/webview.py \
 	usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py \
 	usr/lib/python3/dist-packages/caramos_app_center/updates_text.py usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py \
-	usr/lib/python3/dist-packages/caramos_app_center/plan.py
+	usr/lib/python3/dist-packages/caramos_app_center/plan.py usr/lib/python3/dist-packages/caramos_app_center/app_requests.py
 DOMAIN := caramos-app-center
 CURRENT_VERSION = $(shell dpkg-parsechangelog -S Version)
 

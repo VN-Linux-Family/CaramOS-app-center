@@ -1,0 +1,223 @@
+"""Ask for an app (owner 2026-12-11): the form that sends a request to the VNLF apps site, and this computer's requests
+with what became of each one: being looked for, found (with Install), no Linux version yet. The work without GTK is in
+app_requests.py. Find apps opens this section, with the words typed there, when a search finds nothing.
+"""
+
+from __future__ import annotations
+
+import datetime
+from collections.abc import Callable
+
+from gi.repository import Adw, GLib, Gtk
+
+from .. import app_requests
+from ..app_requests import AppRequest, RequestError, Store
+from ..i18n import _
+from .common import background, boxed_list, clamp, open_uri, page_box, scrolled, secondary, section
+
+
+def state_text(request: AppRequest) -> str:
+    return {"searching": _("Being looked for"), "found": _("Found"), "no_linux": _("No Linux version yet"),
+            "closed": _("Closed")}[request.state]
+
+
+def _date(when: float) -> str:
+    return datetime.datetime.fromtimestamp(when).strftime("%d/%m/%Y") if when > 0 else ""
+
+
+def error_text(error: Exception, *, asking: bool = False) -> str:
+    """Why sending failed, or (asking) why the answers could not be read."""
+
+    kind = error.kind if isinstance(error, RequestError) else "refused"
+    if kind == "network":
+        return _("Could not reach the apps site. Check the Internet connection and try again.")
+    if asking:
+        return _("Could not read the answers from the apps site. Try again later.")
+    if kind == "rate-limited":
+        return _("This computer asked many times today. Try again tomorrow.")
+    return _("The apps site did not take the request. Try again later.")
+
+
+class RequestsView(Gtk.Box):
+    def __init__(self, *, on_install: Callable[[str], None], on_seen: Callable[[int], None],
+                 store: Store | None = None, send=app_requests.send, statuses=app_requests.statuses) -> None:
+        """on_install(link): open an install link (caramos-app://install/<id>) in the App Center. on_seen(n): the number
+        of answers not seen yet, for the sidebar (0 once this section showed them)."""
+
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        self.on_install = on_install
+        self.on_seen = on_seen
+        self.store = store or Store.load()
+        self._send = send
+        self._statuses = statuses
+        self.sending = False
+        self.checking = False
+        self.check_error: Exception | None = None
+
+        self.name = Adw.EntryRow(title=_("App name"))
+        self.name.connect("changed", lambda *_args: self._update_button())
+        self.name.connect("entry-activated", lambda *_args: self._send_clicked())
+        self.note = Adw.EntryRow(title=_("Note (optional): what you use it for, its Windows name…"))
+        self.note.connect("entry-activated", lambda *_args: self._send_clicked())
+        form = boxed_list()
+        form.append(self.name)
+        form.append(self.note)
+        self.button = Gtk.Button(label=_("Send"), halign=Gtk.Align.START, margin_top=12)
+        self.button.add_css_class("suggested-action")
+        self.button.connect("clicked", lambda _button: self._send_clicked())
+        self.sent_error = secondary("")
+        self.sent_error.add_css_class("error")
+        self.sent_error.set_visible(False)
+        ask = section(_("Ask for an app"), form,
+                      description=_("Can't find an app you need? Send its name: the Vietnam Linux Family looks for a "
+                                    "version that runs on CaramOS, and the App Center tells you the answer here."))
+        privacy = secondary(_("Sends only the name and the note you type: nothing about you or this computer."))
+        privacy.set_margin_top(8)
+        ask.append(privacy)
+        ask.append(self.button)
+        ask.append(self.sent_error)
+
+        self.list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        page = page_box()
+        page.append(ask)
+        page.append(self.list_box)
+        view = Adw.ToolbarView(content=scrolled(clamp(page)))
+        view.add_top_bar(Adw.HeaderBar())
+        self.append(view)
+        self._update_button()
+        self._draw()
+
+    # The form --------------------------------------------------------------------------------
+
+    def ask(self, name: str) -> None:
+        """Fill in the name (from Find apps) and put the cursor in the note."""
+
+        self.name.set_text(app_requests.clean_name(name))
+        self.sent_error.set_visible(False)
+        GLib.idle_add(lambda: self.note.grab_focus() and False)
+
+    def _update_button(self) -> None:
+        self.button.set_label(_("Sending…") if self.sending else _("Send"))
+        self.button.set_sensitive(not self.sending and app_requests.name_ok(self.name.get_text()))
+
+    def _send_clicked(self) -> None:
+        if self.sending or not app_requests.name_ok(self.name.get_text()):
+            return
+        name, note = self.name.get_text(), self.note.get_text()
+        self.sending = True
+        self.sent_error.set_visible(False)
+        self._update_button()
+
+        def done(request, error) -> None:
+            self.sending = False
+            if error is None:
+                self.store.add(request)
+                self._save()
+                self.name.set_text("")
+                self.note.set_text("")
+                self._draw()
+            else:
+                self.sent_error.set_label(error_text(error))
+                self.sent_error.set_visible(True)
+            self._update_button()
+
+        background(lambda: self._send(name, note), done)
+
+    # The list --------------------------------------------------------------------------------
+
+    def refresh(self) -> None:
+        """Each time the section opens: ask the site about the requests, then mark the answers as seen. Only the asking
+        runs in a thread; the answers change the list here, so a request sent meanwhile is kept."""
+
+        if self.checking:   # the sidebar opens the section twice for one click (selected, then activated)
+            return
+        self.store = Store.load(self.store.path)
+        self._seen()
+        ids = [r.id for r in self.store.requests if r.state in ("searching", "found")]
+        if not ids:
+            self._draw()
+            return
+        self.checking = True
+        self._draw()
+
+        def done(answers, error) -> None:
+            self.checking = False
+            self.check_error = error
+            if error is None:
+                self.store.apply(answers)
+                self._save()
+            self._seen()
+            self._draw()
+
+        background(lambda: self._statuses(ids), done)
+
+    def _save(self) -> None:
+        try:
+            self.store.save()
+        except OSError:
+            pass
+
+    def _seen(self) -> None:
+        if self.store.mark_seen():
+            self._save()
+        self.on_seen(0)
+
+    def _remove(self, request: AppRequest) -> None:
+        self.store.remove(request.id)
+        self._save()
+        self._draw()
+
+    def _draw(self) -> None:
+        while (child := self.list_box.get_first_child()) is not None:
+            self.list_box.remove(child)
+        if not self.store.requests:
+            return
+        listbox = boxed_list()
+        for request in self.store.requests:
+            listbox.append(self._row(request))
+        if self.checking:
+            description = _("Asking the apps site…")
+        elif self.check_error is not None:
+            description = error_text(self.check_error, asking=True)
+        else:
+            description = _("The answers come from the Vietnam Linux Family. Found apps install from here.")
+        self.list_box.append(section(_("Asked from this computer"), listbox, description=description))
+
+    def _row(self, request: AppRequest) -> Adw.ActionRow:
+        about = [request.note] if request.note else []
+        if request.app is not None and request.app.name.casefold() != request.name.casefold():
+            about.insert(0, _("Found as %s") % request.app.name)
+        if request.asked:
+            about.append(_("Asked on %s") % _date(request.asked))
+        row = Adw.ActionRow(title=GLib.markup_escape_text(request.name),
+                            subtitle=GLib.markup_escape_text(" · ".join(about)), subtitle_lines=2)
+        icon = {"searching": "system-search-symbolic", "found": "object-select-symbolic",
+                "no_linux": "action-unavailable-symbolic", "closed": "window-close-symbolic"}[request.state]
+        is_found = request.state == "found"
+        image = Gtk.Image(icon_name=icon, pixel_size=16, valign=Gtk.Align.CENTER)
+        image.add_css_class("success" if is_found else "dim-label")
+        row.add_prefix(image)
+        state = secondary(state_text(request), wrap=False)
+        state.set_valign(Gtk.Align.CENTER)
+        if is_found:
+            state.remove_css_class("dim-label")
+            state.add_css_class("success")
+        row.add_suffix(state)
+        app = request.app
+        if request.state == "found" and app is not None:
+            if app.link:
+                button = Gtk.Button(label=_("Install"), valign=Gtk.Align.CENTER)
+                button.add_css_class("suggested-action")
+                button.set_tooltip_text(_("Install %s") % app.name)
+                button.connect("clicked", lambda _button, link=app.link: self.on_install(link))
+            else:
+                button = Gtk.Button(label=_("See the page"), valign=Gtk.Align.CENTER)
+                button.set_tooltip_text(_("Open the page of %s on the VNLF apps site") % app.name)
+                button.connect("clicked", lambda _button, url=app.url: open_uri(self, url))
+            row.add_suffix(button)
+        remove = Gtk.Button(icon_name="window-close-symbolic", valign=Gtk.Align.CENTER,
+                            tooltip_text=_("Remove from this list"))
+        remove.add_css_class("flat")
+        remove.connect("clicked", lambda _button, r=request: self._remove(r))
+        row.add_suffix(remove)
+        return row

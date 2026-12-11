@@ -345,14 +345,15 @@ class WindowShellTests(unittest.TestCase):
         with patch.object(self.window_module, "monitor_size", return_value=None):
             window = self.window()
         # Owner 2026-12-11: more in the sidebar, "Starts at login" and the rest out of Installed's menu.
-        self.assertEqual(("suggest", "search", "installed", "updates", "history", "startup", "running", "system",
-                          "cleanup", "lists"),
+        self.assertEqual(("suggest", "search", "requests", "installed", "updates", "history", "startup", "running",
+                          "system", "cleanup", "lists"),
                          self.window_module.SECTIONS)
         self.assertEqual(self.window_module.SECTIONS, app.PAGES)   # --page reads them before GTK loads
         sidebar = window.sidebar
         self.assertEqual(list(self.window_module.SECTIONS), list(sidebar.rows))
-        self.assertEqual(["Suggestions", "Find apps", "Installed", "Updates", "History", "Startup apps", "Running now",
-                          "System parts", "Cleanup", "Back up apps"], [self.labels(row)[0] for row in sidebar.rows.values()])
+        self.assertEqual(["Suggestions", "Find apps", "Ask for an app", "Installed", "Updates", "History",
+                          "Startup apps", "Running now", "System parts", "Cleanup", "Back up apps"],
+                         [self.labels(row)[0] for row in sidebar.rows.values()])
         # Between the two groups a line, no words.
         self.assertEqual([True], [isinstance(row.get_child(), self.Gtk.Separator) for row in sidebar.headings])
         self.assertEqual([], self.labels(sidebar.headings[0]))
@@ -396,6 +397,27 @@ class WindowShellTests(unittest.TestCase):
         self.assertEqual(["suggest", "installed", "updates", "search"], list(window.section_pages))
         with self.assertRaises(ValueError):
             window.show_section("store")
+
+    def test_ask_for_an_app_has_its_section_and_its_install_pages_go_back_to_it(self) -> None:
+        from caramos_app_center.app_requests import AppRequest, Store
+
+        config = tempfile.TemporaryDirectory()
+        self.addCleanup(config.cleanup)
+        env = patch.dict(os.environ, {"XDG_CONFIG_HOME": config.name})
+        env.start()
+        self.addCleanup(env.stop)
+        Store(Store.load().path, [AppRequest(id="a" * 32, name="Lark", state="no_linux", seen=False)]).save()
+        window = self.window()
+        self.assertEqual("1", window.sidebar.request_count.get_label())   # an answer not seen yet
+        self.assertTrue(window.sidebar.request_count.get_visible())
+        window.ask_for_app("  lark  suite ")
+        self.assertEqual("requests", window.section)
+        self.assertEqual("lark suite", window.requests_view.name.get_text())
+        self.assertFalse(window.sidebar.request_count.get_visible())   # seen
+        window.link_back = "requests"
+        window.show_section("installed")
+        window._link_back_action()()
+        self.assertEqual("requests", window.section)
 
     def test_app_lists_have_their_section_and_the_menu_opens_about(self) -> None:
         from caramos_app_center import problem

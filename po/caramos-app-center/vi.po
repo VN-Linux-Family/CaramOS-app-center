@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-11 22:00+0700\n"
+"POT-Creation-Date: 2026-12-11 23:03+0700\n"
 "PO-Revision-Date: 2026-12-05 09:30+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese <developer@vietnamlinuxfamily.net>\n"
@@ -14,16 +14,17 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/app.py:91
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:35
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/app.py:94
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:36
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:64
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1392
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1418
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1429
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1455
+#: usr/lib/python3/dist-packages/caramos_app_center/app_requests.py:381
 msgid "CaramOS App Center"
 msgstr "App Center CaramOS"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_actions.py:96
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1112
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1149
 msgid "The file opens once the installation is done."
 msgstr "Cài xong thì tệp sẽ mở."
 
@@ -34,7 +35,7 @@ msgstr "Đang kiểm tra danh sách…"
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:64
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:71
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:72
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1068
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1105
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:50
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:51
 #: usr/lib/python3/dist-packages/caramos_app_center/webview.py:313
@@ -42,21 +43,21 @@ msgid "Back"
 msgstr "Quay lại"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:77
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:765
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:795
 #, python-format
 msgid "%d app was not installed"
 msgid_plural "%d apps were not installed"
 msgstr[0] "Chưa cài được %d ứng dụng"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:80
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:768
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:798
 #, python-format
 msgid "%d other app is installed."
 msgid_plural "%d other apps are installed."
 msgstr[0] "%d ứng dụng còn lại đã cài xong."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:82
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:770
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:800
 msgid ""
 "Try again now or later. If it still fails, press Ask for help to send VNLF "
 "what the installer logged."
@@ -65,7 +66,7 @@ msgstr ""
 "nhật ký cài đặt."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:85
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:773
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:803
 msgid ""
 "Try again now or later. If it still fails, send the details below from "
 "Feedback & Help."
@@ -75,8 +76,8 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:93
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_actions.py:315
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:780
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:920
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:810
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:950
 msgid "Ask for help"
 msgstr "Nhờ giúp đỡ"
 
@@ -86,15 +87,15 @@ msgstr "Nhờ giúp đỡ"
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:54
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:225
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:288
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:561
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:781
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1070
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:591
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:811
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1107
 #: usr/lib/python3/dist-packages/caramos_app_center/webview.py:337
 msgid "Try again"
 msgstr "Thử lại"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:98
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:784
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:814
 #, python-format
 msgid "Installed %d app"
 msgid_plural "Installed %d apps"
@@ -105,7 +106,7 @@ msgid "Apps with a window are in the Start menu."
 msgstr "Ứng dụng có cửa sổ đã có trong menu Start."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:100
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:785
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:815
 msgid "You can find it in the Start menu."
 msgid_plural "You can find them in the Start menu."
 msgstr[0] "Ứng dụng mới đã có trong menu Start."
@@ -113,9 +114,9 @@ msgstr[0] "Ứng dụng mới đã có trong menu Start."
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:102
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_actions.py:316
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:158
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:789
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:912
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1068
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:819
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:942
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1105
 msgid "Close"
 msgstr "Đóng"
 
@@ -143,7 +144,7 @@ msgstr "Không cài được"
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:62
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:259
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/warning.py:52
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:715
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:745
 msgid "Cancel"
 msgstr "Hủy"
 
@@ -269,9 +270,9 @@ msgstr "Thành phần không còn dùng"
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:43
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:157
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:60
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:880
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:902
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:200
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:716
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:746
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:130
 msgid "Remove"
 msgstr "Gỡ"
@@ -452,7 +453,7 @@ msgstr "Mở %s trong trình duyệt"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:24
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:434
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:814
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:844
 msgid "Details"
 msgstr "Chi tiết"
 
@@ -477,7 +478,7 @@ msgid "View as administrator"
 msgstr "Xem bằng quyền quản trị"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_actions.py:130
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1282
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1319
 msgid "The setting could not be saved."
 msgstr "Không lưu được lựa chọn này."
 
@@ -501,8 +502,8 @@ msgstr "Không có gì cần làm với %s."
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/jobs.py:66
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:483
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:523
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:245
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:622
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:274
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:652
 msgid "Authentication was cancelled. Nothing was changed."
 msgstr "Bạn đã hủy xác thực. Chưa có gì thay đổi."
 
@@ -575,7 +576,7 @@ msgstr[0] "Dịch vụ"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:344
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:28
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:606
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:636
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:148
 msgid "Wait until the current job is done"
 msgstr "Chờ việc đang làm xong"
@@ -626,8 +627,8 @@ msgstr "Tất cả"
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:57
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:59
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:116
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:876
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:29
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:898
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:30
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:81
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:108
 msgid "Installed"
@@ -740,7 +741,7 @@ msgid "Could not remove"
 msgstr "Không gỡ được"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/install.py:135
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1431
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1468
 msgid "unknown error"
 msgstr "lỗi không rõ"
 
@@ -767,7 +768,7 @@ msgid "Updates available"
 msgstr "Có bản mới"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:43
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:31
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:32
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:118
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:172
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:323
@@ -776,7 +777,7 @@ msgid "System parts"
 msgstr "Thành phần hệ thống"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:43
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:30
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:31
 msgid "Running now"
 msgstr "Đang chạy"
 
@@ -948,7 +949,8 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:97
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:164
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:885
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:209
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:907
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:202
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:85
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/warning.py:54
@@ -998,7 +1000,7 @@ msgid "Installed on this computer."
 msgstr "Đã cài trên máy này."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:163
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:560
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:590
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/wizard.py:79
 msgid "Later"
 msgstr "Để sau"
@@ -1027,7 +1029,9 @@ msgstr "Lưu…"
 msgid ""
 "Open a backup made here or on another CaramOS computer, choose the apps, and "
 "install them at once."
-msgstr "Mở bản sao lưu làm trên máy này hay một máy CaramOS khác, chọn ứng dụng rồi cài một lượt."
+msgstr ""
+"Mở bản sao lưu làm trên máy này hay một máy CaramOS khác, chọn ứng dụng rồi "
+"cài một lượt."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:48
 msgid "Open…"
@@ -1041,7 +1045,8 @@ msgstr "Sao lưu và cài lại"
 msgid ""
 "Handy after installing CaramOS again, for a new computer, or for every "
 "computer of a school lab."
-msgstr "Tiện khi cài lại CaramOS, khi đổi máy mới, hay cho cả phòng máy của trường."
+msgstr ""
+"Tiện khi cài lại CaramOS, khi đổi máy mới, hay cho cả phòng máy của trường."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:54
 msgid "Apps you installed from the App Center"
@@ -1075,7 +1080,9 @@ msgstr "Tệp của bạn và dữ liệu của ứng dụng"
 msgid ""
 "Documents, pictures, chats, settings and passwords are not in the backup. "
 "Copy your home folder to a USB drive to keep them."
-msgstr "Tài liệu, ảnh, tin nhắn, cài đặt và mật khẩu không có trong bản sao lưu. Muốn giữ chúng, hãy chép thư mục nhà ra USB."
+msgstr ""
+"Tài liệu, ảnh, tin nhắn, cài đặt và mật khẩu không có trong bản sao lưu. "
+"Muốn giữ chúng, hãy chép thư mục nhà ra USB."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:62
 msgid "Apps that come with CaramOS"
@@ -1084,7 +1091,8 @@ msgstr "Ứng dụng có sẵn trong CaramOS"
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:63
 msgid ""
 "Firefox, Files, Notes and the other apps every CaramOS computer has already."
-msgstr "Firefox, Tệp, Ghi chú và các ứng dụng khác máy CaramOS nào cũng có sẵn."
+msgstr ""
+"Firefox, Tệp, Ghi chú và các ứng dụng khác máy CaramOS nào cũng có sẵn."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:64
 msgid "What the backup holds"
@@ -1094,9 +1102,125 @@ msgstr "Bản sao lưu có gì"
 msgid "Only the names of the apps: the file is a few kilobytes."
 msgstr "Chỉ có tên các ứng dụng, nên tệp chỉ nặng vài KB."
 
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:20
+msgid "Being looked for"
+msgstr "Đang tìm"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:20
+msgid "Found"
+msgstr "Đã có"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:20
+msgid "No Linux version yet"
+msgstr "Chưa có bản Linux"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:21
+msgid "Closed"
+msgstr "Đã đóng"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:33
+msgid ""
+"Could not reach the apps site. Check the Internet connection and try again."
+msgstr "Không kết nối được trang ứng dụng. Kiểm tra mạng rồi thử lại."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:35
+msgid "Could not read the answers from the apps site. Try again later."
+msgstr "Chưa đọc được câu trả lời từ trang ứng dụng. Thử lại sau."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:37
+msgid "This computer asked many times today. Try again tomorrow."
+msgstr "Hôm nay máy này đã gửi nhiều lần rồi. Ngày mai thử lại nhé."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:38
+msgid "The apps site did not take the request. Try again later."
+msgstr "Trang ứng dụng chưa nhận yêu cầu. Thử lại sau."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:57
+msgid "App name"
+msgstr "Tên app"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:60
+msgid "Note (optional): what you use it for, its Windows name…"
+msgstr "Ghi chú (không bắt buộc): dùng để làm gì, tên bản Windows…"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:65
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:100
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:163
+msgid "Send"
+msgstr "Gửi"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:71
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:708
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:29
+msgid "Ask for an app"
+msgstr "Nhờ tìm app"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:72
+msgid ""
+"Can't find an app you need? Send its name: the Vietnam Linux Family looks "
+"for a version that runs on CaramOS, and the App Center tells you the answer "
+"here."
+msgstr ""
+"Không thấy app bạn cần? Gửi tên app, nhóm Vietnam Linux Family sẽ tìm bản "
+"chạy được trên CaramOS. Có câu trả lời, App Center báo bạn ngay tại đây."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:74
+msgid ""
+"Sends only the name and the note you type: nothing about you or this "
+"computer."
+msgstr "Chỉ gửi tên app và ghi chú bạn gõ, không gửi gì về bạn hay máy này."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:100
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:163
+msgid "Sending…"
+msgstr "Đang gửi…"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:179
+msgid "Asking the apps site…"
+msgstr "Đang hỏi trang ứng dụng…"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:183
+msgid ""
+"The answers come from the Vietnam Linux Family. Found apps install from here."
+msgstr ""
+"Câu trả lời do nhóm Vietnam Linux Family gửi. App đã có thì cài ngay ở đây."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:184
+msgid "Asked from this computer"
+msgstr "Máy này đã nhờ tìm"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:189
+#, python-format
+msgid "Found as %s"
+msgstr "Có với tên %s"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:191
+#, python-format
+msgid "Asked on %s"
+msgstr "Gửi ngày %s"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:211
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:85
+#, python-format
+msgid "Install %s"
+msgstr "Cài %s"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:214
+msgid "See the page"
+msgstr "Xem trang"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:215
+#, python-format
+msgid "Open the page of %s on the VNLF apps site"
+msgstr "Mở trang của %s trên trang ứng dụng VNLF"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:219
+msgid "Remove from this list"
+msgstr "Bỏ khỏi danh sách"
+
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:57
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:116
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:876
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:898
 msgid "Included"
 msgstr "Có sẵn"
 
@@ -1112,14 +1236,14 @@ msgid "More about %s"
 msgstr "Xem thêm về %s"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:48
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:556
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1060
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:586
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1097
 #: usr/lib/python3/dist-packages/caramos_app_center/webview.py:296
 msgid "No Internet connection"
 msgstr "Chưa có kết nối Internet"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:49
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1061
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1098
 #: usr/lib/python3/dist-packages/caramos_app_center/webview.py:296
 msgid "Connect to Wi-Fi or a network cable, then try again."
 msgstr "Hãy kết nối Wi-Fi hoặc cắm dây mạng, rồi thử lại."
@@ -1133,100 +1257,112 @@ msgstr "Trang ứng dụng đang không trả lời"
 msgid "Try again in a moment."
 msgstr "Bạn thử lại sau ít phút nhé."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:180
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:183
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:307
 msgid "Search apps, accents are optional"
 msgstr "Tìm ứng dụng, gõ không dấu cũng được"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:181
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:184
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:308
 msgid "Search apps"
 msgstr "Tìm ứng dụng"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:187
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:432
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:190
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:435
 msgid "All categories"
 msgstr "Tất cả danh mục"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:188
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:191
 msgid "Choose a category"
 msgstr "Chọn danh mục"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:205
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:208
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:29
 msgid "Find apps"
 msgstr "Tìm ứng dụng"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:644
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:647
 msgid "Nothing found"
 msgstr "Không tìm thấy gì"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:645
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:649
+msgid "Try other words, or ask the Vietnam Linux Family to look for this app."
+msgstr "Thử gõ cách khác, hoặc nhờ nhóm Vietnam Linux Family tìm app này."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:650
 msgid "Try other words, or pick a category."
 msgstr "Thử từ khác, hoặc chọn một danh mục."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:660
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:652
+msgid "Ask for this app"
+msgstr "Nhờ tìm app này"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:667
 msgid "Categories"
 msgstr "Danh mục"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:663
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:670
 msgid "Featured apps"
 msgstr "Ứng dụng nổi bật"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:679
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:686
 msgid "Available in App Center"
 msgstr "Có trong App Center"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:681
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:688
 msgid "On the VNLF apps site"
 msgstr "Trên trang ứng dụng VNLF"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:683
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:690
 msgid "In the Ubuntu software archive"
 msgstr "Trong kho phần mềm Ubuntu"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:685
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:692
 msgid "See more"
 msgstr "Xem thêm"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:707
+msgid "Not the app you need?"
+msgstr "Không phải app bạn cần?"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:29
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/wizard.py:76
 msgid "Suggestions"
 msgstr "Gợi ý"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:30
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:31
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:240
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:472
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:502
 msgid "Updates"
 msgstr "Cập nhật"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:30
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:31
 msgid "Startup apps"
 msgstr "Khởi động cùng máy"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:31
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:32
 msgid "History"
 msgstr "Lịch sử"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:31
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:32
 msgid "Cleanup"
 msgstr "Dọn dẹp"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:31
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:32
 msgid "Back up apps"
 msgstr "Sao lưu ứng dụng"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:83
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:89
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:132
 msgid "About"
 msgstr "Giới thiệu"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:85
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:127
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:91
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:128
 msgid "App Center"
 msgstr "App Center"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:86
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:92
 msgid "Menu"
 msgstr "Menu"
 
@@ -1273,6 +1409,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:199
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:112
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:130
+#: usr/lib/python3/dist-packages/caramos_app_center/app_requests.py:382
 msgid "Open"
 msgstr "Mở"
 
@@ -1405,11 +1542,6 @@ msgstr "Bỏ"
 msgid "%s will start when you log in."
 msgstr "%s sẽ tự mở khi bạn đăng nhập."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:85
-#, python-format
-msgid "Install %s"
-msgstr "Cài %s"
-
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:88
 #, python-format
 msgid "Open the page of %s where it is downloaded"
@@ -1479,11 +1611,11 @@ msgstr "Có lỗi khi tìm bản cập nhật. Bạn thử lại nhé."
 msgid "Learn more"
 msgstr "Tìm hiểu thêm"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:498
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:528
 msgid "Checking installed apps…"
 msgstr "Đang kiểm tra ứng dụng đã cài…"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:552
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:582
 msgid ""
 "Connect to Wi-Fi or a network cable to download apps. CaramOS asks again at "
 "the next login."
@@ -1491,17 +1623,17 @@ msgstr ""
 "Kết nối Wi-Fi hoặc cắm dây mạng để tải ứng dụng. CaramOS sẽ hỏi lại ở lần "
 "đăng nhập sau."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:555
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:585
 msgid "Connect to Wi-Fi or a network cable to download apps."
 msgstr "Kết nối Wi-Fi hoặc cắm dây mạng để tải ứng dụng."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:712
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:742
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:584
 #, python-format
 msgid "Remove %s?"
 msgstr "Gỡ %s?"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:713
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:743
 msgid ""
 "It is removed from this computer for every user. Your documents and other "
 "files stay."
@@ -1509,100 +1641,100 @@ msgstr ""
 "Ứng dụng bị gỡ khỏi máy, với mọi tài khoản. Tài liệu và các tệp khác của bạn "
 "vẫn còn nguyên."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:763
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:793
 #, python-format
 msgid "%s was not installed"
 msgstr "Chưa cài được %s"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:788
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:818
 msgid "Choose more apps"
 msgstr "Chọn thêm ứng dụng"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:911
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:941
 #: usr/lib/python3/dist-packages/caramos_app_center/problem.py:154
 #, python-format
 msgid "%s was not removed"
 msgstr "Chưa gỡ %s"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:934
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:964
 #, python-format
 msgid "The App Center could not change the service of %s."
 msgstr "App Center chưa điều khiển được dịch vụ của %s."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:936
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:966
 msgid "The App Center could not install some updates."
 msgstr "App Center chưa cài được một số bản cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:938
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:968
 #, python-format
 msgid "The App Center could not remove %s."
 msgstr "App Center chưa gỡ được %s."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:939
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:969
 #, python-format
 msgid "The App Center could not update %s."
 msgstr "App Center chưa cập nhật được %s."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:940
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:970
 #, python-format
 msgid "The App Center could not reinstall %s."
 msgstr "App Center chưa cài lại được %s."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:941
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:971
 #, python-format
 msgid "The App Center could not read the logs of %s."
 msgstr "App Center chưa đọc được nhật ký của %s."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:942
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:972
 #, python-format
 msgid "The App Center could not install %s."
 msgstr "App Center chưa cài được %s."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:945
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:975
 msgid "Feedback & Help could not be opened."
 msgstr "Không mở được Góp ý & hỗ trợ."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:955
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:986
 msgid "The link opens once the installation is done."
 msgstr "Liên kết sẽ mở khi cài xong."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1052
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1089
 msgid "This link cannot be opened"
 msgstr "Không mở được liên kết này"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1053
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1090
 #, python-format
 msgid "The App Center opens only the app install links of %s."
 msgstr "App Center chỉ mở liên kết cài ứng dụng của trang %s."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1056
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1093
 msgid "App not found"
 msgstr "Không tìm thấy ứng dụng"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1057
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1094
 #, python-format
 msgid "Flathub has no app %s."
 msgstr "Flathub không có ứng dụng %s."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1063
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1100
 msgid "Could not get the app's details"
 msgstr "Không lấy được thông tin ứng dụng"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1064
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1101
 msgid "Flathub did not answer. Try again in a moment."
 msgstr "Flathub không trả lời. Lát nữa hãy thử lại."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1244
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1281
 msgid "The app could not be opened."
 msgstr "Không mở được ứng dụng."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1268
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1305
 msgid ""
 "Not sent: there is no Internet connection. Try again once the computer is "
 "online."
 msgstr "Chưa gửi được vì máy chưa có mạng. Có mạng rồi bạn thử lại nhé."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1270
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1307
 msgid ""
 "The VNLF app site takes no more requests from this computer today. Try again "
 "tomorrow."
@@ -1610,15 +1742,15 @@ msgstr ""
 "Hôm nay máy này đã gửi nhiều quá, trang ứng dụng của VNLF tạm chưa nhận "
 "thêm. Mai bạn thử lại nhé."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1272
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1309
 msgid "The VNLF app site did not take the request. Try again later."
 msgstr "Trang ứng dụng của VNLF chưa nhận được yêu cầu. Bạn thử lại sau nhé."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1377
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1414
 msgid "Open the App Center again any time"
 msgstr "Bạn có thể mở lại App Center bất cứ lúc nào"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1378
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1415
 msgid ""
 "Double-click App Center on the Desktop, or look for “App Center” in the "
 "Start menu."
@@ -1626,36 +1758,36 @@ msgstr ""
 "Nhấp đúp biểu tượng App Center trên màn hình nền, hoặc tìm “App Center” "
 "trong menu Start."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1380
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1417
 msgid "Got it"
 msgstr "Đã hiểu"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1398
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1435
 #, python-format
 msgid "%d app could not be installed."
 msgid_plural "%d apps could not be installed."
 msgstr[0] "%d ứng dụng chưa cài được."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1401
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1438
 msgid "Your apps are installed and ready in the menu."
 msgstr "Các ứng dụng đã cài xong, bạn mở chúng từ menu."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1430
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1467
 #, python-format
 msgid "%s is installed"
 msgstr "Đã cài %s"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1430
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1467
 #, python-format
 msgid "%s was removed"
 msgstr "Đã gỡ %s"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1433
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1470
 #, python-format
 msgid "Could not install %(app)s: %(error)s"
 msgstr "Chưa cài được %(app)s: %(error)s"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1434
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1471
 #, python-format
 msgid "Could not remove %(app)s: %(error)s"
 msgstr "Chưa gỡ được %(app)s: %(error)s"
@@ -1764,14 +1896,6 @@ msgid ""
 msgstr ""
 "Chỉ gửi tên file (%s), tên ghi bên trong file và câu bạn gõ ở trên. Không "
 "gửi file, không gửi gì về bạn hay về máy này."
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:163
-msgid "Sending…"
-msgstr "Đang gửi…"
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:163
-msgid "Send"
-msgstr "Gửi"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:180
 msgid "Always send the names of the Windows installers I open"
@@ -2693,3 +2817,27 @@ msgstr ", đã cài %d"
 #, python-format
 msgid ", %d selected"
 msgstr ", đã chọn %d"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/app_requests.py:325
+#, python-format
+msgid "%s is in the App Center now"
+msgstr "Đã có %s trong App Center"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/app_requests.py:326
+msgid "The app you asked for was found. Open the App Center to install it."
+msgstr "App bạn nhờ tìm đã có. Mở App Center để cài."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/app_requests.py:327
+#, python-format
+msgid "No Linux version of %s yet"
+msgstr "%s chưa có bản Linux"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/app_requests.py:328
+msgid "The app you asked for has no version for CaramOS for now."
+msgstr "App bạn nhờ tìm hiện chưa có bản chạy trên CaramOS."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/app_requests.py:329
+#, python-format
+msgid "%d app you asked for has an answer"
+msgid_plural "%d apps you asked for have an answer"
+msgstr[0] "%d app bạn nhờ tìm đã có câu trả lời"
