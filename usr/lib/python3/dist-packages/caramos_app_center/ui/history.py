@@ -84,6 +84,8 @@ class HistoryView(Gtk.Box):
         page.append(intro)
         today = datetime.now().date()
         shown = 0
+        # Install again only on an app's newest change: an app removed twice offers it once, at the top.
+        self._seen: set[str] = set()
         for day in inventory.changes:
             listbox = self._day(day, entries, packages, installed)
             if listbox is None:
@@ -99,13 +101,18 @@ class HistoryView(Gtk.Box):
 
     def _day(self, day: ChangeDay, entries: dict[str, Entry], packages: set[str],
              installed: set[str]) -> Gtk.ListBox | None:
-        changes = [c for c in day.changes if not self.filter_key or c.kind == self.filter_key]
+        newest = []
+        for change in day.changes:   # every change counts, also those the filter hides
+            newest.append(self._identity(change) not in self._seen)
+            self._seen.add(self._identity(change))
+        shown = [(change, first) for change, first in zip(day.changes, newest)
+                 if not self.filter_key or change.kind == self.filter_key]
         system = day.system_count if self.filter_key in ("", "update") else 0
-        if not changes and not system:
+        if not shown and not system:
             return None
         listbox = boxed_list()
-        for change in changes:
-            listbox.append(self._row(change, entries, packages, installed))
+        for change, first in shown:
+            listbox.append(self._row(change, entries, packages, installed, newest=first))
         if system:
             note = Adw.ActionRow(title=GLib.markup_escape_text(system_sentence(system)))
             note.add_prefix(themed_image("applications-system-symbolic", size=16))
@@ -113,8 +120,12 @@ class HistoryView(Gtk.Box):
         listbox.connect("row-activated", lambda _listbox, row: getattr(row, "on_open", None) and row.on_open())
         return listbox
 
-    def _row(self, change: Change, entries: dict[str, Entry], packages: set[str],
-             installed: set[str]) -> Adw.ActionRow:
+    @staticmethod
+    def _identity(change: Change) -> str:
+        return change.catalog_id or change.entry_id or change.package or change.name
+
+    def _row(self, change: Change, entries: dict[str, Entry], packages: set[str], installed: set[str], *,
+             newest: bool = True) -> Adw.ActionRow:
         entry = entries.get(change.entry_id)
         app = self.catalog.apps.get(change.catalog_id) if change.catalog_id else None
         if entry is None and app is not None:
@@ -136,7 +147,7 @@ class HistoryView(Gtk.Box):
             row.set_activatable(True)
             row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
             row.on_open = lambda entry=entry: self.on_open_entry(entry)
-        elif change.kind == "remove" and not here and (app is not None or change.package):
+        elif change.kind == "remove" and newest and not here and (app is not None or change.package):
             again = Gtk.Button(label=_("Install again"), valign=Gtk.Align.CENTER)
             again.update_property([Gtk.AccessibleProperty.LABEL], [_("Install %s again") % change.name])
             if app is not None:

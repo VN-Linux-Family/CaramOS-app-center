@@ -76,6 +76,16 @@ class HistoryViewTests(GtkCase):
         firefox.get_parent().emit("row-activated", firefox)
         self.assertEqual(["catalog:firefox"], self.opened)
 
+    def test_install_again_once_for_an_app_removed_twice(self):
+        days = [ChangeDay(TODAY.date(), [Change(TODAY, "remove", "GParted", package="gparted"),
+                                         Change(TODAY.replace(minute=0), "install", "GParted", package="gparted"),
+                                         Change(TODAY.replace(minute=0, hour=9), "remove", "GParted",
+                                                package="gparted")], 0)]
+        view = self.view(days)
+        self.assertEqual([True, False, False], [self.again(row) is not None for row in self.rows(view)])
+        view.filter.set_selected(2)   # Removed: still only the newest
+        self.assertEqual([True, False], [self.again(row) is not None for row in self.rows(view)])
+
     def test_no_install_again_for_what_is_back(self):
         view = self.view(self.changes(), installed={"vlc"})
         self.assertIsNone(self.again(self.rows(view)[0]))
