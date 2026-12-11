@@ -31,7 +31,7 @@ from ..catalog import CatalogError, data_dir, load_catalog
 
 APP_ID = "net.vietnamlinuxfamily.CaramOSAppCenter"
 # The window's sections (window.SECTIONS), here too: the arguments are read before GTK is loaded.
-PAGES = ("suggest", "search", "installed", "updates", "startup", "running", "system")
+PAGES = ("suggest", "search", "installed", "updates", "history", "startup", "running", "system")
 
 
 WINDOW_ICON = "caramos-logo"

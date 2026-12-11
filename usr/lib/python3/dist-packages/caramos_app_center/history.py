@@ -1,4 +1,5 @@
-"""The recent-updates list: what changed on this computer in the last 30 days, grouped by day.
+"""The recent-updates list (Updates page): what was updated on this computer in the last 30 days, grouped by day;
+and the History page's list (change_days): what was installed, removed and updated in the last 90 days.
 
 It reads apt's `Upgrade:` lines, Flatpak's update records and the App Center helper's own log (`history.jsonl`, one JSON
 object per line, written by the root helper through `append_record`). It also shows what the computer updated by
@@ -9,9 +10,10 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import Callable, Mapping
 
 from .flatpak_info import FlatpakEvent
 from .model import Entry, Tab
@@ -167,3 +169,183 @@ def last_update_of(entry: Entry, apt_events: list[AptEvent], flatpak_events: lis
     mine = [when for when, owner, _, _ in _updates_in_time_order([entry], apt_events, flatpak_events, records)
             if owner is not None]
     return mine[-1] if mine else None
+
+
+# The History page (ui/history.py): what was installed, removed and updated ------------------------------------------
+
+CHANGE_DAYS = 90
+# Changes of one thing this close together are one: the helper's record and apt's line of one install, or the
+# packages of one app updated together.
+_MERGE = timedelta(minutes=30)
+# Flatpak's history lists runtimes and their extensions beside the apps; their ids have one of these parts.
+_RUNTIME_PARTS = frozenset({"Platform", "Sdk", "GL", "GL32", "Locale", "Debug", "Sources", "Codecs", "openh264",
+                            "ffmpeg-full", "VAAPI", "Extension", "Compat", "KStyle", "PlatformTheme", "Gtk3theme",
+                            "Icontheme", "WaylandDecoration"})
+# Packages that are a part of an app (its translations, help, a language's dictionary), installed or removed beside
+# it, often by the language settings: the app itself was not installed then.
+_PART_PACKAGE = re.compile(r"^(language-pack|hunspell|hyphen|mythes)-|-(locale|l10n|help|langpack)-|-doc$")
+_FLATPAK_KINDS = {"install": "install", "uninstall": "remove", "update": "update"}
+_RECORD_KINDS = {"install": "install", "remove": "remove", "recipe-reinstall": "update"}
+
+
+@dataclass(frozen=True)
+class Change:
+    time: datetime
+    kind: str             # "install", "remove" or "update"
+    name: str             # the app's name; a package or Flatpak id when nothing better is known
+    version: str = ""     # an update's new version, as display_version shows it
+    entry_id: str = ""    # the entry of the computer it is now (its page opens), or ""
+    catalog_id: str = ""  # the App Center's own app it is, or ""
+    package: str = ""     # the apt package, when it is one
+    icon: str = ""        # a name of the icon theme (an app of the Ubuntu archive), or ""
+
+
+@dataclass(frozen=True)
+class ChangeDay:
+    day: date
+    changes: list[Change]  # newest first
+    system_count: int      # packages and runtimes updated that belong to no app
+
+
+def _is_runtime(app_id: str) -> bool:
+    return bool(_RUNTIME_PARTS & set(app_id.split(".")))
+
+
+def change_days(entries: list[Entry], catalog_apps, apt_events: list[AptEvent], flatpak_events: list[FlatpakEvent],
+                records: list[dict], now: datetime, days: int = CHANGE_DAYS,
+                archive: Callable[[], Mapping[str, tuple[str, str]]] | None = None,
+                since: datetime | None = None) -> list[ChangeDay]:
+    """What was installed, removed and updated in the last `days` days, newest day first. Apps show by name; the
+    updates of packages that belong to no app are only counted, and the libraries apt brings or takes along are left
+    out. archive() gives {package: (name, icon name)} of the Ubuntu archive's apps: asked once, only when a package is
+    no app of the computer nor of the catalog. since: when the system was installed; what the installer did before
+    (the live session's tools it took away) is left out."""
+
+    start = _local(now) - timedelta(days=days)
+    if since is not None:
+        start = max(start, since)
+    apps = list(catalog_apps)
+    by_package: dict[str, object] = {}
+    for app in apps:
+        for package in (app.targets if app.method == "apt" else ()):
+            by_package.setdefault(package, app)
+        if app.detect and app.detect.get("deb"):
+            by_package.setdefault(app.detect["deb"], app)
+    by_flatpak = {target: app for app in apps if app.method == "flatpak" for target in app.targets}
+    by_id = {app.id: app for app in apps}
+    owners: dict[str, Entry] = {}
+    for entry in entries:
+        for package in entry.packages:
+            owners.setdefault(package, entry)
+    flatpak_entries = {e.flatpak_id: e for e in entries if e.flatpak_id}
+    catalog_entries = {e.catalog_id: e for e in entries if e.catalog_id}
+    known: dict[str, tuple[str, str]] | None = None
+
+    def archive_app(package: str) -> tuple[str, str] | None:
+        nonlocal known
+        if known is None:
+            try:
+                known = dict(archive()) if archive is not None else {}
+            except Exception:  # noqa: BLE001 - the names are a nicety; the package name stands in
+                known = {}
+        return known.get(package)
+
+    found: list[Change] = []
+    system: dict[date, set[str]] = {}
+
+    def add(when: datetime, kind: str, *, entry: Entry | None = None, app=None, package: str = "", version: str = "",
+            name: str = "", icon: str = "") -> None:
+        entry = entry or (catalog_entries.get(app.id) if app is not None else None)
+        found.append(Change(when, kind, app.name if app is not None else entry.name if entry is not None else
+                            name or package, display_version(version) if version else "",
+                            entry.id if entry is not None else "", app.id if app is not None else "", package, icon))
+
+    def is_app(entry: Entry | None, app) -> bool:
+        return app is not None or (entry is not None and entry.tab == Tab.YOURS)
+
+    for event in apt_events:
+        when, recent = event.start, event.start >= start
+        for package, _, automatic in event.installed:
+            if automatic or _PART_PACKAGE.search(package):
+                continue
+            entry, app = owners.get(package), by_package.get(package)
+            if not recent:
+                continue
+            if is_app(entry, app):
+                add(when, "install", entry=entry, app=app, package=package)
+            elif entry is None and (archived := archive_app(package)) is not None:
+                add(when, "install", package=package, name=archived[0], icon=archived[1])
+        for package, _, new in event.upgraded if recent else ():
+            entry, app = owners.get(package), by_package.get(package)
+            if is_app(entry, app):
+                add(when, "update", entry=entry, app=app, package=package, version=new)
+            else:
+                system.setdefault(when.date(), set()).add(package)
+        for package in event.removed if recent else ():
+            if _PART_PACKAGE.search(package):
+                continue
+            app, back = by_package.get(package), owners.get(package)   # back: installed again since
+            archived = archive_app(package) if app is None else None
+            # Only apps: packages the CaramOS installer or someone in a terminal took away are no app to install again.
+            if app is not None or archived is not None:
+                add(when, "remove", entry=back if is_app(back, None) else None, app=app, package=package,
+                    name=archived[0] if archived else "", icon=archived[1] if archived else "")
+    for event in flatpak_events:
+        kind = _FLATPAK_KINDS.get((event.change.split() or [""])[-1])
+        if kind is None or event.time < start or not event.app_id:
+            continue
+        entry, app = flatpak_entries.get(event.app_id), by_flatpak.get(event.app_id)
+        if is_app(entry, app):
+            add(event.time, kind, entry=entry, app=app)
+        elif _is_runtime(event.app_id) or entry is not None:
+            if kind == "update":
+                system.setdefault(event.time.date(), set()).add(event.app_id)
+        else:
+            add(event.time, kind, name=event.app_id.rsplit(".", 1)[-1])
+    for record in records:
+        when, kind = _record_time(record), _RECORD_KINDS.get(str(record.get("action")))
+        if when is None or kind is None or when < start or record.get("ok") is not True:
+            continue
+        for item in record.get("items") if isinstance(record.get("items"), list) else ():
+            if str(item) in by_id:
+                add(when, kind, app=by_id[str(item)])
+
+    merged: list[Change | None] = []
+    last: dict[tuple[str, str], int] = {}
+    for change in sorted(found, key=lambda change: change.time):
+        identity = change.catalog_id or change.entry_id or change.package or change.name
+        key = (change.kind, identity)
+        # Installing an app updates some of its packages too: that is its install, not an update besides.
+        installed = last.get(("install", identity))
+        if change.kind == "update" and installed is not None and change.time - merged[installed].time <= _MERGE:
+            continue
+        updated = last.get(("update", identity))
+        if change.kind == "install" and updated is not None and change.time - merged[updated].time <= _MERGE:
+            merged[updated] = None
+            del last[("update", identity)]
+        index = last.get(key)
+        if index is not None and change.time - merged[index].time <= _MERGE:
+            kept = merged[index]
+            merged[index] = replace(change, version=change.version or kept.version,
+                                    entry_id=change.entry_id or kept.entry_id, package=kept.package or change.package,
+                                    icon=change.icon or kept.icon)
+            continue
+        last[key] = len(merged)
+        merged.append(change)
+    by_day: dict[date, list[Change]] = {}
+    for change in filter(None, merged):
+        by_day.setdefault(change.time.date(), []).append(change)
+    return [ChangeDay(day, list(reversed(by_day.get(day, []))), len(system.get(day, ())))
+            for day in sorted(by_day.keys() | system.keys(), reverse=True)]
+
+
+def change_day_to_dict(group: ChangeDay) -> dict:
+    return {"day": group.day.isoformat(), "system_count": group.system_count,
+            "changes": [{**asdict(change), "time": change.time.isoformat(timespec="seconds")}
+                        for change in group.changes]}
+
+
+def change_day_from_dict(data: dict) -> ChangeDay:
+    return ChangeDay(date.fromisoformat(data["day"]),
+                     [Change(**{**change, "time": datetime.fromisoformat(change["time"])}) for change in data["changes"]],
+                     int(data["system_count"]))

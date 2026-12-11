@@ -196,6 +196,20 @@ class ScanTests(unittest.TestCase):
         self.assertIn("ram", inv.errors)
 
 
+class InstalledAtTests(unittest.TestCase):
+    def test_the_baseline_file_tells_when_the_system_was_installed(self):
+        # History leaves out what the installer did before (history.change_days since=).
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertIsNone(inventory._installed_at(root))
+            baseline = root / "var/log/installer/initial-status.gz"
+            baseline.parent.mkdir(parents=True)
+            baseline.write_bytes(b"")
+            moment = datetime(2026, 12, 4, 11, 0, 13)
+            os.utime(baseline, (moment.timestamp(), moment.timestamp()))
+            self.assertEqual(moment, inventory._installed_at(root))
+
+
 class CommandTests(unittest.TestCase):
     def test_command_uses_nice_and_module(self):
         with mock.patch.dict(os.environ, {}, clear=False):

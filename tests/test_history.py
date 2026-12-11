@@ -160,5 +160,122 @@ class RecentUpdatesTests(unittest.TestCase):
         self.assertEqual(history.group_from_dict(json.loads(json.dumps(history.group_to_dict(group)))), group)
 
 
+class CatalogApp:
+    """The fields of catalog.App that change_days reads."""
+
+    def __init__(self, app_id, name, method, targets=(), detect=None):
+        self.id, self.name, self.method, self.targets, self.detect = app_id, name, method, tuple(targets), detect
+
+
+CATALOG = [CatalogApp("vlc", "VLC", "apt", ["vlc"], {"deb": "vlc"}),
+           CatalogApp("chinese-input", "Gõ tiếng Trung", "apt", ["fcitx5-pinyin", "fcitx5-table"],
+                      {"deb": "fcitx5-pinyin"}),
+           CatalogApp("ventoy", "Ventoy", "recipe", ["ventoy"], {"file": "/opt/ventoy/VentoyGUI.x86_64"}),
+           CatalogApp("google-chrome", "Google Chrome", "recipe", ["google-chrome"], {"deb": "google-chrome-stable"}),
+           CatalogApp("onlyoffice", "ONLYOFFICE", "flatpak", ["org.onlyoffice.desktopeditors"])]
+
+
+def apt_change(when, installed=(), upgraded=(), removed=()):
+    return AptEvent(when, "apt-get install", "", tuple(installed), tuple(upgraded), tuple(removed))
+
+
+class ChangeDaysTests(unittest.TestCase):
+    """The History page's list (ui/history.py)."""
+
+    def days(self, apt=(), flatpak=(), records=(), entries=ENTRIES, archive=None):
+        return history.change_days(entries, CATALOG, list(apt), list(flatpak), list(records), NOW, archive=archive)
+
+    def kinds(self, days):
+        return [(day.day.isoformat(), [(c.kind, c.name) for c in day.changes], day.system_count) for day in days]
+
+    def test_installs_removals_and_updates_by_day_newest_first(self):
+        apt = [apt_change(datetime(2026, 12, 3, 9, 0), installed=[("vlc", "3.0", False), ("libvlc5", "3.0", True)]),
+               apt_change(datetime(2026, 12, 4, 9, 0), upgraded=[("firefox", "1", "1:133.0+linuxmint1-1"),
+                                                                ("libfoo1", "1", "2"), ("libbar2", "1", "2")]),
+               apt_change(datetime(2026, 12, 5, 9, 0), removed=["vlc", "libvlc5"])]
+        days = self.days(apt)
+        self.assertEqual([("2026-12-05", [("remove", "VLC")], 0),
+                          ("2026-12-04", [("update", "Firefox")], 2),
+                          ("2026-12-03", [("install", "VLC")], 0)], self.kinds(days))
+        update = days[1].changes[0]
+        self.assertEqual(("133.0", "catalog:firefox", ""), (update.version, update.entry_id, update.catalog_id))
+        self.assertEqual(("vlc", "vlc"), (days[0].changes[0].catalog_id, days[0].changes[0].package))
+
+    def test_nothing_older_than_ninety_days(self):
+        apt = [apt_change(datetime(2026, 9, 5, 9, 0), installed=[("vlc", "3.0", False)]),
+               apt_change(datetime(2026, 9, 7, 9, 0), installed=[("vlc", "3.0", False)])]
+        self.assertEqual(["2026-09-07"], [day.day.isoformat() for day in self.days(apt)])
+
+    def test_one_app_once_per_install_even_from_several_logs(self):
+        # Gõ tiếng Trung: two packages in apt's log; Google Chrome: apt's line and the helper's record.
+        apt = [apt_change(datetime(2026, 12, 5, 9, 0), installed=[("fcitx5-pinyin", "5", False),
+                                                                 ("fcitx5-table", "5", False)]),
+               apt_change(datetime(2026, 12, 5, 10, 0), installed=[("google-chrome-stable", "131", False)])]
+        records = [{"time": "2026-12-05T10:01:00", "action": "install", "items": ["google-chrome"], "ok": True},
+                   {"time": "2026-12-05T11:00:00", "action": "install", "items": ["ventoy"], "ok": True},
+                   {"time": "2026-12-05T12:00:00", "action": "install", "items": ["ventoy"], "ok": False}]
+        self.assertEqual([("2026-12-05", [("install", "Ventoy"), ("install", "Google Chrome"),
+                                          ("install", "Gõ tiếng Trung")], 0)], self.kinds(self.days(apt, records=records)))
+
+    def test_an_install_is_not_also_an_update(self):
+        apt = [apt_change(datetime(2026, 12, 5, 9, 0), installed=[("openssh-server", "9", False)],
+                          upgraded=[("openssh-client", "9.6", "9.6p1-3ubuntu13.5")])]
+        ssh = [entry("deb:openssh", "Kết nối SSH", ["openssh-server", "openssh-client"])]
+        self.assertEqual([("2026-12-05", [("install", "Kết nối SSH")], 0)], self.kinds(self.days(apt, entries=ssh)))
+
+    def test_libraries_and_translations_are_left_out(self):
+        # A library apt brought along, a language's translations of an app that was there already, a library
+        # someone installed by hand: no app, so not shown.
+        apt = [apt_change(datetime(2026, 12, 5, 9, 0), installed=[("libvlc5", "3", True), ("firefox-locale-vi", "1", False),
+                                                                 ("libfoo1", "1", False)],
+                          removed=["libold1", "hunspell-vi"])]
+        self.assertEqual([], self.days(apt))
+
+    def test_a_removed_package_shows_when_it_is_an_app_of_the_archive(self):
+        asked: list[bool] = []
+
+        def archive():
+            asked.append(True)
+            return {"gparted": ("GParted", "gparted")}
+
+        # htop: installed and removed in a terminal, no app of the archive; sssd: taken away by the installer.
+        apt = [apt_change(datetime(2026, 12, 4, 9, 0), installed=[("gparted", "1.5", False), ("htop", "3", False)]),
+               apt_change(datetime(2026, 12, 5, 9, 0), removed=["gparted", "htop", "sssd", "libold1"])]
+        days = self.days(apt, archive=archive)
+        self.assertEqual([("2026-12-05", [("remove", "GParted")], 0),
+                          ("2026-12-04", [("install", "GParted")], 0)], self.kinds(days))
+        self.assertEqual(("gparted", "gparted"), (days[0].changes[0].package, days[0].changes[0].icon))
+        self.assertEqual([True], asked)   # read once
+        # Installed again since: both rows read as Installed names it.
+        back = [*ENTRIES, entry("deb:gparted", "GParted", ["gparted"])]
+        again = self.days([*apt, apt_change(datetime(2026, 12, 5, 10, 0), installed=[("gparted", "1.5", False)])],
+                          entries=back, archive=archive)
+        self.assertEqual([("install", "GParted"), ("remove", "GParted")], self.kinds(again)[0][1])
+        self.assertEqual("deb:gparted", again[0].changes[1].entry_id)
+
+    def test_flatpak_apps_and_runtimes(self):
+        flatpak = [FlatpakEvent(datetime(2026, 12, 5, 9, 0), "deploy install", "org.onlyoffice.desktopeditors",
+                                "stable", "system"),
+                   FlatpakEvent(datetime(2026, 12, 5, 9, 0), "deploy install", "org.freedesktop.Platform", "24.08",
+                                "system"),
+                   FlatpakEvent(datetime(2026, 12, 5, 10, 0), "deploy update", "org.gnome.Platform", "47", "system"),
+                   FlatpakEvent(datetime(2026, 12, 5, 11, 0), "uninstall", "io.github.example.Notes", "stable",
+                                "user")]
+        self.assertEqual([("2026-12-05", [("remove", "Notes"), ("install", "ONLYOFFICE")], 1)],
+                         self.kinds(self.days(flatpak=flatpak)))
+
+    def test_nothing_the_installer_did(self):
+        apt = [apt_change(datetime(2026, 12, 4, 10, 58), removed=["gparted"]),
+               apt_change(datetime(2026, 12, 4, 11, 13), installed=[("vlc", "3.0", False)])]
+        days = history.change_days(ENTRIES, CATALOG, apt, [], [], NOW, since=datetime(2026, 12, 4, 11, 0, 13),
+                                   archive=lambda: {"gparted": ("GParted", "gparted")})
+        self.assertEqual([("2026-12-04", [("install", "VLC")], 0)], self.kinds(days))
+
+    def test_change_day_json_round_trip(self):
+        apt = [apt_change(datetime(2026, 12, 3, 9, 0), installed=[("vlc", "3.0", False)])]
+        for day in self.days(apt):
+            self.assertEqual(day, history.change_day_from_dict(json.loads(json.dumps(history.change_day_to_dict(day)))))
+
+
 if __name__ == "__main__":
     unittest.main()
