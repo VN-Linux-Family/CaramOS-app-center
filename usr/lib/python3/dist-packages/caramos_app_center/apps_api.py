@@ -42,7 +42,8 @@ API_BASE = "https://apps-api.vietnamlinuxfamily.net"
 # screenshots), written by the site's Worker: backend/src/lib/dump.ts in VN-Linux-Family/apps-vietnamlinuxfamily.
 INDEX_URL = "https://apps-media.vietnamlinuxfamily.net/data/v1/index.json"
 SITE_APP_URL = "https://apps.vietnamlinuxfamily.net/app/{slug}"
-ICON_HOSTS = ("apps-media.vietnamlinuxfamily.net", "dl.flathub.org", "flathub.org")
+ICON_HOSTS = ("apps-media.vietnamlinuxfamily.net", "dl.flathub.org", "flathub.org",
+              "appstream.ubuntu.com")   # the last: icons and screenshots of the Ubuntu archive's apps (apt_apps.py)
 API_TTL = 3600   # an answer this young is fresh
 API_STALE = 7 * 86400   # an answer this young is still shown at once, and refreshed in the background
 API_WORKERS = 4
@@ -121,6 +122,12 @@ class SiteApp:
     category_name: str
     featured: bool
     verified: bool
+    # An app of the Ubuntu archive (apt_apps.py), not of the site: the package that installs it, its launcher and its
+    # screenshots. Installed with the helper's pkg-install, opened by its launcher.
+    apt_package: str = ""
+    desktop_id: str = ""
+    icon_name: str = ""
+    screenshots: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -250,7 +257,7 @@ def _https(value: object) -> str:
 
 
 def icon_url_ok(url: object) -> bool:
-    """Only https from the site's own media server or Flathub's."""
+    """Only https from the site's own media server, Flathub's or the Ubuntu archive's (ICON_HOSTS)."""
 
     if not isinstance(url, str):
         return False
@@ -1074,21 +1081,42 @@ class AppsApi:
             return None
 
 
+def site_app_of(app, lang: str) -> SiteApp:
+    """An app of the Ubuntu archive (apt_apps.AptApp) as Find apps shows the site's apps."""
+
+    return SiteApp(slug=f"apt-{app.package}", name=app.name(lang), short_desc=app.summary(lang),
+                   description=app.description(lang), icon_url=app.icon_url if icon_url_ok(app.icon_url) else "",
+                   flatpak_id="", download_url="", website_url=app.homepage, source_code_url="", license=app.license,
+                   developer=app.developer, rating=None, review_count=0, category_slug="", category_name="",
+                   featured=False, verified=False, apt_package=app.package, desktop_id=app.desktop_id,
+                   icon_name=app.icon_name, screenshots=app.screenshots)
+
+
 def _fold(text: str) -> str:
     text = unicodedata.normalize("NFD", text.casefold().replace("đ", "d"))
     return "".join(ch for ch in text if not unicodedata.combining(ch))
 
 
+_WORDS = re.compile(r"[a-z0-9]+")
+
+
 def catalog_matches(catalog: Catalog, query: str) -> list[App]:
-    """The catalog's apps whose name, id or summary holds the query, ignoring case and accents."""
+    """The catalog's apps whose name, id or summary holds the query, ignoring case and accents, or whose name, id,
+    summary or keywords have a word starting with each word of the query ("quan ly hoc sinh" finds Veyon)."""
 
     needle = _fold(query.strip())
+    words = _WORDS.findall(needle)
     if not needle:
         return []
     found = []
     for app in catalog.apps.values():
-        haystack = " ".join([app.name, app.id, *(str(v) for v in app.summary.values())])
-        if needle in _fold(haystack):
+        haystack = _fold(" ".join([app.name, app.id, *(str(v) for v in app.summary.values())]))
+        if needle in haystack:
+            found.append(app)
+            continue
+        more = [" ".join(v) for v in (app.keywords or {}).values()]
+        have = _WORDS.findall(_fold(" ".join([haystack, *more])))
+        if words and all(any(word_of.startswith(word) for word_of in have) for word in words):
             found.append(app)
     return found
 

@@ -126,6 +126,8 @@ REINSTALL_STEPS: dict[str, tuple[str, ...]] = {
     "zalo-full": ("install",),
     # zoom.us's latest .deb: the installed version stays, a newer one upgrades.
     "zoom": ("install",),
+    # The newest archive, checked against its sha256, unpacked next to /opt/ventoy and moved over it in one step.
+    "ventoy": ("install",),
 }
 
 

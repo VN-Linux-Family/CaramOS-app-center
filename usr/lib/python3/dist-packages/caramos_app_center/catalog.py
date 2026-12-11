@@ -144,6 +144,11 @@ class App:
     # Where a recipe takes the app from, when that is not the developer: "ubuntu" (Veyon 4.7, from Ubuntu's archive),
     # "caramos-package" (Veyon 4.11, from the CaramOS PPA) or "wine" (LINE: the developer's Windows app through Wine).
     recipe_source: str = ""
+    # Words people search with that its name and summary do not say ("quản lý học sinh" for Veyon), per language.
+    keywords: Mapping[str, tuple[str, ...]] | None = None
+    # Ubuntu packages this app stands for: search does not offer them from Ubuntu's archive next to it (Veyon Master
+    # from Ubuntu would replace the Veyon the App Center installs).
+    archive_packages: tuple[str, ...] = ()
 
     def remove_note_text(self, environ: Mapping[str, str] | None = None) -> str:
         return localized(self.remove_note, environ) if self.remove_note else ""
@@ -339,8 +344,10 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
                                               and detect["appimage"].endswith(".AppImage")),
                  f"{where}: detect appimage must be a plain path under /opt that ends in .AppImage")
         for key in ("file", "not_file"):
-            _require(key not in detect or (isinstance(detect[key], str) and detect[key].startswith("/etc/")),
-                     f"{where}: detect {key} must be a path under /etc")
+            # /etc for a setting a recipe writes, /opt for an app a recipe unpacks there (Ventoy).
+            _require(key not in detect or (isinstance(detect[key], str) and detect[key].startswith(("/etc/", "/opt/"))
+                                           and os.path.normpath(detect[key]) == detect[key]),
+                     f"{where}: detect {key} must be a plain path under /etc or /opt")
     _require(method in ("flatpak", "apt", "web") or detect is not None, f"{where}: needs detect to know when it is installed")
     _require(method != "web" or detect is None, f"{where}: a website is installed when its launcher is there")
     badge = str(raw.get("badge") or "")
@@ -368,6 +375,10 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
              f"{where}: source is ubuntu, caramos-package or wine")
     _require(not recipe_source or method == "recipe", f"{where}: source only applies to a recipe")
     _require(warning is None or method != "preinstalled", f"{where}: an app CaramOS comes with is never installed")
+    keywords = _bilingual(raw, "keywords", where, is_list=True) if "keywords" in raw else None
+    archive_packages = raw.get("archive_packages", [])
+    _require(isinstance(archive_packages, list) and all(isinstance(p, str) and DEB_RE.fullmatch(p) for p in archive_packages),
+             f"{where}: archive_packages needs package names")
     return App(
         id=app_id,
         # "name_en": the name in English sessions, for the few apps whose name is Vietnamese (CaramOS Doanh nghiệp).
@@ -394,6 +405,8 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
         warning=warning,
         remove_note=remove_note,
         recipe_source=recipe_source,
+        keywords={language: tuple(words) for language, words in keywords.items()} if keywords else None,
+        archive_packages=tuple(archive_packages),
     )
 
 
@@ -469,6 +482,15 @@ def flathub_app(app_id: str, *, name: str, summary: str, size_mb: int, website: 
     return App(id=app_id, name=name or app_id, category="", method="flatpak", targets=(app_id,),
                summary={"vi": summary, "en": summary}, pros={"vi": [], "en": []}, cons={"vi": [], "en": []},
                size_mb=max(1, size_mb), website=website, icon=icon, icon_name="" if icon else "application-x-executable")
+
+
+def apt_app(package: str, *, name: str, summary: str, website: str = "") -> App:
+    """An app of the Ubuntu archive that the catalog does not have (Find apps, apt_apps.py): installed and removed with
+    the helper's pkg-install and pkg-remove, its id the package name."""
+
+    return App(id=package, name=name or package, category="", method="apt", targets=(package,),
+               summary={"vi": summary, "en": summary}, pros={"vi": [], "en": []}, cons={"vi": [], "en": []},
+               size_mb=1, website=website, icon="", icon_name="application-x-executable")
 
 
 def data_dir() -> Path:

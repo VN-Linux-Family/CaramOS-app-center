@@ -22,8 +22,8 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from ..i18n import _, ngettext
 
-from .. import firstrun, flatpak_ops, links, problem, windows_files
-from ..catalog import App, Catalog, data_dir, flathub_app
+from .. import apt_apps, firstrun, flatpak_ops, links, problem, updates, windows_files
+from ..catalog import App, Catalog, apt_app, data_dir, flathub_app
 from ..detect import flatpak_app_installed, flatpak_runtime_installed, installed_apps, installed_flatpaks
 from ..flathub import FlathubApp, FlathubError, fetch_app, fetch_icon
 from ..picker_memory import PickerMemory, memory_file
@@ -208,7 +208,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.search_view = SearchView(self.catalog, api, installed=lambda: self.installed,
                                       installed_flatpaks=lambda: self.flatpaks, on_catalog_action=self._store_action,
                                       on_flathub=self._site_app_action, monitor=self.network,
-                                      online=self._online, icons=self.icon_loader)
+                                      online=self._online, icons=self.icon_loader,
+                                      load_apt_apps=lambda: apt_apps.load(updates.cache_dir(Path.home(), os.environ)))
         self._refresh_flatpaks()
         return self.search_view
 
@@ -738,6 +739,9 @@ class MainWindow(Adw.ApplicationWindow):
         or of its slug when it has none, goes through its own flow; any other installs from Flathub like an install
         link does."""
 
+        if site.apt_package:
+            self._archive_app_action(site, action)
+            return
         app = self.catalog.app_for_site(site.flatpak_id, site.slug)
         if app is not None:
             # The same app as one the catalog installs (maybe not from Flathub): never start its Flathub launcher.
@@ -760,6 +764,31 @@ class MainWindow(Adw.ApplicationWindow):
                                                                       helper_action="flathub-remove", stay=True))
         else:
             self._start_install([flathub], "install", after, helper_action="flathub-install", stay=True)
+
+    def _archive_app_action(self, site, action: str) -> None:
+        """Install, Open or Remove of an app of the Ubuntu archive (Find apps): one package, with the helper's
+        pkg-install or pkg-remove, which check it again as root (helper_actions.validate_packages)."""
+
+        if action == "open":
+            self._launch(site.desktop_id)
+            return
+        app = apt_app(site.apt_package, name=site.name, summary=site.short_desc, website=site.website_url)
+
+        def after(results: Results | None) -> None:
+            self.show_wizard(selection=self.wizard.selection if self.wizard is not None else None)
+            if results is not None:
+                self._report_change(app, action, results)
+
+        verb = "pkg-remove" if action == "remove" else "pkg-install"
+
+        def run() -> None:
+            self._start_install([app], action, after, helper_action=verb, helper_args=[app.id],
+                                groups={"packages": [app.id]}, stay=True)
+
+        if action == "remove":
+            self._confirm_remove(app, run)
+        else:
+            run()
 
     def _report_change(self, app: App, action: str, results: Results) -> None:
         """How one app's install or removal went: a toast, or, when the removal was refused because other software
