@@ -104,7 +104,8 @@
       "size_mb": 1300,
       "website": "https://www.onlyoffice.com/",
       "install": {"flatpak": "org.onlyoffice.desktopeditors"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["soạn thảo văn bản", "word", "excel", "powerpoint", "bảng tính", "trình chiếu", "microsoft office", "đọc file docx"], "en": ["word processor", "spreadsheet", "presentation", "microsoft office", "docx", "xlsx", "pptx"]}
     },
     {
       "id": "chitup-office",
@@ -124,7 +125,8 @@
       "website": "https://chitup.com/",
       "install": {"recipe": "chitup-office"},
       "detect": {"appimage": "/opt/chitup-office/CHITUP-Office.AppImage"},
-      "licence": {"class": "freeware", "note": {"vi": "Của người Việt làm. Miễn phí cho cá nhân, kích hoạt cho 1 máy. Mã nguồn đóng; giá cho doanh nghiệp chưa công bố.", "en": "Made in Vietnam. Free for personal use, activated on 1 computer. Closed source; the price for companies is not announced yet."}}
+      "licence": {"class": "freeware", "note": {"vi": "Của người Việt làm. Miễn phí cho cá nhân, kích hoạt cho 1 máy. Mã nguồn đóng; giá cho doanh nghiệp chưa công bố.", "en": "Made in Vietnam. Free for personal use, activated on 1 computer. Closed source; the price for companies is not announced yet."}},
+      "keywords": {"vi": ["soạn thảo văn bản", "word", "excel", "powerpoint", "bảng tính", "trình chiếu", "microsoft office", "đọc file docx"], "en": ["word processor", "spreadsheet", "presentation", "microsoft office", "docx", "xlsx", "pptx"]}
     },
     {
       "id": "wps-office",
@@ -145,7 +147,8 @@
       "install": {"recipe": "wps-office"},
       "flathub": "com.wps.Office",
       "detect": {"deb": "wps-office"},
-      "licence": {"class": "unknown", "note": {"vi": "Mã nguồn đóng; điều khoản dùng trong công ty chưa rõ ràng, hãy hỏi Kingsoft trước khi dùng cho công việc.", "en": "Closed source; the terms for company use are unclear, ask Kingsoft before using it for work."}}
+      "licence": {"class": "unknown", "note": {"vi": "Mã nguồn đóng; điều khoản dùng trong công ty chưa rõ ràng, hãy hỏi Kingsoft trước khi dùng cho công việc.", "en": "Closed source; the terms for company use are unclear, ask Kingsoft before using it for work."}},
+      "keywords": {"vi": ["soạn thảo văn bản", "word", "excel", "powerpoint", "bảng tính", "trình chiếu", "microsoft office", "đọc file docx"], "en": ["word processor", "spreadsheet", "presentation", "microsoft office", "docx", "xlsx", "pptx"]}
     },
     {
       "id": "libreoffice",
@@ -164,7 +167,8 @@
       "size_mb": 800,
       "website": "https://www.libreoffice.org/",
       "install": {"flatpak": "org.libreoffice.LibreOffice"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["soạn thảo văn bản", "word", "excel", "powerpoint", "bảng tính", "trình chiếu", "microsoft office", "đọc file docx"], "en": ["word processor", "spreadsheet", "presentation", "microsoft office", "docx", "xlsx", "pptx"]}
     },
     {
       "id": "google-chrome",
@@ -186,7 +190,8 @@
       "install": {"recipe": "google-chrome"},
       "flathub": "com.google.Chrome",
       "detect": {"deb": "google-chrome-stable"},
-      "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Google.", "en": "Free of charge but closed source, under Google's terms."}}
+      "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Google.", "en": "Free of charge but closed source, under Google's terms."}},
+      "keywords": {"vi": ["trình duyệt", "duyệt web", "lướt web"], "en": ["web browser"]}
     },
     {
       "id": "coccoc",
@@ -206,7 +211,8 @@
       "website": "https://coccoc.com/",
       "install": {"recipe": "coccoc"},
       "detect": {"deb": "coccoc-browser-stable"},
-      "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Cốc Cốc.", "en": "Free of charge but closed source, under Cốc Cốc's terms."}}
+      "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Cốc Cốc.", "en": "Free of charge but closed source, under Cốc Cốc's terms."}},
+      "keywords": {"vi": ["trình duyệt", "duyệt web", "lướt web"], "en": ["web browser"]}
     },
     {
       "id": "microsoft-edge",
@@ -227,7 +233,8 @@
       "install": {"recipe": "microsoft-edge"},
       "flathub": "com.microsoft.Edge",
       "detect": {"deb": "microsoft-edge-stable"},
-      "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Microsoft.", "en": "Free of charge but closed source, under Microsoft's terms."}}
+      "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Microsoft.", "en": "Free of charge but closed source, under Microsoft's terms."}},
+      "keywords": {"vi": ["trình duyệt", "duyệt web"], "en": ["web browser"]}
     },
     {
       "id": "brave",
@@ -246,7 +253,8 @@
       "size_mb": 420,
       "website": "https://brave.com/",
       "install": {"flatpak": "com.brave.Browser"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["trình duyệt", "chặn quảng cáo"], "en": ["web browser", "ad blocker"]}
     },
     {
       "id": "firefox",
@@ -267,7 +275,8 @@
       "install": {"preinstalled": true},
       "flathub": "org.mozilla.firefox",
       "detect": {"deb": "firefox"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["trình duyệt", "duyệt web"], "en": ["web browser"]}
     },
     {
       "id": "zalo-full",
@@ -288,7 +297,8 @@
       "install": {"recipe": "zalo-full"},
       "community": true,
       "detect": {"zalo_flavour": "full"},
-      "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Zalo.", "en": "Free of charge but closed source, under Zalo's terms."}}
+      "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Zalo.", "en": "Free of charge but closed source, under Zalo's terms."}},
+      "keywords": {"vi": ["nhắn tin", "gọi điện", "chat"], "en": ["messaging", "chat", "video call"]}
     },
     {
       "id": "line",
@@ -354,7 +364,8 @@
       "size_mb": 200,
       "website": "https://telegram.org/",
       "install": {"flatpak": "org.telegram.desktop"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["nhắn tin", "chat"], "en": ["messaging", "chat"]}
     },
     {
       "id": "zoom",
@@ -375,7 +386,8 @@
       "install": {"recipe": "zoom"},
       "flathub": "us.zoom.Zoom",
       "detect": {"deb": "zoom"},
-      "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Zoom. Gói miễn phí giới hạn thời lượng cuộc họp.", "en": "Free of charge but closed source, under Zoom's terms. The free plan limits meeting length."}}
+      "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Zoom. Gói miễn phí giới hạn thời lượng cuộc họp.", "en": "Free of charge but closed source, under Zoom's terms. The free plan limits meeting length."}},
+      "keywords": {"vi": ["họp trực tuyến", "học trực tuyến", "họp online", "gọi video"], "en": ["video meeting", "online class"]}
     },
     {
       "id": "teams",
@@ -394,7 +406,8 @@
       "size_mb": 300,
       "website": "https://github.com/IsmaelMartinez/teams-for-linux",
       "install": {"flatpak": "com.github.IsmaelMartinez.teams_for_linux"},
-      "licence": {"class": "free", "note": {"vi": "Ứng dụng mã nguồn mở, dùng miễn phí; tài khoản Microsoft Teams theo điều khoản của Microsoft.", "en": "Open source app, free to use; the Microsoft Teams account is under Microsoft's terms."}}
+      "licence": {"class": "free", "note": {"vi": "Ứng dụng mã nguồn mở, dùng miễn phí; tài khoản Microsoft Teams theo điều khoản của Microsoft.", "en": "Open source app, free to use; the Microsoft Teams account is under Microsoft's terms."}},
+      "keywords": {"vi": ["họp trực tuyến", "họp online", "microsoft teams"], "en": ["video meeting", "microsoft teams"]}
     },
     {
       "id": "discord",
@@ -434,7 +447,8 @@
       "website": "https://packages.ubuntu.com/noble/ttf-mscorefonts-installer",
       "install": {"recipe": "ms-fonts"},
       "detect": {"deb": "ttf-mscorefonts-installer"},
-      "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Microsoft. Được dùng, không được bán lại.", "en": "Free of charge but closed source, under Microsoft's terms. They may be used, not resold."}}
+      "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Microsoft. Được dùng, không được bán lại.", "en": "Free of charge but closed source, under Microsoft's terms. They may be used, not resold."}},
+      "keywords": {"vi": ["phông chữ", "font chữ", "times new roman", "arial"], "en": ["fonts", "times new roman", "arial"]}
     },
     {
       "id": "vlc",
@@ -455,7 +469,8 @@
       "install": {"apt": ["vlc"]},
       "flathub": "org.videolan.VLC",
       "detect": {"deb": "vlc"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["xem phim", "nghe nhạc", "xem video", "mở file mp4"], "en": ["video player", "music player", "mp4"]}
     },
     {
       "id": "obs-studio",
@@ -474,7 +489,8 @@
       "size_mb": 450,
       "website": "https://obsproject.com/",
       "install": {"flatpak": "com.obsproject.Studio"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["ghi màn hình", "quay màn hình", "phát trực tiếp", "livestream"], "en": ["screen recorder", "livestream"]}
     },
     {
       "id": "rustdesk",
@@ -493,7 +509,8 @@
       "size_mb": 70,
       "website": "https://rustdesk.com/",
       "install": {"flatpak": "com.rustdesk.RustDesk"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["điều khiển từ xa", "hỗ trợ từ xa", "teamviewer", "ultraviewer", "truy cập máy từ xa"], "en": ["remote desktop", "remote support", "teamviewer", "ultraviewer"]}
     },
     {
       "id": "anydesk",
@@ -514,7 +531,8 @@
       "install": {"recipe": "anydesk"},
       "flathub": "com.anydesk.Anydesk",
       "detect": {"deb": "anydesk"},
-      "licence": {"class": "commercial", "note": {"vi": "Miễn phí cho cá nhân dùng ở nhà; công ty, trường học cần mua giấy phép của AnyDesk. Mã nguồn đóng.", "en": "Free for personal use at home; companies and schools need a licence from AnyDesk. Closed source."}}
+      "licence": {"class": "commercial", "note": {"vi": "Miễn phí cho cá nhân dùng ở nhà; công ty, trường học cần mua giấy phép của AnyDesk. Mã nguồn đóng.", "en": "Free for personal use at home; companies and schools need a licence from AnyDesk. Closed source."}},
+      "keywords": {"vi": ["điều khiển từ xa", "hỗ trợ từ xa", "teamviewer", "ultraviewer", "truy cập máy từ xa"], "en": ["remote desktop", "remote support", "teamviewer", "ultraviewer"]}
     },
     {
       "id": "openconnect",
@@ -556,7 +574,8 @@
       "install": {"apt": ["fcitx5-chinese-addons", "fcitx5-pinyin", "fcitx5-table", "fcitx5-module-chttrans", "fcitx5-module-fullwidth", "fcitx5-module-pinyinhelper"]},
       "recommends": false,
       "detect": {"deb": "fcitx5-pinyin"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["gõ tiếng Trung", "gõ chữ Hán", "pinyin", "bộ gõ"], "en": ["chinese input", "pinyin", "input method"]}
     },
     {
       "id": "gimp",
@@ -575,7 +594,8 @@
       "size_mb": 450,
       "website": "https://www.gimp.org/",
       "install": {"flatpak": "org.gimp.GIMP"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["chỉnh sửa ảnh", "photoshop", "sửa ảnh"], "en": ["photo editor", "photoshop"]}
     },
     {
       "id": "thunderbird",
@@ -594,7 +614,8 @@
       "size_mb": 300,
       "website": "https://www.thunderbird.net/",
       "install": {"flatpak": "org.mozilla.Thunderbird"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["email", "thư điện tử", "gmail", "outlook", "đọc mail"], "en": ["email", "mail client", "gmail", "outlook"]}
     },
     {
       "id": "inkscape",
@@ -613,7 +634,8 @@
       "size_mb": 840,
       "website": "https://inkscape.org/",
       "install": {"flatpak": "org.inkscape.Inkscape"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["vẽ logo", "thiết kế", "illustrator", "corel"], "en": ["vector drawing", "illustrator", "logo"]}
     },
     {
       "id": "kdenlive",
@@ -632,7 +654,8 @@
       "size_mb": 1100,
       "website": "https://kdenlive.org/",
       "install": {"flatpak": "org.kde.kdenlive"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["cắt video", "dựng phim", "biên tập video", "edit video"], "en": ["video editor"]}
     },
     {
       "id": "spotify",
@@ -734,7 +757,8 @@
       "install": {"apt": ["klavaro"]},
       "flathub": "net.sourceforge.Klavaro",
       "detect": {"deb": "klavaro"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["luyện gõ phím", "gõ 10 ngón", "học đánh máy"], "en": ["typing tutor"]}
     },
     {
       "id": "kturtle",
@@ -836,7 +860,8 @@
       "install": {"apt": ["stellarium"]},
       "flathub": "org.stellarium.Stellarium",
       "detect": {"deb": "stellarium"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["thiên văn", "bầu trời", "sao"], "en": ["astronomy", "planetarium"]}
     },
     {
       "id": "klickety",
@@ -878,7 +903,8 @@
       "install": {"apt": ["ktouch"]},
       "flathub": "org.kde.ktouch",
       "detect": {"deb": "ktouch"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["luyện gõ phím", "gõ 10 ngón", "học đánh máy"], "en": ["typing tutor"]}
     },
     {
       "id": "kolourpaint",
@@ -919,7 +945,8 @@
       "website": "https://github.com/tux4kids/tuxtype",
       "install": {"apt": ["tuxtype"]},
       "detect": {"deb": "tuxtype"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["luyện gõ phím", "học đánh máy"], "en": ["typing game"]}
     },
     {
       "id": "minimouse",
@@ -1037,6 +1064,11 @@
       "install": {"recipe": "veyon-4-11"},
       "source": "caramos-package",
       "detect": {"deb": "veyon-service", "not_file": "/etc/apt/preferences.d/caramos-veyon-4-7.pref"},
+      "keywords": {
+        "vi": ["quản lý phòng máy", "quản lý học sinh", "quản lý lớp học", "giám sát màn hình học sinh", "điều khiển máy học sinh", "trình chiếu cho cả lớp"],
+        "en": ["computer lab management", "classroom management", "monitor student screens", "control student computers"]
+      },
+      "archive_packages": ["veyon-master", "veyon-configurator", "veyon-service", "veyon-plugins"],
       "remove_note": {"vi": "Veyon bị gỡ khỏi máy này. Máy đang trong Phòng máy sẽ không nối được với máy giáo viên cho tới khi cài lại một trong hai bản Veyon. Muốn đổi bản thì không cần gỡ: cài bản kia là\u00a0được.", "en": "Veyon is removed from this computer. A computer of Computer Lab cannot connect to the teacher's until one of the two Veyon versions is installed again. To change versions there is no need to remove it: install the other\u00a0one."},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (GPL), dùng miễn phí, kể cả trong công ty.", "en": "Open source (GPL), free to use, also in companies."}}
     },
@@ -1060,6 +1092,11 @@
       "install": {"recipe": "veyon-4-7"},
       "source": "ubuntu",
       "detect": {"deb": "veyon-service", "file": "/etc/apt/preferences.d/caramos-veyon-4-7.pref"},
+      "keywords": {
+        "vi": ["quản lý phòng máy", "quản lý học sinh", "quản lý lớp học", "giám sát màn hình học sinh", "điều khiển máy học sinh", "trình chiếu cho cả lớp"],
+        "en": ["computer lab management", "classroom management", "monitor student screens", "control student computers"]
+      },
+      "archive_packages": ["veyon-master", "veyon-configurator", "veyon-service", "veyon-plugins"],
       "remove_note": {"vi": "Veyon bị gỡ khỏi máy này. Máy đang trong Phòng máy sẽ không nối được với máy giáo viên cho tới khi cài lại một trong hai bản Veyon. Muốn đổi bản thì không cần gỡ: cài bản kia là\u00a0được.", "en": "Veyon is removed from this computer. A computer of Computer Lab cannot connect to the teacher's until one of the two Veyon versions is installed again. To change versions there is no need to remove it: install the other\u00a0one."},
       "warning": {
         "heading": {"vi": "Đưa Veyon về bản 4.7.5?", "en": "Go back to Veyon 4.7.5?"},
@@ -1095,7 +1132,8 @@
       "install": {"apt": ["caramos-business"]},
       "detect": {"deb": "caramos-business"},
       "caramos": true,
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở. Đang dùng thử miễn phí; sau này có thể thu phí cho doanh nghiệp, sẽ báo trước.", "en": "Open source. Free during the trial; it may become paid for companies later, with notice."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở. Đang dùng thử miễn phí; sau này có thể thu phí cho doanh nghiệp, sẽ báo trước.", "en": "Open source. Free during the trial; it may become paid for companies later, with notice."}},
+      "keywords": {"vi": ["quản lý máy nhân viên", "quản lý công ty"], "en": ["manage company computers"]}
     },
     {
       "id": "remmina",
@@ -1116,7 +1154,8 @@
       "install": {"apt": ["remmina", "remmina-plugin-rdp", "remmina-plugin-vnc", "remmina-plugin-secret"]},
       "flathub": "org.remmina.Remmina",
       "detect": {"deb": "remmina"},
-      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
+      "keywords": {"vi": ["remote desktop", "máy Windows từ xa", "rdp"], "en": ["remote desktop", "rdp", "windows"]}
     },
     {
       "id": "caramos-ky-so",

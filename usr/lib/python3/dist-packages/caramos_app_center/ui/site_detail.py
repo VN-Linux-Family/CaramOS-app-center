@@ -127,7 +127,8 @@ class SiteDetailPage(Adw.NavigationPage):
         description = plain_text(app.description)
         if description:
             box.append(section(_("About"), self._text_row(description)))
-        box.append(section(_("Links"), self._links(app)))
+        if app.website_url or app.source_code_url or not app.apt_package:
+            box.append(section(_("Links"), self._links(app)))
 
         view = Adw.ToolbarView()
         view.add_top_bar(Adw.HeaderBar())
@@ -159,7 +160,9 @@ class SiteDetailPage(Adw.NavigationPage):
         for sentence in (made_by_sentence(app.developer, app.license), rating_sentence(app.rating, app.review_count)):
             if sentence:
                 texts.append(secondary(sentence))
-        if not app.flatpak_id:
+        if app.apt_package:
+            texts.append(secondary(_("From the Ubuntu software archive.")))
+        elif not app.flatpak_id:
             texts.append(secondary(_("The App Center cannot install this app yet. The developer's page explains how "
                                      "to install it.")))
         header.append(texts)
@@ -171,7 +174,8 @@ class SiteDetailPage(Adw.NavigationPage):
     def _fill_buttons(self) -> None:
         app, buttons = self.app, self.buttons
         current = buttons.get_first_child()
-        if self._job is not None and app.flatpak_id:
+        installable = bool(app.flatpak_id or app.apt_package)
+        if self._job is not None and installable:
             if isinstance(current, JobProgress):
                 current.set_job(*self._job)
                 return
@@ -185,10 +189,11 @@ class SiteDetailPage(Adw.NavigationPage):
         while current is not None:
             buttons.remove(current)
             current = buttons.get_first_child()
-        if app.flatpak_id and self._installed:
-            buttons.append(self._button(_("Open"), lambda: self._on_action("open"), "suggested-action"))
+        if installable and self._installed:
+            if app.flatpak_id or app.desktop_id:
+                buttons.append(self._button(_("Open"), lambda: self._on_action("open"), "suggested-action"))
             buttons.append(self._button(_("Remove"), lambda: self._on_action("remove")))
-        elif app.flatpak_id:
+        elif installable:
             buttons.append(self._button(_("Install"), lambda: self._on_action("install"), "suggested-action"))
         elif app.download_url or app.website_url:
             url = app.download_url or app.website_url
@@ -233,8 +238,10 @@ class SiteDetailPage(Adw.NavigationPage):
 
     def _links(self, app: SiteApp) -> Gtk.ListBox:
         listbox = boxed_list()
-        entries = [(_("Website"), app.website_url), (_("Source code"), app.source_code_url),
-                   (_("See it on the VNLF apps site"), SITE_APP_URL.format(slug=urllib.parse.quote(app.slug, safe="")))]
+        entries = [(_("Website"), app.website_url), (_("Source code"), app.source_code_url)]
+        if not app.apt_package:   # the archive's apps are not on the site
+            entries.append((_("See it on the VNLF apps site"),
+                            SITE_APP_URL.format(slug=urllib.parse.quote(app.slug, safe=""))))
         for title, url in entries:
             if not url:
                 continue

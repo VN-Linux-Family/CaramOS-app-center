@@ -13,7 +13,7 @@ from ..i18n import _
 
 from ..apps_api import SiteApp
 from ..catalog import App
-from .common import JobProgress, app_icon, generic_icon, label, open_uri, secondary
+from .common import JobProgress, app_icon, generic_icon, label, open_uri, secondary, themed_image
 
 TILE_ICON_SIZE = 48
 # A tile asks for this width. GTK 4.14's FlowBox counts how many tiles fit on a line from their natural width, so the
@@ -97,11 +97,17 @@ class AppTile(Gtk.FlowBoxChild):
 
 def site_tile(site: SiteApp, *, installed: bool, job: tuple[str, int] | None, on_open: Callable[[SiteApp], None],
               on_flathub: Callable[[SiteApp, str], None]) -> AppTile:
-    """An app of the VNLF apps site: Install for a Flatpak, else its download page."""
+    """An app of the VNLF apps site: Install for a Flatpak, else its download page. An app of the Ubuntu archive
+    (site.apt_package) installs too."""
 
-    flatpak = bool(site.flatpak_id)
-    tile = AppTile(site.name, site.short_desc, on_open=lambda: on_open(site), installed=installed,
-                   job=job if flatpak else None, installable=flatpak, url=site.download_url or site.website_url,
+    installable = bool(site.flatpak_id or site.apt_package)
+    icon = None
+    if site.icon_name and not site.icon_url:   # an archive app without a picture online: its theme icon, if any
+        icon = themed_image(site.icon_name, "application-x-executable", size=TILE_ICON_SIZE)
+        icon.set_valign(Gtk.Align.CENTER)
+        icon.add_css_class("app-icon")
+    tile = AppTile(site.name, site.short_desc, on_open=lambda: on_open(site), installed=installed, icon=icon,
+                   job=job if installable else None, installable=installable, url=site.download_url or site.website_url,
                    on_install=lambda: on_flathub(site, "install"))
     tile.site = site
     return tile

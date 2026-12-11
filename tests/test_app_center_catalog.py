@@ -198,6 +198,13 @@ class ShippedCatalogTests(unittest.TestCase):
         self.assertNotIn("com.valvesoftware.Steam", {app.flatpak_id for app in self.catalog.apps.values()})
         self.assertFalse((DATA / "icons" / "steam.png").exists())
 
+    def test_veyon_hides_the_veyon_of_ubuntus_archive(self) -> None:
+        # Veyon Master from Ubuntu's archive would replace the Veyon the App Center installs for Computer Lab.
+        for app_id in ("veyon-4-11", "veyon-4-7"):
+            app = self.catalog.app(app_id)
+            self.assertIn("veyon-master", app.archive_packages)
+            self.assertIn("quản lý học sinh", app.keywords["vi"])
+
     def test_photos_video_and_design(self) -> None:
         steps = {step.id: step for step in self.catalog.steps}
         self.assertEqual(("vlc", "spotify", "obs-studio", "kdenlive", "gimp", "inkscape"), steps["media"].apps)
@@ -381,6 +388,12 @@ class ValidationTests(unittest.TestCase):
     def test_rejects_missing_translation(self) -> None:
         self.broken(lambda d: d["apps"][0]["summary"].pop("en"))
         self.broken(lambda d: d["apps"][0]["pros"].update(vi=[]))
+        self.broken(lambda d: d["apps"][0].update(keywords={"vi": ["văn bản"]}))
+        self.broken(lambda d: d["apps"][0].update(keywords={"vi": "văn bản", "en": "text"}))
+
+    def test_rejects_bad_archive_packages(self) -> None:
+        self.broken(lambda d: d["apps"][0].update(archive_packages="veyon-master"))
+        self.broken(lambda d: d["apps"][0].update(archive_packages=["bad name!"]))
 
     def test_rejects_websites_outside_their_hosts(self) -> None:
         def site(**web):
