@@ -873,7 +873,7 @@ class MainWindow(Adw.ApplicationWindow):
         if site.apt_package:
             self._archive_app_action(site, action)
             return
-        app = self.catalog.app_for_site(site.flatpak_id, site.slug)
+        app = self.catalog.app_for_site(site.flatpak_id, site.slug, site.app_center_id)
         if app is not None:
             # The same app as one the catalog installs (maybe not from Flathub): never start its Flathub launcher.
             if action != "open":

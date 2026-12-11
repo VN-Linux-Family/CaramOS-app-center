@@ -35,7 +35,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from .catalog import FLATPAK_RE, App, Catalog
+from .catalog import FLATPAK_RE, ID_RE, App, Catalog
 
 API_BASE = "https://apps-api.vietnamlinuxfamily.net"
 # The site's whole list of apps (every category with its number of apps, every app without its long description or
@@ -128,6 +128,9 @@ class SiteApp:
     desktop_id: str = ""
     icon_name: str = ""
     screenshots: tuple[str, ...] = ()
+    # The catalog id of the App Center's own app for a site app that is not on Flathub (the site's app_center_id):
+    # the site's "Zalo for Linux" is the catalog's zalo-full. "" when the site names none.
+    app_center_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -312,6 +315,7 @@ def _parse_app(raw: object, lang: str) -> SiteApp:
         return (en or vi) if lang == "en" else (vi or en)
 
     flatpak_id = _text(raw.get("flatpak_id"))
+    app_center_id = _text(raw.get("app_center_id"))
     rating = raw.get("avg_rating")
     count = _count(raw.get("review_count"))
     has_rating = isinstance(rating, (int, float)) and not isinstance(rating, bool) and count > 0
@@ -335,6 +339,7 @@ def _parse_app(raw: object, lang: str) -> SiteApp:
         category_name=(category_en or category_vi) if lang == "en" else (category_vi or category_en),
         featured=bool(raw.get("is_featured")),
         verified=bool(raw.get("is_verified")),
+        app_center_id=app_center_id if ID_RE.fullmatch(app_center_id) else "",
     )
 
 
@@ -1124,5 +1129,5 @@ def catalog_matches(catalog: Catalog, query: str) -> list[App]:
 def merge_with_catalog(apps: list[SiteApp], catalog: Catalog, query: str) -> tuple[list[App], list[SiteApp]]:
     """The catalog's own matches first, then the site's apps without the ones the catalog already has."""
 
-    rest = [app for app in apps if not catalog.app_for_site(app.flatpak_id, app.slug)]
+    rest = [app for app in apps if not catalog.app_for_site(app.flatpak_id, app.slug, app.app_center_id)]
     return catalog_matches(catalog, query), rest
