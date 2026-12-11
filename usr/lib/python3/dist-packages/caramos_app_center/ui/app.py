@@ -26,7 +26,7 @@ import sys
 
 from ..i18n import _
 
-from .. import firstrun, renderer
+from .. import desktop_launcher, firstrun, renderer
 from ..catalog import CatalogError, data_dir, load_catalog
 
 APP_ID = "net.vietnamlinuxfamily.CaramOSAppCenter"
@@ -55,6 +55,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
 
+    if args.first_run:
+        desktop_launcher.refresh()  # every login: the Desktop copy of the launcher gets the App Center's icon
     if args.first_run and not firstrun.should_run():
         return 0
     if args.first_run:
