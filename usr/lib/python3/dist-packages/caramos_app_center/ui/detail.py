@@ -5,6 +5,8 @@ The store shows them as a page with a back button; the first-run picker in a dia
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from gi.repository import Adw, Gtk
 
 from ..i18n import _
@@ -14,7 +16,8 @@ from .common import (app_icon, boxed_list, label, open_uri, page_box, page_title
                      source_sentence, themed_image)
 
 
-def detail_content(app: App, action: Gtk.Widget | None = None) -> Gtk.Box:
+def detail_content(app: App, action: Gtk.Widget | None = None,
+                   on_report: Callable[[], None] | None = None) -> Gtk.Box:
     """The details as a page column; action (install or remove) goes at the right of the app's name."""
 
     box = page_box()
@@ -35,6 +38,10 @@ def detail_content(app: App, action: Gtk.Widget | None = None) -> Gtk.Box:
     box.append(section(_("Good to know"), _sentences(app.cons_list())))
     if app.website:
         box.append(website_list(app.website))
+    if on_report is not None:
+        from .report import report_button
+
+        box.append(report_button(on_report))
     return box
 
 

@@ -86,7 +86,8 @@ def _button(text: str, on_clicked: Callable[[], None], *css: str) -> Gtk.Button:
 
 
 def catalog_page(app: App, *, installed: bool, setup: str, on_install: Callable[[App], None],
-                 on_remove: Callable[[App], None], on_back: Callable[[], None] | None) -> Gtk.Widget:
+                 on_remove: Callable[[App], None], on_back: Callable[[], None] | None,
+                 on_report: Callable[[], None] | None = None) -> Gtk.Widget:
     """An app the App Center suggests: its own card, as the store shows it, with Install, or Installed and Remove."""
 
     if app.preinstalled:
@@ -95,7 +96,7 @@ def catalog_page(app: App, *, installed: bool, setup: str, on_install: Callable[
         action = installed_controls(app, on_remove)
     else:
         action = _button(_("Install"), lambda: on_install(app), "suggested-action")
-    column = detail_content(app, action)
+    column = detail_content(app, action, on_report)
     note = setup_note(setup) if app.method == "flatpak" and not installed else ""
     if note:
         column.append(paragraph(secondary(note, "paragraph")))
@@ -107,7 +108,8 @@ def catalog_page(app: App, *, installed: bool, setup: str, on_install: Callable[
 
 def flathub_page(info: FlathubApp, app: App, *, installed: bool, setup: str, runtime_missing: bool,
                  on_install: Callable[[App], None], on_remove: Callable[[App], None], on_later: Callable[[], None],
-                 on_back: Callable[[], None] | None) -> Gtk.Widget:
+                 on_back: Callable[[], None] | None,
+                 on_report: Callable[[], None] | None = None) -> Gtk.Widget:
     """A Flathub app the App Center does not suggest: what Flathub says about it, and Install / Later."""
 
     column = page_box()
@@ -147,6 +149,10 @@ def flathub_page(info: FlathubApp, app: App, *, installed: bool, setup: str, run
     column.append(heading)
     if info.homepage:
         column.append(website_list(info.homepage))
+    if on_report is not None:
+        from .report import report_button
+
+        column.append(report_button(on_report))
 
     bar = Gtk.Box(spacing=12)
     bar.add_css_class("action-bar")

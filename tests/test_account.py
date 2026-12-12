@@ -549,7 +549,7 @@ class HelpOthersFindTests(GtkCase, TempHome):
                             store=Store(self.path.with_name("app-requests.json")),
                             check=lambda ids, **signed: Checked(), open_requests=lambda skip=(): [canva],
                             account_state=self.state, search_apps=search or (lambda query: []),
-                            on_toast=self.toasts.append)
+                            on_toast=self.toasts.append, reports_mine=lambda device, **signed: [])
         window = self.Gtk.Window(child=view)
         self.addCleanup(window.destroy)
         view.refresh()

@@ -503,6 +503,39 @@ class WindowEntryTests(PageCase):
         self.assertEqual(("reinstall", {"deb:nginx": (False, f"nginx: {error}")}), (action, results))
         self.assertEqual(["deb:nginx"], [app.id for app in kwargs["apps"]])
 
+    def test_a_failure_is_reported_with_its_log_and_the_log_is_kept(self) -> None:
+        from caramos_app_center import app_logs, problem
+
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        env = patch.dict(os.environ, {"XDG_CACHE_HOME": cache.name})
+        env.start()
+        self.addCleanup(env.stop)
+        reported = []
+        self.window.report_app = lambda subject, **failure: reported.append((subject, failure))
+        with patch.object(problem, "help_available", lambda: False):
+            self.window.entries.action(self.entry("deb:nginx"), "reinstall")
+            self.finish(self.runs[0], {"event": "log", "line": "dpkg: error processing package nginx"},
+                        {"event": "done", "id": "nginx", "ok": False, "error": "broken", "code": "broken-packages"},
+                        code=1)
+            dialog = self.dialog()
+            self.assertEqual("Report to the CaramOS team", dialog.get_response_label("report"))
+            respond(dialog, "report")
+        (subject, failure), = reported
+        self.assertEqual(("nginx", "install", "install"), (subject.app_id, failure["kind"], failure["action"]))
+        self.assertIn("dpkg: error processing package nginx", failure["lines"])
+        run = app_logs.latest(("nginx",))
+        self.assertEqual(("install", False), (run.action, run.ok))
+        self.assertIn("dpkg: error processing package nginx", run.lines)
+
+    def test_the_entry_page_reports_the_entry(self) -> None:
+        reported = []
+        self.window.report_app = lambda subject, **failure: reported.append((subject, failure))
+        self.window.entries.open_entry(self.entry("deb:nginx"))
+        page = self.window.entries.entry_page()
+        self.click(page, "Report this app")
+        self.assertEqual([("nginx", {})], [(s.app_id, f) for s, f in reported])
+
     def test_user_level_actions_run_outside_the_helper(self) -> None:
         krita = replace(self.entry("catalog:onlyoffice"), id="flatpak:org.kde.krita", name="Krita", catalog_id="",
                         flatpak_id="org.kde.krita", flatpak_installation="user",

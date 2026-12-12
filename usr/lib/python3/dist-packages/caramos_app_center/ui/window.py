@@ -22,7 +22,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from ..i18n import _, ngettext
 
-from .. import apt_apps, firstrun, flatpak_ops, links, problem, updates, windows_files
+from .. import app_logs, app_reports, apt_apps, firstrun, flatpak_ops, links, problem, updates, windows_files
 from ..catalog import App, Catalog, apt_app, data_dir, flathub_app
 from ..detect import flatpak_app_installed, flatpak_runtime_installed, installed_apps, installed_flatpaks
 from ..flathub import FlathubApp, FlathubError, fetch_app, fetch_icon
@@ -38,6 +38,7 @@ from .install import InstallView, Results
 from .inventory_store import InventoryStore
 from .jobs import JobController, JobState, finished_text
 from .linkpage import catalog_page, flathub_page, loading_page
+from .report import Reporter
 from .shell import SECTIONS, Sidebar, about_dialog, section_title
 from .warning import ask_before_install
 from .windowspage import Asking, Choice, windows_loading_page, windows_page
@@ -125,6 +126,10 @@ class MainWindow(Adw.ApplicationWindow):
         # The member's VNLF account (VNLF ID): suggesting apps for others, backups in the account (owner 2026-12-12).
         self.account = AccountState()
         self.account.connect(self._requests_follow_account)
+        # Report this app (ui/report.py): the dialog of every app page and of the failures.
+        self.reporter = Reporter(account_state=self.account,
+                                 on_toast=lambda text: self.toasts.add_toast(Adw.Toast(title=text, timeout=6)),
+                                 on_sent=self._report_sent)
         self.sidebar = Sidebar(on_section=self.show_section, on_job_clicked=self._on_job_clicked,
                                account=AccountButton(self.account))
         # 300 px from a 1000 px window: with the window buttons on the left (Xfce, some looks of Tùy biến), the
@@ -185,21 +190,23 @@ class MainWindow(Adw.ApplicationWindow):
             return
         from ..app_requests import Store
 
+        email = member.email if member is not None else ""
         try:
-            store = Store.load()
-            if store.keep_account(member.email if member is not None else ""):
-                store.save()
+            for store in (Store.load(), app_reports.ReportStore.load()):
+                if store.keep_account(email):
+                    store.save()
         except OSError:
             return
         self._count_answers()
 
     def _count_answers(self) -> None:
-        """The answers to "Ask for an app" not seen yet, on the sidebar (the login check may have brought some)."""
+        """The answers to "Ask for an app" and to the reports (Report this app) not seen yet, on the sidebar (the login
+        check may have brought some)."""
 
         from ..app_requests import Store
 
         try:
-            unseen = len(Store.load().unseen())
+            unseen = len(Store.load().unseen()) + len(app_reports.ReportStore.load().unseen())
         except OSError:
             unseen = 0
         if self.section != "requests":
@@ -696,6 +703,10 @@ class MainWindow(Adw.ApplicationWindow):
             if self.install_view is not None:
                 self.last_apps = list(apps)
                 self.last_logs = {app_id: list(lines) for app_id, lines in self.install_view.logs.items()}
+                for app in apps:   # kept for Report this app (app_logs.py)
+                    if app.id in results:
+                        app_logs.record((app.id,), {"remove": "remove", "update": "update"}.get(action, "install"),
+                                        self.last_logs.get(app.id, []), ok=results[app.id][0])
                 self.last_reasons = dict(self.install_view.reasons)
                 self.last_codes = dict(self.install_view.codes)
                 self.last_finished = datetime.now()
@@ -874,6 +885,11 @@ class MainWindow(Adw.ApplicationWindow):
             if advice and advice != self.last_reasons.get(app.id, advice):
                 column.append(secondary(advice))
             box.append(column)
+            report = Gtk.Button(label=_("Report"), valign=Gtk.Align.CENTER,
+                                tooltip_text=_("Report to the CaramOS team"))
+            report.add_css_class("flat")
+            report.connect("clicked", lambda _button, a=app: self._report_failure(a, "install", results))
+            box.append(report)
             row.set_child(box)
             listbox.append(row)
         reasons = "\n".join(f"{app.name}: {self.last_reasons.get(app.id) or results.get(app.id, (False, ''))[1]}"
@@ -892,6 +908,10 @@ class MainWindow(Adw.ApplicationWindow):
         """Install or Remove of a catalog app outside the picker (Find apps): the window stays where it is and the app
         shows the progress; the picker is drawn again with what is installed now."""
 
+        if action == "report":
+            self.report_app(app_reports.subject_of_app(app))
+            return
+
         def after(results: Results | None) -> None:
             self.show_wizard(selection=self.wizard.selection if self.wizard is not None else None)
             if results is not None:
@@ -905,8 +925,11 @@ class MainWindow(Adw.ApplicationWindow):
     def _site_app_action(self, site, action: str) -> None:
         """Install, Open or Remove of an app of the VNLF apps site (Find apps). The catalog's own app of its Flathub id,
         or of its slug when it has none, goes through its own flow; any other installs from Flathub like an install
-        link does."""
+        link does. Report: Report this app about it."""
 
+        if action == "report":
+            self.report_app(app_reports.subject_of_site(site))
+            return
         if site.apt_package:
             self._archive_app_action(site, action)
             return
@@ -982,12 +1005,35 @@ class MainWindow(Adw.ApplicationWindow):
         dialog.present(self)
 
     def _result_toast(self, app: App, action: str, results: Results) -> Adw.Toast:
+        """A failure's toast has Report (Report to the CaramOS team): the report dialog, with Ask for help in it when
+        Feedback & Help is on this computer (a toast has one button)."""
+
         toast = Adw.Toast(title=_change_text(app, action, results), timeout=6)
-        if not results.get(app.id, (False, ""))[0] and problem.help_available():
-            toast.set_button_label(_("Ask for help"))
+        if not results.get(app.id, (False, ""))[0]:
+            toast.set_button_label(_("Report"))
             toast.set_timeout(0)   # the user may want the button: it stays until dismissed
-            toast.connect("button-clicked", lambda _toast: self._ask_for_help(action, results))
+            toast.connect("button-clicked", lambda _toast: self._report_failure(app, action, results))
         return toast
+
+    def _report_failure(self, app: App, action: str, results: Results) -> None:
+        """Report to the CaramOS team for an app the App Center could not install or remove: the kind chosen, the reason
+        and the installer's lines of this run attached."""
+
+        on_help = (lambda: self._ask_for_help(action, results)) if problem.help_available() else None
+        self.report_app(app_reports.subject_of_app(app), kind="install",
+                        action={"remove": "remove", "update": "update"}.get(action, "install"),
+                        error=results.get(app.id, (False, ""))[1], lines=list(self.last_logs.get(app.id, [])),
+                        on_help=on_help)
+
+    def report_app(self, subject, **failure) -> None:
+        """Report this app (ui/report.py) about subject (app_reports.Subject); failure: kind, action, error, lines,
+        on_help of a failure."""
+
+        self.reporter.open(self, subject, **failure)
+
+    def _report_sent(self, _report) -> None:
+        if self.requests_view is not None:
+            self.requests_view.reports_changed()
 
     def _ask_for_help(self, action: str, results: Results, *, apps: list[App] | None = None,
                       logs: dict[str, list[str]] | None = None, when: datetime | None = None) -> None:
@@ -1075,7 +1121,8 @@ class MainWindow(Adw.ApplicationWindow):
         setup = flatpak_ops.flathub_state() if app.method == "flatpak" else flatpak_ops.READY
         page = catalog_page(app, installed=app.id in self.installed, setup=setup,
                             on_install=lambda app_: self._ask_then_install(app_, lambda: self._link_install(app_, None)),
-                            on_remove=lambda app_: self._link_remove(app_, None), on_back=self._link_back_action())
+                            on_remove=lambda app_: self._link_remove(app_, None), on_back=self._link_back_action(),
+                            on_report=lambda: self.report_app(app_reports.subject_of_app(app)))
         self._set_page("link", page)
 
     def _fetch_flathub(self, app_id: str) -> None:
@@ -1110,7 +1157,8 @@ class MainWindow(Adw.ApplicationWindow):
         page = flathub_page(info, app, installed=installed, setup=setup, runtime_missing=runtime_missing,
                             on_install=lambda app_: self._link_install(app_, info, icon),
                             on_remove=lambda app_: self._link_remove(app_, info, icon), on_later=self._link_later,
-                            on_back=self._link_back_action())
+                            on_back=self._link_back_action(),
+                            on_report=lambda: self.report_app(app_reports.subject_of_app(app)))
         self._set_page("link", page)
         return False
 
@@ -1307,11 +1355,21 @@ class MainWindow(Adw.ApplicationWindow):
         threading.Thread(target=work, daemon=True).start()
 
     def _launch(self, desktop_id: str) -> None:
+        """Open an app. What it prints goes to a file of app_logs (started again at each launch), so Report this app can
+        say what it printed when it did not open."""
+
         info = _desktop_app(desktop_id)
         launched = False
         if info is not None:
             try:
-                launched = info.launch([], None)
+                with app_logs.launch_output(desktop_id) as fd:
+                    launched = info.launch_uris_as_manager_with_fds([], None, GLib.SpawnFlags.SEARCH_PATH, None, None,
+                                                                    None, None, -1, fd, fd)
+            except OSError:   # no cache folder: opened as before, its output where the App Center's goes
+                try:
+                    launched = info.launch([], None)
+                except GLib.Error:
+                    launched = False
             except GLib.Error:
                 launched = False
         if not launched:
