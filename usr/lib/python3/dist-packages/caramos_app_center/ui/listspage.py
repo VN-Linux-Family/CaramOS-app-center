@@ -13,7 +13,7 @@ from collections.abc import Callable
 
 from gi.repository import Adw, GLib, Gtk
 
-from .. import account
+from .. import account, auto_backup
 from ..account import Backup
 from ..i18n import _, ngettext
 from .account import AccountState, ask_sign_in, error_text
@@ -33,7 +33,8 @@ def when_text(created: str) -> str:
 def backup_about(backup: Backup) -> str:
     edition = {"cinnamon": "Cinnamon", "xfce": "Xfce"}.get(backup.edition, "")
     system = " ".join(part for part in ("CaramOS", backup.caramos, edition) if part) if backup.caramos else ""
-    parts = [ngettext("%d app", "%d apps", backup.app_count) % backup.app_count, when_text(backup.created), system]
+    parts = [_("Automatic") if backup.auto else "",
+             ngettext("%d app", "%d apps", backup.app_count) % backup.app_count, when_text(backup.created), system]
     return " · ".join(part for part in parts if part)
 
 
@@ -67,14 +68,17 @@ def _row(title: str, about: str, verb: str, action: str, icon: str) -> Adw.Actio
 class ListsView(Gtk.Box):
     def __init__(self, *, account_state: AccountState | None = None,
                  on_back_up: Callable[[Callable[[], None]], None] | None = None,
-                 on_install: Callable[[str], None] | None = None) -> None:
+                 on_install: Callable[[str], None] | None = None,
+                 on_auto: Callable[[bool], None] | None = None) -> None:
         """account_state: the window's account; on_back_up(done): back up to the account, then done(); on_install(text):
-        install from a backup of the account (the text of its file). Without them, the page has no account part."""
+        install from a backup of the account (the text of its file); on_auto(on): the Back up automatically switch was
+        turned. Without them, the page has no account part."""
 
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.account_state = account_state
         self.on_back_up = on_back_up
         self.on_install = on_install
+        self.on_auto = on_auto
         self.backups: list[Backup] | None = None
         self.backups_error: Exception | None = None
         self.loading = False
@@ -216,6 +220,16 @@ class ListsView(Gtk.Box):
         button.set_sensitive(not self.saving)
         button.connect("clicked", lambda _button: self._back_up())
         listbox.append(save)
+        if self.on_auto is not None:
+            auto = Adw.SwitchRow(title=_("Back up automatically"),
+                                 subtitle=_("Each time the apps of this computer change, the App Center saves the list "
+                                            "again. The account keeps one automatic backup per computer: the new one "
+                                            "replaces the old."))
+            auto.set_subtitle_lines(3)
+            auto.set_active(auto_backup.is_on(auto_backup.load(), state.account))
+            auto.connect("notify::active", lambda row, _spec: self.on_auto(row.get_active()))
+            self.auto_row = auto
+            listbox.append(auto)
         for backup in self.backups or []:
             listbox.append(self._backup_row(backup))
         if self.loading and self.backups is None:
@@ -232,7 +246,8 @@ class ListsView(Gtk.Box):
     def _backup_row(self, backup: Backup) -> Adw.ActionRow:
         row = Adw.ActionRow(title=GLib.markup_escape_text(backup.label or _("A computer")),
                             subtitle=GLib.markup_escape_text(backup_about(backup)), subtitle_lines=2)
-        row.add_prefix(Gtk.Image(icon_name="computer-symbolic", pixel_size=24, valign=Gtk.Align.CENTER))
+        row.add_prefix(Gtk.Image(icon_name="emblem-synchronizing-symbolic" if backup.auto else "computer-symbolic",
+                                 pixel_size=24, valign=Gtk.Align.CENTER))
         install = Gtk.Button(label=_("Install…"), valign=Gtk.Align.CENTER)
         install.set_tooltip_text(_("Choose apps of this backup and install them"))
         install.connect("clicked", lambda _button, b=backup: self._install(b))

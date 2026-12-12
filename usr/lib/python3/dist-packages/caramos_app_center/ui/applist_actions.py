@@ -19,7 +19,7 @@ from gi.repository import Adw
 
 from ..i18n import _, ngettext
 
-from .. import account, applist, applist_flow, problem, rowmodel
+from .. import account, applist, applist_flow, auto_backup, problem, rowmodel
 from ..flathub import FlathubApp, fetch_app
 from . import applist_page
 
@@ -63,6 +63,7 @@ class AppListActions:
         self.waiting: tuple[int, applist.AppList] | None = None
         self.exporting = ""
         self._to_account: tuple[object, Callable[[], None] | None] | None = None
+        self.auto_running = False
         self.page: applist_page.ImportPage | None = None
 
     @staticmethod
@@ -91,6 +92,50 @@ class AppListActions:
                 inventory.load()
             return
         self._export_now(where)
+
+    def auto_back_up(self, state, on_saved: Callable[[], None] | None = None) -> None:
+        """Back up automatically (auto_backup.py), after a scan of this computer: quietly, and only when the switch is
+        on for the account signed in, the scan is done, and the apps are not the ones saved last time. state: the
+        window's AccountState; on_saved() once the site kept it."""
+
+        settings = auto_backup.load()
+        inventory = self.window.inventory
+        if (self.auto_running or not auto_backup.is_on(settings, state.account) or inventory.loading
+                or inventory.inventory is None):
+            return
+        device = auto_backup.device_id()
+        if not device:
+            return
+        from .common import background
+
+        self.auto_running = True
+        entries = list(inventory.inventory.entries)
+
+        def made(result, error) -> None:
+            if error is not None:
+                self.auto_running = False
+                return
+            text, count = result
+            content = json.loads(text)
+            now = auto_backup.digest(content)
+            if not auto_backup.has_apps(content) or now == settings.digest:
+                self.auto_running = False
+                return
+            state.run(lambda signed_in: account.save_backup(signed_in, account.computer_name(), content,
+                                                            app_count=count, device=device, http=state.http),
+                      lambda _backup, failed: kept(now, failed))
+
+        def kept(now: str, error) -> None:
+            self.auto_running = False
+            # Kept only if the switch is still on for the same account (is_on compares the email; the token may have
+            # been traded meanwhile): it may have been turned off, or another account signed in.
+            if error is None and auto_backup.is_on(auto_backup.load(), state.account):
+                auto_backup.saved(auto_backup.load(), now)
+                if on_saved is not None:
+                    on_saved()
+
+        background(lambda: applist_flow.export_document(entries, now=datetime.now().astimezone(),
+                                                        environ=os.environ), made)
 
     def _export_now(self, where: str) -> None:
         entries = list(self.window.inventory.inventory.entries)
