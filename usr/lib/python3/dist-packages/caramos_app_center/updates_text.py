@@ -152,6 +152,8 @@ def updated_in_job(view: updates.UpdatesView | None, steps, result) -> tuple[set
     def items_of(entry: Entry, info: UpdateInfo) -> set[str]:
         if info.source == "zalo":
             return {rowmodel.ZALO_RECIPE}
+        if info.source == "recipe":
+            return {entry.catalog_id} if entry.catalog_id else set()
         if info.source == "flatpak":
             return {entry.flatpak_id}
         return set(rowmodel.entry_upgrade_packages(entry, apt_updates))
@@ -165,6 +167,8 @@ def updated_in_job(view: updates.UpdatesView | None, steps, result) -> tuple[set
 def _row_has(entry: Entry, info: UpdateInfo, item: str, apt_updates: dict[str, UpdateInfo]) -> bool:
     if info.source == "zalo":
         return item == rowmodel.ZALO_RECIPE
+    if info.source == "recipe":
+        return bool(entry.catalog_id) and item == entry.catalog_id
     if info.source == "flatpak":
         return item == entry.flatpak_id
     return item in rowmodel.entry_upgrade_packages(entry, apt_updates)

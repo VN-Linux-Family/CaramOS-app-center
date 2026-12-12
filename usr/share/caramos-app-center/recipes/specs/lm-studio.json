@@ -1,0 +1,10 @@
+{
+  "kind": "vendor-deb",
+  "name": "LM Studio",
+  "download": {
+    "url": "https://lmstudio.ai/download/latest/linux/x64?format=deb",
+    "hosts": ["lmstudio.ai", "installers.lmstudio.ai"],
+    "version": {"from": "url", "pattern": "/LM-Studio-([0-9]+\\.[0-9]+\\.[0-9]+)-[0-9]+-x64\\.deb$"}
+  },
+  "package": "lm-studio"
+}

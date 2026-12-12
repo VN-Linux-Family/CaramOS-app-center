@@ -1,0 +1,9 @@
+{
+  "kind": "vendor-flatpak",
+  "name": "Notion",
+  "flatpakref": "https://app.linux-packages.notion.com/notion.flatpakref",
+  "hosts": ["app.linux-packages.notion.com"],
+  "fingerprints": ["7B67273DAE0520508D6B8B0E1BF8637650053829"],
+  "app": "com.notion.app.desktop.notion",
+  "remote": "notion"
+}

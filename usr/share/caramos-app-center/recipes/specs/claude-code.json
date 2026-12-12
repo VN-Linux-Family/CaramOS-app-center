@@ -1,0 +1,27 @@
+{
+  "kind": "vendor-apt",
+  "name": "Claude Code",
+  "key": {
+    "url": "https://downloads.claude.ai/keys/claude-code.asc",
+    "fingerprints": ["31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE"],
+    "path": "/etc/apt/keyrings/claude-code.asc"
+  },
+  "source": {
+    "path": "/etc/apt/sources.list.d/claude-code.list",
+    "uris": "https://downloads.claude.ai/claude-code/apt/stable",
+    "suites": "stable",
+    "components": "main"
+  },
+  "packages": ["claude-code"],
+  "launcher": {
+    "name": "Claude Code",
+    "icon": "claude-code.png",
+    "exec": "/usr/bin/claude",
+    "terminal": true,
+    "comment": {
+      "vi": "Trợ lý lập trình AI của Anthropic, chạy trong cửa sổ dòng lệnh",
+      "en": "Anthropic's AI coding assistant, in a terminal window"
+    },
+    "categories": ["Development"]
+  }
+}

@@ -21,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import (apt_apps, aptview, desktop_files, detect, flatpak_info, history, i18n, memory, pkgdb, protected,
+               recipe_updates,
                scan_cache, units, updates, webapp, zalo_release)
 from .catalog import Catalog, data_dir, load_catalog
 from .classify import ZALO_APPIMAGE, Rules, Sources, build_entries, load_rules
@@ -440,12 +441,14 @@ def _fetch_zalo_releases(version: str) -> list:
 
 def updates_and_history(inventory: Inventory, protected_rules: protected.Protected, *, mode: str, now: datetime,
                         cache_file: Path, run: Runner | None = None, strict_run: Callable[[list[str]], str] = _strict_run,
-                        fetch_zalo: Callable[[], list] | None = None
+                        fetch_zalo: Callable[[], list] | None = None, catalog: Catalog | None = None,
+                        check_recipes: Callable[..., tuple[dict, bool]] = recipe_updates.recipes_update
                         ) -> tuple[Inventory, UpdatesView | None, list[DayGroup]]:
     """The Updates page data and the recent-updates list. "local" uses only what is on the computer (apt's cache and the
     answers kept in `cache_file`); "network" also asks the Flatpak remotes and, at most once every 6 hours, GitHub for
-    Zalo. A failed network step adds "flatpak-updates" or "zalo" to the errors (the inventory returned has them) and
-    keeps the cached answer. "none" gives nothing."""
+    Zalo and the developers' servers for the apps spec recipes download (recipe_updates.py, with `catalog`). A failed
+    network step adds "flatpak-updates", "zalo" or "recipes" to the errors (the inventory returned has them) and keeps
+    the cached answer. "none" gives nothing."""
 
     sources = inventory.sources
     if mode == "none" or sources is None:
@@ -453,6 +456,9 @@ def updates_and_history(inventory: Inventory, protected_rules: protected.Protect
     errors = list(inventory.errors)
     flatpak = updates.flatpak_cached(cache_file)
     zalo = updates.zalo_cached(sources.zalo_state, cache_file)
+    versions = {name: package.version for name, package in sources.packages.items()}
+    recipes = recipe_updates.recipes_cached(catalog, sources.catalog_installed, cache_file,
+                                            packages=versions) if catalog else {}
     stamp = now.timestamp()
     online_failed = False
     if mode == "local":
@@ -481,6 +487,11 @@ def updates_and_history(inventory: Inventory, protected_rules: protected.Protect
         zalo = updates.zalo_update(sources.zalo_state, cache_file, stamp, fetch)
         if failed:
             errors.append("zalo")
+        if catalog is not None:
+            recipes, recipes_failed = check_recipes(catalog, sources.catalog_installed, cache_file, stamp,
+                                                    packages=versions)
+            if recipes_failed:
+                errors.append("recipes")
         online_failed = len(errors) > before
         if not online_failed:
             updates.save_online(cache_file, stamp)
@@ -488,7 +499,8 @@ def updates_and_history(inventory: Inventory, protected_rules: protected.Protect
     online = updates.online_checked(cache_file)
     checked_at = datetime.fromtimestamp(online).astimezone().isoformat(timespec="seconds") if online is not None else ""
     view = updates.group_updates(inventory.entries, apt, flatpak, zalo, checked_at=checked_at,
-                                 apt_lists_age_hours=inventory.apt_lists_age_hours, online_failed=online_failed)
+                                 apt_lists_age_hours=inventory.apt_lists_age_hours, online_failed=online_failed,
+                                 recipes=recipes)
     recent = history.recent_updates(inventory.entries, sources.apt_events, sources.flatpak_events,
                                     sources.app_center_records, now)
     return replace(inventory, errors=list(dict.fromkeys(errors))), view, recent
@@ -595,7 +607,7 @@ def main(argv: list[str] | None = None, *,
     step = time.monotonic()
     inventory, updates_view, recent = updates_and_history(
         inventory, rules.protected, mode=args.updates, now=datetime.now(),
-        cache_file=updates.cache_dir(Path.home(), environ) / updates.UPDATES_CACHE)
+        cache_file=updates.cache_dir(Path.home(), environ) / updates.UPDATES_CACHE, catalog=catalog)
     if args.updates != "none":
         timings["updates"] = round(time.monotonic() - step, 3)
     if args.timing:

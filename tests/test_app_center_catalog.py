@@ -24,11 +24,12 @@ class ShippedCatalogTests(unittest.TestCase):
         recipes = {app.recipe for app in self.catalog.apps.values() if app.method == "recipe"}
         self.assertEqual({"wps-office", "google-chrome", "coccoc", "microsoft-edge", "zalo-full", "zoom", "ms-fonts",
                           "exelearning", "anydesk", "vgca-xeonline", "ky-so-da-nang", "veyon-4-11", "veyon-4-7", "chitup-office",
-                          "line", "ventoy"}, recipes)
+                          "line", "ventoy", "vscode", "lm-studio", "anythingllm", "zed", "claude-code", "codex", "notion"},
+                         recipes)
 
     def test_first_run_steps_offer_the_choices_from_issue_46(self) -> None:
         steps = {step.id: step for step in self.catalog.steps}
-        self.assertEqual(["office", "browser", "chat", "extras", "media", "education", "business", "signing"],
+        self.assertEqual(["office", "browser", "chat", "extras", "media", "education", "business", "signing", "ai", "dev"],
                          [step.id for step in self.catalog.steps])
         self.assertEqual({"wps-office", "onlyoffice", "chitup-office", "libreoffice"}, set(steps["office"].apps))
         self.assertIn("zalo-full", steps["chat"].apps)
@@ -208,7 +209,8 @@ class ShippedCatalogTests(unittest.TestCase):
     def test_photos_video_and_design(self) -> None:
         steps = {step.id: step for step in self.catalog.steps}
         self.assertEqual(("vlc", "spotify", "obs-studio", "kdenlive", "gimp", "inkscape"), steps["media"].apps)
-        self.assertEqual(("ms-fonts", "thunderbird", "obsidian", "rustdesk", "anydesk", "ventoy", "openconnect", "chinese-input"),
+        self.assertEqual(("ms-fonts", "thunderbird", "obsidian", "notion", "rustdesk", "anydesk", "ventoy", "openconnect",
+                          "chinese-input"),
                          steps["extras"].apps)
         self.assertEqual("audiovideo", steps["media"].web_category)
 

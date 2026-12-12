@@ -1,0 +1,309 @@
+# Adding an app with a recipe spec
+
+An app the App Center installs from its developer (not Flathub, not Ubuntu) is one JSON spec that a generic recipe
+runs. There are six kinds. The code is in `usr/lib/python3/dist-packages/caramos_app_center/recipe_kinds/`, the
+specs are in `usr/share/caramos-app-center/recipes/specs/`, and the helper runs them as root through
+`/usr/lib/caramos-app-center/caramos-app-center-recipe <spec.json> install|remove`.
+
+Older recipes stay as scripts (`recipes/<name>`). Do not move them to specs. A recipe is either a script or a spec,
+never both.
+
+| Kind | Use it for | Catalog `source` (Nguồn cài) | Updates |
+| --- | --- | --- | --- |
+| `vendor-apt` | the developer's apt repository | `vendor-apt` (Kho apt của hãng) | apt, with the system |
+| `vendor-deb` | a .deb at a fixed "latest" address, no repository | `vendor-deb` (.deb của hãng) | App Center (Updates page) |
+| `appimage` | an AppImage | `vendor-appimage` (AppImage của hãng) | App Center |
+| `archive` | a .tar.gz, .tar.xz or .zip | `vendor-archive` (Tệp nén của hãng) | App Center |
+| `cli` | a command-line tool (archive or npm package) | `cli` (Công cụ dòng lệnh) | App Center |
+| `vendor-flatpak` | the developer's own Flatpak repository | `vendor-flatpak` (Flatpak của hãng) | Flatpak, with the other apps |
+
+"App Center" updates: once every 6 hours, the Updates page asks the developer's server for the newest version. That is
+the address a "latest" URL redirects to, a version file, or GitHub's latest release. If the installed version is
+older, the page shows a row, and the Update button runs the recipe's install again. Every kind's install can run again
+over an installed app and takes the newest version.
+
+The pilots are working examples: `vscode`, `claude-code` (vendor-apt), `lm-studio` (vendor-deb), `anythingllm`
+(appimage), `zed` (archive), `codex` (cli), `notion` (vendor-flatpak).
+
+## Files to add for one app
+
+1. `usr/share/caramos-app-center/recipes/specs/<id>.json`: the spec. Name it after the catalog id.
+2. An entry in `usr/share/caramos-app-center/catalog.json` with `"install": {"recipe": "<id>"}`, and the id in exactly
+   one step (`steps[].apps`). See "The catalog entry" below.
+3. `usr/share/caramos-app-center/icons/<id>.png`: 128×128 PNG, the app's real icon. Take it from the developer's
+   package (`usr/share/icons/hicolor/512x512/apps/…` in the .deb or archive) or the developer's site
+   (`apple-touch-icon`, `icon.png`). Resize with
+   `convert in.png -strip -background none -resize 128x128 -gravity center -extent 128x128 PNG32:<id>.png`.
+4. Tests (see "Tests").
+
+## Fields every kind may have
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | One of the six kinds. Required. |
+| `name` | The app's name, for log lines and the menu entry. Required. |
+| `launcher` | The menu entry the recipe writes, `/usr/share/applications/caramos-<id>.desktop`. Leave it out when the package has its own `.desktop` file (VS Code, LM Studio, a Flatpak). Fields: `name`, `icon` (a file in `icons/`), `exec` (a path inside the app's folder, or an absolute path under `/usr/bin` or `/opt`), `args` (`%U`, `%u`, `%F` or `%f`), `terminal` (`true`: opens `x-terminal-emulator -e <exec>`), `comment` `{vi, en}`, `categories`, `mime`, `wm_class` (the window's `StartupWMClass`, so the dock groups it). |
+| `purge` | Other paths remove deletes (under `/etc/`, `/opt/`, `/var/lib/` or `/usr/share/applications/`). Never a home folder: user data stays, and the catalog's `remove_note` says where. |
+| `files` | Config files under `/etc` (`path`, `content` ending in a newline). Written only when absent, and removed only if unchanged. |
+| `needs` | Ubuntu packages the app needs (`libfuse2t64` for an AppImage). They stay after remove. |
+
+The spec is checked as a whole (`recipe_kinds/spec.py`). An unknown field, an `http://` address, a path outside the
+allowed folders, or a lowercase fingerprint fails `load()`. The unit tests catch this.
+
+## vendor-apt
+
+```json
+{
+  "kind": "vendor-apt",
+  "name": "Claude Code",
+  "key": {"url": "https://downloads.claude.ai/keys/claude-code.asc",
+          "fingerprints": ["31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE"],
+          "path": "/etc/apt/keyrings/claude-code.asc"},
+  "source": {"path": "/etc/apt/sources.list.d/claude-code.list",
+             "uris": "https://downloads.claude.ai/claude-code/apt/stable", "suites": "stable", "components": "main"},
+  "packages": ["claude-code"],
+  "debconf": [],
+  "vendor_files": []
+}
+```
+
+- `key.path` is in `/etc/apt/keyrings/`. End it in `.asc` when the key is armored, `.gpg` when it is binary. The
+  recipe refuses a key whose format does not match its name.
+- `source.path` is a `.list` (one `deb` line) or a `.sources` (deb822) file. Use the file name from the developer's
+  docs, so a manual install from before is replaced, not doubled. `architectures` defaults to `amd64`, which keeps
+  apt quiet about i386 on computers with Wine.
+- The install checks that the key file holds exactly the pinned primary keys. It writes the key and the source, then
+  runs `apt-get update` for this repository only and `apt-get install`. If that fails before the package is in, it
+  takes the key and the source away again.
+- **Packages that write their own source** (Slack, Cursor, ChatGPT, TeamViewer, Beekeeper, Warp, VS Code): read the
+  package's scripts first. Get the .deb (`apt-get download <pkg>` once the source is in, or the vendor's .deb URL),
+  then run `dpkg-deb -e x.deb ctl && less ctl/postinst ctl/templates ctl/postrm`.
+  - If a debconf question or a file in `/etc/default` turns that off, put it in `debconf`. Example: VS Code takes
+    `"code code/add-microsoft-repo boolean false"`. The setting must be in place before install. Our own source then
+    stays the only one.
+  - List every file the scripts can write in `vendor_files`: the `.list`/`.sources` file, its key in
+    `/usr/share/keyrings/` or `/etc/apt/trusted.gpg.d/`, and a cron job in `/etc/cron.daily/`. Before install, a
+    vendor file that names the same repository is deleted. Any other file that names it stops the install, so we
+    never change a source we did not write. After install, a vendor file that names the repository is deleted
+    again. Remove deletes the vendor files too. A key goes only when no source names it any more.
+- Updates: apt. Leave the spec without a version, the App Center's apt updates show the row.
+
+**Find and check the fingerprint.** Get the key from the URL in the developer's install docs. Read it in a throwaway
+home, never your own keyring:
+
+```sh
+mkdir k && cd k && curl -fsSLo key.asc '<key url>'
+gpg --homedir "$PWD" --show-keys --with-colons key.asc | awk -F: '$1=="pub"{p=1} $1=="fpr"&&p{print $10; p=0}'
+```
+
+The fingerprint must match the one in the developer's docs, if they print one. Then check that the repository is
+signed with it:
+
+```sh
+gpg --homedir "$PWD" --dearmor -o key.gpg key.asc   # skip if it is binary already
+curl -fsSLo InRelease '<uris>/dists/<suite>/InRelease'
+gpgv --keyring ./key.gpg InRelease                  # must say "Good signature"
+```
+
+Write all primary fingerprints the file holds, in capitals. A key file with more or fewer primary keys than the spec
+lists is refused.
+
+## vendor-deb
+
+```json
+{
+  "kind": "vendor-deb",
+  "name": "LM Studio",
+  "download": {
+    "url": "https://lmstudio.ai/download/latest/linux/x64?format=deb",
+    "hosts": ["lmstudio.ai", "installers.lmstudio.ai"],
+    "version": {"from": "url", "pattern": "/LM-Studio-([0-9]+\\.[0-9]+\\.[0-9]+)-[0-9]+-x64\\.deb$"}
+  },
+  "package": "lm-studio"
+}
+```
+
+- `download.url` is the developer's fixed "latest" address. `hosts` lists every host it may redirect to. The download
+  is https only, redirects too, and must end on one of `hosts`.
+- `download.version` is how the update check reads the newest version:
+  - `{"from": "url", "pattern": …}`: from the address the URL redirects to (one regex group);
+  - `{"from": "text", "url": …, "pattern": …}`: from a small text file on one of `hosts`.
+  Leave `version` out when the package adds the developer's apt repository itself. apt then updates it, and it is
+  also a `vendor_files` case.
+- Find the redirect with `curl -sSI '<url>' | grep -i '^location'`. Make the pattern match the part that compares
+  well with the package's `Version` (the check compares it with the installed package's version, as dpkg does).
+- Checks: `download.sha256: {"url": …}` when the developer publishes a checksum file (a line `<sha256>  <file name>`,
+  or one sum alone). Otherwise the recipe checks the .deb's own `Package` (must be `package`) and `Architecture`
+  (`amd64` or `all`), and that the file came over https from `hosts`. Look for a checksum file before you settle for
+  that: try `<url>.sha256`, `SHA256SUMS` next to the file, or the download page.
+- `debconf` and `vendor_files` work as in vendor-apt.
+
+## appimage
+
+```json
+{
+  "kind": "appimage",
+  "name": "AnythingLLM",
+  "download": {
+    "url": "https://cdn.anythingllm.com/latest/AnythingLLMDesktop.AppImage",
+    "hosts": ["cdn.anythingllm.com"],
+    "sha256": {"url": "https://cdn.anythingllm.com/latest/AnythingLLMDesktop.AppImage.sha256"},
+    "version": {"from": "text", "url": "https://cdn.anythingllm.com/latest/version.txt", "pattern": "^([0-9]+\\.[0-9]+\\.[0-9]+)$"}
+  },
+  "file": "AnythingLLMDesktop.AppImage",
+  "apparmor": true,
+  "needs": ["libfuse2t64"],
+  "launcher": {"name": "AnythingLLM", "icon": "anythingllm.png", "exec": "AnythingLLMDesktop.AppImage",
+               "wm_class": "anythingllm-desktop"}
+}
+```
+
+- The file goes to `/opt/caramos-apps/<id>/<file>`, root-owned, mode 0755. A newer one replaces it in one step.
+- The recipe checks that the file is an ELF with the AppImage type-2 mark (and the sha256 when there is one).
+- `needs: ["libfuse2t64"]`: CaramOS ships it, but keep it in the spec.
+- `apparmor: true` for Electron and Chromium apps. Stock Ubuntu 24.04 blocks unprivileged user namespaces
+  (`kernel.apparmor_restrict_unprivileged_userns = 1`), and then their sandbox stops with a SUID error. CaramOS 1.5.4
+  has it at 0, so the VM does not show the problem; keep the profile so the app still starts if that changes. The
+  recipe writes `/etc/apparmor.d/caramos-<id>` (`userns`, unconfined, for this one path) and loads it. Remove unloads
+  and deletes it. Leave it out for apps that are not Electron or Chromium.
+- `launcher.exec` must be `file`.
+- `download` may also be `{"github": …}` (see archive).
+
+## archive
+
+```json
+{
+  "kind": "archive",
+  "name": "Zed",
+  "download": {"github": {"repo": "zed-industries/zed", "asset": "zed-linux-x86_64.tar.gz",
+                          "tag": "^v([0-9]+\\.[0-9]+\\.[0-9]+)$"}},
+  "check": "zed.app/libexec/zed-editor",
+  "commands": {"zed": "zed.app/bin/zed"},
+  "env": {"ZED_UPDATE_EXPLANATION": "The CaramOS App Center updates Zed: open App Center, Updates."},
+  "launcher": {"name": "Zed", "icon": "zed.png", "exec": "zed.app/bin/zed", "args": "%U",
+               "categories": ["Development", "IDE"], "wm_class": "dev.zed.Zed"}
+}
+```
+
+- Unpacked into `/opt/caramos-apps/<id>/`. `check` is a file that must be in it (relative path). An update unpacks
+  beside it and swaps the folders.
+- The archive goes through tarfile's `data` filter (or a zip check). Files outside the folder, absolute paths, links
+  that leave it, device files and setuid bits are refused.
+- `{"github": {repo, asset, tag}}`: the repository's latest release (GitHub leaves out pre-releases). `tag` is a regex
+  with one group, the version. Only tags that match are taken, so `v1.2.3-pre` is skipped. `asset` is the file name,
+  and may hold `{version}`. GitHub gives each asset's sha256 (`digest`), and the recipe checks it. Use github whenever
+  the developer's own install script downloads from GitHub releases.
+- A plain `url` download works as in vendor-deb (`hosts`, `sha256`, `version`).
+- `commands`: links in `/usr/local/bin` (`name: path inside the folder`). With `env`, they are small wrapper scripts
+  instead. A command file that is not the App Center's stops the install.
+- `env`: variables for the app, set in the menu entry and the command wrappers. Use it to switch off the app's own
+  updater, which cannot write to `/opt` anyway (Zed: `ZED_UPDATE_EXPLANATION`). Find the variable or setting in the
+  developer's docs or source code. Then say in the catalog text that the App Center updates it.
+
+## cli
+
+```json
+{
+  "kind": "cli",
+  "name": "Codex CLI",
+  "download": {"github": {"repo": "openai/codex", "asset": "codex-package-x86_64-unknown-linux-musl.tar.gz",
+                          "tag": "^rust-v([0-9]+\\.[0-9]+\\.[0-9]+)$"}},
+  "check": "bin/codex",
+  "commands": {"codex": "bin/codex"},
+  "files": [{"path": "/etc/codex/config.toml", "content": "check_for_update_on_startup = false\n"}],
+  "launcher": {"name": "Codex CLI", "icon": "codex.png", "exec": "bin/codex", "terminal": true}
+}
+```
+
+- Same as archive, plus `launcher.terminal` must be `true`. The menu entry runs `x-terminal-emulator -e <program>`,
+  which opens GNOME Terminal on Cinnamon and Xfce Terminal on Xfce.
+- Or an npm package instead of `download`: `"npm": {"package": "@scope/name", "node": 18, "scripts": false}`. The
+  recipe installs Ubuntu's `nodejs` and `npm`, checks that `node --version` is at least `node`, and runs
+  `npm install --global --prefix /opt/caramos-apps/<id> --ignore-scripts <package>@<latest>`. Noble has Node 18: if
+  the package's `engines.node` asks for more (`npm view <package> engines`), use its binary release instead.
+  `scripts: true` only when the package cannot work without its install script, and after reading that script, since
+  it runs as root.
+- Many CLIs update themselves into the home folder. Install the developer's system-wide build, turn its updater off
+  (a setting in `/etc` through `files`, or `env`), and let the App Center update it. If a vendor apt repository
+  exists (Claude Code), use vendor-apt with a terminal `launcher` instead.
+
+## vendor-flatpak
+
+```json
+{
+  "kind": "vendor-flatpak",
+  "name": "Notion",
+  "flatpakref": "https://app.linux-packages.notion.com/notion.flatpakref",
+  "hosts": ["app.linux-packages.notion.com"],
+  "fingerprints": ["7B67273DAE0520508D6B8B0E1BF8637650053829"],
+  "app": "com.notion.app.desktop.notion",
+  "remote": "notion"
+}
+```
+
+- The recipe reads the developer's `.flatpakref` and checks it. `Name` must be `app`, `Branch` must be `branch`
+  (default `stable`), it must be an app, `Url` must be on `hosts`, and its `GPGKey` must hold exactly `fingerprints`.
+  Then it adds the system remote `remote` with that key and runs
+  `flatpak install --system <remote> <app>//<branch>`. Runtimes come from Flathub.
+- Remove uninstalls the app. It deletes the remote unless something else installed comes from it.
+- Find the fingerprint:
+  `grep '^GPGKey=' x.flatpakref | cut -d= -f2- | base64 -d > key.gpg`, then the `gpg --show-keys` line above.
+- Updates come with the other system Flatpaks (`flatpak update`), on the App Center's Updates page.
+- Catalog: `"detect": {"flatpak": "<app>"}`. If Flathub has the same id, also `"flathub": "<app>"`.
+
+## The catalog entry
+
+Copy a pilot's entry and change everything. Write the Vietnamese texts first: spoken, plain, no marketing words, no
+emoji. Then write the English ones.
+
+- `source`: the kind's label from the table above. The tests check that they match.
+- `detect`, per kind:
+  - vendor-apt, vendor-deb: `{"deb": "<package>"}`;
+  - appimage: `{"appimage": "/opt/caramos-apps/<id>/<file>"}`;
+  - archive, cli: `{"file": "/opt/caramos-apps/<id>/<check>"}`;
+  - vendor-flatpak: `{"flatpak": "<app id>"}`.
+- `flathub`: the Flathub id of the same app, when Flathub has one. Check it with
+  `curl -s -o /dev/null -w '%{http_code}' https://flathub.org/api/v2/appstream/<id>`, which gives 200 when it exists.
+  This hides the Flathub copy from search and suggestions, and the site's page for it opens ours. Add
+  `archive_packages` for an Ubuntu archive package of the same app.
+- `community: true` (and no `source`) when the build is not the developer's. It also needs a `warning` that says who
+  packages it and that the developer does not support it. The page then shows "Bản cộng đồng, không phải của hãng".
+- `size_mb`: the installed size. For a .deb, use `Installed-Size` / 1024. For an AppImage, use the file size. For an
+  archive, use the unpacked size. Measure it in the VM if unsure.
+- `licence`: `{class: free|freeware|commercial|unknown, note: {vi, en}}`. Mention a paid plan the app needs.
+- `remove_note`: where each user's data stays (the app's folders in the home folder).
+- Facts only from the developer's pages or the research table. Write "chưa rõ" rather than guess.
+
+## Tests
+
+- `tests/test_recipe_kinds.py`: add the id to the list in `test_the_shipped_specs_load_and_match_the_catalog`, and
+  the Flathub id to `test_the_flathub_copies_are_the_vendors_apps`. Add a test only for something new in the spec
+  (a field no pilot uses, a vendor file).
+- `tests/test_app_center_catalog.py`: add the id to the recipe set in
+  `test_loads_with_every_recipe_present_and_executable`. Update the step tuple if a test lists that step.
+- Run the suite, and `make pot` if you changed UI text:
+  `/home/dungleviet/caramos-dev/dc-harness/env-run.sh bash -c 'cd <clone> && PYTHONPATH=usr/lib/python3/dist-packages:tests python3 -m unittest discover -s tests'`
+
+## VM check, per app, on both editions
+
+Build the .deb with `env-run.sh make build`, then push it with `pushdeb.sh`. Take the VM lock and snapshot first.
+
+1. Install from the App Center (Gợi ý → the step, or search). Watch the progress bar finish.
+2. The app page shows the right "Nguồn cài". Search for the app: one row, ours. The Flathub copy is not shown.
+3. Open it from the menu and take a screenshot. A CLI opens a terminal window running it.
+4. Update (kinds that download a file): set `version` in `/var/lib/caramos-app-center/recipes/<id>.json` to an
+   older one, open Cập nhật. The app has a row; its button installs the newest again and the row goes. For
+   vendor-deb, install an older .deb of the app with `dpkg -i` instead. apt and Flatpak apps update as before.
+5. Check `apt-get update` (no warnings, no duplicate sources).
+6. Remove it from the App Center. Then check that nothing is left:
+   - `dpkg -l <package>`;
+   - `ls /etc/apt/sources.list.d /etc/apt/keyrings /usr/share/keyrings`;
+   - `ls /opt/caramos-apps /usr/local/bin /usr/share/applications/caramos-<id>.desktop /etc/apparmor.d/caramos-<id>`;
+   - `ls /var/lib/caramos-app-center/recipes`;
+   - `flatpak remotes --system`;
+   - the menu.
+7. Revert the snapshot.
+
+To run a recipe as the helper does, without the window:
+`sudo /usr/lib/caramos-app-center/caramos-app-center-helper recipe-reinstall <id>` (or `install <id>` /
+`remove <id>`), in a script run by `vm154.sh run`.

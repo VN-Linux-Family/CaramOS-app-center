@@ -334,6 +334,7 @@ def source_label(source: str) -> str:
         "vendor-appimage": _("The developer's AppImage"),
         "vendor-archive": _("The developer's archive"),
         "cli": _("Command-line tool (CLI)"),
+        "vendor-flatpak": _("The developer's Flatpak"),
         "wine": _("The Windows version through Wine"),
         "community": _("Community build, not the developer's"),
         "website": _("Website"),

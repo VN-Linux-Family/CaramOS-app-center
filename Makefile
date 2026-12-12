@@ -6,6 +6,7 @@ VERSION ?=
 
 PY := PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=usr/lib/python3/dist-packages python3
 PY_SCRIPTS := usr/bin/caramos-app-center usr/lib/caramos-app-center/caramos-app-center-helper \
+	usr/lib/caramos-app-center/caramos-app-center-recipe \
 	usr/lib/caramos-app-center/caramos-app-center-dpkg \
 	usr/lib/caramos-app-center/caramos-web-app usr/share/caramos-app-center/recipes/zalo-full \
 	usr/share/caramos-app-center/recipes/exelearning usr/share/caramos-app-center/recipes/anydesk \
