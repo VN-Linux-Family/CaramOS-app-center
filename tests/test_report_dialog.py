@@ -268,13 +268,13 @@ class ReportsInRequestsTests(Temp):
 class ReportOnPagesTests(Temp):
     """Báo cáo app on every app page: the catalog's, Flathub's, the apps site's and the Ubuntu archive's, Installed."""
 
-    def test_catalog_and_flathub_pages(self) -> None:
-        from caramos_app_center.ui import linkpage
+    def test_catalog_pages(self) -> None:
+        # The catalog's app page (Find apps, and the page an install link opens there).
+        from caramos_app_center.ui.detail import detail_content
 
         reported = []
         app = ANY_APP
-        page = linkpage.catalog_page(app, installed=False, setup="ready", on_install=lambda a: None,
-                                     on_remove=lambda a: None, on_back=None, on_report=lambda: reported.append(app.id))
+        page = detail_content(app, None, on_report=lambda: reported.append(app.id))
         self.click(page, "Report this app")
         self.assertEqual([app.id], reported)
 
@@ -310,6 +310,7 @@ class FailureHooksTests(Temp):
 
         self.reported, self.helped = [], []
         values = dict(last_logs={"zalo": ["Unpacking zalo", "dpkg: error"]}, last_reasons={}, catalog=CATALOG,
+                      catalog_launcher=lambda app: "",
                       report_app=lambda subject, **failure: self.reported.append((subject, failure)),
                       _ask_for_help=lambda action, results, **kwargs: self.helped.append(action))
         values.update(extra)

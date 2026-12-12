@@ -586,13 +586,13 @@ class WindowShellTests(unittest.TestCase):
         self.assertEqual("wizard", window.stack.get_visible_child_name())
         self.assertIsNotNone(window.wizard)
 
-    def test_links_and_windows_files_open_in_suggestions(self) -> None:
+    def test_links_open_in_find_apps_and_windows_files_in_suggestions(self) -> None:
+        # Owner check 13/12: a link's page is an app's page of Find apps (title, Back, the sidebar on Find apps).
         window = self.window(page="installed")
         window._on_detected(set())
         window.open_link("caramos-app://install/vlc")
-        self.assertEqual("suggest", window.section)
-        self.assertEqual("link", window.stack.get_visible_child_name())
-        self.assertIn("VLC", self.labels(window.stack.get_visible_child()))
+        self.assertEqual("search", window.section)
+        self.assertIn("VLC", self.labels(window.search_view.navigation.get_visible_page()))
         window.show_section("updates")
         with patch.object(self.window_module.threading, "Thread"):
             window.open_windows_file("/tmp/setup.exe")
