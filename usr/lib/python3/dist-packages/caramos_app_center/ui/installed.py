@@ -17,7 +17,7 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
 from ..i18n import _, ngettext
 
-from .. import rowmodel, texts
+from .. import desktop_files, rowmodel, texts
 from ..model import SECTIONS, Entry, Kind, Tab
 from .common import Preedit, boxed_list, clamp, label, page_box, scrolled, secondary, section, theme_icon, themed_image
 
@@ -275,7 +275,9 @@ class _Context:
 
 def _read_context(inventory) -> _Context:
     unit_states = {unit.name: unit.active for unit in inventory.units}
-    enabled = {item.file_name for item in inventory.autostart if item.enabled and not item.no_display}
+    # The apps the Startup apps page gives a switch, those that are on (desktop_files.is_app): not the parts of the
+    # system that Linux Mint's Startup Applications also lists, like the Bluetooth icon (owner 12/12).
+    enabled = {item.file_name for item in inventory.autostart if item.enabled and desktop_files.is_app(item)}
     autostart_on = {e.id for e in inventory.entries if enabled.intersection(e.autostart)}
     running = {e.id for e in inventory.entries
                if e.ram_bytes is not None or any(rowmodel.unit_status(unit_states.get(u, ""))[1] == "success"

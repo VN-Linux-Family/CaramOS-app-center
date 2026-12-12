@@ -527,10 +527,11 @@ class InstalledViewTests(GtkCase):
         view = self.view()
         view.set_filter("autostart")
         found = {row.entry.name for rows in view.section_rows(Tab.YOURS).values() for row in rows}
-        # Both tabs, without the NoDisplay files (Notes, Warpinator: their own setting decides), like Linux Mint's
-        # Startup Applications (2026-12-11: the two lists did not match).
-        self.assertEqual({"Flameshot", "Thông tin hệ thống", "Trình Quản lý Cập nhật", "Biểu tượng Bluetooth",
-                          "Biểu tượng ở khay hệ thống", "Kho mật khẩu", "Máy in", "Chuyển card đồ họa NVIDIA"}, found)
+        # Both tabs, the apps that start at login as the Startup apps page counts them (owner 12/12): not the parts of
+        # the system that Linux Mint's Startup Applications shows with a switch (Bluetooth icon, tray, SSH agent,
+        # Update Manager, System Reports, print queue, NVIDIA Prime), nor the NoDisplay files (Notes, Warpinator: their
+        # own setting decides).
+        self.assertEqual({"Flameshot"}, found)
         self.assertEqual(found, {row.entry.name for rows in view.section_rows(Tab.SYSTEM).values() for row in rows})
 
     def test_running_now_lists_both_tabs_by_memory_and_only_sorts(self) -> None:

@@ -409,6 +409,14 @@ def is_system_part(item: AutostartItem) -> bool:
     return item.no_display or bool(system_role(item))
 
 
+def is_app(item: AutostartItem) -> bool:
+    """An app the person or CaramOS put there (Flameshot, Zalo): the Startup apps page gives it a switch, and
+    Installed's "Starts at login" filter counts it when it is on. Not a part of the system, nor a file that runs
+    nothing (a bare Hidden=true file over a program this computer does not have)."""
+
+    return bool(item.exec) and not is_system_part(item)
+
+
 def switched_off(item: AutostartItem) -> bool:
     """The system starts it, but this account's own file switches it off: Linux Mint's switch or remove button,
     Xfce's Session and Startup, or the App Center. Not what the system itself keeps off."""
@@ -444,11 +452,11 @@ def startup_groups(items: list[AutostartItem], config_home: Path, *, mint: bool 
 
     apps, settings, system = [], [], []
     for item in items:
-        if not item.exec:
-            continue   # runs nothing: a bare Hidden=true file over a program this computer does not have
-        if not is_system_part(item):
+        if is_app(item):
             if not (mint and item.hidden):
                 apps.append(item)
+        elif not item.exec:
+            continue   # runs nothing: a bare Hidden=true file over a program this computer does not have
         elif not file_condition_holds(item, config_home):
             continue   # its condition stops it: done once, or not for this computer
         elif own_setting(item) is not None:
