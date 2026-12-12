@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-12 15:39+0700\n"
+"POT-Creation-Date: 2026-12-12 18:40+0700\n"
 "PO-Revision-Date: 2026-12-05 09:30+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese <developer@vietnamlinuxfamily.net>\n"
@@ -57,8 +57,8 @@ msgstr "Chưa làm được. Thử lại sau nhé."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:149
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:167
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:233
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:328
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:243
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:338
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:203
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:262
 msgid "Sign in"
@@ -72,28 +72,36 @@ msgstr "Email hoặc tên người dùng"
 msgid "Password"
 msgstr "Mật khẩu"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:176
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:179
+msgid "Sign in with the web browser"
+msgstr "Đăng nhập bằng trình duyệt"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:181
+msgid "Uses the VNLF account you are signed in with in the web browser"
+msgstr "Dùng tài khoản VNLF bạn đang đăng nhập trong trình duyệt"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:185
 msgid "Continue with Google"
 msgstr "Đăng nhập bằng Google"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:176
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:185
 msgid "Continue with Discord"
 msgstr "Đăng nhập bằng Discord"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:181
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:190
 msgid "Opens the web browser to sign in"
 msgstr "Mở trình duyệt để đăng nhập"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:187
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:196
 msgid "Create an account"
 msgstr "Tạo tài khoản"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:187
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:196
 msgid "Forgot the password?"
 msgstr "Quên mật khẩu?"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:191
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:355
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:200
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:365
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:70
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:354
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:265
@@ -102,15 +110,15 @@ msgstr "Quên mật khẩu?"
 msgid "Open %s in the web browser"
 msgstr "Mở %s trong trình duyệt"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:195
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:204
 msgid "or"
 msgstr "hoặc"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:205
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:215
 msgid "Finish signing in in the web browser"
 msgstr "Hoàn tất đăng nhập trong trình duyệt"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:208
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:218
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:156
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/cleanup.py:140
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:42
@@ -122,48 +130,48 @@ msgstr "Hoàn tất đăng nhập trong trình duyệt"
 msgid "Cancel"
 msgstr "Hủy"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:233
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:243
 msgid "Signing in…"
 msgstr "Đang đăng nhập…"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:329
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:339
 msgid "Suggest apps, back up to the account"
 msgstr "Gợi ý app, sao lưu vào tài khoản"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:330
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:340
 msgid "Sign in with your VNLF account"
 msgstr "Đăng nhập bằng tài khoản VNLF"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:333
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:343
 msgid "Signed in"
 msgstr "Đã đăng nhập"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:334
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:344
 msgid "Your VNLF account"
 msgstr "Tài khoản VNLF của bạn"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:350
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:360
 msgid "Email not confirmed yet: suggesting apps and backups need it."
 msgstr "Email chưa xác nhận. Cần xác nhận email mới gợi ý app và sao lưu được."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:351
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:361
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:385
 msgid "Send the confirmation email again"
 msgstr "Gửi lại email xác nhận"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:354
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:364
 msgid "Manage the account"
 msgstr "Quản lý tài khoản"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:358
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:368
 msgid "Sign out"
 msgstr "Đăng xuất"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:370
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:380
 msgid "Sent a moment ago. Check the mailbox."
 msgstr "Vừa gửi rồi. Bạn xem hộp thư nhé."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:376
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:386
 msgid "Sent. Check the mailbox."
 msgstr "Đã gửi. Bạn xem hộp thư nhé."
 
@@ -1317,7 +1325,9 @@ msgstr "một máy"
 msgid ""
 "Sign in with your VNLF account to keep the backup there: on another "
 "computer, sign in and install the same apps, no file to carry."
-msgstr "Đăng nhập tài khoản VNLF để giữ bản sao lưu trong tài khoản: sang máy khác chỉ cần đăng nhập là cài lại đúng các app đó, không cần mang theo tệp."
+msgstr ""
+"Đăng nhập tài khoản VNLF để giữ bản sao lưu trong tài khoản: sang máy khác "
+"chỉ cần đăng nhập là cài lại đúng các app đó, không cần mang theo tệp."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:207
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:215
@@ -1491,14 +1501,20 @@ msgid ""
 "Other CaramOS users are looking for these apps. Know the app's Linux "
 "version, or a Linux app that does its job? Press Suggest: the Community help "
 "page opens, and you suggest there with your VNLF account."
-msgstr "Những người dùng CaramOS khác đang tìm các app này. Bạn biết bản Linux của app, hoặc một app Linux làm được việc đó? Bấm Gợi ý: trang Cộng đồng giúp tìm sẽ mở ra, bạn gợi ý ở đó bằng tài khoản VNLF."
+msgstr ""
+"Những người dùng CaramOS khác đang tìm các app này. Bạn biết bản Linux của "
+"app, hoặc một app Linux làm được việc đó? Bấm Gợi ý: trang Cộng đồng giúp "
+"tìm sẽ mở ra, bạn gợi ý ở đó bằng tài khoản VNLF."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:254
 msgid ""
 "Other CaramOS users are looking for these apps. Know the app's Linux "
 "version, or a Linux app that does its job? Sign in with your VNLF account, "
 "then press Suggest."
-msgstr "Những người dùng CaramOS khác đang tìm các app này. Bạn biết bản Linux của app, hoặc một app Linux làm được việc đó? Đăng nhập tài khoản VNLF rồi bấm Gợi ý."
+msgstr ""
+"Những người dùng CaramOS khác đang tìm các app này. Bạn biết bản Linux của "
+"app, hoặc một app Linux làm được việc đó? Đăng nhập tài khoản VNLF rồi bấm "
+"Gợi ý."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:257
 msgid ""

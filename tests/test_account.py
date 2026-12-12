@@ -442,6 +442,25 @@ class AccountUiTests(GtkCase, TempHome):
         self.assertEqual(["discord", "google"], asked)
         self.assertEqual("Từ Google", state.account.name)
 
+    def test_the_browser_button_signs_in_with_the_browser_s_vnlf_account(self) -> None:
+        """Someone already signed in to VNLF ID in the browser gets in with one click (owner 12/12)."""
+        from caramos_app_center.ui.account import SignInDialog
+
+        state = self.state(FakeSite())
+        asked = []
+
+        def browser(provider, *, locale, open_url, http, cancel):
+            asked.append(provider)
+            return signed_in(name="Từ trình duyệt")
+
+        done = []
+        dialog = SignInDialog(state, on_signed_in=done.append, browser_sign_in=browser)
+        self.assertIn("Sign in with the web browser", self.labels(dialog.get_child()))
+        dialog.in_browser.emit("clicked")
+        wait_for(lambda: done)
+        self.assertEqual([None], asked)     # no provider: VNLF ID's own page, or straight back when signed in
+        self.assertEqual("Từ trình duyệt", state.account.name)
+
     def test_an_email_to_confirm_first_goes_on_in_the_browser(self) -> None:
         from caramos_app_center.ui.account import SignInDialog
 

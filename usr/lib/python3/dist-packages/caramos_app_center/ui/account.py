@@ -172,6 +172,15 @@ class SignInDialog(Adw.Dialog):
         self.error.set_visible(False)
 
         others = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        # Already signed in to VNLF ID in the browser (vietnamlinuxfamily.net, the apps site): one click, the
+        # browser comes straight back with no question (owner 2026-12-12). No provider: VNLF ID's own page otherwise.
+        inside = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+        inside.append(Gtk.Image.new_from_icon_name("web-browser-symbolic"))
+        inside.append(Gtk.Label(label=_("Sign in with the web browser")))
+        self.in_browser = Gtk.Button(child=inside)
+        self.in_browser.set_tooltip_text(_("Uses the VNLF account you are signed in with in the web browser"))
+        self.in_browser.connect("clicked", lambda _button: self._browser(None))
+        others.append(self.in_browser)
         self.providers: dict[str, Gtk.Button] = {}
         for key, text in (("google", _("Continue with Google")), ("discord", _("Continue with Discord"))):
             inside = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
