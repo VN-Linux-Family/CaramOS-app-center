@@ -198,7 +198,10 @@ def install_vendor_apt(ctx: Context, spec: Spec) -> None:
                     f"apt-get could not read {spec.name}'s repository", 8, 20)
         finally:
             remove_path(lists)
-        apt_get(ctx, ["install", "-y", "--", *spec.packages], f"apt-get could not install {spec.name}", 20, 96)
+        # --no-remove: a package that conflicts with something already installed (Docker's with Ubuntu's docker.io)
+        # stops the install instead of taking the other software away, as the App Center's own installs do.
+        apt_get(ctx, ["install", "-y", "--no-remove", "--", *spec.packages], f"apt-get could not install {spec.name}",
+                20, 96)
     except BaseException:
         if not any(apt_installed(ctx, package) for package in spec.packages):
             _forget_repository(ctx, spec)
@@ -249,8 +252,8 @@ def install_vendor_deb(ctx: Context, spec: Spec) -> None:
         # apt reads the file as its own user (_apt) when it can: no "unsandboxed" note.
         os.chmod(directory, 0o755)
         os.chmod(path, 0o644)
-        apt_get(ctx, ["install", "-y", "--allow-downgrades", "--", str(path)], f"apt-get could not install {spec.name}",
-                82, 98)
+        apt_get(ctx, ["install", "-y", "--no-remove", "--allow-downgrades", "--", str(path)],
+                f"apt-get could not install {spec.name}", 82, 98)
     finally:
         remove_path(directory)
     _finish(ctx, spec, version=release.version or fields.get("Version", ""), url=release.url,
@@ -313,7 +316,7 @@ def apparmor_enabled(ctx: Context) -> bool:
 
 def write_apparmor(ctx: Context, spec: Spec) -> None:
     profile = ctx.path(spec.apparmor_path)
-    write_file(profile, APPARMOR_PROFILE.format(mark=MARK, recipe=spec.recipe, name=spec.name, path=spec.appimage_path))
+    write_file(profile, APPARMOR_PROFILE.format(mark=MARK, recipe=spec.recipe, name=spec.name, path=spec.apparmor_target))
     if apparmor_enabled(ctx):
         ctx.must(["apparmor_parser", "--replace", "--write-cache", str(profile)],
                  "AppArmor did not take the profile that lets the app start")
@@ -476,6 +479,8 @@ def install_archive(ctx: Context, spec: Spec) -> None:
         remove_path(staging)
     ctx.progress(95)
     _write_commands(ctx, spec)
+    if spec.apparmor:
+        write_apparmor(ctx, spec)
     _finish(ctx, spec, version=release.version, url=release.url, host=latest.url_host(final), sha256=sha256)
 
 
@@ -500,6 +505,7 @@ def _install_npm(ctx: Context, spec: Spec, staging: Path) -> tuple[latest.Releas
 
 
 def remove_archive(ctx: Context, spec: Spec) -> None:
+    remove_apparmor(ctx, spec)
     _remove_commands(ctx, spec)
     for path in (spec.app_dir, spec.app_dir.with_name(f".{spec.recipe}.new"), spec.app_dir.with_name(f".{spec.recipe}.old")):
         if remove_path(ctx.path(path)) and path == spec.app_dir:

@@ -1,0 +1,24 @@
+{
+  "kind": "archive",
+  "name": "Postman",
+  "download": {
+    "url": "https://dl.pstmn.io/download/latest/linux_64",
+    "hosts": ["dl.pstmn.io"],
+    "version": {"from": "text", "url": "https://dl.pstmn.io/api/version/latest?platform=linux64", "pattern": "\"version\":\"([0-9]+\\.[0-9]+\\.[0-9]+)\""}
+  },
+  "check": "Postman/app/Postman",
+  "apparmor": true,
+  "launcher": {
+    "name": "Postman",
+    "icon": "postman.png",
+    "exec": "Postman/app/Postman",
+    "args": "%U",
+    "comment": {
+      "vi": "Gửi thử yêu cầu tới API và xem kết quả",
+      "en": "Send test requests to APIs and see the answers"
+    },
+    "categories": ["Development"],
+    "mime": ["x-scheme-handler/postman"],
+    "wm_class": "Postman"
+  }
+}

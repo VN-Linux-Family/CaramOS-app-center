@@ -1,0 +1,11 @@
+{
+  "kind": "vendor-deb",
+  "name": "Termius",
+  "download": {
+    "url": "https://www.termius.com/download/linux/Termius.deb",
+    "hosts": ["www.termius.com", "download.termius.com"]
+  },
+  "package": "termius-app",
+  "vendor_files": ["/etc/apt/sources.list.d/termius.list", "/usr/share/keyrings/termius-2026.gpg",
+                   "/usr/share/keyrings/termius-2029.gpg", "/etc/default/termius-apt"]
+}

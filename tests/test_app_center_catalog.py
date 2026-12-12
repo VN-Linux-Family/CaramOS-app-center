@@ -27,13 +27,13 @@ class ShippedCatalogTests(unittest.TestCase):
                           "line", "ventoy", "vscode", "lm-studio", "anythingllm", "zed", "claude-code", "codex", "notion",
                           "dbeaver", "beekeeper-studio", "pgadmin4", "mongodb-compass", "heidisql", "navicat-premium-lite",
                           "tableplus", "claude-desktop", "chatgpt", "cursor", "warp", "sublime-text", "sublime-merge",
-                          "crush"},
+                          "crush", "docker", "postman", "hoppscotch", "insomnia", "tabby", "termius"},
                          recipes)
 
     def test_first_run_steps_offer_the_choices_from_issue_46(self) -> None:
         steps = {step.id: step for step in self.catalog.steps}
         self.assertEqual(["office", "browser", "chat", "extras", "media", "education", "business", "signing", "ai", "dev",
-                          "database"],
+                          "database", "devtools"],
                          [step.id for step in self.catalog.steps])
         self.assertEqual({"wps-office", "onlyoffice", "chitup-office", "libreoffice"}, set(steps["office"].apps))
         self.assertIn("zalo-full", steps["chat"].apps)
