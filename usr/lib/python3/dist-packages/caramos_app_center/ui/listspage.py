@@ -198,8 +198,8 @@ class ListsView(Gtk.Box):
         state = self.account_state
         listbox = boxed_list()
         if state.account is None:
-            description = _("Sign in with your account on the VNLF apps site to keep the backup there: on another "
-                            "computer, sign in and install the same apps, no file to carry.")
+            description = _("Sign in with your VNLF account to keep the backup there: on another computer, sign in and "
+                            "install the same apps, no file to carry.")
             sign_in = Gtk.Button(label=_("Sign in"), halign=Gtk.Align.START, margin_top=8)
             sign_in.add_css_class("suggested-action")
             sign_in.connect("clicked", lambda _button: ask_sign_in(self, state))

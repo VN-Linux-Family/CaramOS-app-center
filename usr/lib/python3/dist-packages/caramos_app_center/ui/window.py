@@ -122,7 +122,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.back_section = ""
         self.sections = Gtk.Stack()
         self.content = Adw.NavigationPage(title=section_title("suggest"), child=self.sections)
-        # The member's account on the apps site: suggesting apps for others, backups in the account (owner 2026-12-12).
+        # The member's VNLF account (VNLF ID): suggesting apps for others, backups in the account (owner 2026-12-12).
         self.account = AccountState()
         self.sidebar = Sidebar(on_section=self.show_section, on_job_clicked=self._on_job_clicked,
                                account=AccountButton(self.account))

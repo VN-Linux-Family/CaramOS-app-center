@@ -3,14 +3,19 @@ window parts (ui/account.py, Help others find in ui/requests.py)."""
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import io
 import json
 import os
 import stat
 import tempfile
+import threading
 import time
 import unittest
 import urllib.error
+import urllib.parse
+import urllib.request
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
@@ -21,32 +26,51 @@ from caramos_app_center.app_requests import OpenRequest
 from test_search_view import NEEDS_DISPLAY, GtkCase, site_app, wait_for
 
 API = "https://apps-api.vietnamlinuxfamily.net/api"
+ISSUER = "https://id.vietnamlinuxfamily.net"
 ID1 = "a" * 32
 ID2 = "b" * 32
-USER = {"id": "u1", "email": "lan@example.com", "display_name": "Lan  Anh", "role": "user", "email_verified": True}
+
+
+def b64(data: dict) -> str:
+    return base64.urlsafe_b64encode(json.dumps(data).encode()).decode().rstrip("=")
+
+
+def id_token(**claims) -> str:
+    """An id token as VNLF ID's token endpoint gives it (the App Center reads it over TLS, without the signature)."""
+
+    body = {"iss": ISSUER, "aud": "caramos-app-center", "sub": "u1", "email": "lan@example.com",
+            "email_verified": True, "name": "Lan  Anh", "preferred_username": "lan_anh", **claims}
+    return f"{b64({'alg': 'ES256'})}.{b64(body)}.sig"
+
+
+def tokens(access="tok-1", refresh="ref-1", **claims) -> dict:
+    return {"access_token": access, "refresh_token": refresh, "id_token": id_token(**claims), "token_type": "Bearer",
+            "expires_in": 900, "scope": account.SCOPE}
 
 
 class FakeSite:
-    """The apps site: answers by (method, path), and what was asked."""
+    """The apps site and VNLF ID: answers by (method, path), and what was asked."""
 
     def __init__(self, answers=None, error: AccountError | None = None) -> None:
         self.answers = answers or {}
         self.error = error
         self.calls: list[tuple[str, str, dict | None, str]] = []
 
-    def __call__(self, method: str, url: str, body: dict | None = None, token: str = "") -> object:
-        self.calls.append((method, url.removeprefix(API), body, token))
+    def __call__(self, method: str, url: str, body: dict | None = None, token: str = "", form: bool = False) -> object:
+        path = url.removeprefix(API).removeprefix(ISSUER)
+        self.calls.append((method, path, body, token))
         if self.error is not None:
             raise self.error
-        answer = self.answers.get((method, url.removeprefix(API).split("?")[0]))
+        answer = self.answers.get((method, path.split("?")[0]))
         if isinstance(answer, Exception):
             raise answer
         return answer
 
 
-def signed_in(name="Lan Anh", verified=True, saved=None) -> Account:
-    return Account(token="tok-1", email="lan@example.com", name=name, verified=verified,
-                   saved=time.time() if saved is None else saved)
+def signed_in(name="Lan Anh", verified=True, saved=None, expires=None) -> Account:
+    now = time.time() if saved is None else saved
+    return Account(token="tok-1", email="lan@example.com", name=name, verified=verified, saved=now,
+                   refresh="ref-1", expires=now + 900 if expires is None else expires, username="lan_anh")
 
 
 class TempHome(unittest.TestCase):
@@ -57,63 +81,89 @@ class TempHome(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         os.environ.pop("CARAMOS_APP_CENTER_REQUESTS_API", None)
+        os.environ.pop(account.ISSUER_OVERRIDE, None)
         self.path = Path(folder.name) / "caramos-app-center" / "account.json"
 
 
 class SignInTests(TempHome):
-    def test_signs_in_with_the_email_and_password_and_keeps_only_the_token(self) -> None:
-        site = FakeSite({("POST", "/auth/login"): {"token": "tok-1", "user": USER}})
-        member = account.sign_in(" lan@example.com ", "mật khẩu", http=site, now=100.0)
-        self.assertEqual([("POST", "/auth/login", {"email": "lan@example.com", "password": "mật khẩu"}, "")],
-                         site.calls)
-        self.assertEqual(Account("tok-1", "lan@example.com", "Lan Anh", True, 100.0), member)
-        account.save(replace(member, saved=time.time()))
+    def test_signs_in_with_vnlf_id_and_keeps_only_the_tokens(self) -> None:
+        site = FakeSite({("POST", "/token"): tokens()})
+        member = account.sign_in(" lan_anh ", "mật khẩu", http=site, now=100.0)
+        self.assertEqual([("POST", "/token", {"grant_type": "password", "client_id": "caramos-app-center",
+                                              "username": "lan_anh", "password": "mật khẩu",
+                                              "scope": "openid email profile offline_access"}, "")], site.calls)
+        self.assertEqual(Account("tok-1", "lan@example.com", "Lan Anh", True, 100.0, "ref-1", 1000.0, "lan_anh"), member)
+        account.save(member)
         self.assertEqual(account.account_file(), self.path)
         self.assertEqual(0o600, stat.S_IMODE(self.path.stat().st_mode))
         self.assertNotIn("mật khẩu", self.path.read_text(encoding="utf-8"))
-        self.assertEqual("tok-1", account.load().token)
+        self.assertEqual(("tok-1", "ref-1"), (account.load().token, account.load().refresh))
         account.forget()
         self.assertIsNone(account.load())
 
-    def test_nothing_is_sent_without_an_email_and_a_password(self) -> None:
+    def test_nothing_is_sent_without_a_name_and_a_password(self) -> None:
         site = FakeSite()
-        for email, password in (("", "x"), ("lan", "x"), ("lan@example.com", "")):
+        for login, password in (("", "x"), ("lan anh", "x"), ("lan@example.com", ""), ("x" * 321, "x")):
             with self.assertRaises(AccountError):
-                account.sign_in(email, password, http=site)
+                account.sign_in(login, password, http=site)
         self.assertEqual([], site.calls)
 
-    def test_old_tokens_and_broken_files_are_not_signed_in(self) -> None:
-        account.save(signed_in(saved=time.time() - 8 * 24 * 60 * 60))
-        self.assertIsNone(account.load())
+    def test_an_id_token_for_someone_else_is_refused(self) -> None:
+        for claims in ({"iss": "https://evil.example"}, {"aud": "apps-site"}, {"email": None}):
+            site = FakeSite({("POST", "/token"): tokens(**claims)})
+            with self.assertRaises(AccountError) as caught:
+                account.sign_in("lan_anh", "x", http=site)
+            self.assertEqual("refused", caught.exception.kind, claims)
+
+    def test_old_files_and_broken_files_are_not_signed_in(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps({"format": 1, "token": "t", "email": "x@y.z", "name": "", "saved": time.time()}),
+                             encoding="utf-8")
+        self.assertIsNone(account.load())      # the apps site's own tokens (before VNLF ID)
         self.path.write_text("{broken", encoding="utf-8")
         self.assertIsNone(account.load())
-        self.path.write_text(json.dumps({"format": 1, "token": "", "email": "x@y.z", "name": ""}), encoding="utf-8")
+        account.save(replace(signed_in(), refresh=""))
         self.assertIsNone(account.load())
 
-    def test_the_token_is_traded_once_a_day(self) -> None:
-        site = FakeSite({("POST", "/auth/refresh"): {"token": "tok-2", "user": {**USER, "email_verified": False}}})
+    def test_the_access_token_is_renewed_a_minute_before_it_runs_out(self) -> None:
+        site = FakeSite({("POST", "/token"): tokens("tok-2", "ref-2", email_verified=False)})
         member = signed_in(saved=1000.0)
-        self.assertIs(member, account.refreshed(member, http=site, now=1000.0 + 60))
+        self.assertIs(member, account.refreshed(member, http=site, now=1000.0 + 800))
         self.assertEqual([], site.calls)
-        fresh = account.refreshed(member, http=site, now=1000.0 + account.REFRESH_EVERY + 1)
-        self.assertEqual([("POST", "/auth/refresh", {}, "tok-1")], site.calls)
-        self.assertEqual(("tok-2", False), (fresh.token, fresh.verified))
+        fresh = account.refreshed(member, http=site, now=1000.0 + 850)
+        self.assertEqual([("POST", "/token", {"grant_type": "refresh_token", "client_id": "caramos-app-center",
+                                              "refresh_token": "ref-1"}, "")], site.calls)
+        self.assertEqual(("tok-2", "ref-2", False), (fresh.token, fresh.refresh, fresh.verified))
+        self.assertIsNot(fresh, account.refreshed(fresh, http=site, now=1000.0 + 860, force=True))
+
+    def test_a_refresh_token_vnlf_id_no_longer_takes_signs_out(self) -> None:
+        site = FakeSite(error=AccountError("wrong"))
+        with self.assertRaises(AccountError) as caught:
+            account.refreshed(signed_in(saved=0.0), http=site, now=10_000.0)
+        self.assertEqual("expired", caught.exception.kind)
 
     def test_errors_have_kinds(self) -> None:
-        cases = [(401, "", "", "wrong"), (401, "", "tok", "expired"), (403, "email_unverified", "tok", "unverified"),
-                 (403, "", "tok", "refused"), (429, "too_soon", "tok", "rate-limited"), (404, "", "tok", "not-found"),
-                 (500, "", "tok", "refused")]
-        for status, code, token, kind in cases:
-            error = urllib.error.HTTPError("u", status, "x", {}, io.BytesIO(json.dumps({"code": code}).encode()))
+        cases = [(401, {"error": "x"}, "", False, "wrong"), (401, {}, "tok", False, "expired"),
+                 (401, {"code": "email_taken"}, "tok", False, "refused"),
+                 (403, {"code": "email_unverified"}, "tok", False, "unverified"),
+                 (403, {}, "tok", False, "refused"), (429, {"code": "too_soon"}, "tok", False, "rate-limited"),
+                 (404, {}, "tok", False, "not-found"), (500, {}, "tok", False, "refused"),
+                 (400, {"error": "invalid_grant"}, "", True, "wrong"),
+                 (400, {"error": "interaction_required"}, "", True, "browser"),
+                 (429, {"error": "too_many_attempts"}, "", True, "rate-limited"),
+                 (503, {"error": "temporarily_unavailable"}, "", True, "unavailable"),
+                 (400, {"error": "invalid_scope"}, "", True, "refused")]
+        for status, body, token, form, kind in cases:
+            error = urllib.error.HTTPError("u", status, "x", {}, io.BytesIO(json.dumps(body).encode()))
             with patch("urllib.request.urlopen", side_effect=error), self.assertRaises(AccountError) as caught:
-                account._http("POST", "https://example.org/x", {}, token)
-            self.assertEqual(kind, caught.exception.kind, (status, code, token))
+                account._http("POST", "https://example.org/x", {}, token, form=form)
+            self.assertEqual(kind, caught.exception.kind, (status, body, token, form))
         with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("down")), \
                 self.assertRaises(AccountError) as caught:
             account._http("GET", "https://example.org/x")
         self.assertEqual("network", caught.exception.kind)
 
-    def test_the_token_goes_in_the_authorization_header(self) -> None:
+    def test_the_token_goes_in_the_authorization_header_and_forms_are_encoded(self) -> None:
         seen = []
 
         class Answer(io.BytesIO):
@@ -124,12 +174,114 @@ class SignInTests(TempHome):
                 return False
 
         def urlopen(request, timeout):
-            seen.append((request.get_method(), request.get_header("Authorization"), request.data))
+            seen.append((request.get_method(), request.get_header("Authorization"), request.get_header("Content-type"),
+                         request.data))
             return Answer(b'{"ok": true}')
 
         with patch("urllib.request.urlopen", urlopen):
             self.assertEqual({"ok": True}, account._http("DELETE", "https://example.org/x", None, "tok-1"))
-        self.assertEqual([("DELETE", "Bearer tok-1", None)], seen)
+            account._http("POST", "https://example.org/token", {"a": "b c", "d": "đ"}, form=True)
+        self.assertEqual(("DELETE", "Bearer tok-1", None, None), seen[0])
+        self.assertEqual(("POST", None, "application/x-www-form-urlencoded", b"a=b+c&d=%C4%91"), seen[1])
+
+    def test_the_issuer_can_point_at_a_test_vnlf_id(self) -> None:
+        with patch.dict(os.environ, {account.ISSUER_OVERRIDE: "http://127.0.0.1:8788/"}):
+            self.assertEqual("http://127.0.0.1:8788", account.issuer())
+            self.assertEqual("http://127.0.0.1:8788/register", account.vnlf_url("/register"))
+        with patch.dict(os.environ, {account.ISSUER_OVERRIDE: "file:///etc"}):
+            self.assertEqual(ISSUER, account.issuer())
+
+    def test_sign_out_gives_the_refresh_token_back(self) -> None:
+        site = FakeSite({("POST", "/revoke"): {}})
+        account.save(signed_in())
+        account.sign_out(signed_in(), http=site)
+        self.assertEqual([("POST", "/revoke", {"token": "ref-1", "token_type_hint": "refresh_token",
+                                               "client_id": "caramos-app-center"}, "")], site.calls)
+        self.assertIsNone(account.load())
+        account.save(signed_in())
+        account.sign_out(signed_in(), http=FakeSite(error=AccountError("network")))   # offline: still signed out here
+        self.assertIsNone(account.load())
+
+    def test_resend_uses_vnlf_id_and_says_when_one_just_went(self) -> None:
+        site = FakeSite({("POST", "/api/resend-verify"): {"email_verified": False, "sent": True}})
+        self.assertFalse(account.resend_email(signed_in(verified=False), http=site, locale="en"))
+        self.assertEqual([("POST", "/api/resend-verify?lang=en", None, "tok-1")], site.calls)
+        site.answers[("POST", "/api/resend-verify")] = {"email_verified": False, "sent": False}
+        with self.assertRaises(AccountError) as caught:
+            account.resend_email(signed_in(verified=False), http=site)
+        self.assertEqual("rate-limited", caught.exception.kind)
+        site.answers[("POST", "/api/resend-verify")] = {"email_verified": True, "sent": False}
+        self.assertTrue(account.resend_email(signed_in(verified=False), http=site))
+
+
+class BrowserSignInTests(TempHome):
+    """Google and Discord: the browser signs in at VNLF ID and comes back to 127.0.0.1 (RFC 8252, PKCE)."""
+
+    def browser(self, answer=None, *, state=None, iss=ISSUER):
+        opened = []
+
+        def open_url(url: str) -> None:
+            opened.append(url)
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+            back = {"state": query["state"][0], "iss": iss, **({"code": "code-1"} if answer is None else answer)}
+            if state is not None:
+                back["state"] = state
+            target = f"{query['redirect_uri'][0]}?{urllib.parse.urlencode(back)}"
+
+            def visit():
+                try:
+                    with urllib.request.urlopen(target, timeout=5) as page:
+                        opened.append(page.read().decode())
+                except urllib.error.HTTPError as exc:
+                    opened.append(exc.read().decode())
+
+            threading.Thread(target=visit, daemon=True).start()
+
+        return opened, open_url
+
+    def test_google_signs_in_through_the_browser_with_pkce(self) -> None:
+        site = FakeSite({("POST", "/token"): tokens()})
+        opened, open_url = self.browser()
+        member = account.browser_sign_in("google", locale="en", open_url=open_url, http=site, now=50.0)
+        self.assertEqual("tok-1", member.token)
+        url = urllib.parse.urlsplit(opened[0])
+        query = dict(urllib.parse.parse_qsl(url.query))
+        self.assertEqual(f"{ISSUER}/authorize", f"{url.scheme}://{url.netloc}{url.path}")
+        self.assertEqual(("code", "caramos-app-center", "google", "en", "S256", account.SCOPE),
+                         (query["response_type"], query["client_id"], query["provider"], query["ui_locales"],
+                          query["code_challenge_method"], query["scope"]))
+        self.assertRegex(query["redirect_uri"], r"^http://127\.0\.0\.1:\d+/callback$")
+        (method, path, body, _token), = site.calls
+        self.assertEqual(("POST", "/token", "authorization_code", "code-1", query["redirect_uri"]),
+                         (method, path, body["grant_type"], body["code"], body["redirect_uri"]))
+        digest = hashlib.sha256(body["code_verifier"].encode()).digest()
+        self.assertEqual(query["code_challenge"], base64.urlsafe_b64encode(digest).decode().rstrip("="))
+        wait_until(lambda: len(opened) == 2)
+        self.assertIn("App Center", opened[1])
+
+    def test_a_wrong_state_or_issuer_or_an_error_signs_nobody_in(self) -> None:
+        for answer, state, iss, kind in ((None, "someone-else", ISSUER, "refused"),
+                                         (None, None, "https://evil.example", "refused"),
+                                         ({"error": "access_denied"}, None, ISSUER, "cancelled")):
+            site = FakeSite({("POST", "/token"): tokens()})
+            opened, open_url = self.browser(answer, state=state, iss=iss)
+            with self.assertRaises(AccountError) as caught:
+                account.browser_sign_in(None, open_url=open_url, http=site)
+            self.assertEqual(kind, caught.exception.kind)
+            self.assertEqual([], site.calls)
+
+    def test_cancel_stops_waiting(self) -> None:
+        cancel = threading.Event()
+        cancel.set()
+        with self.assertRaises(AccountError) as caught:
+            account.browser_sign_in(None, open_url=lambda url: None, http=FakeSite(), cancel=cancel)
+        self.assertEqual("cancelled", caught.exception.kind)
+
+
+def wait_until(check, seconds=5.0) -> None:
+    end = time.time() + seconds
+    while not check() and time.time() < end:
+        time.sleep(0.02)
 
 
 class SiteTests(TempHome):
@@ -181,33 +333,54 @@ class AccountUiTests(GtkCase, TempHome):
         state.connect(self.changes.append)
         return state
 
-    def test_run_trades_an_old_token_quietly_and_signs_out_when_the_site_says_so(self) -> None:
-        site = FakeSite({("POST", "/auth/refresh"): {"token": "tok-2", "user": USER}})
-        state = self.state(site, signed_in(saved=time.time() - account.REFRESH_EVERY - 5))
+    def test_run_renews_the_tokens_quietly_once_and_signs_out_when_vnlf_id_says_so(self) -> None:
+        site = FakeSite({("POST", "/token"): tokens("tok-2", "ref-2")})
+        state = self.state(site, signed_in(expires=time.time() + 10))
         results = []
-        state.run(lambda member: member.token, lambda value, error: results.append((value, error)))
-        wait_for(lambda: results)
-        self.assertEqual([("tok-2", None)], results)
-        self.assertEqual("tok-2", account.load().token)
-        self.assertEqual([], self.changes)   # only the token changed
+        for _ in range(2):      # both at once: one renewal, the second uses its tokens (the old refresh token is spent)
+            state.run(lambda member: member.token, lambda value, error: results.append((value, error)))
+        wait_for(lambda: len(results) == 2)
+        self.assertEqual([("tok-2", None), ("tok-2", None)], results)
+        self.assertEqual(1, len([c for c in site.calls if c[1] == "/token"]))
+        self.assertEqual(("tok-2", "ref-2"), (account.load().token, account.load().refresh))
+        self.assertEqual([], self.changes)   # only the tokens changed
 
         site.error = AccountError("expired")
-        state.account = replace(state.account, saved=0.0)
+        state.account = replace(state.account, expires=0.0)
         state.run(lambda member: member.token, lambda value, error: results.append((value, error)))
-        wait_for(lambda: len(results) == 2)
-        self.assertEqual("expired", results[1][1].kind)
+        wait_for(lambda: len(results) == 3)
+        self.assertEqual("expired", results[2][1].kind)
         self.assertEqual([None], self.changes)
         self.assertIsNone(account.load())
+
+    def test_a_confirmed_email_gets_new_tokens_on_the_next_run(self) -> None:
+        site = FakeSite({("POST", "/token"): tokens("tok-2", "ref-2", email_verified=True)})
+        state = self.state(site, signed_in(verified=False))
+        state.confirmed()
+        self.assertTrue(state.account.verified)
+        results = []
+        state.run(lambda member: member.token, lambda value, error: results.append(value))
+        wait_for(lambda: results)
+        self.assertEqual(["tok-2"], results)   # the apps site reads email_verified from the access token
+
+    def test_sign_out_gives_the_refresh_token_back(self) -> None:
+        site = FakeSite({("POST", "/revoke"): {}})
+        state = self.state(site, signed_in())
+        state.sign_out()
+        self.assertIsNone(state.account)
+        self.assertIsNone(account.load())
+        wait_for(lambda: site.calls)
+        self.assertEqual(("POST", "/revoke"), site.calls[0][:2])
 
     def test_sign_in_dialog_signs_in_or_says_why_not(self) -> None:
         from caramos_app_center.ui.account import SignInDialog
 
         state = self.state(FakeSite())
-        answers = [AccountError("wrong"), signed_in()]
+        answers = [AccountError("wrong"), AccountError("unavailable"), signed_in()]
         tried = []
 
-        def sign_in(email, password, http):
-            tried.append((email, password))
+        def sign_in(login, password, http):
+            tried.append((login, password))
             answer = answers.pop(0)
             if isinstance(answer, Exception):
                 raise answer
@@ -216,22 +389,79 @@ class AccountUiTests(GtkCase, TempHome):
         done = []
         dialog = SignInDialog(state, on_signed_in=done.append, sign_in=sign_in)
         self.assertFalse(dialog.button.get_sensitive())
-        dialog.email.set_text("lan@example.com")
+        dialog.login.set_text("lan_anh")
         dialog.password.set_text("sai")
         dialog.button.emit("clicked")
         wait_for(lambda: dialog.error.get_visible())
-        self.assertEqual("The email or the password is not right.", dialog.error.get_label())
+        self.assertEqual("The email, username or password is not right.", dialog.error.get_label())
         self.assertEqual("", dialog.password.get_text())
+        dialog.password.set_text("cũ")
+        dialog.button.emit("clicked")
+        wait_for(lambda: "VNLF Social" in dialog.error.get_label())
         dialog.password.set_text("đúng")
         dialog.button.emit("clicked")
         wait_for(lambda: done)
-        self.assertEqual([("lan@example.com", "sai"), ("lan@example.com", "đúng")], tried)
+        self.assertEqual([("lan_anh", "sai"), ("lan_anh", "cũ"), ("lan_anh", "đúng")], tried)
         self.assertEqual("tok-1", state.account.token)
         self.assertEqual("tok-1", account.load().token)
-        for row in (dialog.email, dialog.password):   # Telex would put tone marks in them
+        for row in (dialog.login, dialog.password):   # Telex would put tone marks in them
             self.assertEqual("gtk-im-context-simple", row.get_delegate().get_property("im-module"))
-        self.assertIn("Create an account", self.buttons(dialog.get_child()))
-        self.assertIn("Forgot the password?", self.buttons(dialog.get_child()))
+        for text in ("Create an account", "Forgot the password?"):
+            self.assertIn(text, self.buttons(dialog.get_child()))
+        for text in ("Continue with Google", "Continue with Discord"):    # beside the logo, inside the button
+            self.assertIn(text, self.labels(dialog.get_child()))
+        self.assertEqual(["google", "discord"], list(dialog.providers))
+
+    def test_google_and_discord_sign_in_in_the_browser_and_can_be_cancelled(self) -> None:
+        from caramos_app_center.ui.account import SignInDialog
+
+        state = self.state(FakeSite())
+        asked = []
+        release = threading.Event()
+
+        def browser(provider, *, locale, open_url, http, cancel):
+            asked.append(provider)
+            while not release.is_set():
+                if cancel.is_set():
+                    raise AccountError("cancelled")
+                time.sleep(0.02)
+            return signed_in(name="Từ Google")
+
+        done = []
+        dialog = SignInDialog(state, on_signed_in=done.append, browser_sign_in=browser)
+        dialog.providers["discord"].emit("clicked")
+        wait_for(lambda: asked)
+        self.assertEqual((False, True), (dialog.form.get_visible(), dialog.waiting.get_visible()))
+        self.click(dialog.get_child(), "Cancel")
+        wait_for(lambda: dialog.form.get_visible() and not dialog.waiting.get_visible())
+        self.assertFalse(dialog.error.get_visible())   # a cancel is not an error
+        dialog.providers["google"].emit("clicked")
+        wait_for(lambda: len(asked) == 2)
+        release.set()
+        wait_for(lambda: done)
+        self.assertEqual(["discord", "google"], asked)
+        self.assertEqual("Từ Google", state.account.name)
+
+    def test_an_email_to_confirm_first_goes_on_in_the_browser(self) -> None:
+        from caramos_app_center.ui.account import SignInDialog
+
+        state = self.state(FakeSite())
+        asked = []
+
+        def sign_in(login, password, http):
+            raise AccountError("browser")
+
+        def browser(provider, *, locale, open_url, http, cancel):
+            asked.append(provider)
+            return signed_in()
+
+        done = []
+        dialog = SignInDialog(state, on_signed_in=done.append, sign_in=sign_in, browser_sign_in=browser)
+        dialog.login.set_text("lan@example.com")
+        dialog.password.set_text("đúng")
+        dialog.button.emit("clicked")
+        wait_for(lambda: done)
+        self.assertEqual([None], asked)
 
     def test_the_sidebar_button_shows_who_is_signed_in_and_signs_out(self) -> None:
         from caramos_app_center.ui.account import AccountButton
@@ -245,6 +475,7 @@ class AccountUiTests(GtkCase, TempHome):
         self.assertEqual(("Lan Anh", "lan@example.com"), (button.title.get_label(), button.subtitle.get_label()))
         box = button._account_box(state.account)
         self.assertIn("Send the confirmation email again", self.buttons(box))
+        self.assertIn("Manage the account", self.buttons(box))
         self.click(box, "Sign out")
         self.assertIsNone(state.account)
         self.assertEqual("Sign in", button.title.get_label())
@@ -281,13 +512,13 @@ class HelpOthersFindTests(GtkCase, TempHome):
     def test_signed_out_there_is_a_sign_in_button_and_suggest_asks_to_sign_in(self) -> None:
         view = self.view(FakeSite(), None)
         self.assertIn("Sign in", self.buttons(view))
-        self.assertTrue(any("Sign in with your apps site account, then press Suggest." in t for t in self.labels(view)))
+        self.assertTrue(any("Sign in with your VNLF account, then press Suggest." in t for t in self.labels(view)))
         asked = []
         with patch("caramos_app_center.ui.requests.ask_sign_in",
-                   lambda parent, state, reason="", then=None: asked.append((reason, then))):
+                   lambda parent, state, then=None: asked.append(then)):
             self.click(view, "Suggest")
         self.assertEqual(1, len(asked))
-        self.assertIn("Canva", asked[0][0])
+        self.assertIsNotNone(asked[0])     # signed in, it goes on to the suggestion
         self.state.set(signed_in())
         self.assertNotIn("Sign in", self.buttons(view))
 
@@ -320,7 +551,7 @@ class HelpOthersFindTests(GtkCase, TempHome):
 
         app = site_app("libreoffice", "LibreOffice")
         site = FakeSite({("POST", f"/installers/requests/{ID2}/suggest"): AccountError("unverified"),
-                         ("POST", "/auth/resend-verification"): {"message": "Verification email sent"}})
+                         ("POST", "/api/resend-verify"): {"email_verified": False, "sent": True}})
         view = self.view(site, signed_in(verified=False), search=lambda q: [app])
         shown = []
         with patch.object(SuggestDialog, "present", lambda dialog, parent: shown.append(dialog)):
@@ -330,10 +561,10 @@ class HelpOthersFindTests(GtkCase, TempHome):
         wait_for(lambda: dialog.results.get_visible())
         dialog.results.emit("row-activated", dialog.results.get_row_at_index(0))
         wait_for(lambda: dialog.resend.get_visible())
-        self.assertEqual("Confirm your email first: open the link the apps site sent you.", dialog.status.get_label())
+        self.assertEqual("Confirm your email first: open the link VNLF ID sent you.", dialog.status.get_label())
         dialog.resend.emit("clicked")
         wait_for(lambda: dialog.status.get_label().startswith("Sent."))
-        self.assertEqual(("POST", "/auth/resend-verification", {"locale": "vi"}, "tok-1"), site.calls[-1])
+        self.assertEqual(("POST", "/api/resend-verify?lang=en", None, "tok-1"), site.calls[-1])
 
 
 
@@ -367,7 +598,7 @@ class BackUpToAccountTests(GtkCase, TempHome):
         site = FakeSite()
         view = self.view(site, None)
         self.assertIn("Sign in", self.buttons(view))
-        self.assertTrue(any(t.startswith("Sign in with your account on the VNLF apps site to keep the backup there")
+        self.assertTrue(any(t.startswith("Sign in with your VNLF account to keep the backup there")
                             for t in self.labels(view)))
         self.assertEqual([], site.calls)
         site.answers[("GET", "/backups")] = {"backups": [self.ROW]}
