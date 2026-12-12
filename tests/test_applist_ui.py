@@ -215,6 +215,26 @@ class ExportTests(unittest.TestCase):
             # Unreadable: every package counts as chosen, nothing breaks.
             self.assertEqual(set(), applist_flow.read_automatic(Path(folder) / "none"))
 
+    def test_what_a_recipe_installed_for_its_app_is_left_out(self) -> None:
+        # HeidiSQL's recipe installs six libraries; apt counts them as chosen and they stay after HeidiSQL goes. The
+        # backup listed them as five apps (VM check 13/12): they are left out like what apt pulled in.
+        with tempfile.TemporaryDirectory() as folder:
+            specs = Path(folder)
+            (specs / "heidisql.json").write_text('{"kind": "archive", "needs": ["libqt5pas1", "libpq5"]}',
+                                                 encoding="utf-8")
+            (specs / "tabby.json").write_text('{"kind": "appimage", "needs": ["libfuse2t64"]}', encoding="utf-8")
+            (specs / "broken.json").write_text("{", encoding="utf-8")
+            (specs / "odd.json").write_text('{"needs": "zstd"}', encoding="utf-8")
+            self.assertEqual({"libqt5pas1", "libpq5", "libfuse2t64"}, applist_flow.recipe_needs(specs))
+        libraries = [replace(entry(f"deb:{name}", Origin.DISTRO, packages=(name,), user_installed=True),
+                             tab=Tab.SYSTEM, kind=Kind.LIBRARY) for name in ("libqt5pas1", "libpq5")]
+        text, count = applist_flow.export_document(
+            [*self.ENTRIES, *libraries], now=datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc), environ={},
+            run=lambda args: "1.5.4.7-0caramos1\n", read_states=lambda: {"nginx-common"},
+            read_needs=lambda: {"libqt5pas1", "libpq5"})
+        self.assertEqual(["libfoo1", "nginx"], json.loads(text)["apt"])
+        self.assertEqual(4, count)
+
 
 class SaveExportTests(unittest.TestCase):
     """applist_flow.save_export (final review F12): the .caramos-apps name, and a write in one step."""
