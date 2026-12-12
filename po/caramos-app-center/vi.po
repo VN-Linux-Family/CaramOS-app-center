@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-12 22:20+0700\n"
+"POT-Creation-Date: 2026-12-12 22:34+0700\n"
 "PO-Revision-Date: 2026-12-05 09:30+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese <developer@vietnamlinuxfamily.net>\n"
@@ -125,7 +125,7 @@ msgstr "Hoàn tất đăng nhập trong trình duyệt"
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:62
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:178
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:102
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:260
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:319
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/warning.py:52
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:793
 msgid "Cancel"
@@ -454,7 +454,7 @@ msgid "Remove"
 msgstr "Gỡ"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/cleanup.py:119
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:137
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:174
 #, python-format
 msgid "%d part"
 msgid_plural "%d parts"
@@ -1901,12 +1901,12 @@ msgid "Try again in a moment."
 msgstr "Bạn thử lại sau ít phút nhé."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:184
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:308
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:367
 msgid "Search apps, accents are optional"
 msgstr "Tìm ứng dụng, gõ không dấu cũng được"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:185
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:309
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:368
 msgid "Search apps"
 msgstr "Tìm ứng dụng"
 
@@ -2069,40 +2069,150 @@ msgstr "Mã nguồn"
 msgid "See it on the VNLF apps site"
 msgstr "Xem trên trang ứng dụng VNLF"
 
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:69
+msgid ""
+"Needed for Bluetooth: its icon in the tray, and connecting headphones, mice "
+"and phones."
+msgstr ""
+"Cần cho Bluetooth: biểu tượng ở khay hệ thống, và việc kết nối tai nghe, "
+"chuột, điện thoại."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:70
+msgid ""
+"Needed for the icons apps put in the tray, such as the input method's and "
+"Zalo's."
+msgstr ""
+"Cần để biểu tượng của ứng dụng hiện ở khay hệ thống, như của bộ gõ hay Zalo."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:71
+msgid "Needed for apps to use the passwords and keys you saved."
+msgstr "Cần để ứng dụng dùng được mật khẩu và khóa bạn đã lưu."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:72
+msgid "Shows print jobs and printer problems in the tray."
+msgstr "Hiện việc đang in và lỗi máy in ở khay hệ thống."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:73
+msgid "Needed to tell you about updates, security fixes first."
+msgstr "Cần để báo cho bạn khi có bản cập nhật, nhất là bản vá bảo mật."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:74
+msgid ""
+"Tells you when something needs a look, such as missing translations or an "
+"app that crashed."
+msgstr ""
+"Báo khi máy có việc cần bạn xem, như thiếu bản dịch hay một ứng dụng bị lỗi."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:76
+msgid ""
+"Needed to switch between the NVIDIA and the built-in graphics on computers "
+"that have both."
+msgstr ""
+"Cần để chuyển giữa card đồ họa NVIDIA và card có sẵn trên máy có cả hai."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:77
+msgid "Needed for your settings to apply: look, fonts, keyboard, screens."
+msgstr ""
+"Cần để cài đặt của bạn có tác dụng: giao diện, phông chữ, bàn phím, màn hình."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:78
+msgid "Needed for screens with a colour profile to show the right colours."
+msgstr "Cần để màn hình có hồ sơ màu hiện đúng màu."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:79
+msgid "Needed for the battery, sleep and screen brightness."
+msgstr "Cần cho pin, chế độ ngủ và độ sáng màn hình."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:80
+msgid "Needed to show notifications."
+msgstr "Cần để hiện thông báo."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:81
+msgid "Needed for the desktop to work."
+msgstr "Cần để màn hình làm việc chạy bình thường."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:82
+msgid "Needed to lock the screen when you step away."
+msgstr "Cần để khóa màn hình khi bạn rời máy."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:83
+msgid "Needed for the network icon and to type Wi-Fi passwords."
+msgstr "Cần cho biểu tượng mạng và ô nhập mật khẩu Wi-Fi."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:84
+msgid ""
+"Needed for the password window when an app asks for administrator rights."
+msgstr "Cần để hiện ô nhập mật khẩu khi ứng dụng xin quyền quản trị."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:85
+msgid "Needed for the screen reader and other accessibility tools."
+msgstr "Cần cho trình đọc màn hình và các công cụ hỗ trợ người khuyết tật."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:86
+msgid "Keeps the Documents, Downloads, Pictures… folders in place."
+msgstr "Giữ các thư mục Tài liệu, Tải về, Ảnh… đúng chỗ."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:87
+msgid "Needed for typing Vietnamese."
+msgstr "Cần để gõ tiếng Việt."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:88
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:291
+msgid "CaramOS needs it to run and to keep itself up to date."
+msgstr "CaramOS cần nó để chạy và tự cập nhật."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:89
+msgid "Needed for sound."
+msgstr "Cần để máy có âm thanh."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:90
+msgid "Needed for apps that use this computer's location."
+msgstr "Cần cho ứng dụng dùng vị trí của máy."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:91
+msgid "Needed for touchpad gestures."
+msgstr "Cần cho thao tác vuốt trên bàn di chuột."
+
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:92
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:93
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:305
+msgid ""
+"Needed in a virtual machine: screen size, and copy and paste with the "
+"computer it runs on."
+msgstr "Cần khi chạy trong máy ảo: đổi cỡ màn hình, và chép dán với máy thật."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:129
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:130
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:364
 msgid "Add an app"
 msgstr "Thêm ứng dụng"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:116
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:153
 msgid "Nothing starts at login"
 msgstr "Không có gì tự mở khi đăng nhập"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:117
-msgid "Start when you log in"
-msgstr "Tự mở khi đăng nhập"
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:154
+msgid "Apps that start when you log in"
+msgstr "Ứng dụng tự mở khi đăng nhập"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:118
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:155
 msgid ""
-"The same list as Startup Applications. Switch off what you do not need right "
-"after logging in: the computer is ready sooner."
+"Switch off what you do not need right after logging in: the computer is "
+"ready sooner. Startup Applications has the same switches."
 msgstr ""
-"Giống hệt danh sách trong Ứng dụng Khởi chạy. Tắt những gì bạn chưa cần ngay "
-"khi vừa đăng nhập để máy sẵn sàng nhanh hơn."
+"Tắt những gì bạn chưa cần ngay khi vừa đăng nhập để máy sẵn sàng nhanh hơn. "
+"Ứng dụng Khởi chạy cũng có các công tắc này."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:120
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:157
 msgid ""
 "Switch off what you do not need right after logging in: the computer is "
 "ready sooner."
 msgstr ""
 "Tắt những gì bạn chưa cần ngay khi vừa đăng nhập để máy sẵn sàng nhanh hơn."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:127
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:164
 msgid "Start when their own setting is on"
 msgstr "Tự mở khi bạn bật trong ứng dụng"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:128
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:165
 msgid ""
 "These apps start at login only when you turn it on in the app. Startup "
 "Applications does not list them."
@@ -2110,77 +2220,88 @@ msgstr ""
 "Các ứng dụng này chỉ tự mở khi bạn bật trong cài đặt của chính chúng. Ứng "
 "dụng Khởi chạy không hiện chúng."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:130
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:167
 msgid "These apps start at login only when you turn it on in the app."
 msgstr "Các ứng dụng này chỉ tự mở khi bạn bật trong cài đặt của chính chúng."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:136
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:173
 msgid "Parts of the system that start at login"
 msgstr "Thành phần hệ thống tự chạy khi đăng nhập"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:139
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:176
 msgid ""
-"The computer needs them every time you log in, so Startup Applications does "
-"not list them. Click one to see what it does."
+"The computer needs them every time you log in, so they have no switch here. "
+"Click one to see what it does."
 msgstr ""
-"Máy cần chúng mỗi lần đăng nhập nên Ứng dụng Khởi chạy không hiện ra. Bấm "
-"vào một mục để xem nó làm gì."
+"Máy cần chúng mỗi lần đăng nhập nên ở đây không có công tắc. Bấm vào một mục "
+"để xem nó làm gì."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:141
-msgid ""
-"The computer needs them every time you log in. Click one to see what it does."
-msgstr "Máy cần chúng mỗi lần đăng nhập. Bấm vào một mục để xem nó làm gì."
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:147
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:182
 #, python-format
 msgid "%(on)d of %(all)d on"
 msgstr "Đang bật %(on)d/%(all)d"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:174
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:236
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:209
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:283
 #, python-format
 msgid "Start %s at login"
 msgstr "Mở %s khi đăng nhập"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:179
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:214
 msgid "On"
 msgstr "Đang bật"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:179
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:214
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:237
 msgid "Off"
 msgstr "Đang tắt"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:230
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:238
+msgid "Turn back on"
+msgstr "Bật lại"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:240
+#, python-format
+msgid "Turn %s back on"
+msgstr "Bật lại %s"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:277
 msgid "Take it off this list"
 msgstr "Bỏ khỏi danh sách"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:231
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:278
 #, python-format
 msgid "Take %s off this list"
 msgstr "Bỏ %s khỏi danh sách"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:254
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:272
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:283
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:301
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:311
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:331
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:342
 #, python-format
 msgid "%s could not be changed."
 msgstr "Không đổi được %s."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:258
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:313
+#, python-format
+msgid "%s will start again the next time you log in."
+msgstr "%s sẽ chạy lại từ lần đăng nhập sau."
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:317
 #, python-format
 msgid "Take %s off the list?"
 msgstr "Bỏ %s khỏi danh sách?"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:259
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:318
 msgid ""
 "It no longer starts when you log in. The app itself stays on the computer."
 msgstr "Ứng dụng sẽ không tự mở khi đăng nhập nữa. Ứng dụng vẫn còn trên máy."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:261
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:320
 msgid "Take off"
 msgstr "Bỏ"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:286
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:345
 #, python-format
 msgid "%s will start when you log in."
 msgstr "%s sẽ tự mở khi bạn đăng nhập."
@@ -2988,10 +3109,6 @@ msgstr "Đây là driver đồ họa máy đang dùng. Muốn đổi, bạn mở
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:290
 msgid "A CaramOS desktop needs it to run."
 msgstr "Màn hình làm việc của CaramOS cần nó để chạy."
-
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:291
-msgid "CaramOS needs it to run and to keep itself up to date."
-msgstr "CaramOS cần nó để chạy và tự cập nhật."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:292
 msgid "The computer needs this service to work."

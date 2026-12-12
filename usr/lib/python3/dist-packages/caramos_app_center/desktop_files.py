@@ -26,6 +26,7 @@ import shutil
 import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 OVERRIDE_KEY = "X-CaramOS-App-Center-Override"
@@ -70,6 +71,9 @@ class AutostartItem:
     # Files of the same name in later system folders, which system_path hides: CaramOS's copy in
     # /etc/xdg/xdg-cinnamon/autostart belongs to no package, the file under it does (the package says what it is).
     hidden_system_paths: tuple[str, ...] = ()
+    # The system's own file starts it, whatever this account's file says: False where the system ships it switched
+    # off (CaramOS Xfce's colour profiles, in /etc/xdg/caramos-xfce/autostart) or has no file of that name.
+    system_enabled: bool = True
 
 
 def parse_desktop(text: str) -> dict[str, str]:
@@ -252,17 +256,26 @@ def scan_launchers(dirs: list[Path], names: list[str], lang: str) -> list[Launch
 
 
 def _autostart_fields(system_dirs: list[Path], user_dir: Path,
-                      file_name: str) -> tuple[dict[str, str], list[Path], bool] | None:
-    """The fields of an entry, the user's file over the system's, and the system files of that name, the one it
-    comes from first: the first system folder that has it wins (/etc/xdg/xdg-cinnamon/autostart over
-    /etc/xdg/autostart)."""
+                      file_name: str) -> tuple[dict[str, str], dict[str, str] | None, list[Path], bool] | None:
+    """The fields of an entry, the user's file over the system's; the system's own fields; and the system files of
+    that name, the one it comes from first: the first system folder that has it wins (/etc/xdg/xdg-cinnamon/autostart
+    over /etc/xdg/autostart)."""
 
     system_paths = [d / file_name for d in system_dirs if (d / file_name).is_file()]
     system = _read(system_paths[0]) if system_paths else None
     user = _read(user_dir / file_name) if (user_dir / file_name).is_file() else None
     if system is None and user is None:
         return None
-    return {**(system or {}), **(user or {})}, system_paths if system is not None else [], user is not None
+    return {**(system or {}), **(user or {})}, system, system_paths if system is not None else [], user is not None
+
+
+def _starts(fields: dict[str, str], names: list[str]) -> bool:
+    """Whether the session starts a file with these fields: xfce4-session starts a file that says
+    X-GNOME-Autostart-enabled=false, cinnamon-session does not; Hidden=true stops it in both."""
+
+    if _true(fields.get("Hidden", "")) or not shown_in(fields, names):
+        return False
+    return is_xfce(names) or fields.get("X-GNOME-Autostart-enabled", "").lower() != "false"
 
 
 def scan_autostart(system_dir: Path | Sequence[Path], user_dir: Path, names: list[str],
@@ -281,12 +294,11 @@ def scan_autostart(system_dir: Path | Sequence[Path], user_dir: Path, names: lis
         loaded = _autostart_fields(system_dirs, user_dir, file_name)
         if loaded is None:
             continue
-        fields, system_paths, in_user = loaded
+        fields, system, system_paths, in_user = loaded
         if fields.get("Type", "Application") != "Application" or not shown_in(fields, names):
             continue
         hidden = _true(fields.get("Hidden", ""))
-        # xfce4-session starts a file that says X-GNOME-Autostart-enabled=false; cinnamon-session does not.
-        enabled = not hidden and (is_xfce(names) or fields.get("X-GNOME-Autostart-enabled", "").lower() != "false")
+        enabled = _starts(fields, names)
         items.append(
             AutostartItem(
                 file_name=file_name,
@@ -302,6 +314,7 @@ def scan_autostart(system_dir: Path | Sequence[Path], user_dir: Path, names: lis
                 condition=(fields.get("AutostartCondition") or fields.get("X-GNOME-Autostart-condition") or "").strip(),
                 hidden=hidden,
                 hidden_system_paths=tuple(str(path) for path in system_paths[1:]),
+                system_enabled=system is not None and _starts(system, names),
             )
         )
     return items
@@ -330,6 +343,79 @@ def own_setting(item: AutostartItem) -> tuple[str, str, bool] | None:
     return None
 
 
+# The parts of the system that Linux Mint's Startup Applications or Xfce's Session and Startup show with a switch, as
+# if they were apps (owner 12/12: "đâu phải mint là đúng ... biểu tượng bluetooth thì không đúng vì nó là cần mà"):
+# switching one off breaks part of the computer. With the entries that say NoDisplay=true (the input method, Cinnamon's
+# settings service), they are the page's parts of the system, which have no quick switch; everything else is an app
+# that the person or CaramOS put there (Flameshot, Dropbox, Zalo, CopyQ...), with a switch. Some of the names below
+# say NoDisplay=true today; they are listed in case a newer package shows them.
+# The file name without ".desktop" ("*" matches any end) -> what it does for the computer (ui/startup.py words it).
+# Only files that come from the system count: a file of the account's own with no system file under it is the
+# person's.
+SYSTEM_PARTS: dict[str, str] = {
+    # Linux Mint's Startup Applications lists these with a switch.
+    "blueman": "bluetooth",                    # blueman-applet: the Bluetooth icon, and pairing a device
+    "xapp-sn-watcher": "tray",                 # apps' tray icons (Fcitx, Zalo, Telegram) show through it
+    "gnome-keyring-*": "keyring",              # saved passwords, certificates and the SSH key agent
+    "print-applet": "printing",                # system-config-printer's print queue icon and printer errors
+    "mintupdate": "updates",                   # Update Manager: tells about security updates
+    "mintreport": "reports",                   # System Reports: missing language packs, crashed apps
+    "nvidia-prime": "graphics",                # NVIDIA or the built-in graphics, on laptops that have both
+    # Xfce's Session and Startup lists every file; these are Xfce's own and its helpers.
+    "xfsettingsd": "settings",                 # Xfce's settings: theme, fonts, keyboard, screens
+    "xiccd": "colour",                         # colour profiles of calibrated screens, through colord
+    "xfce4-power-manager": "power",            # battery, sleep, brightness, and the screen lock's timing
+    "xfce4-notifyd": "notifications",
+    "xfce4-screensaver": "screen-lock",
+    "xfce4-*": "desktop",                      # but not those in APPS_NAMED_LIKE_PARTS
+    "light-locker": "screen-lock",             # CaramOS Xfce's screen lock
+    "xscreensaver": "screen-lock",             # xfce4-session's entry: runs XScreenSaver when it is installed
+    # NoDisplay=true on CaramOS 1.5.4.
+    "nm-applet": "network",                    # the network icon, and the window that asks for a Wi-Fi password
+    "polkit-*": "admin",                       # the window that asks for the password when an app needs root
+    "cinnamon-*": "settings",                  # Cinnamon's settings service (csd-*)
+    "org.gnome.SettingsDaemon.*": "settings",
+    "at-spi-dbus-bus": "accessibility",        # the screen reader and other assistive tools talk through it
+    "xdg-user-dirs*": "folders",               # Documents, Downloads, Pictures... in the user's language
+    "user-dirs-update-gtk": "folders",
+    "im-launch": "typing",
+    "org.fcitx.Fcitx5": "typing",
+    "caramos-*": "caramos",                    # CaramOS's own: updates, the input method, the lab, the look
+    "pulseaudio": "sound",
+    "pipewire*": "sound",
+    "geoclue-demo-agent": "location",          # lets apps (the night light's sunset time) ask for the location
+    "touchegg": "gestures",                    # touchpad gestures
+    "spice-vdagent": "virtual-machine",        # in a virtual machine: screen size, copy and paste with the host
+}
+
+
+# Entries that SYSTEM_PARTS's patterns match but the computer does without: Xfce's Tips and Tricks window at login
+# (Linux Mint keeps it off) and Xfce's clipboard history, an app like CopyQ.
+APPS_NAMED_LIKE_PARTS = ("xfce4-tips-autostart", "xfce4-clipman-plugin-autostart")
+
+
+def system_role(item: AutostartItem) -> str:
+    """What a part of the system that Mint or Xfce lists does for the computer (a value of SYSTEM_PARTS), or ""."""
+
+    stem = item.file_name.removesuffix(".desktop")
+    if not item.system_path or stem in APPS_NAMED_LIKE_PARTS:
+        return ""
+    return next((role for pattern, role in SYSTEM_PARTS.items() if fnmatchcase(stem, pattern)), "")
+
+
+def is_system_part(item: AutostartItem) -> bool:
+    """A part of the system (it has no quick switch), not an app."""
+
+    return item.no_display or bool(system_role(item))
+
+
+def switched_off(item: AutostartItem) -> bool:
+    """The system starts it, but this account's own file switches it off: Linux Mint's switch or remove button,
+    Xfce's Session and Startup, or the App Center. Not what the system itself keeps off."""
+
+    return not item.enabled and bool(item.user_path) and bool(item.system_path) and item.system_enabled
+
+
 def file_condition_holds(item: AutostartItem, config_home: Path) -> bool:
     """False when an if-exists / unless-exists condition stops the file (cinnamon-session and gnome-session look in
     the user's config folder); True for every other file."""
@@ -345,25 +431,30 @@ def file_condition_holds(item: AutostartItem, config_home: Path) -> bool:
 class StartupGroups:
     """What starts at login, in the three groups of the Startup apps page."""
 
-    apps: list[AutostartItem]      # what Linux Mint's Startup Applications lists, on or off
+    apps: list[AutostartItem]      # the apps the person or CaramOS put there (Flameshot), on or off, with a switch
     settings: list[AutostartItem]  # hidden apps that start when their own setting is on (Notes, Warpinator)
-    system: list[AutostartItem]    # hidden parts of the system that start at every login (input method, network)
+    system: list[AutostartItem]    # the parts of the system that start at login (input method, Bluetooth icon), and
+                                   # those this account switched off (enabled False: the page turns them back on)
 
 
 def startup_groups(items: list[AutostartItem], config_home: Path, *, mint: bool = True) -> StartupGroups:
-    """mint: Linux Mint's Startup Applications is the list (Cinnamon), which leaves out what is Hidden; Xfce's Session
-    and Startup lists it, switched off."""
+    """By what each entry is (is_system_part), not by whether Linux Mint lists it. mint: an app that is Hidden left
+    Linux Mint's Startup Applications (Cinnamon: its remove button); Xfce's Session and Startup lists it, switched
+    off."""
 
     apps, settings, system = [], [], []
     for item in items:
-        if not item.no_display:
+        if not item.exec:
+            continue   # runs nothing: a bare Hidden=true file over a program this computer does not have
+        if not is_system_part(item):
             if not (mint and item.hidden):
                 apps.append(item)
-        elif not item.enabled or not file_condition_holds(item, config_home):
-            continue   # does not start at all
+        elif not file_condition_holds(item, config_home):
+            continue   # its condition stops it: done once, or not for this computer
         elif own_setting(item) is not None:
-            settings.append(item)
-        else:
+            if item.enabled:
+                settings.append(item)
+        elif item.enabled or switched_off(item):
             system.append(item)
     return StartupGroups(apps, settings, system)
 

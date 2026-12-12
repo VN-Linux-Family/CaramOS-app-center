@@ -1,10 +1,14 @@
-"""Startup apps: everything that starts when this account logs in, in three groups (desktop_files.startup_groups):
-- what Linux Mint's Startup Applications lists (autostart files without NoDisplay, shown in this session), each with a
-  switch; apps can be added, and the ones this account added can be taken away;
+"""Startup apps: everything that starts when this account logs in, in three groups (desktop_files.startup_groups), by
+what each entry is, not by whether Linux Mint's Startup Applications lists it (owner 12/12):
+- the apps the person or CaramOS put there (Flameshot, Zalo), each with a switch that writes what Linux Mint's or
+  Xfce's own switch writes; apps can be added, and the ones this account added can be taken away;
 - apps that start only when their own setting is on (Notes, Warpinator), with that setting;
-- the parts of the system that start at every login and that Mint hides (the input method, the network icon), one row
-  per Installed entry, each opening the entry's page.
-Up to 11/12 the page showed only the first group, so the Vietnamese input method seemed not to start at all.
+- the parts of the system (the input method, the network and Bluetooth icons, the tray), one row per Installed entry,
+  each opening the entry's page, without a quick switch. One that this account switched off (in Mint's Startup
+  Applications, Xfce's Session and Startup, or an older App Center) comes first, says it is off and why the computer
+  needs it, and has a button that turns it back on.
+Up to 11/12 the page showed only Mint's list, so the Vietnamese input method seemed not to start at all, and until
+12/12 the Bluetooth icon and the tray had switches like apps.
 The page reads the autostart folders itself: it does not wait for the scan of the computer (inventory_store.py), and
 it reads them again whenever it opens or something changes.
 """
@@ -56,6 +60,39 @@ def startup_groups(home: Path, environ=os.environ,
     groups = desktop_files.startup_groups(items, config, mint=not desktop_files.is_xfce(names))
     by_name = lambda found: sorted(found, key=lambda item: texts.fold(item.name))
     return desktop_files.StartupGroups(by_name(groups.apps), by_name(groups.settings), by_name(groups.system))
+
+
+def role_sentence(role: str) -> str:
+    """Why the computer needs a part of the system (desktop_files.SYSTEM_PARTS); "" for an unknown role."""
+
+    sentences = {
+        "bluetooth": _("Needed for Bluetooth: its icon in the tray, and connecting headphones, mice and phones."),
+        "tray": _("Needed for the icons apps put in the tray, such as the input method's and Zalo's."),
+        "keyring": _("Needed for apps to use the passwords and keys you saved."),
+        "printing": _("Shows print jobs and printer problems in the tray."),
+        "updates": _("Needed to tell you about updates, security fixes first."),
+        "reports": _("Tells you when something needs a look, such as missing translations or an app that "
+                     "crashed."),
+        "graphics": _("Needed to switch between the NVIDIA and the built-in graphics on computers that have both."),
+        "settings": _("Needed for your settings to apply: look, fonts, keyboard, screens."),
+        "colour": _("Needed for screens with a colour profile to show the right colours."),
+        "power": _("Needed for the battery, sleep and screen brightness."),
+        "notifications": _("Needed to show notifications."),
+        "desktop": _("Needed for the desktop to work."),
+        "screen-lock": _("Needed to lock the screen when you step away."),
+        "network": _("Needed for the network icon and to type Wi-Fi passwords."),
+        "admin": _("Needed for the password window when an app asks for administrator rights."),
+        "accessibility": _("Needed for the screen reader and other accessibility tools."),
+        "folders": _("Keeps the Documents, Downloads, Pictures… folders in place."),
+        "typing": _("Needed for typing Vietnamese."),
+        "caramos": _("CaramOS needs it to run and to keep itself up to date."),
+        "sound": _("Needed for sound."),
+        "location": _("Needed for apps that use this computer's location."),
+        "gestures": _("Needed for touchpad gestures."),
+        "virtual-machine": _("Needed in a virtual machine: screen size, and copy and paste with the computer it runs "
+                             "on."),
+    }
+    return sentences.get(role, "")
 
 
 def gsettings(schema: str) -> Gio.Settings | None:
@@ -114,9 +151,9 @@ class StartupView(Gtk.Box):
             listbox.append(row)
         if not self.items:
             listbox.append(Adw.ActionRow(title=_("Nothing starts at login")))
-        page.append(section(_("Start when you log in"), listbox, hint=self._count_text(),
-                            description=_("The same list as Startup Applications. Switch off what you do not need "
-                                          "right after logging in: the computer is ready sooner.") if mint else
+        page.append(section(_("Apps that start when you log in"), listbox, hint=self._count_text(),
+                            description=_("Switch off what you do not need right after logging in: the computer is "
+                                          "ready sooner. Startup Applications has the same switches.") if mint else
                             _("Switch off what you do not need right after logging in: the computer is ready "
                               "sooner.")))
         settings = [row for item in self.groups.settings if (row := self._setting_row(item)) is not None]
@@ -136,10 +173,8 @@ class StartupView(Gtk.Box):
             page.append(section(_("Parts of the system that start at login"), listbox,
                                 hint=i18n.ngettext("%d part", "%d parts", len(self.system_rows))
                                 % len(self.system_rows),
-                                description=_("The computer needs them every time you log in, so Startup "
-                                              "Applications does not list them. Click one to see what it does.")
-                                if mint else _("The computer needs them every time you log in. Click one to see "
-                                               "what it does.")))
+                                description=_("The computer needs them every time you log in, so they have no "
+                                              "switch here. Click one to see what it does.")))
         self.body.set_child(scrolled(clamp(page)))
 
     def _count_text(self) -> str:
@@ -181,26 +216,38 @@ class StartupView(Gtk.Box):
         return row
 
     def _system_rows(self) -> list[Adw.ActionRow]:
-        """One row per Installed entry (Cinnamon's settings service starts 15 files), or per file before the scan."""
+        """One row per Installed entry (Cinnamon's settings service starts 15 files), or per file before the scan;
+        first one row per file this account switched off, with its own name and a button that turns it back on."""
 
         rows: dict[str, Adw.ActionRow] = {}
         for item in self.groups.system:
             entry = self._entry_of(item.file_name)
-            key = getattr(entry, "id", "") or item.file_name
+            off = not item.enabled
+            key = item.file_name if off else getattr(entry, "id", "") or item.file_name
             if key in rows:
                 continue
-            name = entry.name if entry is not None else item.name
-            about = entry.explanation if entry is not None and entry.explanation else item.comment
+            name = self._name(item) if off else entry.name if entry is not None else item.name
+            role = role_sentence(desktop_files.system_role(item))
+            explanation = entry.explanation if entry is not None and entry.explanation else ""
+            about = (role or explanation or item.comment) if off else (explanation or role or item.comment)
             row = Adw.ActionRow(title=GLib.markup_escape_text(name), subtitle=GLib.markup_escape_text(about),
                                 subtitle_lines=2)
             row.add_prefix(self._item_icon(item, entry))
+            if off:
+                row.add_suffix(secondary(_("Off"), wrap=False))
+                again = Gtk.Button(label=_("Turn back on"), valign=Gtk.Align.CENTER)
+                again.add_css_class("tinted")   # DESIGN.md: the other buttons light green
+                again.update_property([Gtk.AccessibleProperty.LABEL], [_("Turn %s back on") % name])
+                again.connect("clicked", lambda _button, item=item, name=name: self.turn_back_on(item, name))
+                row.add_suffix(again)
             if entry is not None:
-                row.add_suffix(Gtk.Image(icon_name="go-next-symbolic", valign=Gtk.Align.CENTER))
+                if not off:
+                    row.add_suffix(Gtk.Image(icon_name="go-next-symbolic", valign=Gtk.Align.CENTER))
                 row.set_activatable(True)
                 row.connect("activated", lambda _row, entry=entry: self._on_open_entry(entry))
-            row.sort_name = texts.fold(name)
+            row.sort_key = (not off, texts.fold(name))
             rows[key] = row
-        return sorted(rows.values(), key=lambda row: row.sort_name)
+        return sorted(rows.values(), key=lambda row: row.sort_key)
 
     @staticmethod
     def _item_icon(item: AutostartItem, entry) -> Gtk.Image:
@@ -252,6 +299,18 @@ class StartupView(Gtk.Box):
             useractions.toggle_autostart(item, enabled, self.home)
         except OSError:
             self._on_toast(_("%s could not be changed.") % item.name)
+        self.refresh()
+
+    def turn_back_on(self, item: AutostartItem, name: str) -> None:
+        """A part of the system this account switched off starts again at the next login, switched on the way the
+        desktop's own Startup Applications would (desktop_files.set_autostart)."""
+
+        try:
+            useractions.toggle_autostart(item, True, self.home)
+        except OSError:
+            self._on_toast(_("%s could not be changed.") % name)
+        else:
+            self._on_toast(_("%s will start again the next time you log in.") % name)
         self.refresh()
 
     def ask_remove(self, item: AutostartItem) -> None:
