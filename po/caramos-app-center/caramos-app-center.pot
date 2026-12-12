@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-12 22:20+0700\n"
+"POT-Creation-Date: 2026-12-12 22:34+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -127,7 +127,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:62
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:178
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:102
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:260
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:319
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/warning.py:52
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:793
 msgid "Cancel"
@@ -455,7 +455,7 @@ msgid "Remove"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/cleanup.py:119
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:137
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:174
 #, python-format
 msgid "%d part"
 msgid_plural "%d parts"
@@ -1860,12 +1860,12 @@ msgid "Try again in a moment."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:184
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:308
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:367
 msgid "Search apps, accents are optional"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:185
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:309
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:368
 msgid "Search apps"
 msgstr ""
 
@@ -2028,111 +2028,226 @@ msgstr ""
 msgid "See it on the VNLF apps site"
 msgstr ""
 
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:69
+msgid ""
+"Needed for Bluetooth: its icon in the tray, and connecting headphones, mice "
+"and phones."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:70
+msgid ""
+"Needed for the icons apps put in the tray, such as the input method's and "
+"Zalo's."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:71
+msgid "Needed for apps to use the passwords and keys you saved."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:72
+msgid "Shows print jobs and printer problems in the tray."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:73
+msgid "Needed to tell you about updates, security fixes first."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:74
+msgid ""
+"Tells you when something needs a look, such as missing translations or an "
+"app that crashed."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:76
+msgid ""
+"Needed to switch between the NVIDIA and the built-in graphics on computers "
+"that have both."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:77
+msgid "Needed for your settings to apply: look, fonts, keyboard, screens."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:78
+msgid "Needed for screens with a colour profile to show the right colours."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:79
+msgid "Needed for the battery, sleep and screen brightness."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:80
+msgid "Needed to show notifications."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:81
+msgid "Needed for the desktop to work."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:82
+msgid "Needed to lock the screen when you step away."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:83
+msgid "Needed for the network icon and to type Wi-Fi passwords."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:84
+msgid ""
+"Needed for the password window when an app asks for administrator rights."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:85
+msgid "Needed for the screen reader and other accessibility tools."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:86
+msgid "Keeps the Documents, Downloads, Pictures… folders in place."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:87
+msgid "Needed for typing Vietnamese."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:88
+#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:291
+msgid "CaramOS needs it to run and to keep itself up to date."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:89
+msgid "Needed for sound."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:90
+msgid "Needed for apps that use this computer's location."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:91
+msgid "Needed for touchpad gestures."
+msgstr ""
+
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:92
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:93
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:305
+msgid ""
+"Needed in a virtual machine: screen size, and copy and paste with the "
+"computer it runs on."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:129
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:130
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:364
 msgid "Add an app"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:116
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:153
 msgid "Nothing starts at login"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:117
-msgid "Start when you log in"
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:154
+msgid "Apps that start when you log in"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:118
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:155
 msgid ""
-"The same list as Startup Applications. Switch off what you do not need right "
-"after logging in: the computer is ready sooner."
+"Switch off what you do not need right after logging in: the computer is "
+"ready sooner. Startup Applications has the same switches."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:120
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:157
 msgid ""
 "Switch off what you do not need right after logging in: the computer is "
 "ready sooner."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:127
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:164
 msgid "Start when their own setting is on"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:128
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:165
 msgid ""
 "These apps start at login only when you turn it on in the app. Startup "
 "Applications does not list them."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:130
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:167
 msgid "These apps start at login only when you turn it on in the app."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:136
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:173
 msgid "Parts of the system that start at login"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:139
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:176
 msgid ""
-"The computer needs them every time you log in, so Startup Applications does "
-"not list them. Click one to see what it does."
+"The computer needs them every time you log in, so they have no switch here. "
+"Click one to see what it does."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:141
-msgid ""
-"The computer needs them every time you log in. Click one to see what it does."
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:147
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:182
 #, python-format
 msgid "%(on)d of %(all)d on"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:174
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:236
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:209
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:283
 #, python-format
 msgid "Start %s at login"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:179
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:214
 msgid "On"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:179
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:214
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:237
 msgid "Off"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:230
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:238
+msgid "Turn back on"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:240
+#, python-format
+msgid "Turn %s back on"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:277
 msgid "Take it off this list"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:231
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:278
 #, python-format
 msgid "Take %s off this list"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:254
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:272
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:283
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:301
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:311
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:331
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:342
 #, python-format
 msgid "%s could not be changed."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:258
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:313
+#, python-format
+msgid "%s will start again the next time you log in."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:317
 #, python-format
 msgid "Take %s off the list?"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:259
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:318
 msgid ""
 "It no longer starts when you log in. The app itself stays on the computer."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:261
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:320
 msgid "Take off"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:286
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:345
 #, python-format
 msgid "%s will start when you log in."
 msgstr ""
@@ -2894,10 +3009,6 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:290
 msgid "A CaramOS desktop needs it to run."
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:291
-msgid "CaramOS needs it to run and to keep itself up to date."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:292
