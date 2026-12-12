@@ -2048,6 +2048,163 @@
       "keywords": {"vi": ["trợ lý lập trình", "ai lập trình", "viết code bằng ai"], "en": ["ai coding", "coding agent", "open source"]}
     },
     {
+      "id": "copilot-cli",
+      "name": "GitHub Copilot CLI",
+      "category": "tools",
+      "icon": "copilot-cli.png",
+      "summary": {"vi": "Trợ lý lập trình AI GitHub Copilot, chạy trong cửa sổ dòng lệnh", "en": "The GitHub Copilot AI coding agent, in a terminal window"},
+      "pros": {
+        "vi": ["Bản chính hãng, tải thẳng từ trang GitHub của hãng; App Center báo khi có bản mới", "Gói Copilot Free 0 đồng dùng được, có hạn mức", "Đọc, sửa mã, chạy lệnh và làm việc với kho GitHub của bạn khi bạn nhờ"],
+        "en": ["The developer's own build, downloaded from GitHub's release page; the App Center tells you about new versions", "Works with the $0 Copilot Free plan, within its limits", "Reads and edits code, runs commands and works with your GitHub repositories when you ask"]
+      },
+      "cons": {
+        "vi": ["Cần tài khoản GitHub; dùng nhiều cần gói Copilot Pro 10 USD/tháng trở lên", "Mở từ menu thì nó làm việc trong thư mục nhà; với một dự án, mở Terminal ở thư mục dự án rồi gõ copilot", "Mã nguồn đóng, giao diện tiếng Anh"],
+        "en": ["Needs a GitHub account; heavier use needs Copilot Pro, from 10 USD a month", "Opened from the menu it works in your home folder; for a project, open a terminal in the project folder and type copilot", "Closed source, English interface"]
+      },
+      "size_mb": 238,
+      "website": "https://github.com/features/copilot/cli",
+      "install": {"recipe": "copilot-cli"},
+      "source": "cli",
+      "detect": {"file": "/opt/caramos-apps/copilot-cli/copilot"},
+      "remove_note": {
+        "vi": "Phiên đăng nhập và cài đặt của từng người dùng vẫn được giữ trong ~/.copilot. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's login and settings stay in ~/.copilot. Delete that folder to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Tải miễn phí, cần tài khoản GitHub. Gói Copilot Free 0 đồng có hạn mức; Pro 10 USD, Pro+ 39 USD mỗi tháng. Mã nguồn đóng.", "en": "Free to download, needs a GitHub account. The $0 Copilot Free plan has limits; Pro is 10 USD, Pro+ 39 USD a month. Closed source."}},
+      "keywords": {"vi": ["trợ lý lập trình", "ai lập trình", "viết code bằng ai", "github", "dòng lệnh"], "en": ["ai coding", "coding agent", "github", "copilot", "cli"]}
+    },
+    {
+      "id": "kilo",
+      "name": "Kilo Code CLI",
+      "category": "tools",
+      "icon": "kilo.png",
+      "summary": {"vi": "Trợ lý lập trình AI mã nguồn mở Kilo Code, chạy trong cửa sổ dòng lệnh", "en": "The open-source Kilo Code AI coding agent, in a terminal window"},
+      "pros": {
+        "vi": ["Mã nguồn mở (MIT), tải thẳng từ trang GitHub của hãng; App Center báo khi có bản mới", "Dùng được rất nhiều hãng AI qua API key, hoặc tài khoản Kilo", "Đọc, sửa mã và chạy lệnh trong thư mục dự án khi bạn nhờ"],
+        "en": ["Open source (MIT), downloaded from the developer's GitHub page; the App Center tells you about new versions", "Works with many AI providers through an API key, or a Kilo account", "Reads and edits code and runs commands in your project folder when you ask"]
+      },
+      "cons": {
+        "vi": ["Cần API key của một hãng AI hoặc tài khoản Kilo; chi phí AI tính theo hãng", "Mở từ menu thì nó làm việc trong thư mục nhà; với một dự án, mở Terminal ở thư mục dự án rồi gõ kilo", "Giao diện tiếng Anh"],
+        "en": ["Needs an AI provider's API key or a Kilo account; AI costs are what the provider charges", "Opened from the menu it works in your home folder; for a project, open a terminal in the project folder and type kilo", "English interface"]
+      },
+      "size_mb": 318,
+      "website": "https://kilo.ai/cli",
+      "install": {"recipe": "kilo"},
+      "source": "cli",
+      "detect": {"file": "/opt/caramos-apps/kilo/kilo"},
+      "remove_note": {
+        "vi": "Cài đặt và các phiên làm việc của từng người dùng vẫn được giữ trong ~/.config/kilo và ~/.local/share/kilo. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's settings and sessions stay in ~/.config/kilo and ~/.local/share/kilo. Delete those folders to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (MIT), dùng miễn phí. Chi phí AI tính theo hãng AI bạn dùng.", "en": "Open source (MIT), free. AI costs are what your AI provider charges."}},
+      "keywords": {"vi": ["trợ lý lập trình", "ai lập trình", "viết code bằng ai", "dòng lệnh"], "en": ["ai coding", "coding agent", "kilocode", "cli", "open source"]}
+    },
+    {
+      "id": "cline",
+      "name": "Cline CLI",
+      "category": "tools",
+      "icon": "cline.png",
+      "summary": {"vi": "Trợ lý lập trình AI mã nguồn mở Cline, chạy trong cửa sổ dòng lệnh", "en": "The open-source Cline AI coding agent, in a terminal window"},
+      "pros": {
+        "vi": ["Mã nguồn mở (Apache-2.0), cài từ npm, kho gói chính thức của Cline; App Center báo khi có bản mới", "Dùng được tài khoản Cline hoặc API key của nhiều hãng AI", "Đọc, sửa mã và chạy lệnh trong thư mục dự án khi bạn nhờ"],
+        "en": ["Open source (Apache-2.0), installed from npm, where Cline publishes it; the App Center tells you about new versions", "Works with a Cline account or an API key from many AI providers", "Reads and edits code and runs commands in your project folder when you ask"]
+      },
+      "cons": {
+        "vi": ["Cần tài khoản Cline hoặc API key của một hãng AI; chi phí AI tính theo hãng", "Mở từ menu thì nó làm việc trong thư mục nhà; với một dự án, mở Terminal ở thư mục dự án rồi gõ cline", "Giao diện tiếng Anh"],
+        "en": ["Needs a Cline account or an AI provider's API key; AI costs are what the provider charges", "Opened from the menu it works in your home folder; for a project, open a terminal in the project folder and type cline", "English interface"]
+      },
+      "size_mb": 415,
+      "website": "https://cline.bot/cli",
+      "install": {"recipe": "cline"},
+      "source": "cli",
+      "detect": {"file": "/opt/caramos-apps/cline/lib/node_modules/cline/node_modules/@cline/cli-linux-x64/bin/cline"},
+      "remove_note": {
+        "vi": "Cài đặt và các phiên làm việc của từng người dùng vẫn được giữ trong ~/.cline. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's settings and sessions stay in ~/.cline. Delete that folder to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (Apache-2.0), dùng miễn phí. Chi phí AI tính theo hãng AI bạn dùng.", "en": "Open source (Apache-2.0), free. AI costs are what your AI provider charges."}},
+      "keywords": {"vi": ["trợ lý lập trình", "ai lập trình", "viết code bằng ai", "dòng lệnh"], "en": ["ai coding", "coding agent", "cli", "open source"]}
+    },
+    {
+      "id": "antigravity-cli",
+      "name": "Antigravity CLI",
+      "category": "tools",
+      "icon": "antigravity-cli.png",
+      "summary": {"vi": "Trợ lý lập trình AI Antigravity của Google, chạy trong cửa sổ dòng lệnh", "en": "Google's Antigravity AI coding agent, in a terminal window"},
+      "pros": {
+        "vi": ["Bản chính hãng của Google, tải từ đúng nơi bộ cài của Google tải về, có kiểm tra sha512; App Center báo khi có bản mới", "Dùng tài khoản Google cá nhân, gói miễn phí có hạn mức", "Đọc, sửa mã và chạy lệnh trong thư mục dự án khi bạn nhờ"],
+        "en": ["Google's own build, downloaded from where Google's installer gets it, sha512 checked; the App Center tells you about new versions", "Uses a personal Google account; the free plan has limits", "Reads and edits code and runs commands in your project folder when you ask"]
+      },
+      "cons": {
+        "vi": ["Tài khoản Google của trường, công ty (Workspace) không mua được gói Pro, Ultra: dùng tài khoản cá nhân, trả theo mức dùng qua Google Cloud hoặc mua gói Gemini Enterprise", "Mở từ menu thì nó làm việc trong thư mục nhà; với một dự án, mở Terminal ở thư mục dự án rồi gõ agy", "Mã nguồn đóng, giao diện tiếng Anh"],
+        "en": ["Work and school Google accounts (Workspace) cannot get Pro or Ultra: use a personal account, pay as you go through Google Cloud, or Gemini Enterprise", "Opened from the menu it works in your home folder; for a project, open a terminal in the project folder and type agy", "Closed source, English interface"]
+      },
+      "size_mb": 329,
+      "website": "https://antigravity.google/docs/cli",
+      "install": {"recipe": "antigravity-cli"},
+      "source": "cli",
+      "detect": {"file": "/opt/caramos-apps/antigravity-cli/antigravity"},
+      "remove_note": {
+        "vi": "Phiên đăng nhập và cài đặt của từng người dùng vẫn được giữ trong ~/.gemini/antigravity-cli. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's login and settings stay in ~/.gemini/antigravity-cli. Delete that folder to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Tải miễn phí, cần tài khoản Google. Gói Free 0 đồng có hạn mức; gói Google AI Pro, Ultra trả phí và chỉ dành cho tài khoản cá nhân. Mã nguồn đóng.", "en": "Free to download, needs a Google account. The $0 Free plan has limits; Google AI Pro and Ultra are paid, for personal accounts only. Closed source."}},
+      "keywords": {"vi": ["trợ lý lập trình", "ai lập trình", "viết code bằng ai", "google", "gemini", "agy"], "en": ["ai coding", "coding agent", "google", "gemini", "agy", "cli"]}
+    },
+    {
+      "id": "antigravity-ide",
+      "name": "Antigravity IDE",
+      "category": "tools",
+      "icon": "antigravity-ide.png",
+      "summary": {"vi": "Trình soạn mã có AI của Google, dựa trên VS Code", "en": "Google's AI code editor, based on VS Code"},
+      "pros": {
+        "vi": ["Bản 2.x chính hãng từ máy chủ của Google, có kiểm tra sha256; App Center báo khi có bản mới", "Dựa trên VS Code: quen tay, có trợ lý AI tự lên kế hoạch và sửa mã", "Dùng tài khoản Google cá nhân, gói miễn phí có hạn mức"],
+        "en": ["Google's own 2.x build from Google's server, sha256 checked; the App Center tells you about new versions", "Based on VS Code: familiar, with an AI agent that plans and edits code", "Uses a personal Google account; the free plan has limits"]
+      },
+      "cons": {
+        "vi": ["Tài khoản Google của trường, công ty (Workspace) không mua được gói Pro, Ultra: dùng tài khoản cá nhân, trả theo mức dùng qua Google Cloud hoặc mua gói Gemini Enterprise", "Mã nguồn đóng, cài xong chiếm khoảng 620 MB", "Giao diện tiếng Anh"],
+        "en": ["Work and school Google accounts (Workspace) cannot get Pro or Ultra: use a personal account, pay as you go through Google Cloud, or Gemini Enterprise", "Closed source, takes about 620 MB", "English interface"]
+      },
+      "size_mb": 625,
+      "website": "https://antigravity.google/",
+      "install": {"recipe": "antigravity-ide"},
+      "source": "vendor-archive",
+      "detect": {"file": "/opt/caramos-apps/antigravity-ide/Antigravity IDE/antigravity-ide"},
+      "remove_note": {
+        "vi": "Cài đặt và tiện ích mở rộng của từng người dùng vẫn được giữ trong ~/.config/Antigravity IDE và ~/.antigravity-ide. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's settings and extensions stay in ~/.config/Antigravity IDE and ~/.antigravity-ide. Delete those folders to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Tải miễn phí, cần tài khoản Google. Gói Free 0 đồng có hạn mức; gói Google AI Pro, Ultra trả phí và chỉ dành cho tài khoản cá nhân. Mã nguồn đóng.", "en": "Free to download, needs a Google account. The $0 Free plan has limits; Google AI Pro and Ultra are paid, for personal accounts only. Closed source."}},
+      "keywords": {"vi": ["lập trình", "viết code", "soạn mã", "ai lập trình", "google", "gemini"], "en": ["programming", "code editor", "ide", "ai coding", "google", "gemini"]}
+    },
+    {
+      "id": "android-studio",
+      "name": "Android Studio",
+      "category": "tools",
+      "icon": "android-studio.png",
+      "summary": {"vi": "Công cụ chính thức của Google để làm app Android", "en": "Google's official tool for building Android apps"},
+      "pros": {
+        "vi": ["Bản chính hãng từ trang của Google, có kiểm tra sha256; App Center báo khi có bản mới", "Đủ bộ: soạn mã Kotlin, Java, thiết kế giao diện, máy ảo Android để chạy thử", "Miễn phí"],
+        "en": ["Google's own build from Google's page, sha256 checked; the App Center tells you about new versions", "Everything in one: Kotlin and Java code, UI design, an Android emulator to try your app", "Free"]
+      },
+      "cons": {
+        "vi": ["Nặng: tải về 1,6 GB, cài xong khoảng 3,5 GB, lần mở đầu tải thêm Android SDK vài GB; cần máy 8 GB RAM, chạy máy ảo Android nên có 16 GB", "Máy ảo Android cần CPU hỗ trợ ảo hóa (KVM)", "Giao diện tiếng Anh"],
+        "en": ["Heavy: a 1.6 GB download, about 3.5 GB installed, and the Android SDK adds a few GB on first start; needs 8 GB of RAM, 16 GB for the emulator", "The Android emulator needs a CPU with virtualization (KVM)", "English interface"]
+      },
+      "size_mb": 3600,
+      "website": "https://developer.android.com/studio",
+      "install": {"recipe": "android-studio"},
+      "source": "vendor-archive",
+      "flathub": "com.google.AndroidStudio",
+      "detect": {"file": "/opt/caramos-apps/android-studio/android-studio/bin/studio"},
+      "remove_note": {
+        "vi": "Android SDK, các dự án và cài đặt của từng người dùng vẫn được giữ trong ~/Android, ~/.android, ~/.config/Google và ~/.local/share/Google. Muốn xóa hẳn thì xóa các thư mục đó.",
+        "en": "Each user's Android SDK, projects and settings stay in ~/Android, ~/.android, ~/.config/Google and ~/.local/share/Google. Delete those folders to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Miễn phí. Phần IDE là mã nguồn mở (Apache-2.0); Android SDK theo điều khoản của Google, app hỏi bạn đồng ý khi tải SDK lần đầu.", "en": "Free. The IDE is open source (Apache-2.0); the Android SDK comes under Google's terms, which the app asks you to accept when it downloads the SDK."}},
+      "keywords": {"vi": ["lập trình android", "làm app điện thoại", "viết app", "kotlin", "java"], "en": ["android", "mobile app", "kotlin", "java", "ide", "sdk"]}
+    },
+    {
       "id": "notion",
       "name": "Notion",
       "category": "office",

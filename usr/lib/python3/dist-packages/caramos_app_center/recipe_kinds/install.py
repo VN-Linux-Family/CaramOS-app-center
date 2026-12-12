@@ -7,7 +7,8 @@ What each kind checks before anything it downloaded is used:
     vendor-deb      the sha256 when the developer publishes one; otherwise the .deb's own Package and Architecture,
                     and that it came over https from the developer's host
     appimage        the sha256 when published; an ELF file with the AppImage type 2 mark, from the developer's host
-    archive, cli    the sha256 (GitHub's for a release asset); the archive is unpacked with tarfile's "data" filter or
+    archive, cli    the sha256 (GitHub's for a release asset, or the one on the developer's download page; the Antigravity
+                    CLI's manifest gives a sha512); the archive is unpacked with tarfile's "data" filter or
                     a zip check: nothing outside the app's folder, no device files, no setuid
     npm             npm checks each package against the registry's sha512
     vendor-flatpak  the .flatpakref's key is exactly the pinned one; flatpak then checks everything against it
@@ -29,7 +30,7 @@ from pathlib import Path
 
 from . import latest
 from .spec import APPS_DIR, COMMAND_DIR, STATE_DIR, VENDOR_FILE_DIRS, Spec
-from .system import (APT_GET, MARK, Context, RecipeError, apt_get, apt_installed, check_key, check_sha256,
+from .system import (APT_GET, MARK, Context, RecipeError, apt_get, apt_installed, check_key, check_sha256, check_sha512,
                      forget_state, install_needs, is_ours, key_in_use, read_state, remove_config_files, remove_launcher,
                      remove_path, same_uri, set_debconf, sources_with, write_config_files, write_file, write_launcher,
                      write_state)
@@ -52,8 +53,9 @@ def _download(ctx: Context, spec: Spec, directory: Path, name: str) -> tuple[lat
     path = directory / name
     final = ctx.download(release.url, path, spec.download.hosts, release.size)
     check_sha256(path, release.sha256)
-    if release.sha256:
-        ctx.say("The download matches the developer's sha256")
+    check_sha512(path, release.sha512)
+    if release.sha256 or release.sha512:
+        ctx.say(f"The download matches the developer's {'sha256' if release.sha256 else 'sha512'}")
     return release, path, final
 
 

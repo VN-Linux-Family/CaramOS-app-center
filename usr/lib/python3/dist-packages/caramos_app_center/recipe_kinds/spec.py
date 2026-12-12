@@ -108,13 +108,27 @@ class Version:
 
 
 @dataclass(frozen=True)
+class Page:
+    """A page of the developer that names the newest download (Google's Android Studio page, the JSON manifest the
+    Antigravity CLI installer reads): file, a regular expression whose group is the file's https address; version, one
+    whose group is the version in that address; sha256 or sha512, one whose group is the file's checksum on the page
+    ({file} in it stands for the file's name, so the sum is the one next to that file)."""
+
+    url: str
+    file: str
+    version: str
+    sha256: str = ""
+    sha512: str = ""
+
+
+@dataclass(frozen=True)
 class Download:
     """What a vendor-deb, appimage, archive or cli recipe downloads: a fixed URL of the developer (hosts: every host
     it may end up on, after redirects), or the newest release of a GitHub repository (repo, an asset name that may
     hold {version}, tag: a regular expression with one group, the version). sha256_url: a file with the download's
     sha256 (GitHub releases have one for every asset). url and sha256_url may hold {version} when a text file gives
     the version. version: None when the recipe never offers an update itself (the package adds the developer's
-    repository, which then updates it)."""
+    repository, which then updates it). page: a page that names the file, its version and its checksum (Page)."""
 
     url: str = ""
     hosts: tuple[str, ...] = ()
@@ -123,6 +137,7 @@ class Download:
     github_repo: str = ""
     github_asset: str = ""
     github_tag: str = ""
+    page: Page | None = None
 
     @property
     def github(self) -> bool:
@@ -130,7 +145,7 @@ class Download:
 
     @property
     def checks_updates(self) -> bool:
-        return self.github or self.version is not None
+        return self.github or self.page is not None or self.version is not None
 
 
 @dataclass(frozen=True)
@@ -320,6 +335,18 @@ def _pattern(value: object, where: str) -> str:
     return text
 
 
+def _group(value: object, where: str, what: str) -> str:
+    """A regular expression with one group, what it finds (a page's file address or checksum)."""
+
+    text = _text(value, where)
+    try:
+        compiled = re.compile(text.replace("{file}", "x"))
+    except re.error as exc:
+        raise SpecError(f"{where} is not a regular expression: {exc}") from exc
+    _need(compiled.groups == 1, f"{where} needs exactly one group, {what}")
+    return text
+
+
 def _keys(raw: Mapping[str, object], allowed: set[str], required: set[str], where: str) -> None:
     unknown = set(raw) - allowed
     _need(not unknown, f"{where}: unknown {', '.join(sorted(unknown))}")
@@ -349,6 +376,20 @@ def _download(raw: object, where: str) -> Download:
               f"{where}.github.asset may only hold {{version}}")
         return Download(github_repo=repo, github_asset=asset, github_tag=_pattern(github["tag"], f"{where}.github.tag"),
                         hosts=GITHUB_HOSTS)
+    if "page" in raw:
+        _keys(raw, {"page", "hosts"}, {"page", "hosts"}, where)
+        page = raw["page"]
+        _need(isinstance(page, Mapping), f"{where}.page must be an object")
+        assert isinstance(page, Mapping)
+        _keys(page, {"url", "file", "version", "sha256", "sha512"}, {"url", "file", "version"}, f"{where}.page")
+        _need(("sha256" in page) != ("sha512" in page), f"{where}.page needs sha256 or sha512, the file's checksum")
+        hosts = _list(raw["hosts"], f"{where}.hosts", HOST_RE)
+        page_url = https_url(page["url"], f"{where}.page.url")
+        _need(url_host(page_url) in hosts, f"{where}.page.url must be on one of its hosts")
+        sums = {name: _group(page[name], f"{where}.page.{name}", "the checksum") for name in ("sha256", "sha512")
+                if name in page}
+        return Download(hosts=hosts, page=Page(page_url, _group(page["file"], f"{where}.page.file", "the address"),
+                                               _pattern(page["version"], f"{where}.page.version"), **sums))
     _keys(raw, {"url", "hosts", "sha256", "version"}, {"url", "hosts"}, where)
     url = https_url(raw["url"], f"{where}.url")
     hosts = _list(raw["hosts"], f"{where}.hosts", HOST_RE)

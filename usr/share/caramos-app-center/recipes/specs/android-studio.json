@@ -1,0 +1,27 @@
+{
+  "kind": "archive",
+  "name": "Android Studio",
+  "download": {
+    "page": {
+      "url": "https://developer.android.com/studio",
+      "file": "href=\"(https://edgedl\\.me\\.gvt1\\.com/android/studio/ide-zips/[0-9.]+/android-studio-[a-z0-9-]+-linux\\.tar\\.gz)\"",
+      "version": "/ide-zips/([0-9]+(?:\\.[0-9]+)+)/",
+      "sha256": ">{file}</button>\\s*</td>\\s*<td>[^<]*</td>\\s*<td>([0-9a-f]{64})</td>"
+    },
+    "hosts": ["developer.android.com", "edgedl.me.gvt1.com", "dl.google.com"]
+  },
+  "check": "android-studio/bin/studio",
+  "commands": {"android-studio": "android-studio/bin/studio"},
+  "launcher": {
+    "name": "Android Studio",
+    "icon": "android-studio.png",
+    "exec": "android-studio/bin/studio",
+    "args": "%F",
+    "comment": {
+      "vi": "Công cụ chính thức của Google để làm app Android",
+      "en": "Google's official tool for building Android apps"
+    },
+    "categories": ["Development", "IDE"],
+    "wm_class": "jetbrains-studio"
+  }
+}

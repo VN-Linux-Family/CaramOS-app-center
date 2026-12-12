@@ -1,0 +1,19 @@
+{
+  "kind": "cli",
+  "name": "Cline CLI",
+  "npm": {"package": "cline"},
+  "check": "lib/node_modules/cline/node_modules/@cline/cli-linux-x64/bin/cline",
+  "commands": {"cline": "lib/node_modules/cline/node_modules/@cline/cli-linux-x64/bin/cline"},
+  "env": {"CLINE_NO_AUTO_UPDATE": "1"},
+  "launcher": {
+    "name": "Cline CLI",
+    "icon": "cline.png",
+    "exec": "lib/node_modules/cline/node_modules/@cline/cli-linux-x64/bin/cline",
+    "terminal": true,
+    "comment": {
+      "vi": "Trợ lý lập trình AI mã nguồn mở Cline, chạy trong cửa sổ dòng lệnh",
+      "en": "The open-source Cline AI coding agent, in a terminal window"
+    },
+    "categories": ["Development"]
+  }
+}

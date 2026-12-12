@@ -1,0 +1,27 @@
+{
+  "kind": "cli",
+  "name": "Antigravity CLI",
+  "download": {
+    "page": {
+      "url": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json",
+      "file": "\"url\": *\"(https://storage\\.googleapis\\.com/antigravity-public/antigravity-cli/[0-9.]+-[0-9]+/linux-x64/cli_linux_x64\\.tar\\.gz)\"",
+      "version": "/antigravity-cli/([0-9]+\\.[0-9]+\\.[0-9]+)-[0-9]+/",
+      "sha512": "\"sha512\": *\"([0-9a-f]{128})\""
+    },
+    "hosts": ["antigravity-cli-auto-updater-974169037036.us-central1.run.app", "storage.googleapis.com"]
+  },
+  "check": "antigravity",
+  "commands": {"agy": "antigravity"},
+  "env": {"AGY_CLI_DISABLE_AUTO_UPDATE": "true"},
+  "launcher": {
+    "name": "Antigravity CLI",
+    "icon": "antigravity-cli.png",
+    "exec": "antigravity",
+    "terminal": true,
+    "comment": {
+      "vi": "Trợ lý lập trình AI Antigravity của Google, chạy trong cửa sổ dòng lệnh",
+      "en": "Google's Antigravity AI coding agent, in a terminal window"
+    },
+    "categories": ["Development"]
+  }
+}

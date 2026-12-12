@@ -51,6 +51,9 @@ class FakeFetch:
         self.asked.append(url)
         return self.json_by_url[url]
 
+    def page(self, url):
+        return self.data(url).decode()
+
     def head(self, url):
         self.asked.append(url)
         return self.heads[url]
@@ -164,13 +167,13 @@ class SpecTests(unittest.TestCase):
     def test_the_shipped_specs_load_and_match_the_catalog(self):
         catalog = load_catalog(CATALOG, recipe_dir=DATA / "recipes")
         names = sorted(p.stem for p in SPECS.glob("*.json"))
-        self.assertEqual(["anythingllm", "beekeeper-studio", "chatgpt", "claude-code", "claude-desktop", "codex",
-                          "crush", "cursor", "dbeaver", "devin-cli", "devin-desktop", "docker", "element",
-                          "gitkraken", "goose", "heidisql", "hoppscotch", "insomnia", "kiro", "lm-studio",
-                          "mattermost", "mongodb-compass", "navicat-premium-lite", "notion", "opencode",
-                          "opencode-desktop", "pgadmin4", "postman", "rocketchat", "signal", "slack", "sublime-merge",
-                          "sublime-text", "tabby", "tableplus", "teamviewer", "termius", "vscode", "warp", "wechat",
-                          "zed"],
+        self.assertEqual(["android-studio", "antigravity-cli", "antigravity-ide", "anythingllm", "beekeeper-studio",
+                          "chatgpt", "claude-code", "claude-desktop", "cline", "codex", "copilot-cli", "crush",
+                          "cursor", "dbeaver", "devin-cli", "devin-desktop", "docker", "element", "gitkraken",
+                          "goose", "heidisql", "hoppscotch", "insomnia", "kilo", "kiro", "lm-studio", "mattermost",
+                          "mongodb-compass", "navicat-premium-lite", "notion", "opencode", "opencode-desktop",
+                          "pgadmin4", "postman", "rocketchat", "signal", "slack", "sublime-merge", "sublime-text",
+                          "tabby", "tableplus", "teamviewer", "termius", "vscode", "warp", "wechat", "zed"],
                          names)
         by_recipe = {app.recipe: app for app in catalog.apps.values() if app.method == "recipe"}
         for name in names:
@@ -196,7 +199,8 @@ class SpecTests(unittest.TestCase):
                                    ("ai.opencode.opencode", "opencode-desktop"),
                                    ("org.signal.Signal", "signal"), ("im.riot.Riot", "element"),
                                    ("com.mattermost.Desktop", "mattermost"), ("com.slack.Slack", "slack"),
-                                   ("chat.rocket.RocketChat", "rocketchat"), ("com.tencent.WeChat", "wechat")):
+                                   ("chat.rocket.RocketChat", "rocketchat"), ("com.tencent.WeChat", "wechat"),
+                                   ("com.google.AndroidStudio", "android-studio")):
             self.assertEqual(app_id, catalog.app_for_flathub_id(flathub_id).id)
             self.assertEqual(app_id, catalog.app_for_site(flathub_id, "x").id)
         self.assertEqual({"flatpak": "com.notion.app.desktop.notion"}, dict(catalog.app("notion").detect))
@@ -237,6 +241,11 @@ class SpecTests(unittest.TestCase):
         self.broken("vscode", lambda r: r.pop("packages"))
         self.broken("lm-studio", lambda r: r["download"].update(hosts=["example.com"]))
         self.broken("lm-studio", lambda r: r["download"]["version"].update(pattern="no group"))
+        self.broken("android-studio", lambda r: r["download"]["page"].update(url="https://evil.example/studio"))
+        self.broken("android-studio", lambda r: r["download"]["page"].update(sha512="([0-9a-f]{128})"))
+        self.broken("android-studio", lambda r: r["download"]["page"].pop("sha256"))
+        self.broken("android-studio", lambda r: r["download"]["page"].update(file="no group"))
+        self.broken("android-studio", lambda r: r["download"].update(url="https://developer.android.com/x"))
         self.broken("lm-studio", lambda r: r["download"].update(url="https://lmstudio.ai/{version}/x.deb"))
         self.broken("kiro", lambda r: r["download"].update(url="https://prod.download.desktop.kiro.dev/{name}.deb"))
         self.broken("codex", lambda r: r["launcher"].update(terminal=False))
@@ -328,6 +337,61 @@ class LatestTests(unittest.TestCase):
         self.assertEqual(("4.1.13", download.url), (release.version, release.url))
         with self.assertRaises(latest.ReleaseError):
             latest.newest(download, FakeFetch(data={download.version.url: b"<div>Weixin for Linux</div>"}))
+
+    STUDIO_PAGE = """<tr>
+      <td>Linux<br>(64-bit)</td>
+      <td>
+        <button class="devsite-dialog-button"
+            data-modal-dialog-id="studio_linux_bundle_download"
+            >android-studio-rabbit3-linux.tar.gz</button>
+      </td>
+      <td>1.6 GB</td>
+      <td>{linux}</td>
+    </tr>
+    <tr>
+      <td>ChromeOS</td>
+      <td>
+        <button>android-studio-rabbit3-cros.deb</button>
+      </td>
+      <td>1.2 GB</td>
+      <td>{cros}</td>
+    </tr>
+    <a class="button" href="https://edgedl.me.gvt1.com/android/studio/ide-zips/2026.2.3.6/android-studio-rabbit3-linux.tar.gz"
+       id="agree-button__studio_linux_bundle_download">Download</a>"""
+
+    def test_a_page_names_the_file_and_its_sum(self):
+        # Android Studio: the address on Google's page, the sha256 in the table row of that file, not the next one.
+        download = spec.load(SPECS / "android-studio.json").download
+        page = self.STUDIO_PAGE.format(linux="a" * 64, cros="b" * 64)
+        fetch = FakeFetch(data={download.page.url: page.encode()},
+                          heads={"https://edgedl.me.gvt1.com/android/studio/ide-zips/2026.2.3.6/"
+                                 "android-studio-rabbit3-linux.tar.gz": ("x", 1575864130)})
+        release = latest.newest(download, fetch)
+        self.assertEqual(("2026.2.3.6", "a" * 64, "", 1575864130),
+                         (release.version, release.sha256, release.sha512, release.size))
+        self.assertTrue(release.url.endswith("/ide-zips/2026.2.3.6/android-studio-rabbit3-linux.tar.gz"))
+        for bad in (page.replace("a" * 64, "not a sum"), page.replace("rabbit3-linux.tar.gz</button>", "x</button>"),
+                    page.replace("https://edgedl.me.gvt1.com", "https://evil.example"), "<html></html>"):
+            with self.subTest(bad=bad[:40]), self.assertRaises(latest.ReleaseError):
+                latest.newest(download, FakeFetch(data={download.page.url: bad.encode()}, heads={}))
+        # The Antigravity IDE's update JSON: a space in the file name, a sha256; the CLI's manifest: a sha512.
+        ide = spec.load(SPECS / "antigravity-ide.json").download
+        text = ('{"version":"e71","productVersion":"1.107.0","sha256hash":"' + "c" * 64 + '","url":"https://edgedl.me'
+                '.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/2.10.0-5643617398816768/linux-x64/Antigravity IDE.tar.gz"}')
+        fetch = FakeFetch(data={ide.page.url: text.encode()}, heads={})
+        fetch.head = lambda url: (_ for _ in ()).throw(latest.ReleaseError("no HEAD"))
+        release = latest.newest(ide, fetch)
+        self.assertEqual(("2.10.0", "c" * 64), (release.version, release.sha256))
+        self.assertTrue(release.url.endswith("/linux-x64/Antigravity%20IDE.tar.gz"), release.url)
+        cli = spec.load(SPECS / "antigravity-cli.json").download
+        text = ('{"version": "1.5.30", "url": "https://storage.googleapis.com/antigravity-public/antigravity-cli/'
+                '1.5.30-6546581994995712/linux-x64/cli_linux_x64.tar.gz", "sha512": "' + "d" * 128 + '"}')
+        release = latest.newest(cli, FakeFetch(data={cli.page.url: text.encode()}, heads={
+            "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.30-6546581994995712/linux-x64/"
+            "cli_linux_x64.tar.gz": ("x", 10)}))
+        self.assertEqual(("1.5.30", "", "d" * 128), (release.version, release.sha256, release.sha512))
+        with self.assertRaises(latest.ReleaseError):
+            latest.newest(cli, FakeFetch(data={cli.page.url: text.replace("d" * 128, "d" * 64).encode()}, heads={}))
 
     def test_sha256_files(self):
         sha = "a" * 64
@@ -794,6 +858,33 @@ class ArchiveTests(KindCase):
         self.release("1.32.1", buffer.getvalue())
         with self.assertRaises(system.RecipeError):
             install.install(self.ctx, self.zed)
+
+
+class PageDownloadTests(KindCase):
+    def test_the_antigravity_cli_checks_the_sha512(self):
+        cli = spec.load(SPECS / "antigravity-cli.json")
+        data = tar_gz({"antigravity": b"agy"})
+        url = ("https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.30-6546581994995712/linux-x64/"
+               "cli_linux_x64.tar.gz")
+
+        def manifest(checksum):
+            text = f'{{"version": "1.5.30", "url": "{url}", "sha512": "{checksum}"}}'
+            self.fetch.data_by_url[cli.download.page.url] = text.encode()
+
+        self.fetch.heads[url] = (url, len(data))
+        self.downloads[url] = (url, data)
+        manifest("e" * 128)
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, cli)
+        self.assertFalse(self.file("/opt/caramos-apps/antigravity-cli").exists())
+        manifest(hashlib.sha512(data).hexdigest())
+        install.install(self.ctx, cli)
+        self.assertEqual(b"agy", self.file("/opt/caramos-apps/antigravity-cli/antigravity").read_bytes())
+        self.assertIn("export AGY_CLI_DISABLE_AUTO_UPDATE='true'\nexec '/opt/caramos-apps/antigravity-cli/antigravity'",
+                      self.file("/usr/local/bin/agy").read_text())
+        self.assertTrue(any("matches the developer's sha512" in line for line in self.lines), self.lines)
+        install.remove(self.ctx, cli)
+        self.assertFalse(self.file("/usr/local/bin/agy").exists())
 
 
 class CliTests(KindCase):
