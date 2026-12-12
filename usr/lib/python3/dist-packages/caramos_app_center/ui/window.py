@@ -282,7 +282,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.requests_view = RequestsView(on_install=lambda link: self.open_link(link, back="requests"),
                                           on_seen=self.sidebar.set_request_count, account_state=self.account,
                                           search_apps=lambda query: self.apps_api.search(query).apps,
-                                          on_toast=lambda text: self.toasts.add_toast(Adw.Toast(title=text)))
+                                          on_toast=lambda text: self.toasts.add_toast(Adw.Toast(title=text)),
+                                          add_toast=self.toasts.add_toast)
         return self.requests_view
 
     def ask_for_app(self, name: str) -> None:

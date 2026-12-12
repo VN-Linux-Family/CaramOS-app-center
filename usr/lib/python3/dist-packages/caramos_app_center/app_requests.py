@@ -18,6 +18,13 @@ the ones asked on other computers among them (with the name as typed there), and
 answers. They are marked with the account (AppRequest.account) and leave the list when it signs out; the ones asked here
 stay, as without an account.
 
+Removing one (owner check 13/12): its x took it off this computer only, and the account brought it back on the others.
+Now a request the account keeps (asked from another computer, or asked here signed in: the site's answer says
+"linked") also leaves the account, through the site's DELETE /api/app-requests/<id>/account, once the Undo of the toast
+is gone; this computer keeps the ids to take off until the site took them (Store.unlink), so a removal made offline or
+signed out goes when that account is next signed in. The other computers drop it at their next ask: the account's list
+no longer has it (Store.take).
+
 Without GTK, so the tests can use it.
 """
 
@@ -96,6 +103,7 @@ class AppRequest:
     answered: float = 0.0         # when this computer learned the answer
     seen: bool = True             # whether the person saw the answer (in the section, or a notification)
     account: str = ""             # "": asked from this computer; else the email of the VNLF account it came from
+    linked: str = ""              # the email of the VNLF account the site keeps it with, when asked here signed in
 
     @property
     def is_answered(self) -> bool:
@@ -108,6 +116,8 @@ class Checked:
 
     answers: dict[str, tuple[str, FoundApp | None]] = field(default_factory=dict)   # by id
     account: tuple[AppRequest, ...] = ()   # signed in: the account's requests, as the site keeps them
+    email: str = ""          # signed in: the account asked about
+    complete: bool = False   # signed in, and `account` holds all its requests (the site sends the newest MAX_IDS)
 
 
 @dataclass(frozen=True)
@@ -174,11 +184,12 @@ def _request(raw: object) -> AppRequest | None:
         return None
     state = raw.get("state") if raw.get("state") in STATES else "searching"
     number = lambda key: float(raw.get(key)) if isinstance(raw.get(key), (int, float)) else 0.0
-    owner = raw.get("account")
+    owner, linked = raw.get("account"), raw.get("linked")
     return AppRequest(id=request_id, name=clean_name(name), note=clean_note(str(raw.get("note") or "")),
                       asked=number("asked"), state=state, app=_found_app(raw.get("app")) if state == "found" else None,
                       answered=number("answered"), seen=raw.get("seen") is not False,
-                      account=owner.strip()[:254] if isinstance(owner, str) else "")
+                      account=owner.strip()[:254] if isinstance(owner, str) else "",
+                      linked=linked.strip()[:254] if isinstance(linked, str) else "")
 
 
 @dataclass
@@ -187,6 +198,7 @@ class Store:
     requests: list[AppRequest] = field(default_factory=list)   # newest first
     checked: float = 0.0   # when the site was last asked about them
     hidden: list[str] = field(default_factory=list)   # ids the person removed: the account does not bring them back
+    unlink: list[tuple[str, str]] = field(default_factory=list)   # (id, email) removed here, still to take off that account
 
     @classmethod
     def load(cls, path: Path | None = None) -> "Store":
@@ -200,11 +212,15 @@ class Store:
         requests = [r for r in map(_request, data.get("requests") or []) if r is not None]
         checked = data.get("checked")
         hidden = [i for i in data.get("hidden") or [] if isinstance(i, str) and ID_RE.fullmatch(i)]
+        unlink = [(pair[0], pair[1]) for pair in data.get("unlink") or []
+                  if isinstance(pair, list) and len(pair) == 2 and all(isinstance(v, str) for v in pair)
+                  and ID_RE.fullmatch(pair[0]) and pair[1]]
         return cls(path, requests[:MAX_KEPT], float(checked) if isinstance(checked, (int, float)) else 0.0,
-                   hidden[:MAX_HIDDEN])
+                   hidden[:MAX_HIDDEN], unlink[:MAX_HIDDEN])
 
     def save(self) -> None:
         data = {"format": FORMAT, "checked": self.checked, "hidden": self.hidden,
+                "unlink": [list(pair) for pair in self.unlink],
                 "requests": [{**asdict(r), "app": asdict(r.app) if r.app else None} for r in self.requests]}
         self.path.parent.mkdir(parents=True, exist_ok=True)
         handle, temp = tempfile.mkstemp(dir=self.path.parent, prefix=".app-requests-")
@@ -226,10 +242,37 @@ class Store:
         self.requests = [request] + [r for r in self.requests if r.id != request.id]
         del self.requests[MAX_KEPT:]
         self.hidden = [i for i in self.hidden if i != request.id]
+        self.unlink = [pair for pair in self.unlink if pair[0] != request.id]
 
-    def remove(self, request_id: str) -> None:
+    def remove(self, request_id: str) -> AppRequest | None:
+        """Off the list, and the account does not bring it back; one the account keeps is to be taken off it too
+        (unlink). Returns the request, for Undo (restore)."""
+
+        request = next((r for r in self.requests if r.id == request_id), None)
         self.requests = [r for r in self.requests if r.id != request_id]
         self.hidden = ([request_id] + [i for i in self.hidden if i != request_id])[:MAX_HIDDEN]
+        email = (request.account or request.linked) if request is not None else ""
+        if email:
+            self.unlink = ([(request_id, email)] + [p for p in self.unlink if p[0] != request_id])[:MAX_HIDDEN]
+        return request
+
+    def restore(self, request: AppRequest, index: int) -> None:
+        """Undo of remove: back at its place, nothing to take off the account."""
+
+        self.requests = [r for r in self.requests if r.id != request.id]
+        self.requests.insert(max(0, min(index, len(self.requests))), request)
+        self.hidden = [i for i in self.hidden if i != request.id]
+        self.unlink = [pair for pair in self.unlink if pair[0] != request.id]
+
+    def pending_unlink(self, email: str) -> list[str]:
+        """The ids removed here that this account still keeps on the site."""
+
+        return [request_id for request_id, owner in self.unlink if email and owner == email]
+
+    def forgotten(self, ids: Collection[str]) -> None:
+        """The site took these off the account."""
+
+        self.unlink = [pair for pair in self.unlink if pair[0] not in ids]
 
     def keep_account(self, email: str) -> bool:
         """Only the requests of this account stay with the ones asked here ("": signed out, none of an account's).
@@ -245,6 +288,11 @@ class Store:
         were asked); returns the requests answered just now, the account's that came with an answer among them."""
 
         now = time.time() if now is None else now
+        if checked.complete and checked.email:
+            # Taken off the account on another computer: it leaves this one too.
+            kept = {r.id for r in checked.account}
+            self.requests = [r for r in self.requests
+                             if r.id in kept or checked.email not in (r.account, r.linked)]
         known = {r.id for r in self.requests} | set(self.hidden)
         joined = [r if not r.is_answered else replace(r, answered=now, seen=False)
                   for r in checked.account if r.account and r.id not in known]
@@ -298,8 +346,9 @@ def _user_agent() -> str:
     return f"CaramOS-App-Center/{problem._version()}"
 
 
-def _http(url: str, body: dict | None = None, token: str = "") -> object:
-    """token: the VNLF account's access token, signed in. The site takes a token it cannot use as signed out."""
+def _http(url: str, body: dict | None = None, token: str = "", method: str = "") -> object:
+    """token: the VNLF account's access token, signed in. The site takes a token it cannot use as signed out.
+    method: DELETE; else POST with a body, GET without."""
 
     data = json.dumps(body).encode() if body is not None else None
     headers = {"Accept": "application/json", "User-Agent": _user_agent()}
@@ -307,7 +356,8 @@ def _http(url: str, body: dict | None = None, token: str = "") -> object:
         headers["Content-Type"] = "application/json"
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    request = urllib.request.Request(url, data=data, method="POST" if data is not None else "GET", headers=headers)
+    request = urllib.request.Request(url, data=data, method=method or ("POST" if data is not None else "GET"),
+                                     headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
             answer = response.read(MAX_ANSWER_BYTES + 1)
@@ -339,8 +389,9 @@ def _ask(http: Callable[..., object], url: str, body: dict | None, token: str) -
 
 
 def send(name: str, note: str = "", *, http: Callable[..., object] = _http, now: float | None = None,
-         token: str = "") -> AppRequest:
-    """token: signed in, the site keeps the request with the account too. The request is this computer's either way."""
+         token: str = "", account: str = "") -> AppRequest:
+    """token (and the account's email): signed in, the site keeps the request with the account too, and the request
+    says so (linked). The request is this computer's either way."""
 
     if not name_ok(name):
         raise RequestError("refused", "name too short")
@@ -351,7 +402,8 @@ def send(name: str, note: str = "", *, http: Callable[..., object] = _http, now:
         raise RequestError("refused", "unexpected answer")
     if request.state == "found" and request.app is None:
         request = replace(request, state="searching")   # found, but no page this computer can show: ask later
-    return replace(request, asked=time.time() if now is None else now, seen=True)
+    linked = account if token and account and isinstance(answer, Mapping) and answer.get("linked") is True else ""
+    return replace(request, asked=time.time() if now is None else now, seen=True, linked=linked)
 
 
 def _utc(text: object) -> float:
@@ -394,7 +446,29 @@ def check(ids: list[str], *, http: Callable[..., object] = _http, token: str = "
         if state == "found" and app is None:
             continue   # found, but no page this computer can show: ask again later
         answers[request_id] = (state, app)
-    return Checked(answers, tuple(mine))
+    account_rows = sum(1 for row in rows if isinstance(row, Mapping) and "name" in row)
+    return Checked(answers, tuple(mine), email=account if signed_in else "",
+                   complete=signed_in and account_rows < MAX_IDS)
+
+
+def forget_all(ids: list[str], *, http: Callable[..., object] = _http, token: str = "") -> list[str]:
+    """Take these requests off the signed-in account (the site's link to the member goes; the request stays for the
+    others who asked). Returns the ids done, the ones the site refused among them (it does not know them: nothing to
+    take off); a network error or a token the site turned down stops and keeps the rest for the next time."""
+
+    done: list[str] = []
+    if not token:
+        return done
+    for request_id in ids:
+        if not ID_RE.fullmatch(request_id):
+            continue
+        try:
+            http(f"{api_base()}/app-requests/{request_id}/account", None, token, method="DELETE")
+        except RequestError as error:
+            if error.kind != "refused" or str(error) == "HTTP 401":   # 401: the token is no good, try again later
+                break
+        done.append(request_id)
+    return done
 
 
 def statuses(ids: list[str], *, http: Callable[..., object] = _http) -> dict[str, tuple[str, FoundApp | None]]:
@@ -452,6 +526,8 @@ def refresh(store: Store, *, http: Callable[..., object] = _http, now: float | N
     ids = asked_ids(store)
     if not ids and not (token and account):
         return []
+    if token and account and (pending := store.pending_unlink(account)):
+        store.forgotten(forget_all(pending, http=http, token=token))
     fresh = store.take(check(ids, http=http, token=token, account=account), now=now)
     store.save()
     return fresh
