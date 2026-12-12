@@ -21,6 +21,7 @@ from .flathub import FlathubApp, fetch_app
 from .i18n import _, ngettext, prefers_vietnamese
 from .model import Entry
 from .plan import format_size
+from .recipe_kinds.spec import SPEC_DIR
 
 MB = 1000 * 1000
 EDITIONS = {"cinnamon": "Cinnamon", "xfce": "Xfce"}
@@ -209,14 +210,32 @@ def read_automatic(path: Path = EXTENDED_STATES) -> set[str]:
         return set()
 
 
+def recipe_needs(spec_dir: Path = SPEC_DIR) -> set[str]:
+    """The Ubuntu packages the App Center's recipes install for their apps (a spec's "needs": libfuse2t64, HeidiSQL's
+    database libraries). apt counts them as chosen and they stay when the app goes, but nobody chose them: the list
+    leaves them out like the packages apt pulled in, and a recipe app in the list installs them again."""
+
+    found: set[str] = set()
+    for path in sorted(spec_dir.glob("*.json")):
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        needs = raw.get("needs") if isinstance(raw, dict) else None
+        if isinstance(needs, list):
+            found.update(name for name in needs if isinstance(name, str))
+    return found
+
+
 def export_document(entries: list[Entry], *, now: datetime, environ: Mapping[str, str],
                     run: detect.Runner = detect._run,
-                    read_states: Callable[[], set[str]] = read_automatic) -> tuple[str, int]:
+                    read_states: Callable[[], set[str]] = read_automatic,
+                    read_needs: Callable[[], set[str]] = recipe_needs) -> tuple[str, int]:
     """The file's text (JSON, indent 2) and the number of apps in it, counted as the person sees them
     (applist.export_count). What is listed is applist.export_list's rule, over every entry the scan has. Reads files and runs
     dpkg-query: a worker thread."""
 
-    automatic = read_states()
+    automatic = read_states() | read_needs()
     data = applist.export_list(entries, caramos=applist.caramos_version(run), edition=applist.edition(environ),
                                now=now, automatic=automatic)
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n", applist.export_count(entries, automatic)
