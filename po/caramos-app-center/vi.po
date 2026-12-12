@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-12 21:13+0700\n"
+"POT-Creation-Date: 2026-12-12 22:20+0700\n"
 "PO-Revision-Date: 2026-12-05 09:30+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese <developer@vietnamlinuxfamily.net>\n"
@@ -594,43 +594,47 @@ msgid "Command-line tool (CLI)"
 msgstr "Công cụ dòng lệnh (CLI)"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:337
+msgid "The developer's Flatpak"
+msgstr "Flatpak của hãng"
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:338
 msgid "The Windows version through Wine"
 msgstr "Bản Windows chạy qua Wine"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:338
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:339
 msgid "Community build, not the developer's"
 msgstr "Bản cộng đồng, không phải của hãng"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:339
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:368
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:340
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:369
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:70
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:249
 msgid "Website"
 msgstr "Trang web"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:346
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:347
 #, python-format
 msgid "Source: %s"
 msgstr "Nguồn cài: %s"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:355
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:356
 msgid "A website that opens in your web browser."
 msgstr "Trang web, mở bằng trình duyệt của bạn."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:357
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:358
 msgid "A website that opens in its own window, without ads."
 msgstr "Trang web mở trong cửa sổ riêng, không có quảng cáo."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:358
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:359
 msgid "A website that opens in its own window."
 msgstr "Trang web mở trong cửa sổ riêng."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:360
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:361
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:397
 msgid "Comes with CaramOS."
 msgstr "Có sẵn trong CaramOS."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:361
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:362
 #, python-format
 msgid "Source: %(source)s, about %(size)s."
 msgstr "Nguồn cài: %(source)s, khoảng %(size)s."

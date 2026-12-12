@@ -52,7 +52,7 @@ class UpdateInfo:
     current: str
     new: str
     download_bytes: int
-    source: str  # "apt", "flatpak" or "zalo"
+    source: str  # "apt", "flatpak", "zalo" or "recipe" (a spec recipe's own check, recipe_updates.py)
     # An apt row's packages that have a newer version and that the helper upgrades (not held, not a kernel or a graphics
     # driver, not a package of the Update Center): what its Update button sends (updates.upgrade_packages).
     packages: tuple[str, ...] = ()

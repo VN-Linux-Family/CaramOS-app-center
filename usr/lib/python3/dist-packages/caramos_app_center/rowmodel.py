@@ -661,6 +661,9 @@ def updates_steps(view: updates.UpdatesView | None, *, only: Entry | None = None
             continue
         if info.source == "zalo":
             items.append(f"recipe-reinstall={ZALO_RECIPE}")
+        elif info.source == "recipe":
+            if entry.catalog_id:
+                items.append(f"recipe-reinstall={entry.catalog_id}")
         elif info.source == "flatpak":
             if entry.flatpak_id and entry.flatpak_installation != "user" and is_flathub_id(entry.flatpak_id):
                 items.append(f"flathub-update={entry.flatpak_id}")
@@ -760,6 +763,9 @@ def entry_steps(entry: Entry, action: str, *, apt_updates: dict[str, UpdateInfo]
         source = entry.update.source if entry.update is not None else ""
         if source == "zalo":
             return [("recipe-reinstall", [ZALO_RECIPE])]
+        if source == "recipe":
+            # A spec recipe's install takes the newest version (recipe_updates.py).
+            return [("recipe-reinstall", [entry.catalog_id])] if entry.catalog_id else []
         if source == "flatpak" and entry.flatpak_id:
             return [("flathub-update", [entry.flatpak_id])]
         packages = entry_upgrade_packages(entry, apt_updates)

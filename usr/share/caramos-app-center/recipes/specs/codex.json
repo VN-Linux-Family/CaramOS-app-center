@@ -1,0 +1,26 @@
+{
+  "kind": "cli",
+  "name": "Codex CLI",
+  "download": {
+    "github": {"repo": "openai/codex", "asset": "codex-package-x86_64-unknown-linux-musl.tar.gz", "tag": "^rust-v([0-9]+\\.[0-9]+\\.[0-9]+)$"}
+  },
+  "check": "bin/codex",
+  "commands": {"codex": "bin/codex"},
+  "files": [
+    {
+      "path": "/etc/codex/config.toml",
+      "content": "# Written by the CaramOS App Center, which installs and updates Codex CLI.\n# Codex does not offer its own updates: they would go to your home folder.\ncheck_for_update_on_startup = false\n"
+    }
+  ],
+  "launcher": {
+    "name": "Codex CLI",
+    "icon": "codex.png",
+    "exec": "bin/codex",
+    "terminal": true,
+    "comment": {
+      "vi": "Trợ lý lập trình AI của OpenAI, chạy trong cửa sổ dòng lệnh",
+      "en": "OpenAI's AI coding assistant, in a terminal window"
+    },
+    "categories": ["Development"]
+  }
+}

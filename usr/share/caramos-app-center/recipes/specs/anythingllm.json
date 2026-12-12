@@ -1,0 +1,24 @@
+{
+  "kind": "appimage",
+  "name": "AnythingLLM",
+  "download": {
+    "url": "https://cdn.anythingllm.com/latest/AnythingLLMDesktop.AppImage",
+    "hosts": ["cdn.anythingllm.com"],
+    "sha256": {"url": "https://cdn.anythingllm.com/latest/AnythingLLMDesktop.AppImage.sha256"},
+    "version": {"from": "text", "url": "https://cdn.anythingllm.com/latest/version.txt", "pattern": "^([0-9]+\\.[0-9]+\\.[0-9]+)$"}
+  },
+  "file": "AnythingLLMDesktop.AppImage",
+  "apparmor": true,
+  "needs": ["libfuse2t64"],
+  "launcher": {
+    "name": "AnythingLLM",
+    "icon": "anythingllm.png",
+    "exec": "AnythingLLMDesktop.AppImage",
+    "comment": {
+      "vi": "Hỏi đáp với tài liệu của bạn bằng AI chạy trên máy hoặc trên mạng",
+      "en": "Chat with your documents using AI on this computer or online"
+    },
+    "categories": ["Office", "Utility"],
+    "wm_class": "anythingllm-desktop"
+  }
+}

@@ -33,15 +33,20 @@ DEB_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
 METHODS = ("flatpak", "recipe", "apt", "preinstalled", "web")
 CHOICES = ("single", "multi")
 # What a recipe installs ("source" in catalog.json; the "Nguồn cài" label of ui/common.py source_label): the
-# developer's apt repository, .deb, AppImage or archive (.tar.gz), a command-line tool, the developer's Windows app
-# through Wine, a package of Ubuntu's archive, or a package of the CaramOS PPA.
-RECIPE_SOURCES = ("vendor-apt", "vendor-deb", "vendor-appimage", "vendor-archive", "cli", "wine", "ubuntu",
-                  "caramos-package")
+# developer's apt repository, .deb, AppImage or archive (.tar.gz), a command-line tool, the developer's own Flatpak
+# repository (not Flathub), the developer's Windows app through Wine, a package of Ubuntu's archive, or a package of the
+# CaramOS PPA.
+RECIPE_SOURCES = ("vendor-apt", "vendor-deb", "vendor-appimage", "vendor-archive", "cli", "vendor-flatpak", "wine",
+                  "ubuntu", "caramos-package")
 BADGES = ("recommended", "popular")
 # deb: the package is installed. zalo_flavour: Zalo's state file says this build. file / not_file: a file a recipe
 # writes is there / is not (Veyon 4.7's apt pin), for the two versions of one set of packages (Veyon 4.11 and 4.7).
 # Several of deb, file and not_file must all hold. appimage: the vendor's AppImage a recipe puts under /opt is there.
-DETECT_KEYS = ("deb", "zalo_flavour", "file", "not_file", "appimage")
+# flatpak: a Flatpak app of this id is installed (a vendor-flatpak recipe installs it from the developer's repository).
+DETECT_KEYS = ("deb", "zalo_flavour", "file", "not_file", "appimage", "flatpak")
+# A recipe is a script in RECIPE_DIR, or a spec in RECIPE_DIR/specs that caramos-app-center-recipe runs
+# (recipe_kinds, docs/recipes.md).
+SPEC_SUBDIR = "specs"
 WEB_KEYS = ("url", "hosts", "block_ads", "open")
 # Where a website opens: in a window of its own (webview.py), or in the user's web browser for sites whose terms do not
 # allow a window of ours (Polypad's).
@@ -319,7 +324,10 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
         _require(isinstance(value, str) and bool(ID_RE.fullmatch(value)), f"{where}: invalid recipe name")
         if recipe_dir is not None:
             recipe = recipe_dir / value
-            _require(recipe.is_file() and os.access(recipe, os.X_OK), f"{where}: recipe {recipe} is not executable")
+            spec = recipe_dir / SPEC_SUBDIR / f"{value}.json"
+            script = recipe.is_file() and os.access(recipe, os.X_OK)
+            _require(script or spec.is_file(), f"{where}: recipe {recipe} is not executable and has no spec {spec}")
+            _require(not (script and spec.is_file()), f"{where}: recipe {value} is both a script and a spec")
         targets = (value,)
     elif method == "apt":
         _require(isinstance(value, list) and value and all(isinstance(p, str) and DEB_RE.fullmatch(p) for p in value),
@@ -343,8 +351,12 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
     detect = raw.get("detect")
     if detect is not None:
         _require(isinstance(detect, Mapping) and bool(detect) and set(detect) <= set(DETECT_KEYS)
-                 and not ({"zalo_flavour", "appimage"} & set(detect) and len(detect) > 1),
-                 f"{where}: detect needs {', '.join(DETECT_KEYS)} (zalo_flavour and appimage alone)")
+                 and not ({"zalo_flavour", "appimage", "flatpak"} & set(detect) and len(detect) > 1),
+                 f"{where}: detect needs {', '.join(DETECT_KEYS)} (zalo_flavour, appimage and flatpak alone)")
+        _require("flatpak" not in detect or (isinstance(detect["flatpak"], str)
+                                             and bool(FLATPAK_RE.fullmatch(detect["flatpak"]))),
+                 f"{where}: detect flatpak must be a Flatpak app id")
+        _require("flatpak" not in detect or method == "recipe", f"{where}: detect flatpak is for a recipe")
         _require("appimage" not in detect or (isinstance(detect["appimage"], str)
                                               and detect["appimage"].startswith("/opt/")
                                               and os.path.normpath(detect["appimage"]) == detect["appimage"]

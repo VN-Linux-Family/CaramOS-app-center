@@ -40,7 +40,8 @@ def cache_dir(home: Path, environ: Mapping[str, str]) -> Path:
 
 
 # --- the cache file: {"zalo": {"checked", "tag", "bytes"}, "flatpak": {"checked", "updates": [[where, id, version]]},
-# "online": {"checked"}: the last check that reached the network}
+# "online": {"checked"}: the last check that reached the network, "recipes": {recipe: {"checked", "version", "bytes"}}
+# (recipe_updates.py)}
 
 def _read_cache(path: Path) -> dict:
     try:
@@ -285,9 +286,10 @@ def _shown(current: str, new: str) -> tuple[str, str]:
 
 def group_updates(entries: list[Entry], apt: AptUpdates, flatpak: Mapping[tuple[str, str], str],
                   zalo: UpdateInfo | None, *, checked_at: str, apt_lists_age_hours: float | None,
-                  online_failed: bool = False) -> UpdatesView:
-    """One row per Yours-tab entry: Zalo's AppImage first, then its Flatpak, then its packages. Packages that belong
-    to no row go to the system part."""
+                  online_failed: bool = False, recipes: Mapping[str, UpdateInfo] | None = None) -> UpdatesView:
+    """One row per Yours-tab entry: Zalo's AppImage first, then the newer version a spec recipe finds itself
+    (recipes: catalog id -> update, recipe_updates.py), then its Flatpak, then its packages. Packages that belong to no
+    row go to the system part."""
 
     rows: list[tuple[Entry, UpdateInfo]] = []
     used: set[str] = set()
@@ -297,6 +299,8 @@ def group_updates(entries: list[Entry], apt: AptUpdates, flatpak: Mapping[tuple[
         mine = packages_to_upgrade(entry, apt.updates)
         if zalo is not None and entry.appimage == ZALO_APPIMAGE:
             rows.append((entry, zalo))
+        elif recipes and entry.catalog_id and entry.catalog_id in recipes:
+            rows.append((entry, recipes[entry.catalog_id]))
         elif entry.flatpak_id and (entry.flatpak_installation, entry.flatpak_id) in flatpak \
                 and (not flatpak[(entry.flatpak_installation, entry.flatpak_id)]
                      or flatpak[(entry.flatpak_installation, entry.flatpak_id)] != entry.version):

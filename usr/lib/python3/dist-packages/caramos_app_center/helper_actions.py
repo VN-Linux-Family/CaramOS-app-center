@@ -92,6 +92,8 @@ ERRORS = {
 
 # recipe-reinstall runs a recipe's install again; a recipe whose install cannot run twice is removed first. What a
 # second install does on a computer that has the app, checked for each recipe on 2026-12-05:
+# A recipe that is a spec (recipes/specs/<recipe>.json, recipe_kinds) is not listed: every kind's install runs again
+# over an installed app and takes the newest version, so its steps are ("install",).
 REINSTALL_STEPS: dict[str, tuple[str, ...]] = {
     # The same key and source file again, then apt-get install: nothing to do, or the newer version. (Its remove purges
     # /etc/anydesk, the computer's AnyDesk ID and password: never removed first.)

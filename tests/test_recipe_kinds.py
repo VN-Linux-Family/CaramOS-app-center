@@ -1,0 +1,760 @@
+"""The recipe kinds (recipe_kinds/): the specs, finding the newest release, and install and remove of every kind in a
+folder of their own, with fake commands and a fake network (docs/recipes.md)."""
+
+import base64
+import hashlib
+import io
+import json
+import os
+import tarfile
+import tempfile
+import unittest
+import zipfile
+from dataclasses import replace
+from pathlib import Path
+
+from caramos_app_center import recipe_updates, rowmodel, updates
+from caramos_app_center.catalog import RECIPE_SOURCES, load_catalog
+from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo
+from caramos_app_center.recipe_kinds import install, latest, run, spec, system
+from caramos_app_center.recipe_kinds.spec import SpecError, parse
+
+ROOT = Path(__file__).parents[1]
+DATA = ROOT / "usr/share/caramos-app-center"
+SPECS = DATA / "recipes" / "specs"
+CATALOG = DATA / "catalog.json"
+
+
+def raw_spec(name):
+    return json.loads((SPECS / f"{name}.json").read_text(encoding="utf-8"))
+
+
+class FakeFetch:
+    """The developer's servers: url -> bytes, url -> (final url, size) for HEAD, url -> JSON."""
+
+    def __init__(self, data=None, heads=None, json_data=None):
+        self.data_by_url = dict(data or {})
+        self.heads = dict(heads or {})
+        self.json_by_url = dict(json_data or {})
+        self.asked = []
+
+    def data(self, url):
+        self.asked.append(url)
+        if url not in self.data_by_url:
+            raise latest.ReleaseError(f"404 {url}")
+        return self.data_by_url[url]
+
+    def text(self, url):
+        return self.data(url).decode()
+
+    def json(self, url):
+        self.asked.append(url)
+        return self.json_by_url[url]
+
+    def head(self, url):
+        self.asked.append(url)
+        return self.heads[url]
+
+
+class FakeSystem:
+    """The commands a recipe runs: dpkg-query, apt-get, dpkg-deb, debconf-set-selections, flatpak, node, npm,
+    apparmor_parser. apt-get install of a package "installs" it; on_install may write files the package's scripts
+    write."""
+
+    def __init__(self, root):
+        self.root = root
+        self.installed = set()
+        self.calls = []
+        self.deb_fields = {}
+        self.on_install = None
+        self.fail = set()
+        self.remotes = {}
+        self.flatpaks = {}  # app -> origin
+        self.node = "v18.19.1"
+
+    def __call__(self, args, *, input=None, capture=False, on_line=None):
+        self.calls.append(list(args))
+        program = args[0]
+        if program in self.fail:
+            return system.Done(100, "")
+        if program == "dpkg-query":
+            return system.Done(0 if args[-1] in self.installed else 1, "installed" if args[-1] in self.installed else "")
+        if program == "dpkg-deb":
+            return system.Done(0, "".join(f"{k}: {v}\n" for k, v in self.deb_fields.items()))
+        if program == "apt-get":
+            words = [a for a in args if not a.startswith("-") and "=" not in a and "::" not in a]
+            if "install" in words:
+                names = [w for w in args[args.index("--") + 1:]]
+                for name in names:
+                    self.installed.add(self.deb_fields.get("Package", name) if name.endswith(".deb") else name)
+                if self.on_install:
+                    self.on_install(names)
+            elif "purge" in words:
+                for name in args[args.index("--") + 1:]:
+                    self.installed.discard(name)
+            if on_line:
+                on_line("pmstatus:x:50.0:Installing")
+            return system.Done(0)
+        if program == "flatpak":
+            return self.flatpak(args)
+        if program == "node":
+            return system.Done(0, self.node + "\n")
+        if program == "npm":
+            prefix = Path(args[args.index("--prefix") + 1])
+            (prefix / "bin").mkdir(parents=True, exist_ok=True)
+            (prefix / "bin" / "tool").write_text("#!/bin/sh\n")
+            return system.Done(0)
+        return system.Done(0)
+
+    def flatpak(self, args):
+        verb = args[1]
+        if verb == "remotes":
+            return system.Done(0, "".join(f"{name}\t{url}\n" for name, url in self.remotes.items()))
+        if verb == "remote-add":
+            self.remotes[args[-2]] = args[-1]
+        elif verb == "remote-delete":
+            self.remotes.pop(args[-1], None)
+        elif verb == "install":
+            self.flatpaks[args[-1].split("//")[0]] = args[-2]
+        elif verb == "info":
+            return system.Done(0 if args[-1].split("//")[0] in self.flatpaks else 1)
+        elif verb == "list":
+            return system.Done(0, "\n".join(self.flatpaks.values()) + "\n")
+        elif verb == "uninstall":
+            self.flatpaks.pop(args[-1].split("//")[0], None)
+        return system.Done(0)
+
+    def ran(self, *words):
+        return [call for call in self.calls if all(word in call for word in words)]
+
+
+class KindCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.fake = FakeSystem(self.root)
+        self.fetch = FakeFetch()
+        self.lines = []
+        self.downloads = {}  # url -> bytes the "download" writes
+        self.ctx = system.Context(root=self.root, runner=self.fake, fetch=self.fetch, out=self.lines.append,
+                                  fetch_file=self.fetch_file, read_key=self.read_key, now=lambda: 1_800_000_000)
+        self.keys = {}  # key bytes -> fingerprints
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def fetch_file(self, ctx, url, dest, hosts, size):
+        final, data = self.downloads[url]
+        dest.write_bytes(data)
+        return final
+
+    def read_key(self, data):
+        return self.keys.get(data, ["0" * 40])
+
+    def file(self, path):
+        return self.ctx.path(path)
+
+    def write(self, path, text):
+        target = self.file(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+
+
+class SpecTests(unittest.TestCase):
+    def test_the_shipped_specs_load_and_match_the_catalog(self):
+        catalog = load_catalog(CATALOG, recipe_dir=DATA / "recipes")
+        names = sorted(p.stem for p in SPECS.glob("*.json"))
+        self.assertEqual(["anythingllm", "claude-code", "codex", "lm-studio", "notion", "vscode", "zed"], names)
+        by_recipe = {app.recipe: app for app in catalog.apps.values() if app.method == "recipe"}
+        for name in names:
+            with self.subTest(spec=name):
+                loaded = spec.load(SPECS / f"{name}.json")
+                app = by_recipe[name]
+                self.assertEqual(loaded.source_label, app.source)
+                self.assertIn(app.source, RECIPE_SOURCES)
+                self.assertFalse((DATA / "recipes" / name).exists(), "a spec and a script of one name")
+                if loaded.launcher is not None:
+                    self.assertTrue((DATA / "icons" / loaded.launcher.icon).is_file())
+
+    def test_the_flathub_copies_are_the_vendors_apps(self):
+        # The owner's rule (12/12): the developer's own package wins, and its Flathub copy is not offered next to it.
+        catalog = load_catalog(CATALOG, recipe_dir=DATA / "recipes")
+        for flathub_id, app_id in (("com.visualstudio.code", "vscode"), ("ai.lmstudio.lm-studio", "lm-studio"),
+                                   ("dev.zed.Zed", "zed"), ("com.notion.app.desktop.notion", "notion")):
+            self.assertEqual(app_id, catalog.app_for_flathub_id(flathub_id).id)
+            self.assertEqual(app_id, catalog.app_for_site(flathub_id, "x").id)
+        self.assertEqual({"flatpak": "com.notion.app.desktop.notion"}, dict(catalog.app("notion").detect))
+        self.assertEqual("vendor-flatpak", catalog.app("notion").source)
+
+    def test_the_pilots(self):
+        vscode = spec.load(SPECS / "vscode.json")
+        self.assertEqual(("BC528686B50D79E339D3721CEB3E94ADBE1229CF",), vscode.key.fingerprints)
+        self.assertEqual(("code code/add-microsoft-repo boolean false",), vscode.debconf)
+        self.assertTrue(vscode.source.deb822)
+        claude = spec.load(SPECS / "claude-code.json")
+        self.assertEqual(("31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE",), claude.key.fingerprints)
+        self.assertTrue(claude.launcher.terminal)
+        self.assertFalse(claude.checks_updates)   # apt updates it
+        self.assertTrue(spec.load(SPECS / "lm-studio.json").checks_updates)
+        self.assertTrue(spec.load(SPECS / "anythingllm.json").apparmor)
+        self.assertEqual({"zed": "zed.app/bin/zed"}, spec.load(SPECS / "zed.json").commands)
+        codex = spec.load(SPECS / "codex.json")
+        self.assertIn("check_for_update_on_startup = false", codex.files[0].content)
+        notion = spec.load(SPECS / "notion.json")
+        self.assertEqual(("7B67273DAE0520508D6B8B0E1BF8637650053829",), notion.fingerprints)
+
+    def broken(self, name, change):
+        raw = raw_spec(name)
+        change(raw)
+        with self.assertRaises(SpecError):
+            parse(name, raw)
+
+    def test_what_a_spec_may_not_say(self):
+        self.broken("vscode", lambda r: r.update(unknown=1))
+        self.broken("vscode", lambda r: r["key"].update(url="http://packages.microsoft.com/keys/microsoft.asc"))
+        self.broken("vscode", lambda r: r["key"].update(fingerprints=["bc528686b50d79e339d3721ceb3e94adbe1229cf"]))
+        self.broken("vscode", lambda r: r["key"].update(path="/etc/apt/trusted.gpg.d/x.asc"))
+        self.broken("vscode", lambda r: r["source"].update(path="/etc/apt/sources.list.d/../sources.list"))
+        self.broken("vscode", lambda r: r.update(vendor_files=["/etc/passwd"]))
+        self.broken("vscode", lambda r: r.update(debconf=["code code/x boolean true; rm -rf /"]))
+        self.broken("vscode", lambda r: r.update(purge=["/home/user"]))
+        self.broken("vscode", lambda r: r.pop("packages"))
+        self.broken("lm-studio", lambda r: r["download"].update(hosts=["example.com"]))
+        self.broken("lm-studio", lambda r: r["download"]["version"].update(pattern="no group"))
+        self.broken("codex", lambda r: r["launcher"].update(terminal=False))
+        self.broken("codex", lambda r: r.update(npm={"package": "x"}))
+        self.broken("codex", lambda r: r.update(check="../bin/codex"))
+        self.broken("codex", lambda r: r["files"][0].update(path="/usr/bin/codex"))
+        self.broken("zed", lambda r: r["download"]["github"].update(asset="zed.deb"))
+        self.broken("zed", lambda r: r.update(env={"PATH": "/tmp"}))
+        self.broken("zed", lambda r: r.update(env={"ZED_X": "a'b"}))
+        self.broken("zed", lambda r: r["launcher"].update(exec="/home/x/zed"))
+        self.broken("anythingllm", lambda r: r["launcher"].update(exec="other.AppImage"))
+        self.broken("notion", lambda r: r.update(flatpakref="https://example.com/notion.flatpakref"))
+        self.broken("notion", lambda r: r.update(app="notion"))
+
+    def test_an_npm_cli(self):
+        raw = raw_spec("codex")
+        raw.pop("download")
+        raw["npm"] = {"package": "@scope/tool", "node": 20}
+        loaded = parse("tool", raw)
+        self.assertEqual(("@scope/tool", 20, False), (loaded.npm.package, loaded.npm.node, loaded.npm.scripts))
+        self.assertTrue(loaded.checks_updates)
+
+
+class LatestTests(unittest.TestCase):
+    def test_version_from_the_address_a_download_leads_to(self):
+        download = spec.load(SPECS / "lm-studio.json").download
+        final = "https://installers.lmstudio.ai/linux/x64/0.4.31-1/LM-Studio-0.4.31-1-x64.deb"
+        fetch = FakeFetch(heads={download.url: (final, 839340976)})
+        self.assertEqual(latest.Release("0.4.31", final, "", 839340976), latest.newest(download, fetch))
+        fetch = FakeFetch(heads={download.url: ("https://evil.example/LM-Studio-9.9.9-1-x64.deb", 1)})
+        with self.assertRaises(latest.ReleaseError):
+            latest.newest(download, fetch)
+
+    def test_version_from_a_text_file_and_the_sha256_file(self):
+        download = spec.load(SPECS / "anythingllm.json").download
+        sha = "ef166570c0dff34c360629987df1d774a44606f6b1e33548bf2a084c858d8137"
+        fetch = FakeFetch(data={download.version.url: b"1.21.0",
+                                download.sha256_url: f"{sha}  AnythingLLMDesktop.AppImage\n".encode()})
+        self.assertEqual(latest.Release("1.21.0", download.url, sha), latest.newest(download, fetch))
+
+    def test_sha256_files(self):
+        sha = "a" * 64
+        self.assertEqual(sha, latest.sha256_from(f"{sha}  x.tar.gz\n{'b' * 64}  y.tar.gz\n", "x.tar.gz"))
+        self.assertEqual(sha, latest.sha256_from(f"{sha} *x.tar.gz", "x.tar.gz"))
+        self.assertEqual(sha, latest.sha256_from(f"{sha}\n", "x.tar.gz"))
+        for text in (f"{'b' * 64}  y.tar.gz\n", "not a sum  x.tar.gz", ""):
+            with self.assertRaises(latest.ReleaseError):
+                latest.sha256_from(text, "x.tar.gz")
+
+    def github(self, tag="v1.32.0", asset="zed-linux-x86_64.tar.gz", digest="sha256:" + "c" * 64, url=None):
+        return {"tag_name": tag, "draft": False, "prerelease": False, "assets": [
+            {"name": "other.tar.gz", "browser_download_url": "https://github.com/zed-industries/zed/releases/download/"
+                                                            f"{tag}/other.tar.gz", "digest": "sha256:" + "d" * 64},
+            {"name": asset, "size": 93778525, "digest": digest,
+             "browser_download_url": url or f"https://github.com/zed-industries/zed/releases/download/{tag}/{asset}"}]}
+
+    def test_a_github_release(self):
+        download = spec.load(SPECS / "zed.json").download
+        api = latest.GITHUB_API.format(repo="zed-industries/zed")
+        release = latest.newest(download, FakeFetch(json_data={api: self.github()}))
+        self.assertEqual(("1.32.0", "c" * 64, 93778525), (release.version, release.sha256, release.size))
+        self.assertTrue(release.url.endswith("/v1.32.0/zed-linux-x86_64.tar.gz"))
+        for bad in (self.github(tag="v1.33.0-pre"), self.github(digest=""), self.github(asset="zed-mac.tar.gz"),
+                    self.github(url="https://evil.example/zed-linux-x86_64.tar.gz"), {**self.github(), "prerelease": True}):
+            with self.subTest(bad=bad["tag_name"]), self.assertRaises(latest.ReleaseError):
+                latest.newest(download, FakeFetch(json_data={api: bad}))
+
+    def test_the_codex_tag(self):
+        download = spec.load(SPECS / "codex.json").download
+        api = latest.GITHUB_API.format(repo="openai/codex")
+        name = "codex-package-x86_64-unknown-linux-musl.tar.gz"
+        data = {"tag_name": "rust-v0.177.3", "assets": [{"name": name, "size": 5, "digest": "sha256:" + "e" * 64,
+                "browser_download_url": f"https://github.com/openai/codex/releases/download/rust-v0.177.3/{name}"}]}
+        self.assertEqual("0.177.3", latest.newest(download, FakeFetch(json_data={api: data})).version)
+
+
+class VendorAptTests(KindCase):
+    def setUp(self):
+        super().setUp()
+        self.vscode = spec.load(SPECS / "vscode.json")
+        self.key = b"-----BEGIN PGP PUBLIC KEY BLOCK-----\nkey\n"
+        self.fetch.data_by_url[self.vscode.key.url] = self.key
+        self.keys[self.key] = list(self.vscode.key.fingerprints)
+
+    def test_install_writes_one_source_and_the_key_and_remove_takes_them(self):
+        self.write("/etc/apt/sources.list.d/vscode.list", "deb [signed-by=/usr/share/keyrings/microsoft.gpg] "
+                                                          "https://packages.microsoft.com/repos/code stable main\n")
+        self.write("/usr/share/keyrings/microsoft.gpg", "key")
+        install.install(self.ctx, self.vscode)
+        self.assertFalse(self.file("/etc/apt/sources.list.d/vscode.list").exists())
+        source = self.file("/etc/apt/sources.list.d/vscode.sources").read_text()
+        self.assertIn("URIs: https://packages.microsoft.com/repos/code\nSuites: stable\nComponents: main\n"
+                      "Architectures: amd64\nSigned-By: /etc/apt/keyrings/vscode.asc\n", source)
+        self.assertEqual(self.key, self.file("/etc/apt/keyrings/vscode.asc").read_bytes())
+        self.assertEqual(["debconf-set-selections"], self.fake.ran("debconf-set-selections")[0])
+        update, = [c for c in self.fake.ran("apt-get", "update")]
+        self.assertTrue(any(a.startswith("Dir::Etc::sourceparts=") for a in update))
+        self.assertIn("code", self.fake.installed)
+        self.assertIn("PROGRESS 100", self.lines)
+        install.remove(self.ctx, self.vscode)
+        self.assertNotIn("code", self.fake.installed)
+        for path in ("/etc/apt/sources.list.d/vscode.sources", "/etc/apt/keyrings/vscode.asc",
+                     "/usr/share/keyrings/microsoft.gpg", "/var/lib/caramos-app-center/recipes/vscode.json"):
+            self.assertFalse(self.file(path).exists(), path)
+
+    def test_a_source_the_package_writes_on_install_goes(self):
+        def package_writes_its_source(_names):
+            self.write("/etc/apt/sources.list.d/vscode.list", "deb https://packages.microsoft.com/repos/code stable main\n")
+        self.fake.on_install = package_writes_its_source
+        install.install(self.ctx, self.vscode)
+        self.assertFalse(self.file("/etc/apt/sources.list.d/vscode.list").exists())
+
+    def test_someone_elses_source_of_the_repository_stops_the_install(self):
+        self.write("/etc/apt/sources.list.d/mine.list", "deb https://packages.microsoft.com/repos/code/ stable main\n")
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, self.vscode)
+        self.assertFalse(self.file("/etc/apt/sources.list.d/vscode.sources").exists())
+        self.assertEqual([], self.fake.ran("apt-get"))
+
+    def test_a_wrong_key_stops_the_install(self):
+        self.keys[self.key] = ["F" * 40]
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, self.vscode)
+        self.assertFalse(self.file("/etc/apt/keyrings/vscode.asc").exists())
+        self.keys[self.key] = list(self.vscode.key.fingerprints) + ["F" * 40]
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, self.vscode)
+
+    def test_a_failed_install_takes_the_source_away_again(self):
+        self.fake.fail.add("apt-get")
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, self.vscode)
+        self.assertFalse(self.file("/etc/apt/sources.list.d/vscode.sources").exists())
+        self.assertFalse(self.file("/etc/apt/keyrings/vscode.asc").exists())
+
+    def test_a_key_another_source_uses_stays(self):
+        install.install(self.ctx, self.vscode)
+        self.write("/usr/share/keyrings/microsoft.gpg", "key")
+        self.write("/etc/apt/sources.list.d/edge.list", "deb [signed-by=/usr/share/keyrings/microsoft.gpg] "
+                                                        "https://packages.microsoft.com/repos/edge stable main\n")
+        install.remove(self.ctx, self.vscode)
+        self.assertTrue(self.file("/usr/share/keyrings/microsoft.gpg").exists())
+        self.assertTrue(self.file("/etc/apt/sources.list.d/edge.list").exists())
+
+    def test_claude_code_gets_a_terminal_menu_entry(self):
+        claude = spec.load(SPECS / "claude-code.json")
+        key = b"-----BEGIN PGP PUBLIC KEY BLOCK-----\nclaude\n"
+        self.fetch.data_by_url[claude.key.url] = key
+        self.keys[key] = list(claude.key.fingerprints)
+        install.install(self.ctx, claude)
+        self.assertIn("deb [arch=amd64 signed-by=/etc/apt/keyrings/claude-code.asc] "
+                      "https://downloads.claude.ai/claude-code/apt/stable stable main\n",
+                      self.file("/etc/apt/sources.list.d/claude-code.list").read_text())
+        entry = self.file("/usr/share/applications/caramos-claude-code.desktop").read_text()
+        self.assertIn("Exec=x-terminal-emulator -e /usr/bin/claude\n", entry)
+        self.assertIn("Icon=/usr/share/caramos-app-center/icons/claude-code.png\n", entry)
+        self.assertIn("Terminal=false\n", entry)
+        install.remove(self.ctx, claude)
+        self.assertFalse(self.file("/usr/share/applications/caramos-claude-code.desktop").exists())
+
+
+class VendorDebTests(KindCase):
+    def setUp(self):
+        super().setUp()
+        self.lms = spec.load(SPECS / "lm-studio.json")
+        self.final = "https://installers.lmstudio.ai/linux/x64/0.4.31-1/LM-Studio-0.4.31-1-x64.deb"
+        self.fetch.heads[self.lms.download.url] = (self.final, 10)
+        self.downloads[self.final] = (self.final, b"deb")
+        self.fake.deb_fields = {"Package": "lm-studio", "Architecture": "amd64", "Version": "0.4.31+1"}
+
+    def test_install_checks_the_package_and_installs_it(self):
+        install.install(self.ctx, self.lms)
+        apt, = self.fake.ran("apt-get", "install")
+        self.assertTrue(apt[-1].endswith("/lm-studio.deb"))
+        self.assertIn("lm-studio", self.fake.installed)
+        state = json.loads(self.file("/var/lib/caramos-app-center/recipes/lm-studio.json").read_text())
+        self.assertEqual(("0.4.31", self.final, "0.4.31+1"), (state["version"], state["url"], state["package_version"]))
+        self.assertFalse(self.file("/var/cache/caramos-app-center/recipes").exists())
+        install.remove(self.ctx, self.lms)
+        self.assertNotIn("lm-studio", self.fake.installed)
+        self.assertFalse(self.file("/var/lib/caramos-app-center/recipes/lm-studio.json").exists())
+
+    def test_another_package_is_refused(self):
+        self.fake.deb_fields["Package"] = "other"
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, self.lms)
+        self.fake.deb_fields.update(Package="lm-studio", Architecture="arm64")
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, self.lms)
+        self.assertEqual([], self.fake.ran("apt-get", "install"))
+
+    def test_a_published_sha256_is_checked(self):
+        raw = raw_spec("lm-studio")
+        raw["download"]["sha256"] = {"url": "https://installers.lmstudio.ai/sums.txt"}
+        checked = parse("lm-studio", raw)
+        self.fetch.data_by_url["https://installers.lmstudio.ai/sums.txt"] = (
+            f"{'0' * 64}  LM-Studio-0.4.31-1-x64.deb\n".encode())
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, checked)
+        self.fetch.data_by_url["https://installers.lmstudio.ai/sums.txt"] = (
+            f"{hashlib.sha256(b'deb').hexdigest()}  LM-Studio-0.4.31-1-x64.deb\n".encode())
+        install.install(self.ctx, checked)
+
+
+def appimage_bytes():
+    return b"\x7fELF\x02\x01\x01\x00AI\x02" + b"\0" * (1024 * 1024)
+
+
+class AppImageTests(KindCase):
+    def setUp(self):
+        super().setUp()
+        self.allm = spec.load(SPECS / "anythingllm.json")
+        data = appimage_bytes()
+        self.fetch.data_by_url[self.allm.download.version.url] = b"1.21.0"
+        self.fetch.data_by_url[self.allm.download.sha256_url] = (
+            f"{hashlib.sha256(data).hexdigest()}  AnythingLLMDesktop.AppImage\n".encode())
+        self.downloads[self.allm.download.url] = (self.allm.download.url, data)
+        self.fake.installed.add("libfuse2t64")
+
+    def test_install_and_remove(self):
+        install.install(self.ctx, self.allm)
+        app = self.file("/opt/caramos-apps/anythingllm/AnythingLLMDesktop.AppImage")
+        self.assertEqual(0o755, app.stat().st_mode & 0o777)
+        profile = self.file("/etc/apparmor.d/caramos-anythingllm").read_text()
+        self.assertIn("profile caramos-anythingllm /opt/caramos-apps/anythingllm/AnythingLLMDesktop.AppImage "
+                      "flags=(unconfined) {\n  userns,\n", profile)
+        entry = self.file("/usr/share/applications/caramos-anythingllm.desktop").read_text()
+        self.assertIn("Exec=/opt/caramos-apps/anythingllm/AnythingLLMDesktop.AppImage\n", entry)
+        self.assertIn("StartupWMClass=anythingllm-desktop\n", entry)
+        self.assertEqual("1.21.0", json.loads(
+            self.file("/var/lib/caramos-app-center/recipes/anythingllm.json").read_text())["version"])
+        self.assertEqual([], self.fake.ran("apt-get"))   # libfuse2t64 is there already
+        install.remove(self.ctx, self.allm)
+        for path in ("/opt/caramos-apps/anythingllm", "/etc/apparmor.d/caramos-anythingllm",
+                     "/usr/share/applications/caramos-anythingllm.desktop", "/opt/caramos-apps"):
+            self.assertFalse(self.file(path).exists(), path)
+
+    def test_the_apps_folder_stays_while_another_app_is_in_it(self):
+        install.install(self.ctx, self.allm)
+        self.file("/opt/caramos-apps/zed").mkdir()
+        install.remove(self.ctx, self.allm)
+        self.assertEqual(["zed"], os.listdir(self.file("/opt/caramos-apps")))
+
+    def test_fuse_is_installed_when_missing(self):
+        self.fake.installed.discard("libfuse2t64")
+        install.install(self.ctx, self.allm)
+        self.assertTrue(self.fake.ran("apt-get", "install", "libfuse2t64"))
+
+    def test_a_wrong_sum_or_not_an_appimage(self):
+        self.downloads[self.allm.download.url] = (self.allm.download.url, appimage_bytes()[:-1])
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, self.allm)
+        data = b"#!/bin/sh\n" + b"\0" * (1024 * 1024)
+        self.downloads[self.allm.download.url] = (self.allm.download.url, data)
+        self.fetch.data_by_url[self.allm.download.sha256_url] = hashlib.sha256(data).hexdigest().encode()
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, self.allm)
+        self.assertFalse(self.file("/opt/caramos-apps/anythingllm/AnythingLLMDesktop.AppImage").exists())
+
+
+def tar_gz(files, links=()):
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as tar:
+        for name, data in files.items():
+            info = tarfile.TarInfo(name)
+            info.size, info.mode = len(data), 0o755
+            tar.addfile(info, io.BytesIO(data))
+        for name, target in links:
+            info = tarfile.TarInfo(name)
+            info.type, info.linkname = tarfile.SYMTYPE, target
+            tar.addfile(info)
+    return buffer.getvalue()
+
+
+class ArchiveTests(KindCase):
+    def setUp(self):
+        super().setUp()
+        self.zed = spec.load(SPECS / "zed.json")
+        self.release("1.32.0", tar_gz({"zed.app/bin/zed": b"cli", "zed.app/libexec/zed-editor": b"editor"}))
+
+    def release(self, version, data):
+        url = f"https://github.com/zed-industries/zed/releases/download/v{version}/zed-linux-x86_64.tar.gz"
+        self.fetch.json_by_url[latest.GITHUB_API.format(repo="zed-industries/zed")] = {
+            "tag_name": f"v{version}", "assets": [{"name": "zed-linux-x86_64.tar.gz", "size": len(data),
+                                                   "browser_download_url": url,
+                                                   "digest": "sha256:" + hashlib.sha256(data).hexdigest()}]}
+        self.downloads[url] = ("https://release-assets.githubusercontent.com/x", data)
+
+    def test_install_update_and_remove(self):
+        install.install(self.ctx, self.zed)
+        self.assertEqual(b"editor", self.file("/opt/caramos-apps/zed/zed.app/libexec/zed-editor").read_bytes())
+        wrapper = self.file("/usr/local/bin/zed").read_text()
+        self.assertIn("export ZED_UPDATE_EXPLANATION='The CaramOS App Center updates Zed: open App Center, Updates.'\n"
+                      "exec '/opt/caramos-apps/zed/zed.app/bin/zed' \"$@\"\n", wrapper)
+        entry = self.file("/usr/share/applications/caramos-zed.desktop").read_text()
+        self.assertIn('Exec=env "ZED_UPDATE_EXPLANATION=The CaramOS App Center updates Zed: open App Center, Updates."'
+                      " /opt/caramos-apps/zed/zed.app/bin/zed %U\n", entry)
+        self.assertIn("MimeType=text/plain;application/x-zerosize;x-scheme-handler/zed;\n", entry)
+        self.release("1.33.0", tar_gz({"zed.app/bin/zed": b"cli2", "zed.app/libexec/zed-editor": b"editor2"}))
+        install.install(self.ctx, self.zed)
+        self.assertEqual(b"editor2", self.file("/opt/caramos-apps/zed/zed.app/libexec/zed-editor").read_bytes())
+        self.assertEqual(["zed"], os.listdir(self.file("/opt/caramos-apps")))
+        self.assertEqual("1.33.0", json.loads(
+            self.file("/var/lib/caramos-app-center/recipes/zed.json").read_text())["version"])
+        install.remove(self.ctx, self.zed)
+        for path in ("/opt/caramos-apps/zed", "/usr/local/bin/zed", "/usr/share/applications/caramos-zed.desktop"):
+            self.assertFalse(self.file(path).exists(), path)
+
+    def test_a_command_of_someone_else_stops_the_install(self):
+        self.write("/usr/local/bin/zed", "#!/bin/sh\necho mine\n")
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, self.zed)
+        install.remove(self.ctx, self.zed)
+        self.assertTrue(self.file("/usr/local/bin/zed").exists())
+
+    def test_an_archive_that_reaches_outside_is_refused(self):
+        for bad in (tar_gz({"../../etc/evil": b"x", "zed.app/libexec/zed-editor": b"e"}),
+                    tar_gz({"zed.app/libexec/zed-editor": b"e"}, links=[("zed.app/x", "/etc/shadow")])):
+            self.release("1.32.0", bad)
+            with self.assertRaises(system.RecipeError):
+                install.install(self.ctx, self.zed)
+            self.assertFalse(self.file("/opt/caramos-apps/zed").exists())
+            self.assertFalse(self.file("/etc/evil").exists())
+
+    def test_a_zip(self):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as zipped:
+            zipped.writestr("zed.app/libexec/zed-editor", b"e")
+            zipped.writestr("zed.app/bin/zed", b"c")
+        self.release("1.32.0", buffer.getvalue())
+        install.install(self.ctx, self.zed)
+        self.assertTrue(self.file("/opt/caramos-apps/zed/zed.app/bin/zed").is_file())
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as zipped:
+            zipped.writestr("../evil", b"e")
+        self.release("1.32.1", buffer.getvalue())
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, self.zed)
+
+
+class CliTests(KindCase):
+    def setUp(self):
+        super().setUp()
+        self.codex = spec.load(SPECS / "codex.json")
+        data = tar_gz({"bin/codex": b"codex", "codex-package.json": b"{}"})
+        name = "codex-package-x86_64-unknown-linux-musl.tar.gz"
+        url = f"https://github.com/openai/codex/releases/download/rust-v0.177.3/{name}"
+        self.fetch.json_by_url[latest.GITHUB_API.format(repo="openai/codex")] = {
+            "tag_name": "rust-v0.177.3", "assets": [{"name": name, "size": len(data), "browser_download_url": url,
+                                                     "digest": "sha256:" + hashlib.sha256(data).hexdigest()}]}
+        self.downloads[url] = (url, data)
+
+    def test_install_and_remove(self):
+        install.install(self.ctx, self.codex)
+        link = self.file("/usr/local/bin/codex")
+        self.assertEqual("/opt/caramos-apps/codex/bin/codex", os.readlink(link))
+        self.assertIn("check_for_update_on_startup = false\n", self.file("/etc/codex/config.toml").read_text())
+        entry = self.file("/usr/share/applications/caramos-codex.desktop").read_text()
+        self.assertIn("Exec=x-terminal-emulator -e /opt/caramos-apps/codex/bin/codex\n", entry)
+        install.remove(self.ctx, self.codex)
+        for path in ("/opt/caramos-apps/codex", "/usr/local/bin/codex", "/etc/codex",
+                     "/usr/share/applications/caramos-codex.desktop"):
+            self.assertFalse(self.file(path).exists() or self.file(path).is_symlink(), path)
+
+    def test_a_config_file_someone_wrote_stays(self):
+        self.write("/etc/codex/config.toml", "model = \"mine\"\n")
+        install.install(self.ctx, self.codex)
+        self.assertEqual("model = \"mine\"\n", self.file("/etc/codex/config.toml").read_text())
+        install.remove(self.ctx, self.codex)
+        self.assertTrue(self.file("/etc/codex/config.toml").exists())
+
+    def test_a_config_file_changed_after_the_install_stays(self):
+        install.install(self.ctx, self.codex)
+        self.write("/etc/codex/config.toml", "check_for_update_on_startup = true\n")
+        install.install(self.ctx, self.codex)   # an update writes the App Center's file again
+        self.assertIn("= false", self.file("/etc/codex/config.toml").read_text())
+        self.write("/etc/codex/config.toml", "changed\n")
+        install.remove(self.ctx, self.codex)
+        self.assertTrue(self.file("/etc/codex/config.toml").exists())
+
+    def test_an_npm_package(self):
+        raw = raw_spec("codex")
+        raw.pop("download")
+        raw.update(npm={"package": "@scope/tool"}, check="bin/tool", commands={"tool": "bin/tool"},
+                   launcher={**raw["launcher"], "exec": "bin/tool"})
+        tool = parse("tool", raw)
+        self.fetch.json_by_url[latest.NPM_REGISTRY.format(package="@scope%2Ftool")] = {"version": "1.2.3"}
+        install.install(self.ctx, tool)
+        npm, = [call for call in self.fake.calls if call[0] == "npm"]
+        self.assertIn("--ignore-scripts", npm)
+        self.assertEqual("@scope/tool@1.2.3", npm[-1])
+        self.assertTrue(self.fake.ran("apt-get", "install", "nodejs"))
+        self.assertEqual("/opt/caramos-apps/tool/bin/tool", os.readlink(self.file("/usr/local/bin/tool")))
+        self.fake.node = "v16.0.0"
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, tool)
+
+
+FLATPAKREF = """[Flatpak Ref]
+Name=com.notion.app.desktop.notion
+Branch=stable
+Title=Notion Desktop
+Url=https://app.linux-packages.notion.com/
+RuntimeRepo=flathub
+CollectionID=com.notion.LinuxPackages.Prod
+IsRuntime=false
+GPGKey={key}
+"""
+
+
+class VendorFlatpakTests(KindCase):
+    def setUp(self):
+        super().setUp()
+        self.notion = spec.load(SPECS / "notion.json")
+        self.key = b"notion key"
+        self.keys[self.key] = list(self.notion.fingerprints)
+        self.ref(FLATPAKREF)
+
+    def ref(self, text):
+        self.fetch.data_by_url[self.notion.flatpakref] = text.format(key=base64.b64encode(self.key).decode()).encode()
+
+    def test_install_and_remove(self):
+        install.install(self.ctx, self.notion)
+        add, = self.fake.ran("flatpak", "remote-add")
+        self.assertIn("--collection-id=com.notion.LinuxPackages.Prod", add)
+        self.assertEqual(["notion", "https://app.linux-packages.notion.com/"], add[-2:])
+        self.assertEqual({"com.notion.app.desktop.notion": "notion"}, self.fake.flatpaks)
+        install.install(self.ctx, self.notion)   # again: the remote is there, its key is renewed
+        self.assertTrue(self.fake.ran("flatpak", "remote-modify"))
+        install.remove(self.ctx, self.notion)
+        self.assertEqual({}, self.fake.flatpaks)
+        self.assertEqual({}, self.fake.remotes)
+
+    def test_a_wrong_ref_or_key_is_refused(self):
+        for text in (FLATPAKREF.replace("Name=com.notion.app.desktop.notion", "Name=org.evil.App"),
+                     FLATPAKREF.replace("https://app.linux-packages.notion.com/", "https://evil.example/"),
+                     FLATPAKREF.replace("IsRuntime=false", "IsRuntime=true"), "not a ref"):
+            self.ref(text)
+            with self.assertRaises(system.RecipeError):
+                install.install(self.ctx, self.notion)
+        self.ref(FLATPAKREF)
+        self.keys[self.key] = ["A" * 40]
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, self.notion)
+        self.assertEqual([], self.fake.ran("flatpak", "install"))
+
+    def test_the_remote_stays_while_something_comes_from_it(self):
+        install.install(self.ctx, self.notion)
+        self.fake.flatpaks["com.notion.Other"] = "notion"
+        install.remove(self.ctx, self.notion)
+        self.assertIn("notion", self.fake.remotes)
+
+
+class RunTests(KindCase):
+    def test_a_broken_spec_and_a_failure_say_why_on_the_last_line(self):
+        bad = self.root / "bad.json"
+        bad.write_text("{}")
+        self.assertEqual(1, run.main(["recipe", str(bad), "install"], self.ctx))
+        self.assertEqual(2, run.main(["recipe", str(bad), "upgrade"], self.ctx))
+        lms = self.root / "lm-studio.json"
+        lms.write_text((SPECS / "lm-studio.json").read_text())
+        self.fetch.heads[spec.load(lms).download.url] = ("https://evil.example/LM-Studio-1.0.0-1-x64.deb", 1)
+        output = io.StringIO()
+        from contextlib import redirect_stdout
+        with redirect_stdout(output):
+            self.assertEqual(1, run.main(["recipe", str(lms), "install"], self.ctx))
+        self.assertIn("LM Studio could not be installed:", output.getvalue().splitlines()[-1])
+
+
+def catalog_entry(catalog_id="zed", version="1.32.0"):
+    return Entry(id=f"catalog:{catalog_id}", name="Zed", kind=Kind.APP, tab=Tab.YOURS, section="windows",
+                 origin=Origin.DISTRO, catalog_id=catalog_id, version=version)
+
+
+class RecipeUpdateTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.catalog = load_catalog(CATALOG, recipe_dir=DATA / "recipes")
+        self.state = self.dir / "state"
+        self.state.mkdir()
+        (self.state / "zed.json").write_text(json.dumps({"version": "1.32.0"}))
+        self.cache = self.dir / "updates.json"
+        self.asked = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def newest(self, version):
+        def answer(spec_, _fetch):
+            self.asked.append(spec_.recipe)
+            if version is None:
+                raise OSError("offline")
+            return latest.Release(version, "https://x", "", 9)
+        return answer
+
+    def check(self, now, version, installed=("zed", "vscode", "lm-studio"), packages=None):
+        return recipe_updates.recipes_update(self.catalog, installed, self.cache, now, packages=packages or {},
+                                             spec_dir=SPECS, state_dir=self.state, newest=self.newest(version))
+
+    def test_a_newer_version_is_a_row_and_asks_once_every_six_hours(self):
+        found, failed = self.check(1000, "1.33.0", installed=("zed", "vscode"))
+        self.assertEqual(({"zed": UpdateInfo("1.32.0", "1.33.0", 9, "recipe")}, False), (found, failed))
+        self.assertEqual(["zed"], self.asked)   # VS Code: apt finds its updates
+        self.check(1000 + 3600, "1.34.0", installed=("zed",))
+        self.assertEqual(["zed"], self.asked)
+        self.assertEqual({"zed": UpdateInfo("1.32.0", "1.33.0", 9, "recipe")},
+                         recipe_updates.recipes_cached(self.catalog, ["zed"], self.cache, packages={},
+                                                       spec_dir=SPECS, state_dir=self.state))
+        self.check(1000 + 7 * 3600, "1.32.0", installed=("zed",))
+        self.assertEqual(["zed", "zed"], self.asked)
+
+    def test_offline_keeps_the_old_answer(self):
+        self.check(1000, "1.33.0", installed=("zed",))
+        found, failed = self.check(1000 + 7 * 3600, None, installed=("zed",))
+        self.assertTrue(failed)
+        self.assertIn("zed", found)
+
+    def test_lm_studio_compares_with_its_package(self):
+        found, _ = self.check(1000, "0.4.32", installed=("lm-studio",), packages={"lm-studio": "0.4.31+1"})
+        self.assertEqual(UpdateInfo("0.4.31+1", "0.4.32", 9, "recipe"), found["lm-studio"])
+        self.cache.unlink()
+        found, _ = self.check(1000, "0.4.32", installed=("lm-studio",), packages={"lm-studio": "0.4.32+1"})
+        self.assertEqual({}, found)   # the app updated itself
+
+    def test_the_row_runs_the_recipe_again(self):
+        zed = catalog_entry()
+        info = UpdateInfo("1.32.0", "1.33.0", 9, "recipe")
+        view = updates.group_updates([zed], updates.AptUpdates({}, [], []), {}, None, checked_at="t",
+                                     apt_lists_age_hours=None, recipes={"zed": info})
+        self.assertEqual([(zed, info)], view.apps)
+        self.assertEqual([("batch", ["recipe-reinstall=zed"])], rowmodel.updates_steps(view))
+        shown = replace(zed, update=info)
+        self.assertEqual([("recipe-reinstall", ["zed"])],
+                         rowmodel.entry_steps(shown, "update", apt_updates={}, plan=None, method="recipe"))
+
+
+if __name__ == "__main__":
+    unittest.main()

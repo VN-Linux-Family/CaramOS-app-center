@@ -873,6 +873,13 @@ class RecipeVerbTests(HelperCase):
         self.assertEqual({"event": "done", "id": "zalo-full", "ok": True}, self.done("zalo-full"))
         self.assertEqual([{"action": "recipe-reinstall", "items": ["zalo-full"], "ok": True}], self.records())
 
+    def test_a_spec_recipe_runs_through_the_recipe_runner(self) -> None:
+        # recipe_kinds: the recipe is recipes/specs/zed.json, which caramos-app-center-recipe runs.
+        self.assertEqual(helper.EXIT_OK, self.dispatch("recipe-reinstall", "zed"))
+        self.assertEqual([["/usr/lib/caramos-app-center/caramos-app-center-recipe", str(DATA / "recipes/specs/zed.json"),
+                           "install"]], self.commands)
+        self.assertEqual(("install",), helper_actions.reinstall_steps("zed"))
+
     def test_a_recipe_that_cannot_install_twice_is_removed_first(self) -> None:
         self.assertEqual(helper.EXIT_OK, self.dispatch("recipe-reinstall", "coccoc"))
         self.assertEqual([[str(DATA / "recipes/coccoc"), "remove"], [str(DATA / "recipes/coccoc"), "install"]],

@@ -1,0 +1,18 @@
+{
+  "kind": "vendor-apt",
+  "name": "Visual Studio Code",
+  "key": {
+    "url": "https://packages.microsoft.com/keys/microsoft.asc",
+    "fingerprints": ["BC528686B50D79E339D3721CEB3E94ADBE1229CF"],
+    "path": "/etc/apt/keyrings/vscode.asc"
+  },
+  "source": {
+    "path": "/etc/apt/sources.list.d/vscode.sources",
+    "uris": "https://packages.microsoft.com/repos/code",
+    "suites": "stable",
+    "components": "main"
+  },
+  "packages": ["code"],
+  "debconf": ["code code/add-microsoft-repo boolean false"],
+  "vendor_files": ["/etc/apt/sources.list.d/vscode.list", "/usr/share/keyrings/microsoft.gpg"]
+}

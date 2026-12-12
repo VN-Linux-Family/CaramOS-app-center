@@ -30,11 +30,13 @@ from datetime import datetime
 from pathlib import Path
 
 from . import detect, flatpak_ops, helper_actions, history, package_scripts, pkgdb, protected, webapp
-from .catalog import CATALOG_FILE, ID_RE, RECIPE_DIR, App, Catalog, CatalogError, flathub_app, load_catalog
+from .catalog import CATALOG_FILE, ID_RE, RECIPE_DIR, SPEC_SUBDIR, App, Catalog, CatalogError, flathub_app, load_catalog
 from .events import emit
 from .links import is_flathub_id
 
 LOCK_FILE = Path("/run/caramos-app-center.lock")
+# Runs the recipes that are specs (recipe_kinds).
+RECIPE_RUNNER = Path("/usr/lib/caramos-app-center/caramos-app-center-recipe")
 MAX_APPS = 40
 RECIPE_TIMEOUT = 3600
 RECIPE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8", "HOME": "/root", "DEBIAN_FRONTEND": "noninteractive"}
@@ -275,6 +277,7 @@ class Helper:
     def __init__(self, catalog: Catalog, recipe_dir: Path = RECIPE_DIR, stream=None) -> None:
         self.catalog = catalog
         self.recipe_dir = recipe_dir
+        self.recipe_runner = RECIPE_RUNNER
         self.stream = stream
         self.apt_updated = False
         self.dpkg_errors = DpkgErrors()
@@ -315,10 +318,19 @@ class Helper:
         if line.strip():
             self.emit("log", id=app.id, line=line)
 
-    def _recipe(self, app: App, action: str) -> None:
+    def recipe_command(self, app: App, action: str) -> list[str]:
+        """A recipe script runs itself; a spec (recipes/specs/<recipe>.json) runs through RECIPE_RUNNER."""
+
+        spec = self.recipe_dir / SPEC_SUBDIR / f"{app.recipe}.json"
+        if spec.is_file():
+            return [str(self.recipe_runner), str(spec), action]
         recipe = self.recipe_dir / app.recipe
         if not (recipe.is_file() and os.access(recipe, os.X_OK)):
             raise RuntimeError(f"recipe {app.recipe} is missing")
+        return [str(recipe), action]
+
+    def _recipe(self, app: App, action: str) -> None:
+        command = self.recipe_command(app, action)
 
         last_line = ""
 
@@ -332,7 +344,7 @@ class Helper:
                 self.dpkg_errors.feed(line)
                 last_line = line.strip() or last_line
 
-        code = _stream([str(recipe), action], on_line, env=dict(RECIPE_ENV))
+        code = _stream(command, on_line, env=dict(RECIPE_ENV))
         if code != 0:
             # What a recipe printed last says why it stopped (its own message, curl or apt-get).
             raise RuntimeError(last_line[:REASON_MAX] or f"{app.recipe} {action} exited with {code}")

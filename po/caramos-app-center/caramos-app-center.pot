@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-12 21:13+0700\n"
+"POT-Creation-Date: 2026-12-12 22:20+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -596,43 +596,47 @@ msgid "Command-line tool (CLI)"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:337
-msgid "The Windows version through Wine"
+msgid "The developer's Flatpak"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:338
-msgid "Community build, not the developer's"
+msgid "The Windows version through Wine"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:339
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:368
+msgid "Community build, not the developer's"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:340
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:369
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:70
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:249
 msgid "Website"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:346
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:347
 #, python-format
 msgid "Source: %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:355
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:356
 msgid "A website that opens in your web browser."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:357
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:358
 msgid "A website that opens in its own window, without ads."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:358
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:359
 msgid "A website that opens in its own window."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:360
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:361
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:397
 msgid "Comes with CaramOS."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:361
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:362
 #, python-format
 msgid "Source: %(source)s, about %(size)s."
 msgstr ""

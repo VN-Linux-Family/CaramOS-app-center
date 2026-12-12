@@ -371,15 +371,24 @@ class _Builder:
             detect = app.detect or {}
             group.own = [n for n in dict.fromkeys((*app.apt_packages, detect.get("deb", ""))) if n in self.s.packages]
             group.packages = self.claim_sources(group.own)
-            if app.flatpak_id:
-                group.flatpak = next((r for r in self.s.flatpaks if r.kind == "app" and r.app_id == app.flatpak_id
-                                      and (r.installation, r.app_id, r.branch) not in self.claimed_flatpaks), None)
+            # A recipe of the vendor-flatpak kind installs the developer's own Flatpak (detect flatpak): the system's.
+            flatpak_id = app.flatpak_id or str(detect.get("flatpak") or "")
+            if flatpak_id:
+                refs = [r for r in self.s.flatpaks if r.kind == "app" and r.app_id == flatpak_id
+                        and (r.installation, r.app_id, r.branch) not in self.claimed_flatpaks]
+                group.flatpak = next((r for r in refs if app.flatpak_id or r.installation == "system"), None)
                 if group.flatpak:
-                    self.claimed_flatpaks.add((group.flatpak.installation, app.flatpak_id, group.flatpak.branch))
+                    self.claimed_flatpaks.add((group.flatpak.installation, flatpak_id, group.flatpak.branch))
             if "zalo_flavour" in detect:
                 group.appimage = ZALO_APPIMAGE
             elif "appimage" in detect:
                 group.appimage = detect["appimage"]
+            if app.method == "recipe" and not group.launchers:
+                # The menu entry a spec recipe writes (recipe_kinds.system.write_launcher), and Ventoy's.
+                found = [l for l in self.s.launchers if l.desktop_id == f"caramos-{app.recipe}.desktop"]
+                if found:
+                    group.launchers = found
+                    self.claimed_launchers.update(l.desktop_id for l in found)
             if app.method == "web" and (path := self.s.web_launchers.get(app_id, "")):
                 found = [l for l in self.s.launchers if l.path == path]
                 group.launchers = found

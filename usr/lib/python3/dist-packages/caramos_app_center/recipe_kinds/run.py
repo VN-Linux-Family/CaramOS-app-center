@@ -1,0 +1,40 @@
+"""caramos-app-center-recipe <spec.json> install|remove: run a spec recipe (helper.Helper._recipe calls it as root for
+an app whose recipe is a spec). The last line of a failed run says why, for the App Center to show."""
+
+from __future__ import annotations
+
+import os
+import sys
+import urllib.error
+from pathlib import Path
+
+from . import install, latest
+from .spec import SpecError, load
+from .system import Context, RecipeError
+
+ACTIONS = ("install", "remove")
+
+
+def main(argv: list[str], ctx: Context | None = None) -> int:
+    if len(argv) != 3 or argv[2] not in ACTIONS:
+        print(f"usage: {Path(argv[0]).name} <spec.json> install|remove", file=sys.stderr)
+        return 2
+    try:
+        spec = load(Path(argv[1]))
+    except SpecError as error:
+        print(f"The recipe is broken: {error}", flush=True)
+        return 1
+    if ctx is None:
+        if os.geteuid() != 0:
+            print(f"{spec.name} can only be installed or removed as root (through the App Center).", flush=True)
+            return 1
+        os.umask(0o022)
+        ctx = Context()
+    action = argv[2]
+    try:
+        (install.install if action == "install" else install.remove)(ctx, spec)
+    except (RecipeError, latest.ReleaseError, OSError, ValueError, urllib.error.URLError) as error:
+        verb = "installed" if action == "install" else "removed"
+        print(f"{spec.name} could not be {verb}: {error}", flush=True)
+        return 1
+    return 0

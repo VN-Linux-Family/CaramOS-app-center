@@ -1,0 +1,23 @@
+{
+  "kind": "archive",
+  "name": "Zed",
+  "download": {
+    "github": {"repo": "zed-industries/zed", "asset": "zed-linux-x86_64.tar.gz", "tag": "^v([0-9]+\\.[0-9]+\\.[0-9]+)$"}
+  },
+  "check": "zed.app/libexec/zed-editor",
+  "commands": {"zed": "zed.app/bin/zed"},
+  "env": {"ZED_UPDATE_EXPLANATION": "The CaramOS App Center updates Zed: open App Center, Updates."},
+  "launcher": {
+    "name": "Zed",
+    "icon": "zed.png",
+    "exec": "zed.app/bin/zed",
+    "args": "%U",
+    "comment": {
+      "vi": "Trình soạn mã nhanh, có trợ lý AI",
+      "en": "A fast code editor with an AI assistant"
+    },
+    "categories": ["Utility", "TextEditor", "Development", "IDE"],
+    "mime": ["text/plain", "application/x-zerosize", "x-scheme-handler/zed"],
+    "wm_class": "dev.zed.Zed"
+  }
+}
