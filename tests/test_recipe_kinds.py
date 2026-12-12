@@ -181,14 +181,14 @@ class SpecTests(unittest.TestCase):
     def test_the_shipped_specs_load_and_match_the_catalog(self):
         catalog = load_catalog(CATALOG, recipe_dir=DATA / "recipes")
         names = sorted(p.stem for p in SPECS.glob("*.json"))
-        self.assertEqual(["android-studio", "antigravity-cli", "antigravity-ide", "anythingllm", "beekeeper-studio",
-                          "chatgpt", "claude-code", "claude-desktop", "cline", "codex", "copilot-cli", "crush",
-                          "cursor", "dbeaver", "devin-cli", "devin-desktop", "docker", "element", "gitkraken",
-                          "goose", "heidisql", "hoppscotch", "insomnia", "kilo", "kiro", "lm-studio", "mattermost",
-                          "mongodb-compass", "navicat-premium-lite", "notion", "ollama", "opencode",
-                          "opencode-desktop", "pgadmin4", "postman", "rocketchat", "signal", "slack", "sublime-merge",
-                          "sublime-text", "tabby", "tableplus", "teamviewer", "termius", "vscode", "warp", "wechat",
-                          "zed"],
+        self.assertEqual(["affine", "android-studio", "antigravity-cli", "antigravity-ide", "anythingllm",
+                          "beekeeper-studio", "chatgpt", "claude-code", "claude-desktop", "clickup", "cline", "codex",
+                          "copilot-cli", "crush", "cursor", "dbeaver", "devin-cli", "devin-desktop", "docker", "drawio",
+                          "element", "gitkraken", "goose", "heidisql", "hoppscotch", "insomnia", "kilo", "kiro",
+                          "lm-studio", "mattermost", "mongodb-compass", "navicat-premium-lite", "notion", "ollama",
+                          "opencode", "opencode-desktop", "pgadmin4", "postman", "rocketchat", "signal", "slack",
+                          "sublime-merge", "sublime-text", "tabby", "tableplus", "teamviewer", "termius", "vscode",
+                          "warp", "wechat", "zed"],
                          names)
         by_recipe = {app.recipe: app for app in catalog.apps.values() if app.method == "recipe"}
         for name in names:
@@ -215,7 +215,8 @@ class SpecTests(unittest.TestCase):
                                    ("org.signal.Signal", "signal"), ("im.riot.Riot", "element"),
                                    ("com.mattermost.Desktop", "mattermost"), ("com.slack.Slack", "slack"),
                                    ("chat.rocket.RocketChat", "rocketchat"), ("com.tencent.WeChat", "wechat"),
-                                   ("com.google.AndroidStudio", "android-studio")):
+                                   ("com.google.AndroidStudio", "android-studio"),
+                                   ("com.jgraph.drawio.desktop", "drawio")):
             self.assertEqual(app_id, catalog.app_for_flathub_id(flathub_id).id)
             self.assertEqual(app_id, catalog.app_for_site(flathub_id, "x").id)
         self.assertEqual({"flatpak": "com.notion.app.desktop.notion"}, dict(catalog.app("notion").detect))
@@ -407,6 +408,13 @@ class LatestTests(unittest.TestCase):
         self.assertEqual(("1.5.30", "", "d" * 128), (release.version, release.sha256, release.sha512))
         with self.assertRaises(latest.ReleaseError):
             latest.newest(cli, FakeFetch(data={cli.page.url: text.replace("d" * 128, "d" * 64).encode()}, heads={}))
+    def test_version_from_an_electron_builder_feed(self):
+        # ClickUp's feed (latest-linux.yml) starts with "version: …" and has more lines after it.
+        download = spec.load(SPECS / "clickup.json").download
+        feed = (b"version: 3.5.452\nfiles:\n  - url: desktop-3.5.452-build-261201b6psn2xzb-x86_64.AppImage\n"
+                b"    sha512: abc==\n    size: 167016793\npath: desktop-3.5.452.AppImage\nreleaseDate: '2026-12-01'\n")
+        fetch = FakeFetch(data={download.version.url: feed})
+        self.assertEqual(latest.Release("3.5.452", download.url, ""), latest.newest(download, fetch))
 
     def test_sha256_files(self):
         sha = "a" * 64

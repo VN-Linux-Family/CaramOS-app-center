@@ -30,7 +30,8 @@
       "web_category": "utility",
       "title": {"vi": "Tiện ích thường dùng", "en": "Everyday tools"},
       "choice": "multi",
-      "apps": ["ms-fonts", "thunderbird", "obsidian", "notion", "rustdesk", "anydesk", "teamviewer", "ventoy", "openconnect", "chinese-input"],
+      "apps": ["ms-fonts", "thunderbird", "obsidian", "notion", "affine", "clickup", "drawio", "rustdesk", "anydesk", "teamviewer",
+               "ventoy", "openconnect", "chinese-input"],
       "default": []
     },
     {
@@ -2603,6 +2604,85 @@
       },
       "licence": {"class": "freeware", "note": {"vi": "Phần mềm của Termius, mã nguồn đóng. Cần tài khoản; gói miễn phí dùng được cả cho công việc, đồng bộ và nhóm cần gói trả phí.", "en": "Termius' software, closed source. Needs an account; the free plan is fine for work too, sync and teams need a paid plan."}},
       "keywords": {"vi": ["ssh", "sftp", "kết nối máy chủ", "terminal", "putty"], "en": ["ssh client", "sftp", "server", "terminal", "putty"]}
+    },
+    {
+      "id": "drawio",
+      "name": "draw.io",
+      "category": "graphics",
+      "icon": "drawio.png",
+      "summary": {"vi": "Vẽ sơ đồ, lưu đồ, sơ đồ mạng và tổ chức, không cần mạng", "en": "Draw diagrams, flowcharts, network and org charts, offline"},
+      "pros": {
+        "vi": ["Vẽ được gần như mọi loại sơ đồ: lưu đồ, sơ đồ mạng, tổ chức, UML, mặt bằng", "Dùng không cần tài khoản, sơ đồ lưu thành tệp trên máy; mở được tệp .vsdx của Visio", "Miễn phí, mã nguồn mở; tải từ trang GitHub của hãng, có kiểm tra mã sha256; App Center báo khi có bản mới", "Có tiếng Việt"],
+        "en": ["Draws almost any diagram: flowcharts, networks, org charts, UML, floor plans", "No account needed, diagrams are files on your computer; opens Visio .vsdx files", "Free and open source; downloaded from the developer's GitHub page and checked against its sha256; the App Center tells you about new versions", "Has a Vietnamese interface"]
+      },
+      "cons": {
+        "vi": ["Khoảng 370 MB sau khi cài, nặng hơn một app vẽ sơ đồ thông thường", "Không làm việc chung theo thời gian thực như bản web"],
+        "en": ["About 370 MB installed, heavier than you might expect for a diagram app", "No real-time teamwork like the web version"]
+      },
+      "size_mb": 370,
+      "website": "https://www.drawio.com/",
+      "install": {"recipe": "drawio"},
+      "source": "vendor-deb",
+      "flathub": "com.jgraph.drawio.desktop",
+      "detect": {"deb": "draw.io"},
+      "remove_note": {
+        "vi": "Sơ đồ là các tệp bạn đã lưu nên vẫn còn nguyên. Cài đặt của từng người dùng vẫn được giữ trong ~/.config/draw.io; muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Your diagrams are files you saved, so they stay. Each user's settings stay in ~/.config/draw.io; delete that folder to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Miễn phí, mã nguồn mở (bản máy tính theo GPL-3.0). Dùng được cả trong công ty.", "en": "Free and open source (the desktop app is GPL-3.0). Fine for work too."}},
+      "keywords": {"vi": ["sơ đồ", "lưu đồ", "vẽ sơ đồ", "sơ đồ tổ chức", "sơ đồ mạng", "drawio", "diagrams"], "en": ["diagram", "flowchart", "org chart", "network diagram", "uml", "visio", "drawio", "diagrams.net"]}
+    },
+    {
+      "id": "affine",
+      "name": "AFFiNE",
+      "category": "office",
+      "icon": "affine.png",
+      "summary": {"vi": "Ghi chú, tài liệu và bảng trắng trong một app, dữ liệu lưu trên máy", "en": "Notes, documents and whiteboards in one app, with your data on your computer"},
+      "pros": {
+        "vi": ["Viết tài liệu, vẽ bảng trắng và lập bảng dữ liệu ở một chỗ, giống Notion kết hợp Miro", "Dùng không cần tài khoản: dữ liệu lưu trên máy, không giới hạn", "Mã nguồn mở; tải từ trang GitHub của hãng, có kiểm tra mã sha256; App Center báo khi có bản mới"],
+        "en": ["Documents, whiteboards and tables in one place, like Notion and Miro together", "No account needed: your data stays on your computer, without limits", "Open source; downloaded from the developer's GitHub page and checked against its sha256; the App Center tells you about new versions"]
+      },
+      "cons": {
+        "vi": ["Đồng bộ và làm việc chung cần tài khoản AFFiNE: miễn phí 10 GB và 3 người mỗi không gian; gói Pro khoảng 6,75 USD/tháng, Team 10 USD/người/tháng; trợ lý AI trong app phải trả thêm", "Không có tiếng Việt", "Khoảng 430 MB sau khi cài"],
+        "en": ["Sync and teamwork need an AFFiNE account: free for 10 GB and 3 people per workspace; Pro is about 6.75 USD a month, Team 10 USD per person a month; the AI assistant inside costs extra", "No Vietnamese translation", "About 430 MB installed"]
+      },
+      "size_mb": 430,
+      "website": "https://affine.pro/",
+      "install": {"recipe": "affine"},
+      "source": "vendor-deb",
+      "detect": {"deb": "affine"},
+      "remove_note": {
+        "vi": "Tài liệu và cài đặt của từng người dùng vẫn được giữ: tài liệu trong ~/.config/AFFiNE/workspaces. Muốn xóa hẳn thì xóa thư mục ~/.config/AFFiNE.",
+        "en": "Each user's documents and settings stay: the documents are in ~/.config/AFFiNE/workspaces. Delete ~/.config/AFFiNE to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "App miễn phí, mã nguồn mở theo MIT (phần máy chủ dùng giấy phép riêng). Lưu trên đám mây nhiều hơn thì trả phí.", "en": "Free app, open source under MIT (the server part has its own licence). More cloud storage costs money."}},
+      "keywords": {"vi": ["ghi chú", "tài liệu", "bảng trắng", "quản lý kiến thức", "thay notion", "affine"], "en": ["notes", "documents", "whiteboard", "knowledge base", "notion alternative", "miro", "affine"]}
+    },
+    {
+      "id": "clickup",
+      "name": "ClickUp",
+      "category": "office",
+      "icon": "clickup.png",
+      "summary": {"vi": "Quản lý công việc và dự án của nhóm", "en": "Tasks and projects for your team"},
+      "pros": {
+        "vi": ["Giao việc, theo dõi tiến độ, bảng Kanban, lịch, tài liệu và trò chuyện nhóm trong một app", "Gói miễn phí không giới hạn số người và số việc", "Bản của hãng; App Center báo khi có bản mới"],
+        "en": ["Assign tasks, follow progress, Kanban boards, calendars, docs and team chat in one app", "The free plan has no limit on people or tasks", "The developer's own build; the App Center tells you about new versions"]
+      },
+      "cons": {
+        "vi": ["Phải có tài khoản ClickUp; dữ liệu nằm trên máy chủ của ClickUp, cần mạng", "Gói miễn phí chỉ có 60 MB cho tệp đính kèm và giới hạn nhiều tính năng; gói trả phí từ khoảng 9 USD/người/tháng (trả theo năm)", "Đóng cửa sổ thì ClickUp vẫn chạy ở khay hệ thống; muốn tắt hẳn thì bấm chuột phải vào biểu tượng ClickUp ở đó, chọn Quit", "Mã nguồn đóng, giao diện tiếng Anh; ClickUp không đăng mã sha256 cho bản Linux nên App Center chỉ kiểm tra tệp tải đúng từ máy chủ của hãng"],
+        "en": ["Needs a ClickUp account; your data is on ClickUp's servers, so it needs the internet", "The free plan has only 60 MB for attachments and limits many features; paid plans start at about 9 USD per person a month (paid yearly)", "Closing the window leaves ClickUp running in the system tray; to quit, right-click its icon there and choose Quit", "Closed source, English interface; ClickUp publishes no sha256 for the Linux app, so the App Center only checks that it came from ClickUp's server"]
+      },
+      "size_mb": 170,
+      "website": "https://clickup.com/",
+      "install": {"recipe": "clickup"},
+      "source": "vendor-appimage",
+      "detect": {"appimage": "/opt/caramos-apps/clickup/ClickUp.AppImage"},
+      "remove_note": {
+        "vi": "Công việc và dữ liệu vẫn trong tài khoản ClickUp. Phiên đăng nhập và cài đặt của từng người dùng vẫn được giữ trong ~/.config/ClickUp; muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Your tasks and data stay in your ClickUp account. Each user's sign-in and settings stay in ~/.config/ClickUp; delete that folder to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "App miễn phí, mã nguồn đóng. ClickUp có gói miễn phí; nhóm cần nhiều dung lượng và tính năng hơn thì trả phí.", "en": "Free app, closed source. ClickUp has a free plan; teams that need more storage and features pay."}},
+      "keywords": {"vi": ["quản lý công việc", "quản lý dự án", "giao việc", "kanban", "clickup"], "en": ["project management", "tasks", "kanban", "team", "productivity", "clickup"]}
     }
   ]
 }
