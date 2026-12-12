@@ -493,8 +493,8 @@
         "en": ["Messages and calls are end-to-end encrypted: only the sender and the receiver can read them", "Uses the same account as Signal on your phone", "Open source, free, no ads; the official build from Signal's software archive, updated with the system"]
       },
       "cons": {
-        "vi": ["Phải cài Signal trên điện thoại trước, rồi quét mã để nối máy tính", "Ở Việt Nam ít người dùng hơn Zalo hay Messenger", "Cài xong chiếm khoảng 350 MB"],
-        "en": ["You need Signal on your phone first, then scan a code to link this computer", "Fewer people use it in Vietnam than Zalo or Messenger", "Takes about 350 MB once installed"]
+        "vi": ["Phải cài Signal trên điện thoại trước, rồi quét mã để nối máy tính", "Ở Việt Nam ít người dùng hơn Zalo hay Messenger", "Cài xong chiếm khoảng {size}"],
+        "en": ["You need Signal on your phone first, then scan a code to link this computer", "Fewer people use it in Vietnam than Zalo or Messenger", "Takes about {size} once installed"]
       },
       "size_mb": 352,
       "website": "https://signal.org/",
@@ -547,8 +547,8 @@
         "en": ["Chat with Matrix users on any server: matrix.org, or your company's or school's own", "Messages are end-to-end encrypted", "Open source, free; the official build from Element's software archive, updated with the system"]
       },
       "cons": {
-        "vi": ["Ở Việt Nam ít người dùng; hợp với nhóm, công ty muốn tự giữ máy chủ chat", "Cài xong chiếm hơn 500 MB"],
-        "en": ["Few people use it in Vietnam; it suits teams and companies that want their own chat server", "Takes more than 500 MB once installed"]
+        "vi": ["Ở Việt Nam ít người dùng; hợp với nhóm, công ty muốn tự giữ máy chủ chat", "Cài xong chiếm khoảng {size}"],
+        "en": ["Few people use it in Vietnam; it suits teams and companies that want their own chat server", "Takes about {size} once installed"]
       },
       "size_mb": 536,
       "website": "https://element.io/",
@@ -574,8 +574,8 @@
         "en": ["Channels, direct messages and file sharing for the whole company", "Your data stays on your company's server", "Open source app; the official build from Mattermost's software archive, updated with the system"]
       },
       "cons": {
-        "vi": ["Chỉ là app để vào: công ty phải có máy chủ Mattermost (tự dựng, hoặc thuê của Mattermost)", "Mở lần đầu là app tự bật cùng máy; muốn tắt thì vào Cài đặt của app", "Cài xong chiếm khoảng 290 MB"],
-        "en": ["It is only the app: your company needs a Mattermost server (its own, or one rented from Mattermost)", "After the first start it opens with the computer; turn that off in its settings", "Takes about 290 MB once installed"]
+        "vi": ["Chỉ là app để vào: công ty phải có máy chủ Mattermost (tự dựng, hoặc thuê của Mattermost)", "Mở lần đầu là app tự bật cùng máy; muốn tắt thì vào Cài đặt của app", "Cài xong chiếm khoảng {size}"],
+        "en": ["It is only the app: your company needs a Mattermost server (its own, or one rented from Mattermost)", "After the first start it opens with the computer; turn that off in its settings", "Takes about {size} once installed"]
       },
       "size_mb": 288,
       "website": "https://mattermost.com/",
@@ -601,8 +601,8 @@
         "en": ["Chat, video calls and file sharing on a Rocket.Chat server your company runs", "Open source (MIT), free", "The developer's .deb from GitHub; the App Center tells you about new versions"]
       },
       "cons": {
-        "vi": ["Chỉ là app để vào: phải có địa chỉ máy chủ Rocket.Chat của công ty hay cộng đồng", "Cài xong chiếm khoảng 420 MB"],
-        "en": ["It is only the app: you need the address of your company's or community's Rocket.Chat server", "Takes about 420 MB once installed"]
+        "vi": ["Chỉ là app để vào: phải có địa chỉ máy chủ Rocket.Chat của công ty hay cộng đồng", "Cài xong chiếm khoảng {size}"],
+        "en": ["It is only the app: you need the address of your company's or community's Rocket.Chat server", "Takes about {size} once installed"]
       },
       "size_mb": 420,
       "website": "https://www.rocket.chat/",
@@ -628,8 +628,8 @@
         "en": ["Tencent's own Linux app", "Handy for partners and customers in China", "The App Center tells you about new versions"]
       },
       "cons": {
-        "vi": ["Đăng nhập bằng cách quét mã QR bằng WeChat trên điện thoại", "Cài xong chiếm khoảng 750 MB", "Mã nguồn đóng"],
-        "en": ["You sign in by scanning a QR code with WeChat on your phone", "Takes about 750 MB once installed", "Closed source"]
+        "vi": ["Đăng nhập bằng cách quét mã QR bằng WeChat trên điện thoại", "Cài xong chiếm khoảng {size}", "Mã nguồn đóng"],
+        "en": ["You sign in by scanning a QR code with WeChat on your phone", "Takes about {size} once installed", "Closed source"]
       },
       "size_mb": 754,
       "website": "https://linux.weixin.qq.com/en",
@@ -655,8 +655,8 @@
         "en": ["Whoever helps you can connect from TeamViewer on Windows, macOS or a phone", "The developer's .deb; it adds TeamViewer's software archive and is updated with the system"]
       },
       "cons": {
-        "vi": ["Chỉ miễn phí khi dùng cá nhân; dùng cho công việc ở công ty phải mua giấy phép", "Luôn chạy nền từ khi bật máy để chờ kết nối, kể cả khi đã đóng cửa sổ", "Kẻ lừa đảo hay nhờ cài TeamViewer: chỉ cho người bạn biết rõ điều khiển máy", "Cài xong chiếm khoảng 550 MB"],
-        "en": ["Free for personal use only; work use in a company needs a licence", "Runs in the background from start-up to wait for connections, also when its window is closed", "Scammers often ask people to install TeamViewer: only let people you know control your computer", "Takes about 550 MB once installed"]
+        "vi": ["Chỉ miễn phí khi dùng cá nhân; dùng cho công việc ở công ty phải mua giấy phép", "Luôn chạy nền từ khi bật máy để chờ kết nối, kể cả khi đã đóng cửa sổ", "Kẻ lừa đảo hay nhờ cài TeamViewer: chỉ cho người bạn biết rõ điều khiển máy", "Cài xong chiếm khoảng {size}"],
+        "en": ["Free for personal use only; work use in a company needs a licence", "Runs in the background from start-up to wait for connections, also when its window is closed", "Scammers often ask people to install TeamViewer: only let people you know control your computer", "Takes about {size} once installed"]
       },
       "size_mb": 550,
       "website": "https://www.teamviewer.com/",
@@ -677,12 +677,12 @@
       "icon": "webex.png",
       "summary": {"vi": "Họp video và nhắn tin của Cisco, cho công ty dùng Webex", "en": "Cisco's video meetings and messaging, for companies on Webex"},
       "pros": {
-        "vi": ["Vào cuộc họp Webex của công ty, đối tác bằng app, chia sẻ màn hình, nhắn tin", "Gói miễn phí cho họp không giới hạn số lần", "Bản chính hãng: gói .deb của Cisco cho Ubuntu 24.04"],
+        "vi": ["Vào cuộc họp Webex của công ty, đối tác bằng app, chia sẻ màn hình, nhắn tin", "Gói miễn phí cho họp không giới hạn số lần", "Bản chính hãng, Cisco làm sẵn cho Ubuntu 24.04"],
         "en": ["Join your company's or partners' Webex meetings in the app, share your screen, send messages", "The free plan has unlimited meetings", "The official build: Cisco's .deb for Ubuntu 24.04"]
       },
       "cons": {
-        "vi": ["Gói miễn phí: mỗi cuộc họp tối đa 40 phút và 100 người", "Bản Linux không cho người khác điều khiển máy từ xa", "App Center không tự cập nhật Webex", "Cài xong chiếm khoảng 1 GB; mã nguồn đóng"],
-        "en": ["Free plan: up to 40 minutes and 100 people per meeting", "The Linux app does not let others control your computer", "The App Center does not update Webex itself", "Takes about 1 GB once installed; closed source"]
+        "vi": ["Gói miễn phí: mỗi cuộc họp tối đa 40 phút và 100 người", "Bản Linux không cho người khác điều khiển máy từ xa", "App Center không tự cập nhật Webex", "Cài xong chiếm khoảng {size}; mã nguồn đóng"],
+        "en": ["Free plan: up to 40 minutes and 100 people per meeting", "The Linux app does not let others control your computer", "The App Center does not update Webex itself", "Takes about {size} once installed; closed source"]
       },
       "size_mb": 1030,
       "website": "https://www.webex.com/",
@@ -731,12 +731,12 @@
       "icon": "mega.png",
       "summary": {"vi": "Đồng bộ và sao lưu tệp với MEGA, mã hóa trên máy", "en": "Sync and back up files with MEGA, encrypted on your computer"},
       "pros": {
-        "vi": ["Tệp được mã hóa ngay trên máy trước khi tải lên", "Đồng bộ thư mục, sao lưu máy, tải lên và tải xuống; có giao diện tiếng Việt", "Bản chính hãng: gói của MEGA tự thêm kho phần mềm của MEGA, cập nhật cùng hệ thống"],
+        "vi": ["Tệp được mã hóa ngay trên máy trước khi tải lên", "Đồng bộ thư mục, sao lưu máy, tải lên và tải xuống; có giao diện tiếng Việt", "Bản chính hãng của MEGA, tự lên bản mới cùng các bản cập nhật của máy"],
         "en": ["Files are encrypted on your computer before they are uploaded", "Folder sync, computer backup, uploads and downloads; has a Vietnamese interface", "The official build: MEGA's package adds MEGA's software archive, updated with the system"]
       },
       "cons": {
-        "vi": ["Gói miễn phí có giới hạn dung lượng; muốn nhiều hơn phải trả phí", "Chưa có biểu tượng trạng thái trong Nemo hay Thunar", "Cài xong chiếm khoảng 200 MB"],
-        "en": ["The free plan has limited space; more is paid", "No status icons in Nemo or Thunar", "Takes about 200 MB once installed"]
+        "vi": ["Gói miễn phí có giới hạn dung lượng; muốn nhiều hơn phải trả phí", "Chưa có biểu tượng trạng thái trong Nemo hay Thunar", "Cài xong chiếm khoảng {size}"],
+        "en": ["The free plan has limited space; more is paid", "No status icons in Nemo or Thunar", "Takes about {size} once installed"]
       },
       "size_mb": 198,
       "website": "https://mega.io/desktop",
@@ -761,8 +761,8 @@
         "en": ["Your company keeps the server and the data", "Folder sync, file libraries shared with colleagues", "Open source, free; the official AppImage, updated by the App Center"]
       },
       "cons": {
-        "vi": ["Chỉ là app để vào: công ty phải có máy chủ Seafile", "Cài xong chiếm khoảng 190 MB"],
-        "en": ["It is only the app: your company needs a Seafile server", "Takes about 190 MB once installed"]
+        "vi": ["Chỉ là app để vào: công ty phải có máy chủ Seafile", "Cài xong chiếm khoảng {size}"],
+        "en": ["It is only the app: your company needs a Seafile server", "Takes about {size} once installed"]
       },
       "size_mb": 185,
       "website": "https://www.seafile.com/en/download/",
@@ -803,12 +803,12 @@
           "en": "Install the community OneDrive client?"
         },
         "body": {
-          "vi": "Microsoft không làm OneDrive cho Linux. App này là OneDrive Client for Linux của Alex Braunegg (dự án abraunegg/onedrive trên GitHub); gói cho Ubuntu do Norbert Preining đóng trên OpenSUSE Build Service. Microsoft không hỗ trợ app này: gặp lỗi thì báo cho dự án trên GitHub, đừng báo cho Microsoft.",
+          "vi": "Microsoft không làm OneDrive cho Linux. App này là OneDrive Client for Linux của Alex Braunegg (dự án abraunegg/onedrive trên GitHub); bản cài cho Ubuntu do Norbert Preining làm. Microsoft không hỗ trợ app này: gặp lỗi thì báo cho dự án trên GitHub, đừng báo cho Microsoft.",
           "en": "Microsoft makes no OneDrive app for Linux. This is Alex Braunegg's OneDrive Client for Linux (the abraunegg/onedrive project on GitHub); Norbert Preining packages it for Ubuntu on the OpenSUSE Build Service. Microsoft does not support it: report problems to the project on GitHub, not to Microsoft."
         },
         "points": {
-          "vi": ["Đăng nhập: mở OneDrive trong menu. Một cửa sổ dòng lệnh hiện ra và trình duyệt mở trang đăng nhập của Microsoft. Đăng nhập xong thì app tự nhận, cửa sổ dòng lệnh tự đóng.", "Bật tự đồng bộ: mở Terminal, gõ systemctl --user enable --now onedrive. Lần đầu, app tải toàn bộ OneDrive về thư mục ~/OneDrive.", "Cài xong chiếm khoảng 15 MB."],
-          "en": ["To sign in, open OneDrive from the menu. A terminal window opens and the web browser shows Microsoft's sign-in page. Once you sign in, the app picks it up and the terminal window closes.", "To sync on its own, open Terminal and type systemctl --user enable --now onedrive. The first time, the app downloads your whole OneDrive into ~/OneDrive.", "Takes about 15 MB once installed."]
+          "vi": ["Đăng nhập: mở OneDrive trong menu. Một cửa sổ dòng lệnh hiện ra và trình duyệt mở trang đăng nhập của Microsoft. Đăng nhập xong thì app tự nhận, cửa sổ dòng lệnh tự đóng.", "Bật tự đồng bộ: mở Terminal, gõ systemctl --user enable --now onedrive. Lần đầu, app tải toàn bộ OneDrive về thư mục ~/OneDrive.", "Cài xong chiếm khoảng {size}."],
+          "en": ["To sign in, open OneDrive from the menu. A terminal window opens and the web browser shows Microsoft's sign-in page. Once you sign in, the app picks it up and the terminal window closes.", "To sync on its own, open Terminal and type systemctl --user enable --now onedrive. The first time, the app downloads your whole OneDrive into ~/OneDrive.", "Takes about {size} once installed."]
         },
         "learn_more": {
           "vi": "https://github.com/abraunegg/onedrive/blob/master/docs/usage.md",
@@ -859,8 +859,8 @@
         "en": ["A list of AI apps (images, voice, chat) to install in one click", "Each app lives in its own folder and is easy to delete", "Open source (MIT), free; updated by the App Center"]
       },
       "cons": {
-        "vi": ["Nhiều app trong đó cần card đồ họa NVIDIA mạnh và hàng chục GB ổ đĩa", "Các script cài app trong Pinokio do cộng đồng viết; Pinokio và CaramOS không kiểm chúng", "Cài xong chiếm khoảng 450 MB, chưa kể các app AI"],
-        "en": ["Many of its apps need a strong NVIDIA graphics card and tens of GB of disk", "The install scripts in Pinokio are written by its community; neither Pinokio nor CaramOS checks them", "Takes about 450 MB once installed, not counting the AI apps"]
+        "vi": ["Nhiều app trong đó cần card đồ họa NVIDIA mạnh và hàng chục GB ổ đĩa", "Các script cài app trong Pinokio do cộng đồng viết; Pinokio và CaramOS không kiểm chúng", "Cài xong chiếm khoảng {size}, chưa kể các app AI"],
+        "en": ["Many of its apps need a strong NVIDIA graphics card and tens of GB of disk", "The install scripts in Pinokio are written by its community; neither Pinokio nor CaramOS checks them", "Takes about {size} once installed, not counting the AI apps"]
       },
       "size_mb": 445,
       "website": "https://pinokio.co/",
@@ -1138,7 +1138,7 @@
         "en": ["Millions of songs and podcasts, Vietnamese music included", "Shares your playlists with Spotify on your phone", "The Flathub build runs well on CaramOS, with no extra software archive to add"]
       },
       "cons": {
-        "vi": ["Cần tài khoản Spotify; gói miễn phí có quảng cáo, nghe không cần mạng phải trả phí", "Cần mạng Internet", "Gói trên Flathub do cộng đồng đóng gói, dùng bản chính thức của Spotify"],
+        "vi": ["Cần tài khoản Spotify; gói miễn phí có quảng cáo, nghe không cần mạng phải trả phí", "Cần mạng Internet", "Bản trên Flathub do cộng đồng làm, bên trong là app chính thức của Spotify"],
         "en": ["Needs a Spotify account; the free plan has ads, and offline listening is paid", "Needs the Internet", "The Flathub package is made by the community from Spotify's official build"]
       },
       "size_mb": 390,
@@ -1687,7 +1687,7 @@
         },
         "learn_more": {"vi": "https://caramos.vietnamlinuxfamily.net/chu-ky-so/#vgca-xeonline", "en": "https://caramos.vietnamlinuxfamily.net/en/digital-signatures/#vgca-xeonline"}
       },
-      "licence": {"class": "unknown", "note": {"vi": "README ghi giấy phép MIT nhưng kho mã không có file giấy phép. Gói cài kèm thư viện PyMuPDF (AGPL).", "en": "The README says MIT, but the repository has no licence file. The package bundles the PyMuPDF library (AGPL)."}}
+      "licence": {"class": "unknown", "note": {"vi": "README ghi giấy phép MIT nhưng kho mã không có file giấy phép. Bản cài có kèm thư viện PyMuPDF (AGPL).", "en": "The README says MIT, but the repository has no licence file. The package bundles the PyMuPDF library (AGPL)."}}
     },
     {
       "id": "ky-so-da-nang",
@@ -1789,8 +1789,8 @@
         "en": ["Use ChatGPT, Claude, Gemini and many other services with your API keys, or models on this computer through Ollama or LM Studio", "Ask questions about your files and folders; translate text; agents that work with files", "Open source (AGPL-3.0), free; has a Vietnamese interface, picked at the top since it starts in English; updated by the App Center"]
       },
       "cons": {
-        "vi": ["Các dịch vụ AI tính tiền theo khóa API của bạn", "Cài xong chiếm khoảng 1 GB"],
-        "en": ["AI services charge you through your API keys", "Takes about 1 GB once installed"]
+        "vi": ["Các dịch vụ AI tính tiền theo khóa API của bạn", "Cài xong chiếm khoảng {size}"],
+        "en": ["AI services charge you through your API keys", "Takes about {size} once installed"]
       },
       "size_mb": 1049,
       "website": "https://www.cherry-ai.com/",
@@ -1816,8 +1816,8 @@
         "en": ["One window for many AI services and local models through Ollama", "Chat history stays on this computer", "Updated by the App Center"]
       },
       "cons": {
-        "vi": ["Bản tải từ trang Chatbox là bản chính, mã nguồn đóng; bản cộng đồng mã nguồn mở trên GitHub không có bản dựng sẵn cho Linux", "Các dịch vụ AI tính tiền theo khóa API của bạn; dịch vụ Chatbox AI có sẵn trong app phải trả phí", "Giao diện chưa có tiếng Việt; cài xong chiếm khoảng 200 MB"],
-        "en": ["The download from Chatbox's site is the main build, closed source; the open-source community edition on GitHub has no ready-made Linux build", "AI services charge you through your API keys; the built-in Chatbox AI service is paid", "No Vietnamese interface yet; takes about 200 MB once installed"]
+        "vi": ["Bản tải từ trang Chatbox là bản chính, mã nguồn đóng; bản cộng đồng mã nguồn mở trên GitHub không có bản dựng sẵn cho Linux", "Các dịch vụ AI tính tiền theo khóa API của bạn; dịch vụ Chatbox AI có sẵn trong app phải trả phí", "Giao diện chưa có tiếng Việt; cài xong chiếm khoảng {size}"],
+        "en": ["The download from Chatbox's site is the main build, closed source; the open-source community edition on GitHub has no ready-made Linux build", "AI services charge you through your API keys; the built-in Chatbox AI service is paid", "No Vietnamese interface yet; takes about {size} once installed"]
       },
       "size_mb": 200,
       "website": "https://chatboxai.app/",
@@ -1869,8 +1869,8 @@
         "en": ["Runs models on this computer (Ollama, llama.cpp included) or uses AI services with API keys", "Document libraries to ask questions about, compare answers from several models", "Updated by the App Center"]
       },
       "cons": {
-        "vi": ["Bản Free chỉ có các tính năng chính cho làm việc cá nhân; Aurum 149 USD một năm hoặc 349 USD trọn đời", "Mã nguồn đóng; cài xong chiếm khoảng 1 GB, chưa kể mô hình"],
-        "en": ["The Free plan has only the core features for individual work; Aurum is 149 USD a year or 349 USD for life", "Closed source; takes about 1 GB once installed, not counting models"]
+        "vi": ["Bản Free chỉ có các tính năng chính cho làm việc cá nhân; Aurum 149 USD một năm hoặc 349 USD trọn đời", "Mã nguồn đóng; cài xong chiếm khoảng {size}, chưa kể mô hình"],
+        "en": ["The Free plan has only the core features for individual work; Aurum is 149 USD a year or 349 USD for life", "Closed source; takes about {size} once installed, not counting models"]
       },
       "size_mb": 1061,
       "website": "https://msty.ai/",
@@ -1930,8 +1930,8 @@
         "en": ["The official build from Microsoft's software archive, updated with the system", "A very large set of extensions: languages, themes, AI assistants"]
       },
       "cons": {
-        "vi": ["Bản của Microsoft không phải mã nguồn mở; bản mở hoàn toàn là VSCodium", "Cài xong chiếm gần 1 GB ổ đĩa"],
-        "en": ["Microsoft's build is not open source; VSCodium is the fully open one", "Takes almost 1 GB of disk space"]
+        "vi": ["Bản của Microsoft không phải mã nguồn mở; bản mở hoàn toàn là VSCodium", "Cài xong chiếm khoảng {size} ổ đĩa"],
+        "en": ["Microsoft's build is not open source; VSCodium is the fully open one", "Takes about {size} of disk space"]
       },
       "size_mb": 955,
       "website": "https://code.visualstudio.com/",
@@ -2062,8 +2062,8 @@
         "en": ["OpenAI's own .deb; it adds OpenAI's apt repository, so it updates with the system", "Chat, projects, local files and Codex in one app"]
       },
       "cons": {
-        "vi": ["Bản Linux còn là bản xem trước (preview, từ 11/8/2026)", "Trang hướng dẫn không nói gói Free dùng được những gì trên Linux", "Chưa có Computer Use trên Linux", "Cài xong chiếm khoảng 1,6 GB ổ đĩa; cần mạng và tài khoản ChatGPT"],
-        "en": ["The Linux app is a preview (since 11 August 2026)", "The guide does not say what the Free plan can do on Linux", "No Computer Use on Linux yet", "Takes about 1.6 GB of disk space; needs the internet and a ChatGPT account"]
+        "vi": ["Bản Linux còn là bản xem trước (preview, từ 11/8/2026)", "Trang hướng dẫn không nói gói Free dùng được những gì trên Linux", "Chưa có Computer Use trên Linux", "Cài xong chiếm khoảng {size} ổ đĩa; cần mạng và tài khoản ChatGPT"],
+        "en": ["The Linux app is a preview (since 11 August 2026)", "The guide does not say what the Free plan can do on Linux", "No Computer Use on Linux yet", "Takes about {size} of disk space; needs the internet and a ChatGPT account"]
       },
       "size_mb": 1557,
       "website": "https://learn.chatgpt.com/docs/linux/linux-app",
@@ -2088,8 +2088,8 @@
         "en": ["The developer's own build from its apt repository, updated with the system", "Based on VS Code: familiar, and most VS Code extensions work", "The AI reads the whole project and edits many files at once when you ask"]
       },
       "cons": {
-        "vi": ["Cần tài khoản; gói miễn phí giới hạn và giá các gói trả phí: chưa rõ (trang giá của hãng không mở được khi kiểm tra ngày 12/12/2026)", "Năm 2026 đổi tên thành Grok Build và đổi chủ (SpaceX); trong menu app có tên Grok Build", "Mã nguồn đóng, cài xong chiếm khoảng 720 MB"],
-        "en": ["Needs an account; the free plan's limits and the paid prices are unclear (the developer's pricing page would not open when checked on 12 December 2026)", "Renamed Grok Build in 2026, under a new owner (SpaceX); the menu calls it Grok Build", "Closed source, takes about 720 MB"]
+        "vi": ["Cần tài khoản; gói miễn phí giới hạn và giá các gói trả phí: chưa rõ (trang giá của hãng không mở được khi kiểm tra ngày 12/12/2026)", "Năm 2026 đổi tên thành Grok Build và đổi chủ (SpaceX); trong menu app có tên Grok Build", "Mã nguồn đóng, cài xong chiếm khoảng {size}"],
+        "en": ["Needs an account; the free plan's limits and the paid prices are unclear (the developer's pricing page would not open when checked on 12 December 2026)", "Renamed Grok Build in 2026, under a new owner (SpaceX); the menu calls it Grok Build", "Closed source, takes about {size}"]
       },
       "size_mb": 724,
       "website": "https://cursor.com/download",
@@ -2150,7 +2150,7 @@
       "flathub": "com.sublimehq.SublimeText",
       "detect": {"deb": "sublime-text"},
       "remove_note": {
-        "vi": "Cài đặt và gói mở rộng của từng người dùng vẫn được giữ trong ~/.config/sublime-text. Muốn xóa hẳn thì xóa thư mục đó.",
+        "vi": "Cài đặt và phần mở rộng của từng người dùng vẫn được giữ trong ~/.config/sublime-text. Muốn xóa hẳn thì xóa thư mục đó.",
         "en": "Each user's settings and packages stay in ~/.config/sublime-text. Delete that folder to remove them too."
       },
       "licence": {"class": "commercial", "note": {"vi": "Phần mềm trả phí: tải và dùng thử miễn phí, dùng lâu dài phải mua giấy phép (99 USD cá nhân, gồm 3 năm cập nhật).", "en": "Paid software: free to download and evaluate, continued use needs a licence (99 USD personal, with 3 years of updates)."}},
@@ -2220,8 +2220,8 @@
         "en": ["The developer's own build from its apt repository, updated with the system", "Based on VS Code: familiar, and most VS Code extensions work", "The $0 Free plan: unlimited Tab completions and inline edits, a small quota for the AI agent"]
       },
       "cons": {
-        "vi": ["Cần tài khoản; dùng AI nhiều cần gói Pro 20 USD/tháng", "Mã nguồn đóng, cài xong chiếm khoảng 1,2 GB", "Giao diện tiếng Anh"],
-        "en": ["Needs an account; heavier AI use needs Pro at 20 USD a month", "Closed source, takes about 1.2 GB", "English interface"]
+        "vi": ["Cần tài khoản; dùng AI nhiều cần gói Pro 20 USD/tháng", "Mã nguồn đóng, cài xong chiếm khoảng {size}", "Giao diện tiếng Anh"],
+        "en": ["Needs an account; heavier AI use needs Pro at 20 USD a month", "Closed source, takes about {size}", "English interface"]
       },
       "size_mb": 1243,
       "website": "https://devin.ai/",
@@ -2272,8 +2272,8 @@
         "en": ["AWS's own .deb; the App Center tells you about new versions", "Writes requirements, a design and a task list before it edits code, so the work is easy to follow", "The $0 Free plan has 50 AI credits a month"]
       },
       "cons": {
-        "vi": ["Cần tài khoản; dùng nhiều cần gói Pro từ 20 USD/tháng", "Mã nguồn đóng, cài xong chiếm khoảng 1 GB", "Giao diện tiếng Anh"],
-        "en": ["Needs an account; heavier use needs Pro, from 20 USD a month", "Closed source, takes about 1 GB", "English interface"]
+        "vi": ["Cần tài khoản; dùng nhiều cần gói Pro từ 20 USD/tháng", "Mã nguồn đóng, cài xong chiếm khoảng {size}", "Giao diện tiếng Anh"],
+        "en": ["Needs an account; heavier use needs Pro, from 20 USD a month", "Closed source, takes about {size}", "English interface"]
       },
       "size_mb": 1026,
       "website": "https://kiro.dev/",
@@ -2298,8 +2298,8 @@
         "en": ["GitKraken's own .deb; the App Center tells you about new versions", "Clear branch and history graph; drag and drop to merge", "Connects to GitHub, GitLab and Bitbucket"]
       },
       "cons": {
-        "vi": ["Gói miễn phí (Community) chỉ dùng được với kho công khai; kho riêng tư cần gói Pro trả phí", "Cần tài khoản GitKraken", "Mã nguồn đóng, cài xong chiếm khoảng 700 MB"],
-        "en": ["The free Community plan works with public repositories only; private ones need the paid Pro plan", "Needs a GitKraken account", "Closed source, takes about 700 MB"]
+        "vi": ["Gói miễn phí (Community) chỉ dùng được với kho công khai; kho riêng tư cần gói Pro trả phí", "Cần tài khoản GitKraken", "Mã nguồn đóng, cài xong chiếm khoảng {size}"],
+        "en": ["The free Community plan works with public repositories only; private ones need the paid Pro plan", "Needs a GitKraken account", "Closed source, takes about {size}"]
       },
       "size_mb": 695,
       "website": "https://www.gitkraken.com/",
@@ -2325,8 +2325,8 @@
         "en": ["Open source (Apache-2.0) and free; the developer's own .deb, the App Center tells you about new versions", "Works with many AI providers or local models such as Ollama", "Add tools through MCP"]
       },
       "cons": {
-        "vi": ["Cần API key hoặc tài khoản của một hãng AI, hoặc máy đủ mạnh để chạy mô hình trên máy", "Cài xong chiếm khoảng 490 MB", "Giao diện tiếng Anh"],
-        "en": ["Needs an API key or account of an AI provider, or a computer strong enough for local models", "Takes about 490 MB", "English interface"]
+        "vi": ["Cần API key hoặc tài khoản của một hãng AI, hoặc máy đủ mạnh để chạy mô hình trên máy", "Cài xong chiếm khoảng {size}", "Giao diện tiếng Anh"],
+        "en": ["Needs an API key or account of an AI provider, or a computer strong enough for local models", "Takes about {size}", "English interface"]
       },
       "size_mb": 489,
       "website": "https://goose-docs.ai/",
@@ -2377,8 +2377,8 @@
         "en": ["Open source (MIT); the developer's own .deb from its GitHub page; it updates itself (asks for your password), and the App Center tells you about new versions too", "Works with many AI providers or local models", "No terminal needed"]
       },
       "cons": {
-        "vi": ["Cần API key hoặc tài khoản của một hãng AI", "Cài xong chiếm khoảng 790 MB", "Giao diện tiếng Anh"],
-        "en": ["Needs an API key or account of an AI provider", "Takes about 790 MB", "English interface"]
+        "vi": ["Cần API key hoặc tài khoản của một hãng AI", "Cài xong chiếm khoảng {size}", "Giao diện tiếng Anh"],
+        "en": ["Needs an API key or account of an AI provider", "Takes about {size}", "English interface"]
       },
       "size_mb": 789,
       "website": "https://opencode.ai/download",
@@ -2452,7 +2452,7 @@
       "icon": "cline.png",
       "summary": {"vi": "Trợ lý lập trình AI mã nguồn mở Cline, chạy trong cửa sổ dòng lệnh", "en": "The open-source Cline AI coding agent, in a terminal window"},
       "pros": {
-        "vi": ["Mã nguồn mở (Apache-2.0), cài từ npm, kho gói chính thức của Cline; App Center báo khi có bản mới", "Dùng được tài khoản Cline hoặc API key của nhiều hãng AI", "Đọc, sửa mã và chạy lệnh trong thư mục dự án khi bạn nhờ"],
+        "vi": ["Mã nguồn mở (Apache-2.0), cài từ npm, nơi Cline phát hành chính thức; App Center báo khi có bản mới", "Dùng được tài khoản Cline hoặc API key của nhiều hãng AI", "Đọc, sửa mã và chạy lệnh trong thư mục dự án khi bạn nhờ"],
         "en": ["Open source (Apache-2.0), installed from npm, where Cline publishes it; the App Center tells you about new versions", "Works with a Cline account or an API key from many AI providers", "Reads and edits code and runs commands in your project folder when you ask"]
       },
       "cons": {
@@ -2508,8 +2508,8 @@
         "en": ["Google's own 2.x build from Google's server, sha256 checked; the App Center tells you about new versions", "Based on VS Code: familiar, with an AI agent that plans and edits code", "Uses a personal Google account; the free plan has limits"]
       },
       "cons": {
-        "vi": ["Tài khoản Google của trường, công ty (Workspace) không mua được gói Pro, Ultra: dùng tài khoản cá nhân, trả theo mức dùng qua Google Cloud hoặc mua gói Gemini Enterprise", "Mã nguồn đóng, cài xong chiếm khoảng 620 MB", "Giao diện tiếng Anh"],
-        "en": ["Work and school Google accounts (Workspace) cannot get Pro or Ultra: use a personal account, pay as you go through Google Cloud, or Gemini Enterprise", "Closed source, takes about 620 MB", "English interface"]
+        "vi": ["Tài khoản Google của trường, công ty (Workspace) không mua được gói Pro, Ultra: dùng tài khoản cá nhân, trả theo mức dùng qua Google Cloud hoặc mua gói Gemini Enterprise", "Mã nguồn đóng, cài xong chiếm khoảng {size}", "Giao diện tiếng Anh"],
+        "en": ["Work and school Google accounts (Workspace) cannot get Pro or Ultra: use a personal account, pay as you go through Google Cloud, or Gemini Enterprise", "Closed source, takes about {size}", "English interface"]
       },
       "size_mb": 625,
       "website": "https://antigravity.google/",
@@ -2534,8 +2534,8 @@
         "en": ["Google's own build from Google's page, sha256 checked; the App Center tells you about new versions", "Everything in one: Kotlin and Java code, UI design, an Android emulator to try your app", "Free"]
       },
       "cons": {
-        "vi": ["Nặng: tải về 1,6 GB, cài xong khoảng 3,5 GB, lần mở đầu tải thêm Android SDK vài GB; cần máy 8 GB RAM, chạy máy ảo Android nên có 16 GB", "Máy ảo Android cần CPU hỗ trợ ảo hóa (KVM)", "Giao diện tiếng Anh"],
-        "en": ["Heavy: a 1.6 GB download, about 3.5 GB installed, and the Android SDK adds a few GB on first start; needs 8 GB of RAM, 16 GB for the emulator", "The Android emulator needs a CPU with virtualization (KVM)", "English interface"]
+        "vi": ["Nặng: tải về 1,6 GB, cài xong khoảng {size}, lần mở đầu tải thêm Android SDK vài GB; cần máy 8 GB RAM, chạy máy ảo Android nên có 16 GB", "Máy ảo Android cần CPU hỗ trợ ảo hóa (KVM)", "Giao diện tiếng Anh"],
+        "en": ["Heavy: a 1.6 GB download, about {size} installed, and the Android SDK adds a few GB on first start; needs 8 GB of RAM, 16 GB for the emulator", "The Android emulator needs a CPU with virtualization (KVM)", "English interface"]
       },
       "size_mb": 3600,
       "website": "https://developer.android.com/studio",
@@ -2561,8 +2561,8 @@
         "en": ["Open source (MIT), Ollama's own build from its GitHub page, set up as the developer's manual install says; the App Center tells you about new versions", "Runs AI models on your computer: your data stays on it, no account needed", "Many other apps can use it (Goose, OpenCode, AnythingLLM...) at localhost:11434"]
       },
       "cons": {
-        "vi": ["Nặng: tải về 1,7 GB, cài xong khoảng 2,6 GB; mỗi mô hình tải thêm từ vài trăm MB tới vài chục GB", "Mô hình lớn cần nhiều RAM và card đồ họa NVIDIA; không có thì chỉ chạy được mô hình nhỏ, chậm. Card AMD cần thêm gói ROCm, chưa có ở đây", "Dùng bằng dòng lệnh, giao diện tiếng Anh"],
-        "en": ["Heavy: a 1.7 GB download, about 2.6 GB installed; each model adds from a few hundred MB to tens of GB", "Big models need a lot of RAM and an NVIDIA graphics card; without one only small models run, slowly. AMD cards need the ROCm package, not included here", "Used from the command line, English interface"]
+        "vi": ["Nặng: tải về 1,7 GB, cài xong khoảng {size}; mỗi mô hình tải thêm từ vài trăm MB tới vài chục GB", "Mô hình lớn cần nhiều RAM và card đồ họa NVIDIA; không có thì chỉ chạy được mô hình nhỏ, chậm. Card AMD cần thêm phần ROCm, App Center chưa cài được", "Dùng bằng dòng lệnh, giao diện tiếng Anh"],
+        "en": ["Heavy: a 1.7 GB download, about {size} installed; each model adds from a few hundred MB to tens of GB", "Big models need a lot of RAM and an NVIDIA graphics card; without one only small models run, slowly. AMD cards need the ROCm package, not included here", "Used from the command line, English interface"]
       },
       "size_mb": 2700,
       "website": "https://ollama.com/",
@@ -2641,8 +2641,8 @@
         "en": ["A tidy interface that is easy to learn; edit data right in the table, like a spreadsheet", "The Community edition is free and open source, with unlimited connections and SSH tunnels", "The developer's own build, from Beekeeper Studio's software archive, updated with the system"]
       },
       "cons": {
-        "vi": ["Bản miễn phí không có nhập, xuất, sao lưu và phục hồi dữ liệu; Oracle và MongoDB chỉ có ở bản trả phí (từ 9 USD một tháng, trả theo năm)", "Cài xong chiếm khoảng 1,1 GB ổ đĩa", "Giao diện tiếng Anh"],
-        "en": ["The free edition has no import, export, backup or restore; Oracle and MongoDB need a paid plan (from 9 USD a month, paid yearly)", "Takes about 1.1 GB of disk space", "English interface"]
+        "vi": ["Bản miễn phí không có nhập, xuất, sao lưu và phục hồi dữ liệu; Oracle và MongoDB chỉ có ở bản trả phí (từ 9 USD một tháng, trả theo năm)", "Cài xong chiếm khoảng {size} ổ đĩa", "Giao diện tiếng Anh"],
+        "en": ["The free edition has no import, export, backup or restore; Oracle and MongoDB need a paid plan (from 9 USD a month, paid yearly)", "Takes about {size} of disk space", "English interface"]
       },
       "size_mb": 1131,
       "website": "https://www.beekeeperstudio.io/",
@@ -2668,7 +2668,7 @@
         "en": ["PostgreSQL's official admin tool, for the whole job: tables, permissions, server monitoring, backups", "Free and open source, also in companies", "The developer's own build, from pgAdmin's software archive, updated with the system"]
       },
       "cons": {
-        "vi": ["Chỉ dùng cho PostgreSQL; lần mở đầu tiên phải chờ khoảng một phút", "Sao lưu và phục hồi cần thêm gói postgresql-client", "Kho của pgAdmin có thư viện PostgreSQL (libpq5) mới hơn của Ubuntu; cập nhật hệ thống sẽ lấy bản đó", "Nhóm pgAdmin không thử trên Linux Mint, nền của CaramOS"],
+        "vi": ["Chỉ dùng cho PostgreSQL; lần mở đầu tiên phải chờ khoảng một phút", "Sao lưu và phục hồi cần cài thêm postgresql-client", "Kho của pgAdmin có thư viện PostgreSQL (libpq5) mới hơn của Ubuntu; cập nhật hệ thống sẽ lấy bản đó", "Nhóm pgAdmin không thử trên Linux Mint, nền của CaramOS"],
         "en": ["For PostgreSQL only; the first start takes about a minute", "Backup and restore also need the postgresql-client package", "pgAdmin's archive has a newer PostgreSQL library (libpq5) than Ubuntu's; system updates take that one", "The pgAdmin team does not test on Linux Mint, which CaramOS is based on"]
       },
       "size_mb": 640,
@@ -2718,11 +2718,11 @@
       "icon": "heidisql.png",
       "summary": {"vi": "App nhẹ để làm việc với MySQL, MariaDB, PostgreSQL, SQL Server và SQLite", "en": "A light app for MySQL, MariaDB, PostgreSQL, SQL Server and SQLite"},
       "pros": {
-        "vi": ["Nhẹ: cài xong khoảng 40 MB, mở nhanh cả trên máy yếu", "Quen thuộc với người từng dùng HeidiSQL trên Windows; có tiếng Việt", "Mã nguồn mở, miễn phí; App Center báo khi có bản mới"],
-        "en": ["Light: about 40 MB installed, opens fast even on slow computers", "Familiar if you used HeidiSQL on Windows; has a Vietnamese translation", "Free and open source; the App Center tells you about new versions"]
+        "vi": ["Nhẹ: cài xong khoảng {size}, mở nhanh cả trên máy yếu", "Quen thuộc với người từng dùng HeidiSQL trên Windows; có tiếng Việt", "Mã nguồn mở, miễn phí; App Center báo khi có bản mới"],
+        "en": ["Light: about {size} installed, opens fast even on slow computers", "Familiar if you used HeidiSQL on Windows; has a Vietnamese translation", "Free and open source; the App Center tells you about new versions"]
       },
       "cons": {
-        "vi": ["Bản cho Linux mới có từ năm 2025, hãng vẫn đang chuyển dần tính năng từ bản Windows sang", "Gói .deb của hãng cần thư viện mà Ubuntu 24.04 không có, nên App Center cài bản tệp nén (Qt5) của hãng"],
+        "vi": ["Bản cho Linux mới có từ năm 2025, hãng vẫn đang chuyển dần tính năng từ bản Windows sang", "Bản cài thông thường của hãng không chạy được trên CaramOS, nên App Center cài bản nén, cũng của hãng; dùng như nhau"],
         "en": ["The Linux version is new since 2025; the developer is still moving features over from the Windows version", "The developer's .deb needs a library Ubuntu 24.04 lacks, so the App Center installs the developer's archive (Qt5) instead"]
       },
       "size_mb": 40,
@@ -2796,7 +2796,7 @@
       "icon": "docker.png",
       "summary": {"vi": "Chạy phần mềm trong container: Docker Engine, lệnh docker và Docker Compose", "en": "Run software in containers: Docker Engine, the docker command and Docker Compose"},
       "pros": {
-        "vi": ["Bản chính thức từ kho phần mềm của Docker cho Ubuntu 24.04, cập nhật cùng hệ thống", "Có sẵn docker compose và docker buildx: đúng các gói trong hướng dẫn cài của Docker", "Mã nguồn mở, miễn phí, kể cả trong công ty"],
+        "vi": ["Bản chính thức từ kho phần mềm của Docker cho Ubuntu 24.04, cập nhật cùng hệ thống", "Có sẵn docker compose và docker buildx: đúng những phần hướng dẫn của Docker cài", "Mã nguồn mở, miễn phí, kể cả trong công ty"],
         "en": ["Docker's official build from its software archive for Ubuntu 24.04, updated with the system", "Comes with docker compose and docker buildx: the same packages as Docker's install guide", "Free and open source, also in companies"]
       },
       "cons": {
@@ -2809,7 +2809,7 @@
       "source": "vendor-apt",
       "archive_packages": ["docker.io"],
       "detect": {"deb": "docker-ce"},
-      "warning": {"heading": {"vi": "Cài Docker Engine?", "en": "Install Docker Engine?"}, "body": {"vi": "Docker chạy một dịch vụ nền với quyền root, tự bật cùng máy, và thêm luật tường lửa của riêng nó. App Center cài đúng các gói trong hướng dẫn của Docker cho Ubuntu và không thêm ai vào nhóm docker.", "en": "Docker runs a background service as root that starts with the computer, and adds firewall rules of its own. The App Center installs the packages from Docker's guide for Ubuntu and adds nobody to the docker group."}, "points": {"vi": ["Lúc đầu phải gõ sudo trước lệnh docker. Muốn bỏ sudo, mở Terminal, gõ sudo usermod -aG docker $USER, rồi đăng xuất và đăng nhập lại.", "Ai trong nhóm docker cũng có quyền ngang root trên máy. Chỉ thêm tài khoản của chính bạn, đừng thêm tài khoản dùng chung.", "Cổng mà container mở ra ngoài (docker run -p) đi thẳng qua tường lửa ufw, máy khác trong mạng vào được.", "Nếu máy bạn phát Wi-Fi hay chia sẻ mạng cho máy khác, Docker có thể chặn việc đó.", "Nếu máy đã có Docker của Ubuntu (docker.io), containerd, runc hoặc podman-docker, App Center dừng lại và không gỡ chúng. Gỡ chúng trước rồi cài lại."], "en": ["At first docker needs sudo. To drop sudo, open a terminal, type sudo usermod -aG docker $USER, then log out and back in.", "Everyone in the docker group has root-level power on this computer. Add only your own account, never a shared one.", "Ports that containers open to the outside (docker run -p) go straight past the ufw firewall; other computers on the network can reach them.", "If this computer shares Wi-Fi or its network with other computers, Docker may block that.", "If Ubuntu's Docker (docker.io), containerd, runc or podman-docker is installed, the App Center stops and does not remove them. Remove them first, then install again."]}, "learn_more": {"vi": "https://docs.docker.com/engine/install/linux-postinstall/", "en": "https://docs.docker.com/engine/install/linux-postinstall/"}},
+      "warning": {"heading": {"vi": "Cài Docker Engine?", "en": "Install Docker Engine?"}, "body": {"vi": "Docker chạy một dịch vụ nền với quyền root, tự bật cùng máy, và thêm luật tường lửa của riêng nó. App Center cài đúng những phần hướng dẫn của Docker cho Ubuntu cài và không thêm ai vào nhóm docker.", "en": "Docker runs a background service as root that starts with the computer, and adds firewall rules of its own. The App Center installs the packages from Docker's guide for Ubuntu and adds nobody to the docker group."}, "points": {"vi": ["Lúc đầu phải gõ sudo trước lệnh docker. Muốn bỏ sudo, mở Terminal, gõ sudo usermod -aG docker $USER, rồi đăng xuất và đăng nhập lại.", "Ai trong nhóm docker cũng có quyền ngang root trên máy. Chỉ thêm tài khoản của chính bạn, đừng thêm tài khoản dùng chung.", "Cổng mà container mở ra ngoài (docker run -p) đi thẳng qua tường lửa ufw, máy khác trong mạng vào được.", "Nếu máy bạn phát Wi-Fi hay chia sẻ mạng cho máy khác, Docker có thể chặn việc đó.", "Nếu máy đã có Docker của Ubuntu (docker.io), containerd, runc hoặc podman-docker, App Center dừng lại và không gỡ chúng. Gỡ chúng trước rồi cài lại."], "en": ["At first docker needs sudo. To drop sudo, open a terminal, type sudo usermod -aG docker $USER, then log out and back in.", "Everyone in the docker group has root-level power on this computer. Add only your own account, never a shared one.", "Ports that containers open to the outside (docker run -p) go straight past the ufw firewall; other computers on the network can reach them.", "If this computer shares Wi-Fi or its network with other computers, Docker may block that.", "If Ubuntu's Docker (docker.io), containerd, runc or podman-docker is installed, the App Center stops and does not remove them. Remove them first, then install again."]}, "learn_more": {"vi": "https://docs.docker.com/engine/install/linux-postinstall/", "en": "https://docs.docker.com/engine/install/linux-postinstall/"}},
       "remove_note": {
         "vi": "Image, container và volume vẫn được giữ trong /var/lib/docker và /var/lib/containerd; nhóm docker cũng vẫn còn. Muốn xóa hẳn thì mở Terminal và gõ: sudo rm -rf /var/lib/docker /var/lib/containerd. Luật tường lửa của Docker hết hẳn sau khi khởi động lại máy.",
         "en": "Images, containers and volumes stay in /var/lib/docker and /var/lib/containerd; the docker group stays too. To delete them, open a terminal and type: sudo rm -rf /var/lib/docker /var/lib/containerd. Docker's firewall rules are gone after the next restart."
@@ -2828,8 +2828,8 @@
         "en": ["The most used API testing tool; guides are easy to find", "Tests REST, GraphQL, gRPC and WebSocket; write tests in JavaScript", "The developer's own build; the App Center tells you about new versions"]
       },
       "cons": {
-        "vi": ["Không đăng nhập thì chỉ gửi thử yêu cầu và xem kết quả; lưu bộ sưu tập, môi trường và kiểm thử cần tài khoản Postman, dữ liệu nằm trên máy chủ của Postman", "Gói miễn phí giới hạn làm việc nhóm; gói Solo khoảng 9 USD/tháng, Team 19 USD/người/tháng", "Postman tự tìm bản mới nhưng không tự cài được, nên có lúc báo \"Update failed\"; cập nhật ở mục Cập nhật của App Center", "Nặng: cài xong khoảng 550 MB; mã nguồn đóng, giao diện tiếng Anh"],
-        "en": ["Without signing in it only sends requests and shows the answers; collections, environments and tests need a Postman account, with your data on Postman's servers", "The free plan limits teamwork; Solo is about 9 USD a month, Team 19 USD per person a month", "Postman finds new versions but cannot install them itself, so it may say \"Update failed\"; update it in the App Center's Updates", "Heavy: about 550 MB installed; closed source, English interface"]
+        "vi": ["Không đăng nhập thì chỉ gửi thử yêu cầu và xem kết quả; lưu bộ sưu tập, môi trường và kiểm thử cần tài khoản Postman, dữ liệu nằm trên máy chủ của Postman", "Gói miễn phí giới hạn làm việc nhóm; gói Solo khoảng 9 USD/tháng, Team 19 USD/người/tháng", "Postman tự tìm bản mới nhưng không tự cài được, nên có lúc báo \"Update failed\"; cập nhật ở mục Cập nhật của App Center", "Nặng: cài xong khoảng {size}; mã nguồn đóng, giao diện tiếng Anh"],
+        "en": ["Without signing in it only sends requests and shows the answers; collections, environments and tests need a Postman account, with your data on Postman's servers", "The free plan limits teamwork; Solo is about 9 USD a month, Team 19 USD per person a month", "Postman finds new versions but cannot install them itself, so it may say \"Update failed\"; update it in the App Center's Updates", "Heavy: about {size} installed; closed source, English interface"]
       },
       "size_mb": 550,
       "website": "https://www.postman.com/",
@@ -2851,8 +2851,8 @@
       "icon": "hoppscotch.png",
       "summary": {"vi": "Thử API gọn nhẹ, mã nguồn mở, thay cho Postman", "en": "Light open-source API testing, an alternative to Postman"},
       "pros": {
-        "vi": ["Nhẹ: cài xong khoảng 76 MB", "Có tiếng Việt; dùng được không cần tài khoản, bộ sưu tập lưu trên máy", "Thử REST, GraphQL, WebSocket, SSE và MQTT", "Mã nguồn mở, miễn phí; App Center báo khi có bản mới"],
-        "en": ["Light: about 76 MB installed", "Has a Vietnamese interface; works without an account, collections stay on this computer", "Tests REST, GraphQL, WebSocket, SSE and MQTT", "Free and open source; the App Center tells you about new versions"]
+        "vi": ["Nhẹ: cài xong khoảng {size}", "Có tiếng Việt; dùng được không cần tài khoản, bộ sưu tập lưu trên máy", "Thử REST, GraphQL, WebSocket, SSE và MQTT", "Mã nguồn mở, miễn phí; App Center báo khi có bản mới"],
+        "en": ["Light: about {size} installed", "Has a Vietnamese interface; works without an account, collections stay on this computer", "Tests REST, GraphQL, WebSocket, SSE and MQTT", "Free and open source; the App Center tells you about new versions"]
       },
       "cons": {
         "vi": ["Đồng bộ giữa các máy và làm việc nhóm cần tài khoản Hoppscotch; gói Business khoảng 6 USD/người/tháng", "Lần mở đầu tiên cửa sổ trắng khoảng nửa phút trong lúc app chuẩn bị giao diện"],
@@ -2881,8 +2881,8 @@
         "en": ["Test APIs without an account: Scratch Pad keeps things on this computer, with fewer features", "With a free account: many collections, projects in Git, OpenAPI documents and mock APIs", "Open source; the App Center tells you about new versions"]
       },
       "cons": {
-        "vi": ["Rất nặng: cài xong khoảng 1,6 GB", "Đồng bộ qua mạng và nhóm trên 3 người cần gói trả phí, từ 12 USD/người/tháng", "Giao diện tiếng Anh"],
-        "en": ["Very heavy: about 1.6 GB installed", "Cloud sync and teams over 3 people need a paid plan, from 12 USD per person a month", "English interface"]
+        "vi": ["Rất nặng: cài xong khoảng {size}", "Đồng bộ qua mạng và nhóm trên 3 người cần gói trả phí, từ 12 USD/người/tháng", "Giao diện tiếng Anh"],
+        "en": ["Very heavy: about {size} installed", "Cloud sync and teams over 3 people need a paid plan, from 12 USD per person a month", "English interface"]
       },
       "size_mb": 1652,
       "website": "https://insomnia.rest/",
@@ -2908,8 +2908,8 @@
         "en": ["Keeps your SSH servers, passwords and keys in a vault with a master password", "Drag-and-drop file transfer over SFTP, split panes, many colour themes", "Free and open source; the App Center tells you about new versions"]
       },
       "cons": {
-        "vi": ["Lần đầu mở, Tabby bật sẵn phím Ctrl+Space cho cả máy (ẩn hiện cửa sổ Tabby) và gửi số liệu dùng ẩn danh; tắt được ngay ở màn hình chào", "Nặng hơn Terminal có sẵn: khoảng 160 MB, mở chậm hơn", "Không có tiếng Việt"],
-        "en": ["The first time, Tabby turns on Ctrl+Space for the whole computer (shows and hides Tabby) and anonymous usage statistics; switch them off on its welcome screen", "Heavier than the built-in Terminal: about 160 MB, slower to open", "No Vietnamese translation"]
+        "vi": ["Lần đầu mở, Tabby bật sẵn phím Ctrl+Space cho cả máy (ẩn hiện cửa sổ Tabby) và gửi số liệu dùng ẩn danh; tắt được ngay ở màn hình chào", "Nặng hơn Terminal có sẵn: khoảng {size}, mở chậm hơn", "Không có tiếng Việt"],
+        "en": ["The first time, Tabby turns on Ctrl+Space for the whole computer (shows and hides Tabby) and anonymous usage statistics; switch them off on its welcome screen", "Heavier than the built-in Terminal: about {size}, slower to open", "No Vietnamese translation"]
       },
       "size_mb": 160,
       "website": "https://tabby.sh/",
@@ -2934,8 +2934,8 @@
         "en": ["The free plan does a lot: SSH, SFTP, port forwarding, also for work", "Has apps for Windows, macOS, Android and iPhone; paid plans sync servers and keys between them", "The developer's own build; within a day Termius adds its developer's software archive, so it then updates with the system. The Flathub copy is much older"]
       },
       "cons": {
-        "vi": ["Phải có tài khoản Termius (tạo miễn phí) mới dùng được", "Đồng bộ và chia sẻ trong nhóm cần gói trả phí, từ khoảng 10 USD/tháng", "Nặng: cài xong khoảng 530 MB; mã nguồn đóng, giao diện tiếng Anh"],
-        "en": ["Needs a Termius account (free to make) before anything else", "Sync and team sharing need a paid plan, from about 10 USD a month", "Heavy: about 530 MB installed; closed source, English interface"]
+        "vi": ["Phải có tài khoản Termius (tạo miễn phí) mới dùng được", "Đồng bộ và chia sẻ trong nhóm cần gói trả phí, từ khoảng 10 USD/tháng", "Nặng: cài xong khoảng {size}; mã nguồn đóng, giao diện tiếng Anh"],
+        "en": ["Needs a Termius account (free to make) before anything else", "Sync and team sharing need a paid plan, from about 10 USD a month", "Heavy: about {size} installed; closed source, English interface"]
       },
       "size_mb": 530,
       "website": "https://termius.com/",
@@ -2961,8 +2961,8 @@
         "en": ["Draws almost any diagram: flowcharts, networks, org charts, UML, floor plans", "No account needed, diagrams are files on your computer; opens Visio .vsdx files", "Free and open source; downloaded from the developer's GitHub page and checked against its sha256; the App Center tells you about new versions", "Has a Vietnamese interface"]
       },
       "cons": {
-        "vi": ["Khoảng 370 MB sau khi cài, nặng hơn một app vẽ sơ đồ thông thường", "Không làm việc chung theo thời gian thực như bản web"],
-        "en": ["About 370 MB installed, heavier than you might expect for a diagram app", "No real-time teamwork like the web version"]
+        "vi": ["Khoảng {size} sau khi cài, nặng hơn một app vẽ sơ đồ thông thường", "Không làm việc chung theo thời gian thực như bản web"],
+        "en": ["About {size} installed, heavier than you might expect for a diagram app", "No real-time teamwork like the web version"]
       },
       "size_mb": 370,
       "website": "https://www.drawio.com/",
@@ -2988,8 +2988,8 @@
         "en": ["Documents, whiteboards and tables in one place, like Notion and Miro together", "No account needed: your data stays on your computer, without limits", "Open source; downloaded from the developer's GitHub page and checked against its sha256; the App Center tells you about new versions"]
       },
       "cons": {
-        "vi": ["Đồng bộ và làm việc chung cần tài khoản AFFiNE: miễn phí 10 GB và 3 người mỗi không gian; gói Pro khoảng 6,75 USD/tháng, Team 10 USD/người/tháng; trợ lý AI trong app phải trả thêm", "Không có tiếng Việt", "Khoảng 430 MB sau khi cài"],
-        "en": ["Sync and teamwork need an AFFiNE account: free for 10 GB and 3 people per workspace; Pro is about 6.75 USD a month, Team 10 USD per person a month; the AI assistant inside costs extra", "No Vietnamese translation", "About 430 MB installed"]
+        "vi": ["Đồng bộ và làm việc chung cần tài khoản AFFiNE: miễn phí 10 GB và 3 người mỗi không gian; gói Pro khoảng 6,75 USD/tháng, Team 10 USD/người/tháng; trợ lý AI trong app phải trả thêm", "Không có tiếng Việt", "Khoảng {size} sau khi cài"],
+        "en": ["Sync and teamwork need an AFFiNE account: free for 10 GB and 3 people per workspace; Pro is about 6.75 USD a month, Team 10 USD per person a month; the AI assistant inside costs extra", "No Vietnamese translation", "About {size} installed"]
       },
       "size_mb": 430,
       "website": "https://affine.pro/",

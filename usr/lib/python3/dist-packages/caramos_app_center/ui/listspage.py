@@ -38,17 +38,12 @@ def backup_about(backup: Backup) -> str:
     return ", ".join(part for part in parts if part)   # DESIGN.md: words with commas, never joined with "·"
 
 
-def _fact(title: str, about: str, kept: bool) -> Adw.ActionRow:
-    """A line of "What the backup holds": a tick for what it keeps, a cross for what it does not."""
+def _fact(title: str, about: str) -> Adw.ActionRow:
+    """A line of "What the backup holds" or "Not in the backup": the two lists say it in words (owner check 13/12:
+    not with ticks and crosses)."""
 
-    row = Adw.ActionRow(title=GLib.markup_escape_text(title), subtitle=GLib.markup_escape_text(about),
-                        subtitle_lines=3)
-    mark = Gtk.Image(icon_name="object-select-symbolic" if kept else "window-close-symbolic", pixel_size=16,
-                     valign=Gtk.Align.CENTER)
-    mark.add_css_class("success" if kept else "dim-label")
-    mark.update_property([Gtk.AccessibleProperty.LABEL], [_("Kept") if kept else _("Not kept")])
-    row.add_prefix(mark)
-    return row
+    return Adw.ActionRow(title=GLib.markup_escape_text(title), subtitle=GLib.markup_escape_text(about),
+                         subtitle_lines=3)
 
 
 def _row(title: str, about: str, verb: str, action: str, icon: str) -> Adw.ActionRow:
@@ -100,17 +95,18 @@ class ListsView(Gtk.Box):
             account_state.connect(lambda _account: self._account_changed())
         facts = boxed_list()
         facts.append(_fact(_("Apps you installed from the App Center"), _("Zalo, WPS Office, Google Chrome and the "
-                                                                          "others you chose."), True))
-        facts.append(_fact(_("Apps you installed from Flathub"), _("Installed again from Flathub."), True))
-        facts.append(_fact(_("Apps you installed from the Ubuntu archive"), _("GParted and the others you added."),
-                           True))
-        facts.append(_fact(_("Your files and the apps' data"),
-                           _("Documents, pictures, chats, settings and passwords are not in the backup. Copy your "
-                             "home folder to a USB drive to keep them."), False))
-        facts.append(_fact(_("Apps that come with CaramOS"),
-                           _("Firefox, Files, Notes and the other apps every CaramOS computer has already."), False))
+                                                                          "others you chose.")))
+        facts.append(_fact(_("Apps you installed from Flathub"), _("Installed again from Flathub.")))
+        facts.append(_fact(_("Apps you installed from the Ubuntu archive"), _("GParted and the others you added.")))
         page.append(section(_("What the backup holds"), facts,
                             description=_("Only the names of the apps: the file is a few kilobytes.")))
+        left_out = boxed_list()
+        left_out.append(_fact(_("Your files and the apps' data"),
+                              _("Documents, pictures, chats, settings and passwords. Copy your home folder to a USB "
+                                "drive to keep them.")))
+        left_out.append(_fact(_("Apps that come with CaramOS"),
+                              _("Firefox, Files, Notes and the other apps every CaramOS computer has already.")))
+        page.append(section(_("Not in the backup"), left_out))
         view = Adw.ToolbarView(content=scrolled(clamp(page)))
         view.add_top_bar(Adw.HeaderBar())
         self.append(view)

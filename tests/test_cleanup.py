@@ -134,6 +134,17 @@ class CleanupViewTests(GtkCase):
         self.assertEqual("3 items", rows["Trash"].get_subtitle())
         self.assertFalse(self.button(rows["Downloaded install files"], "Delete").get_sensitive())   # empty
 
+    def test_left_data_is_named_as_the_app_is(self) -> None:
+        # Owner check 13/12: Notion's row said "notion". The catalog's name, else the id's last word with a capital.
+        from caramos_app_center import cleanup
+
+        names = {"com.notion.app.desktop.notion": "Notion"}
+        self.assertEqual("Notion", cleanup.leftover_name("com.notion.app.desktop.notion", names))
+        self.assertEqual("Telegram", cleanup.leftover_name("org.telegram.desktop", {}))
+        self.assertEqual("GIMP", cleanup.leftover_name("org.gimp.GIMP", {}))
+        self.assertEqual("Krita", cleanup.leftover_name("org.kde.krita", {}))
+        self.assertEqual("Zoom", cleanup.leftover_name("us.zoom.Zoom", {}))
+
     def test_packages_and_downloads_go_through_the_helper(self) -> None:
         view = self.view(Cleanup(0, 0, 0, 5000, [("libfoo1", 1024)], []))
         with patch.object(self.page, "background", lambda work, done: done(work(), None)):

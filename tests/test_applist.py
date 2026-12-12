@@ -75,7 +75,8 @@ class ExportTest(unittest.TestCase):
         self.assertEqual((parsed.caramos, parsed.edition), ("1.5.4.4", "xfce"))
 
     def test_file_name(self):
-        self.assertEqual(applist.file_name(date(2026, 12, 5)), "sao-luu-ung-dung-2026-12-05.caramos-apps")
+        self.assertEqual(applist.file_name(date(2026, 12, 5), "sao-luu-ung-dung"), "sao-luu-ung-dung-2026-12-05.caramos-apps")
+        self.assertEqual(applist.file_name(date(2026, 12, 5), "app-backup"), "app-backup-2026-12-05.caramos-apps")
 
 
 class SystemTest(unittest.TestCase):

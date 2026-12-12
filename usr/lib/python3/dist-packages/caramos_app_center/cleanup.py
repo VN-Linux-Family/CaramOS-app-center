@@ -15,6 +15,7 @@ import os
 import re
 import shutil
 import subprocess
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -147,6 +148,23 @@ def empty_trash() -> None:
 
 def clear_thumbnails(home: Path) -> None:
     shutil.rmtree(home / THUMBNAILS, ignore_errors=True)
+
+
+# The last words of an app id that are not its name (org.telegram.desktop is Telegram's).
+_NOT_NAMES = {"desktop", "app", "client", "linux", "flatpak"}
+
+
+def leftover_name(app_id: str, names: Mapping[str, str]) -> str:
+    """The name a row of an app's left data shows (owner check 13/12: Notion's said "notion"): the catalog's name of
+    the app (names: Flatpak id to name), else the last word of its id that is a name, with a capital."""
+
+    if app_id in names:
+        return names[app_id]
+    words = [word for word in app_id.split(".") if word]
+    while len(words) > 1 and words[-1].lower() in _NOT_NAMES:
+        words.pop()
+    word = words[-1] if words else app_id
+    return word[:1].upper() + word[1:] if word.islower() else word
 
 
 def trash_leftover(leftover: Leftover, home: Path) -> None:

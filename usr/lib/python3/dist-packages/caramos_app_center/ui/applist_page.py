@@ -322,4 +322,5 @@ def export_dialog(parent, entries) -> None:
 
         background(work, done)
 
-    ask_save_path(parent, applist.file_name(date.today()), chosen)
+    # Translators: the start of the name of an app backup file, as a file name: lower case, no accents, no spaces.
+    ask_save_path(parent, applist.file_name(date.today(), _("app-backup")), chosen)

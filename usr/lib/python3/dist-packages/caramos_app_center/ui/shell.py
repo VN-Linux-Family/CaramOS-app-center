@@ -33,9 +33,10 @@ def section_title(section: str) -> str:
 
 
 def about_dialog() -> Adw.AboutDialog:
+    # The licence in a sentence of ours: libadwaita's "Legal" row and page have no Vietnamese (owner check 13/12).
     return Adw.AboutDialog(application_name=_("CaramOS App Center"), application_icon="caramos-app-center",
                            version=problem._version(), developer_name="Vietnam Linux Family",
-                           license_type=Gtk.License.GPL_3_0)
+                           comments=_("Free software under the GNU GPL, version 3 or later."))
 
 
 class Sidebar(Gtk.Box):

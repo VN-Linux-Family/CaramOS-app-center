@@ -341,7 +341,11 @@ emoji. Then write the English ones.
 - `community: true` (and no `source`) when the build is not the developer's. It also needs a `warning` that says who
   packages it and that the developer does not support it. The page then shows "Bản cộng đồng, không phải của hãng".
 - `size_mb`: the installed size. For a .deb, use `Installed-Size` / 1024. For an AppImage, use the file size. For an
-  archive, use the unpacked size. Measure it in the VM if unsure.
+  archive, use the unpacked size. Measure it in the VM if unsure. A text that says the installed size writes `{size}`
+  ("Cài xong chiếm khoảng {size}", "Takes about {size} once installed"): the App Center puts in size_mb as the page
+  says it, so the page and the text never differ (tests/test_catalog_words.py).
+- Plain words in `pros`, `cons` and `warning`: never "gói" for a software package ("bản cài", "bản chính hãng", or
+  just the app); "gói" only for a plan (gói miễn phí, gói Pro).
 - `licence`: `{class: free|freeware|commercial|unknown, note: {vi, en}}`. Mention a paid plan the app needs.
 - `remove_note`: where each user's data stays (the app's folders in the home folder).
 - Facts only from the developer's pages or the research table. Write "chưa rõ" rather than guess.

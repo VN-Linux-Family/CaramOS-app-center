@@ -647,6 +647,20 @@ class BackUpToAccountTests(GtkCase, TempHome):
         view.refresh()
         return view
 
+    def test_what_the_backup_holds_says_it_in_words(self) -> None:
+        # Owner check 13/12: ticks and crosses said what is kept. Two lists with headings say it now.
+        view = self.view(FakeSite(), None)
+        facts = [row for row in self.widgets(view, self.Adw.ActionRow)
+                 if row.get_title() in ("Apps you installed from Flathub", "Apps that come with CaramOS")]
+        self.assertEqual(2, len(facts))
+        self.assertEqual([], [image for row in facts for image in self.widgets(row, self.Gtk.Image)
+                              if image.get_icon_name() in ("object-select-symbolic", "window-close-symbolic")])
+        labels = self.labels(view)
+        kept, not_kept = labels.index("What the backup holds"), labels.index("Not in the backup")
+        self.assertLess(kept, labels.index("Apps you installed from Flathub"))
+        self.assertLess(labels.index("Apps you installed from the Ubuntu archive"), not_kept)
+        self.assertLess(not_kept, labels.index("Apps that come with CaramOS"))
+
     def test_signed_out_the_part_says_what_it_does_and_signs_in(self) -> None:
         site = FakeSite()
         view = self.view(site, None)
