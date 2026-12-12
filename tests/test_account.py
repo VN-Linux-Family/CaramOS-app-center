@@ -455,7 +455,10 @@ class AccountUiTests(GtkCase, TempHome):
 
         done = []
         dialog = SignInDialog(state, on_signed_in=done.append, browser_sign_in=browser)
-        self.assertIn("Sign in with the web browser", self.labels(dialog.get_child()))
+        self.assertIn("Sign in with VNLF SSO", self.labels(dialog.get_child()))
+        # A quiet extra at the very bottom, under the links (owner 12/12: "nó là phụ thôi").
+        self.assertIs(dialog.in_browser, dialog.form.get_last_child())
+        self.assertTrue(dialog.in_browser.has_css_class("flat"))
         dialog.in_browser.emit("clicked")
         wait_for(lambda: done)
         self.assertEqual([None], asked)     # no provider: VNLF ID's own page, or straight back when signed in
