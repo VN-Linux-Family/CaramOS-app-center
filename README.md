@@ -1,13 +1,19 @@
 # App Center CaramOS
 
-App Center (`caramos-app-center`) là nơi cài, cập nhật và gỡ ứng dụng trên CaramOS. Thanh bên trái có bốn mục:
+App Center (`caramos-app-center`) là nơi cài, cập nhật và gỡ ứng dụng trên CaramOS. Thanh bên trái có các mục:
 
 - **Gợi ý**: trình chọn ứng dụng, xem đoạn dưới. Mở App Center không kèm tùy chọn nào thì vào mục này.
 - **Tìm ứng dụng** (`ui/search.py`): tìm trong các ứng dụng của App Center trước, rồi tới ứng dụng trên apps.vietnamlinuxfamily.net, qua API chỉ đọc của trang. Khi ô tìm còn trống, mục này hiện danh mục và ứng dụng nổi bật của trang.
+- **Nhờ tìm app** (`ui/requests.py`): gửi tên app chưa có để nhóm Vietnam Linux Family tìm hộ, rồi xem câu trả lời (tìm thấy thì có nút Cài đặt). Đăng nhập thì danh sách đi theo tài khoản VNLF, có cả app nhờ tìm trên máy khác. Bên dưới là các báo cáo đã gửi (nút "Báo cáo app" trên trang mỗi app, `ui/report.py`, `app_reports.py`) và "Tìm hộ người khác".
 - **Đã cài** (`ui/installed.py`): mọi thứ trên máy, gom thành từng mục người dùng nhận ra được chứ không liệt kê từng gói, chia hai thẻ "Ứng dụng của bạn" và "Hệ thống". Bấm vào một mục thì mở trang riêng của nó: nó là gì, cài từ đâu, chiếm bao nhiêu dung lượng và RAM, dịch vụ của nó (các nút Chạy, Dừng, Khởi động lại, Chạy cùng máy, Xem nhật ký), cùng các nút Cập nhật, Cài lại và Gỡ. Thứ hệ thống cần thì bị khóa, không có nút Gỡ (`protected.json`). Danh sách này do tiến trình quét máy đọc ra, xem [Tiến trình quét máy](#tiến-trình-quét-máy).
-- **Cập nhật** (`ui/updates.py`): ứng dụng có bản mới, nút "Cập nhật tất cả", trang "Thành phần hệ thống", dòng Cập nhật CaramOS (mở Trung tâm cập nhật) và lịch sử cập nhật gần đây. Máy vẫn tự cập nhật ngầm như trước; mục này để ai muốn thì cập nhật ngay.
+- **Cập nhật** (`ui/updates.py`): ứng dụng có bản mới, nút "Cập nhật tất cả", trang "Thành phần hệ thống" (bản mới của các phần hệ thống), dòng Cập nhật CaramOS (mở Trung tâm cập nhật) và lịch sử cập nhật gần đây. Máy vẫn tự cập nhật ngầm như trước; mục này để ai muốn thì cập nhật ngay.
+- **Lịch sử** (`ui/history.py`): những gì đã cài, gỡ và cập nhật trong 90 ngày, theo từng ngày. App đã gỡ thì cài lại được ngay ở đây.
+- **Khởi động cùng máy** (`ui/startup.py`): mọi thứ tự chạy khi đăng nhập, chia theo vai trò của từng thứ chứ không theo danh sách của Linux Mint: app người dùng hay CaramOS đặt vào (có công tắc, thêm và bỏ được), app tự chạy khi bật cài đặt của chính nó, và các phần của hệ thống.
+- **Đang chạy** và **Thành phần hệ thống**: mục Đã cài, mở sẵn ở những gì đang chạy (kèm RAM) và ở thẻ Hệ thống.
+- **Dọn dẹp** (`ui/cleanup.py`): những gì xóa được để lấy lại chỗ trống: Thùng rác, ảnh thu nhỏ, dữ liệu của app Flatpak đã gỡ (không cần mật khẩu), thành phần không còn dùng và tệp cài đã tải (cần mật khẩu).
+- **Sao lưu ứng dụng** (`ui/listspage.py`): lưu tên các app đã cài vào một tệp, hoặc cài lại từ tệp đó; đăng nhập thì sao lưu được vào tài khoản và bật tự động sao lưu. Xem [Danh sách ứng dụng](#danh-sách-ứng-dụng-caramos-apps).
 
-Menu của App Center còn có "Xuất danh sách ứng dụng…" và "Cài theo danh sách…", xem [Danh sách ứng dụng](#danh-sách-ứng-dụng-caramos-apps).
+Dưới cùng thanh bên là nút tài khoản VNLF (`ui/account.py`, VNLF ID): đăng nhập để nhờ tìm app, báo cáo app và sao lưu vào tài khoản. Menu ⋮ chỉ còn "Giới thiệu".
 
 **Gợi ý** là **trình chọn ứng dụng**: một trang chia nhóm văn phòng, trình duyệt, liên lạc, tiện ích, học tập và các nhóm khác. Không ứng dụng nào được chọn sẵn, người dùng tự tích ô của ứng dụng mình cần (nhóm nào cũng chọn được nhiều ứng dụng). Mỗi nhóm gập lại được, lúc mở trang thì gập hết; nhóm đang gập ghi có bao nhiêu ứng dụng, đã cài mấy, đã chọn mấy. Nút thông tin trên mỗi dòng mở điểm mạnh và điều cần biết của ứng dụng. Nút **Bỏ chọn tất cả** ở đầu trang bỏ hết một lần, cả trong nhóm đang gập; cạnh đó là liên kết tìm thêm trên apps.vietnamlinuxfamily.net (ticket H-1253). Ứng dụng đã cài có nút **Gỡ** ngay trên dòng của nó (hỏi lại trước khi gỡ; ứng dụng có sẵn trong CaramOS như Firefox thì không có). Nó tự mở ở lần đầu (live session từ USB và lần đăng nhập đầu sau khi cài), và mở bằng biểu tượng trên Desktop hoặc menu (System > App Center CaramOS) bất cứ lúc nào.
 
@@ -17,7 +23,8 @@ App Center chỉ gợi ý các ứng dụng cơ bản. Ứng dụng khác nằm 
 
 ```
 caramos-app-center                       mở cửa sổ ở mục Gợi ý (trình chọn ứng dụng)
-caramos-app-center --page installed      mở ở một mục: suggest, search, installed hoặc updates
+caramos-app-center --page installed      mở ở một mục: suggest, search, requests, installed, updates,
+                                         history, startup, running, system, cleanup hoặc lists
 caramos-app-center --app-list <tệp>      mở một danh sách ứng dụng (.caramos-apps)
 caramos-app-center --windows-file <tệp>  mở một file cài của Windows (.exe, .msi)
 caramos-app-center caramos-app://install/<id>
@@ -68,8 +75,8 @@ nice -n 10 python3 -m caramos_app_center.inventory [--ram] [--updates none|local
 
 ## Danh sách ứng dụng (`.caramos-apps`)
 
-- "Xuất danh sách ứng dụng…" lưu một tệp JSON nhỏ (`applist.py`): ứng dụng App Center đã cài, ứng dụng Flathub và các gói người dùng tự cài, ở cả hai thẻ của mục Đã cài. Gói apt tự kéo về, runtime Flatpak và gói do bản cập nhật CaramOS thêm vào thì không ghi.
-- "Cài theo danh sách…", hay bấm đúp tệp đó trên máy khác, mở trang so danh sách với máy này (`ui/applist_page.py`): cái gì đã có, cái gì sẽ cài, cái gì không cài được và vì sao (apt chạy thử trước). Người dùng bỏ chọn được từng mục, rồi App Center cài cả lượt bằng một yêu cầu `batch` tới helper, nên chỉ hỏi mật khẩu một lần.
+- "Lưu…" ở mục Sao lưu ứng dụng lưu một tệp JSON nhỏ (`applist.py`): ứng dụng App Center đã cài, ứng dụng Flathub và các gói người dùng tự cài, ở cả hai thẻ của mục Đã cài. Gói apt tự kéo về, thư viện một công thức cài kèm cho app của nó (`needs` trong `recipes/specs`), runtime Flatpak và gói do bản cập nhật CaramOS thêm vào thì không ghi.
+- "Mở tệp…", hay bấm đúp tệp đó trên máy khác, mở trang so danh sách với máy đang dùng (`ui/applist_page.py`): cái gì đã có, cái gì sẽ cài, cái gì không cài được và vì sao (apt chạy thử trước). Người dùng bỏ chọn được từng mục, rồi App Center cài cả lượt bằng một yêu cầu `batch` tới helper, nên chỉ hỏi mật khẩu một lần.
 - Tệp đến từ bên ngoài nên `applist.parse_list` không tin gì trong đó: tối đa 1 MiB và 200 mục, mỗi tên phải khớp luật của catalog, Flathub hay tên gói.
 
 ## Phát triển
@@ -116,7 +123,7 @@ Máy CaramOS tự nhận bản mới trong vòng một ngày: lần kiểm tra O
 
 - Repo này là submodule `packages/caramos-app-center` của [CaramOS](https://github.com/VN-Linux-Family/CaramOS). Build ISO dựng gói từ submodule và cài vào rootfs.
 - ISO tạo `/etc/caramos-app-center/first-run` (overlay `config/includes.chroot`) để bật trình chọn ứng dụng lần đầu.
-- Máy đã cài nhận App Center qua OTA: migration `20261009120000_add_app_center_launcher` của `caramos-ota` cài bản mới nhất từ GitHub Release (nếu máy chưa có) và đặt biểu tượng lên Desktop. Từ đó lần kiểm tra OTA hằng ngày giữ nó luôn mới. Trên máy này trình chọn không tự bật lần đầu; người dùng mở bằng biểu tượng Desktop hoặc menu.
+- Máy đã cài nhận App Center qua OTA: migration `20261009120000_add_app_center_launcher` của `caramos-ota` cài bản mới nhất từ GitHub Release (nếu máy chưa có) và đặt biểu tượng lên Desktop. Từ đó lần kiểm tra OTA hằng ngày giữ nó luôn mới. Trên những máy đó trình chọn không tự bật lần đầu; người dùng mở bằng biểu tượng Desktop hoặc menu.
 
 ## Cài ứng dụng như thế nào
 
