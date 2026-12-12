@@ -1,0 +1,17 @@
+{
+  "kind": "vendor-apt",
+  "name": "Mattermost",
+  "key": {
+    "url": "https://deb.packages.mattermost.com/pubkey.gpg",
+    "fingerprints": ["A1B31D46F0F3A10B02CF2D44F8F2C31744774B28"],
+    "path": "/etc/apt/keyrings/mattermost.asc"
+  },
+  "source": {
+    "path": "/etc/apt/sources.list.d/mattermost_stable.list",
+    "uris": "https://deb.packages.mattermost.com",
+    "suites": "stable",
+    "components": "main"
+  },
+  "packages": ["mattermost-desktop"],
+  "vendor_files": ["/etc/apt/trusted.gpg.d/mattermost.gpg"]
+}

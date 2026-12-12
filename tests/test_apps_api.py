@@ -1447,7 +1447,8 @@ class MergeTests(Base):
         found = lambda query: [a.id for a in apps_api.catalog_matches(CATALOG, query)]
         self.assertEqual(found("quản lý học sinh"), ["veyon-4-11", "veyon-4-7"])
         self.assertEqual(found("hoc sinh quan ly"), ["veyon-4-11", "veyon-4-7"])
-        self.assertEqual(found("teamviewer"), ["rustdesk", "anydesk"])
+        self.assertEqual(found("teamviewer"), ["teamviewer", "rustdesk", "anydesk"])   # TeamViewer by name first
+        self.assertEqual("slack", found("slack")[0])   # before the apps whose summary compares them with Slack
         self.assertIn("thunderbird", found("email"))
         self.assertIn("libreoffice", found("soan thao van ban"))
         self.assertEqual(found("oan thao"), [])   # a word's middle is not its start

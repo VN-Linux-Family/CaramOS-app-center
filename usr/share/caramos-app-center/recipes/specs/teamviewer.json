@@ -1,0 +1,10 @@
+{
+  "kind": "vendor-deb",
+  "name": "TeamViewer",
+  "download": {
+    "url": "https://download.teamviewer.com/download/linux/teamviewer_amd64.deb",
+    "hosts": ["download.teamviewer.com", "dl.teamviewer.com"]
+  },
+  "package": "teamviewer",
+  "vendor_files": ["/usr/share/keyrings/teamviewer-keyring.gpg"]
+}

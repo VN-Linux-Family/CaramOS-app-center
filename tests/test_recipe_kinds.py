@@ -165,10 +165,12 @@ class SpecTests(unittest.TestCase):
         catalog = load_catalog(CATALOG, recipe_dir=DATA / "recipes")
         names = sorted(p.stem for p in SPECS.glob("*.json"))
         self.assertEqual(["anythingllm", "beekeeper-studio", "chatgpt", "claude-code", "claude-desktop", "codex",
-                          "crush", "cursor", "dbeaver", "devin-cli", "devin-desktop", "docker", "gitkraken", "goose",
-                          "heidisql", "hoppscotch", "insomnia", "kiro", "lm-studio", "mongodb-compass",
-                          "navicat-premium-lite", "notion", "opencode", "opencode-desktop", "pgadmin4", "postman",
-                          "sublime-merge", "sublime-text", "tabby", "tableplus", "termius", "vscode", "warp", "zed"],
+                          "crush", "cursor", "dbeaver", "devin-cli", "devin-desktop", "docker", "element",
+                          "gitkraken", "goose", "heidisql", "hoppscotch", "insomnia", "kiro", "lm-studio",
+                          "mattermost", "mongodb-compass", "navicat-premium-lite", "notion", "opencode",
+                          "opencode-desktop", "pgadmin4", "postman", "rocketchat", "signal", "slack", "sublime-merge",
+                          "sublime-text", "tabby", "tableplus", "teamviewer", "termius", "vscode", "warp", "wechat",
+                          "zed"],
                          names)
         by_recipe = {app.recipe: app for app in catalog.apps.values() if app.method == "recipe"}
         for name in names:
@@ -191,7 +193,10 @@ class SpecTests(unittest.TestCase):
                                    ("com.sublimehq.SublimeText", "sublime-text"), ("com.sublimemerge.App", "sublime-merge"),
                                    ("com.getpostman.Postman", "postman"), ("rest.insomnia.Insomnia", "insomnia"),
                                    ("com.termius.Termius", "termius"), ("com.axosoft.GitKraken", "gitkraken"),
-                                   ("ai.opencode.opencode", "opencode-desktop")):
+                                   ("ai.opencode.opencode", "opencode-desktop"),
+                                   ("org.signal.Signal", "signal"), ("im.riot.Riot", "element"),
+                                   ("com.mattermost.Desktop", "mattermost"), ("com.slack.Slack", "slack"),
+                                   ("chat.rocket.RocketChat", "rocketchat"), ("com.tencent.WeChat", "wechat")):
             self.assertEqual(app_id, catalog.app_for_flathub_id(flathub_id).id)
             self.assertEqual(app_id, catalog.app_for_site(flathub_id, "x").id)
         self.assertEqual({"flatpak": "com.notion.app.desktop.notion"}, dict(catalog.app("notion").detect))
@@ -312,6 +317,17 @@ class LatestTests(unittest.TestCase):
                                     f"{'a' * 64}  kiro-ide-1.7.25-stable-linux-x64.deb\n".encode()}, heads={})
         fetch.head = lambda url: (url, 5)
         self.assertEqual("a" * 64, latest.newest(sums, fetch).sha256)
+
+    def test_version_from_the_download_page(self):
+        # WeChat has no version file: its download page says the version of the .deb at the fixed address.
+        download = spec.load(SPECS / "wechat.json").download
+        page = ('<div class="main-section__bd-title" data-v-1556f5f1>Weixin for Linux</div>'
+                '<div class="main-section__bd-version" data-v-1556f5f1>4.1.13</div>').encode()
+        release = latest.newest(download, FakeFetch(data={download.version.url: page},
+                                                    heads={download.url: (download.url, 231889724)}))
+        self.assertEqual(("4.1.13", download.url), (release.version, release.url))
+        with self.assertRaises(latest.ReleaseError):
+            latest.newest(download, FakeFetch(data={download.version.url: b"<div>Weixin for Linux</div>"}))
 
     def test_sha256_files(self):
         sha = "a" * 64
@@ -524,6 +540,27 @@ class VendorAptTests(KindCase):
         self.assertIn("https://deb.beekeeperstudio.io stable main\n",
                       self.file("/etc/apt/sources.list.d/beekeeper-studio-app.list").read_text())
 
+    def test_slack_turns_its_daily_job_off_and_takes_the_place_of_its_source(self):
+        # Slack's .deb has a daily cron job that adds Slack's repository (slack.list) and its keys, unless
+        # /etc/default/slack says it has done so already. The App Center adds the repository itself.
+        slack = spec.load(SPECS / "slack.json")
+        key = b"-----BEGIN PGP PUBLIC KEY BLOCK-----\nslack\n"
+        self.fetch.data_by_url[slack.key.url] = key
+        self.keys[key] = list(slack.key.fingerprints)
+        self.write("/etc/apt/sources.list.d/slack.list", "### THIS FILE IS AUTOMATICALLY CONFIGURED ###\n"
+                   "deb https://packagecloud.io/slacktechnologies/slack/debian/ jessie main\n")
+        self.write("/etc/apt/trusted.gpg.d/slack-desktop.gpg", "key")
+        install.install(self.ctx, slack)
+        self.assertFalse(self.file("/etc/apt/sources.list.d/slack.list").exists())
+        self.assertIn("URIs: https://packagecloud.io/slacktechnologies/slack/debian/\nSuites: jessie\nComponents: main\n",
+                      self.file("/etc/apt/sources.list.d/slack-desktop.sources").read_text())
+        self.assertIn('repo_add_once="false"\nrepo_reenable_on_distupgrade="false"\n',
+                      self.file("/etc/default/slack").read_text())
+        install.remove(self.ctx, slack)
+        for path in ("/etc/apt/sources.list.d/slack-desktop.sources", "/etc/apt/keyrings/slack.asc", "/etc/default/slack",
+                     "/etc/apt/trusted.gpg.d/slack-desktop.gpg"):
+            self.assertFalse(self.file(path).exists(), path)
+
 
 class VendorDebTests(KindCase):
     def setUp(self):
@@ -574,6 +611,31 @@ class VendorDebTests(KindCase):
         with self.assertRaises(system.RecipeError):
             install.install(self.ctx, self.lms)
         self.assertEqual([], self.fake.ran("apt-get", "install"))
+
+    def test_a_package_that_adds_its_own_repository(self):
+        # TeamViewer's .deb holds its source (a conffile) and its script makes the key; apt updates it from there.
+        teamviewer = spec.load(SPECS / "teamviewer.json")
+        self.assertFalse(teamviewer.checks_updates)
+        final = "https://dl.teamviewer.com/download/linux/version_15x/teamviewer_15.84.8_amd64.deb"
+        self.downloads[teamviewer.download.url] = (final, b"deb")
+        self.fake.deb_fields = {"Package": "teamviewer", "Architecture": "amd64", "Version": "15.84.8"}
+        source, key = "/etc/apt/sources.list.d/teamviewer.list", "/usr/share/keyrings/teamviewer-keyring.gpg"
+
+        def package_scripts(_names):
+            self.write(source, f"deb [signed-by={key}] https://linux.teamviewer.com/deb stable main\n")
+            self.write(key, "key")
+        self.fake.on_install = package_scripts
+        install.install(self.ctx, teamviewer)
+        self.assertTrue(self.file(source).exists())
+        runner = self.ctx.runner
+
+        def purge_takes_the_conffile(args, **kwargs):
+            if args[0] == "apt-get" and "purge" in args:
+                self.file(source).unlink()
+            return runner(args, **kwargs)
+        self.ctx.runner = purge_takes_the_conffile
+        install.remove(self.ctx, teamviewer)
+        self.assertFalse(self.file(key).exists())   # the package's purge leaves it
 
     def test_a_published_sha256_is_checked(self):
         raw = raw_spec("lm-studio")

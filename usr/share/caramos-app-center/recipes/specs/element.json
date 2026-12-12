@@ -1,0 +1,16 @@
+{
+  "kind": "vendor-apt",
+  "name": "Element",
+  "key": {
+    "url": "https://packages.element.io/debian/element-io-archive-keyring.gpg",
+    "fingerprints": ["12D4CD600C2240A9F4A82071D7B0B66941D01538"],
+    "path": "/etc/apt/keyrings/element-io.gpg"
+  },
+  "source": {
+    "path": "/etc/apt/sources.list.d/element-io.list",
+    "uris": "https://packages.element.io/debian/",
+    "suites": "default",
+    "components": "main"
+  },
+  "packages": ["element-desktop", "element-io-archive-keyring"]
+}

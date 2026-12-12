@@ -1,0 +1,18 @@
+{
+  "kind": "vendor-apt",
+  "name": "Signal",
+  "key": {
+    "url": "https://updates.signal.org/desktop/apt/keys.asc",
+    "fingerprints": ["DBA36B5181D0C816F630E889D980A17457F6FB06"],
+    "path": "/etc/apt/keyrings/signal-desktop.asc"
+  },
+  "source": {
+    "path": "/etc/apt/sources.list.d/signal-desktop.sources",
+    "uris": "https://updates.signal.org/desktop/apt",
+    "suites": "xenial",
+    "components": "main"
+  },
+  "packages": ["signal-desktop"],
+  "vendor_files": ["/etc/apt/sources.list.d/signal-xenial.list", "/usr/share/keyrings/signal-desktop-keyring.gpg"],
+  "purge": ["/opt/Signal"]
+}

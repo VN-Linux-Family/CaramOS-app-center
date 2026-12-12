@@ -1,0 +1,10 @@
+{
+  "kind": "vendor-deb",
+  "name": "WeChat",
+  "download": {
+    "url": "https://dldir1v6.qq.com/weixin/Universal/Linux/WeChatLinux_x86_64.deb",
+    "hosts": ["dldir1v6.qq.com", "linux.weixin.qq.com"],
+    "version": {"from": "text", "url": "https://linux.weixin.qq.com/en", "pattern": "main-section__bd-version[^>]*>([0-9]+\\.[0-9]+\\.[0-9]+(?:\\.[0-9]+)?)<"}
+  },
+  "package": "wechat"
+}
