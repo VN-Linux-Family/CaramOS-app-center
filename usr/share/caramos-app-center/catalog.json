@@ -1676,6 +1676,190 @@
       "keywords": {"vi": ["trợ lý lập trình", "ai lập trình", "viết code bằng ai", "dòng lệnh"], "en": ["ai coding", "coding agent", "charm", "cli", "terminal"]}
     },
     {
+      "id": "devin-desktop",
+      "name": "Devin Desktop (Windsurf)",
+      "category": "tools",
+      "icon": "devin-desktop.png",
+      "summary": {"vi": "Trình soạn mã có AI viết và sửa mã, trước đây tên là Windsurf", "en": "A code editor where AI writes and edits code, formerly called Windsurf"},
+      "pros": {
+        "vi": ["Bản chính hãng từ kho apt của hãng, cập nhật cùng hệ thống", "Dựa trên VS Code: quen tay, dùng được phần lớn tiện ích mở rộng của VS Code", "Gói Free 0 đồng: gợi ý mã (Tab) và sửa nhanh không giới hạn, trợ lý AI có hạn mức nhỏ"],
+        "en": ["The developer's own build from its apt repository, updated with the system", "Based on VS Code: familiar, and most VS Code extensions work", "The $0 Free plan: unlimited Tab completions and inline edits, a small quota for the AI agent"]
+      },
+      "cons": {
+        "vi": ["Cần tài khoản; dùng AI nhiều cần gói Pro 20 USD/tháng", "Mã nguồn đóng, cài xong chiếm khoảng 1,2 GB", "Giao diện tiếng Anh"],
+        "en": ["Needs an account; heavier AI use needs Pro at 20 USD a month", "Closed source, takes about 1.2 GB", "English interface"]
+      },
+      "size_mb": 1243,
+      "website": "https://devin.ai/",
+      "install": {"recipe": "devin-desktop"},
+      "source": "vendor-apt",
+      "detect": {"deb": "devin-desktop"},
+      "remove_note": {
+        "vi": "Cài đặt và tiện ích mở rộng của từng người dùng vẫn được giữ trong ~/.config/Devin, ~/.devin và ~/.devin-shared. Muốn xóa hẳn thì xóa các thư mục đó.",
+        "en": "Each user's settings and extensions stay in ~/.config/Devin, ~/.devin and ~/.devin-shared. Delete those folders to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Tải miễn phí, cần tài khoản. Gói Free 0 đồng có hạn mức nhỏ; gói Pro 20 USD/tháng. Mã nguồn đóng.", "en": "Free to download, needs an account. The $0 Free plan has a small quota; Pro is 20 USD a month. Closed source."}},
+      "keywords": {"vi": ["lập trình ai", "trình soạn mã", "viết code bằng ai", "windsurf", "devin"], "en": ["ai coding", "code editor", "ai editor", "windsurf", "devin", "codeium"]}
+    },
+    {
+      "id": "devin-cli",
+      "name": "Devin CLI",
+      "category": "tools",
+      "icon": "devin-cli.png",
+      "summary": {"vi": "Trợ lý lập trình AI Devin, chạy trong cửa sổ dòng lệnh", "en": "The Devin AI coding agent, in a terminal window"},
+      "pros": {
+        "vi": ["Bản chính hãng, chung kho apt với Devin Desktop, cập nhật cùng hệ thống", "Đọc, sửa mã và chạy lệnh trong thư mục dự án khi bạn nhờ", "Dùng chung tài khoản và gói với Devin Desktop"],
+        "en": ["The developer's own build, from the same apt repository as Devin Desktop, updated with the system", "Reads and edits code and runs commands in your project folder when you ask", "Uses the same account and plan as Devin Desktop"]
+      },
+      "cons": {
+        "vi": ["Cần tài khoản Devin; dùng nhiều cần gói trả phí", "Mở từ menu thì nó làm việc trong thư mục nhà; với một dự án, mở Terminal ở thư mục dự án rồi gõ devin", "Mã nguồn đóng, giao diện tiếng Anh"],
+        "en": ["Needs a Devin account; heavier use needs a paid plan", "Opened from the menu it works in your home folder; for a project, open a terminal in the project folder and type devin", "Closed source, English interface"]
+      },
+      "size_mb": 264,
+      "website": "https://docs.devin.ai/",
+      "install": {"recipe": "devin-cli"},
+      "source": "vendor-apt",
+      "detect": {"deb": "devin-cli"},
+      "remove_note": {
+        "vi": "Phiên đăng nhập và cài đặt của từng người dùng vẫn được giữ trong ~/.config/devin và ~/.local/share/devin. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's login and settings stay in ~/.config/devin and ~/.local/share/devin. Delete those folders to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Tải miễn phí, cần tài khoản Devin (gói Free có hạn mức nhỏ). Mã nguồn đóng.", "en": "Free to download, needs a Devin account (the Free plan has a small quota). Closed source."}},
+      "keywords": {"vi": ["trợ lý lập trình", "ai lập trình", "viết code bằng ai", "devin", "windsurf"], "en": ["ai coding", "coding agent", "devin", "windsurf", "cli"]}
+    },
+    {
+      "id": "kiro",
+      "name": "Kiro",
+      "category": "tools",
+      "icon": "kiro.png",
+      "summary": {"vi": "Trình soạn mã có AI của AWS, lên kế hoạch trước rồi mới viết mã", "en": "AWS's AI code editor: it plans the work first, then writes the code"},
+      "pros": {
+        "vi": ["Bản .deb chính hãng của AWS; App Center báo khi có bản mới", "Viết yêu cầu, thiết kế và danh sách việc trước khi sửa mã, dễ theo dõi", "Gói Free 0 đồng có 50 lượt dùng AI mỗi tháng"],
+        "en": ["AWS's own .deb; the App Center tells you about new versions", "Writes requirements, a design and a task list before it edits code, so the work is easy to follow", "The $0 Free plan has 50 AI credits a month"]
+      },
+      "cons": {
+        "vi": ["Cần tài khoản; dùng nhiều cần gói Pro từ 20 USD/tháng", "Mã nguồn đóng, cài xong chiếm khoảng 1 GB", "Giao diện tiếng Anh"],
+        "en": ["Needs an account; heavier use needs Pro, from 20 USD a month", "Closed source, takes about 1 GB", "English interface"]
+      },
+      "size_mb": 1026,
+      "website": "https://kiro.dev/",
+      "install": {"recipe": "kiro"},
+      "source": "vendor-deb",
+      "detect": {"deb": "kiro"},
+      "remove_note": {
+        "vi": "Cài đặt và tiện ích mở rộng của từng người dùng vẫn được giữ trong ~/.config/Kiro, ~/.kiro và ~/.kiro-shared. Muốn xóa hẳn thì xóa các thư mục đó.",
+        "en": "Each user's settings and extensions stay in ~/.config/Kiro, ~/.kiro and ~/.kiro-shared. Delete those folders to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Tải miễn phí, cần tài khoản. Gói Free 50 lượt/tháng; Pro 20 USD, Pro+ 40 USD mỗi tháng. Mã nguồn đóng.", "en": "Free to download, needs an account. Free plan: 50 credits a month; Pro 20 USD, Pro+ 40 USD a month. Closed source."}},
+      "keywords": {"vi": ["lập trình ai", "trình soạn mã", "viết code bằng ai", "aws", "amazon"], "en": ["ai coding", "code editor", "ai editor", "aws", "amazon"]}
+    },
+    {
+      "id": "gitkraken",
+      "name": "GitKraken",
+      "category": "tools",
+      "icon": "gitkraken.png",
+      "summary": {"vi": "App quản lý Git có giao diện: xem nhánh, lịch sử, gộp và giải xung đột", "en": "A Git app with a window: branches, history, merges and conflicts"},
+      "pros": {
+        "vi": ["Bản .deb chính hãng; App Center báo khi có bản mới", "Vẽ nhánh và lịch sử rõ ràng, kéo thả để gộp nhánh", "Kết nối GitHub, GitLab, Bitbucket"],
+        "en": ["GitKraken's own .deb; the App Center tells you about new versions", "Clear branch and history graph; drag and drop to merge", "Connects to GitHub, GitLab and Bitbucket"]
+      },
+      "cons": {
+        "vi": ["Gói miễn phí (Community) chỉ dùng được với kho công khai; kho riêng tư cần gói Pro trả phí", "Cần tài khoản GitKraken", "Mã nguồn đóng, cài xong chiếm khoảng 700 MB"],
+        "en": ["The free Community plan works with public repositories only; private ones need the paid Pro plan", "Needs a GitKraken account", "Closed source, takes about 700 MB"]
+      },
+      "size_mb": 695,
+      "website": "https://www.gitkraken.com/",
+      "install": {"recipe": "gitkraken"},
+      "source": "vendor-deb",
+      "flathub": "com.axosoft.GitKraken",
+      "detect": {"deb": "gitkraken"},
+      "remove_note": {
+        "vi": "Cài đặt và phiên đăng nhập của từng người dùng vẫn được giữ trong ~/.gitkraken và ~/.config/GitKraken. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's settings and login stay in ~/.gitkraken and ~/.config/GitKraken. Delete those folders to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Gói Community miễn phí cho kho công khai; kho riêng tư cần gói Pro trả phí. Mã nguồn đóng.", "en": "The Community plan is free for public repositories; private repositories need the paid Pro plan. Closed source."}},
+      "keywords": {"vi": ["quản lý git", "git giao diện", "lập trình", "gộp nhánh"], "en": ["git", "git client", "git gui", "github"]}
+    },
+    {
+      "id": "goose",
+      "name": "Goose",
+      "category": "tools",
+      "icon": "goose.png",
+      "summary": {"vi": "Trợ lý AI mã nguồn mở làm việc trên máy: lập trình, chạy lệnh, tự động hóa việc", "en": "An open-source AI agent on your computer: coding, running commands, automating tasks"},
+      "pros": {
+        "vi": ["Mã nguồn mở (Apache-2.0), miễn phí; bản .deb chính hãng, App Center báo khi có bản mới", "Dùng được nhiều hãng AI hoặc mô hình chạy trên máy như Ollama", "Thêm công cụ qua MCP"],
+        "en": ["Open source (Apache-2.0) and free; the developer's own .deb, the App Center tells you about new versions", "Works with many AI providers or local models such as Ollama", "Add tools through MCP"]
+      },
+      "cons": {
+        "vi": ["Cần API key hoặc tài khoản của một hãng AI, hoặc máy đủ mạnh để chạy mô hình trên máy", "Cài xong chiếm khoảng 490 MB", "Giao diện tiếng Anh"],
+        "en": ["Needs an API key or account of an AI provider, or a computer strong enough for local models", "Takes about 490 MB", "English interface"]
+      },
+      "size_mb": 489,
+      "website": "https://goose-docs.ai/",
+      "install": {"recipe": "goose"},
+      "source": "vendor-deb",
+      "detect": {"deb": "goose"},
+      "remove_note": {
+        "vi": "Cài đặt và các phiên làm việc của từng người dùng vẫn được giữ trong ~/.config/goose, ~/.config/Goose và ~/.local/share/goose. Muốn xóa hẳn thì xóa các thư mục đó.",
+        "en": "Each user's settings and sessions stay in ~/.config/goose, ~/.config/Goose and ~/.local/share/goose. Delete those folders to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (Apache-2.0), dùng miễn phí, kể cả trong công ty. Chi phí AI tính theo hãng AI bạn dùng.", "en": "Open source (Apache-2.0), free, also in companies. AI costs are what your AI provider charges."}},
+      "keywords": {"vi": ["trợ lý ai", "ai lập trình", "tự động hóa", "mcp"], "en": ["ai agent", "ai coding", "automation", "mcp", "block"]}
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "category": "tools",
+      "icon": "opencode.png",
+      "summary": {"vi": "Trợ lý lập trình AI mã nguồn mở, chạy trong cửa sổ dòng lệnh", "en": "An open-source AI coding agent, in a terminal window"},
+      "pros": {
+        "vi": ["Mã nguồn mở (MIT), tải thẳng từ trang GitHub của hãng; App Center báo khi có bản mới", "Dùng được rất nhiều hãng AI, cả gói Claude, ChatGPT, Copilot sẵn có, hoặc mô hình chạy trên máy", "Đọc, sửa mã và chạy lệnh trong thư mục dự án khi bạn nhờ"],
+        "en": ["Open source (MIT), downloaded from the developer's GitHub page; the App Center tells you about new versions", "Works with many AI providers, existing Claude, ChatGPT or Copilot plans, or local models", "Reads and edits code and runs commands in your project folder when you ask"]
+      },
+      "cons": {
+        "vi": ["Cần API key hoặc tài khoản của một hãng AI", "Mở từ menu thì nó làm việc trong thư mục nhà; với một dự án, mở Terminal ở thư mục dự án rồi gõ opencode", "Giao diện tiếng Anh"],
+        "en": ["Needs an API key or account of an AI provider", "Opened from the menu it works in your home folder; for a project, open a terminal in the project folder and type opencode", "English interface"]
+      },
+      "size_mb": 262,
+      "website": "https://opencode.ai/",
+      "install": {"recipe": "opencode"},
+      "source": "cli",
+      "detect": {"file": "/opt/caramos-apps/opencode/opencode"},
+      "remove_note": {
+        "vi": "Cài đặt và các phiên làm việc của từng người dùng vẫn được giữ trong ~/.config/opencode và ~/.local/share/opencode. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's settings and sessions stay in ~/.config/opencode and ~/.local/share/opencode. Delete those folders to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (MIT), dùng miễn phí. Chi phí AI tính theo hãng AI bạn dùng.", "en": "Open source (MIT), free. AI costs are what your AI provider charges."}},
+      "keywords": {"vi": ["trợ lý lập trình", "ai lập trình", "viết code bằng ai", "dòng lệnh"], "en": ["ai coding", "coding agent", "cli", "terminal", "open source"]}
+    },
+    {
+      "id": "opencode-desktop",
+      "name": "OpenCode Desktop",
+      "category": "tools",
+      "icon": "opencode-desktop.png",
+      "summary": {"vi": "Trợ lý lập trình AI mã nguồn mở OpenCode, bản có cửa sổ", "en": "The open-source OpenCode AI coding agent, as a desktop app"},
+      "pros": {
+        "vi": ["Mã nguồn mở (MIT); bản .deb chính hãng trên trang GitHub của hãng, tự cập nhật (hỏi mật khẩu), App Center cũng báo bản mới", "Dùng được rất nhiều hãng AI hoặc mô hình chạy trên máy", "Không cần quen dòng lệnh"],
+        "en": ["Open source (MIT); the developer's own .deb from its GitHub page; it updates itself (asks for your password), and the App Center tells you about new versions too", "Works with many AI providers or local models", "No terminal needed"]
+      },
+      "cons": {
+        "vi": ["Cần API key hoặc tài khoản của một hãng AI", "Cài xong chiếm khoảng 790 MB", "Giao diện tiếng Anh"],
+        "en": ["Needs an API key or account of an AI provider", "Takes about 790 MB", "English interface"]
+      },
+      "size_mb": 789,
+      "website": "https://opencode.ai/download",
+      "install": {"recipe": "opencode-desktop"},
+      "source": "vendor-deb",
+      "flathub": "ai.opencode.opencode",
+      "detect": {"deb": "opencode"},
+      "remove_note": {
+        "vi": "Cài đặt và các phiên làm việc của từng người dùng vẫn được giữ trong ~/.config/ai.opencode.desktop và ~/.local/share/opencode. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's settings and sessions stay in ~/.config/ai.opencode.desktop and ~/.local/share/opencode. Delete those folders to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (MIT), dùng miễn phí. Chi phí AI tính theo hãng AI bạn dùng.", "en": "Open source (MIT), free. AI costs are what your AI provider charges."}},
+      "keywords": {"vi": ["trợ lý lập trình", "ai lập trình", "viết code bằng ai"], "en": ["ai coding", "coding agent", "open source"]}
+    },
+    {
       "id": "notion",
       "name": "Notion",
       "category": "office",

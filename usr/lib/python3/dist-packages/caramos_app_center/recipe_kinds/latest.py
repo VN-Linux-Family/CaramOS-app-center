@@ -5,7 +5,8 @@ with a plain User-Agent and nothing about the person or the computer.
 
     url download, version "url"   HEAD of the URL; the version is in the address it leads to (LM Studio's
                                   /download/latest/linux/x64?format=deb leads to .../0.4.31-1/LM-Studio-0.4.31-1-x64.deb)
-    url download, version "text"  a small text file says the version (AnythingLLM's latest/version.txt)
+    url download, version "text"  a small text file says the version (AnythingLLM's latest/version.txt, Kiro's
+                                  JSON); the URL may hold {version}
     url download, no version      the URL as it is; no update check (the package's own repository updates it)
     github                        the repository's latest release (GitHub leaves out drafts and pre-releases): its tag
                                   gives the version, the asset its address, size and sha256 ("digest")
@@ -153,6 +154,7 @@ def newest(download: Download, fetch: Fetcher) -> Release:
         version = _version(download.version.pattern, url, "the download address")
     elif download.version is not None:
         version = _version(download.version.pattern, fetch.text(download.version.url).strip(), download.version.url)
+        url = url.replace("{version}", version)
     if not size:
         try:   # only for the progress bar and the size on the Updates page
             size = fetch.head(url)[1]
@@ -160,7 +162,7 @@ def newest(download: Download, fetch: Fetcher) -> Release:
             size = 0
     sha256 = ""
     if download.sha256_url:
-        sha256 = sha256_from(fetch.text(download.sha256_url), file_name(url))
+        sha256 = sha256_from(fetch.text(download.sha256_url.replace("{version}", version)), file_name(url))
     return Release(version, url, sha256, size)
 
 

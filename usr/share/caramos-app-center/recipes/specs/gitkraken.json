@@ -1,0 +1,11 @@
+{
+  "kind": "vendor-deb",
+  "name": "GitKraken",
+  "download": {
+    "url": "https://api.gitkraken.dev/releases/production/linux/x64/{version}/gitkraken-amd64.deb",
+    "hosts": ["release.gitkraken.com", "api.gitkraken.dev", "release.gitkraken.dev"],
+    "version": {"from": "text", "url": "https://release.gitkraken.com/linux/RELEASES",
+                "pattern": "\"name\": *\"([0-9]+\\.[0-9]+\\.[0-9]+)\""}
+  },
+  "package": "gitkraken"
+}

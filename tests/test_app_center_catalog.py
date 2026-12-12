@@ -27,7 +27,8 @@ class ShippedCatalogTests(unittest.TestCase):
                           "line", "ventoy", "vscode", "lm-studio", "anythingllm", "zed", "claude-code", "codex", "notion",
                           "dbeaver", "beekeeper-studio", "pgadmin4", "mongodb-compass", "heidisql", "navicat-premium-lite",
                           "tableplus", "claude-desktop", "chatgpt", "cursor", "warp", "sublime-text", "sublime-merge",
-                          "crush", "docker", "postman", "hoppscotch", "insomnia", "tabby", "termius"},
+                          "crush", "docker", "postman", "hoppscotch", "insomnia", "tabby", "termius", "devin-desktop",
+                          "devin-cli", "kiro", "gitkraken", "goose", "opencode", "opencode-desktop"},
                          recipes)
 
     def test_first_run_steps_offer_the_choices_from_issue_46(self) -> None:

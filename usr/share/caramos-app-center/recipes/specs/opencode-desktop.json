@@ -1,0 +1,8 @@
+{
+  "kind": "vendor-deb",
+  "name": "OpenCode Desktop",
+  "download": {
+    "github": {"repo": "anomalyco/opencode", "asset": "opencode-desktop-linux-amd64.deb", "tag": "^v([0-9]+\\.[0-9]+\\.[0-9]+)$"}
+  },
+  "package": "opencode"
+}
