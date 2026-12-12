@@ -28,8 +28,9 @@ class ShippedCatalogTests(unittest.TestCase):
                           "dbeaver", "beekeeper-studio", "pgadmin4", "mongodb-compass", "heidisql", "navicat-premium-lite",
                           "tableplus", "claude-desktop", "chatgpt", "cursor", "warp", "sublime-text", "sublime-merge",
                           "crush", "docker", "postman", "hoppscotch", "insomnia", "tabby", "termius", "devin-desktop",
-                          "devin-cli", "kiro", "gitkraken", "goose", "opencode", "opencode-desktop",
-                          "signal", "element", "mattermost", "slack", "rocketchat", "wechat", "teamviewer"},
+                          "devin-cli", "kiro", "gitkraken", "goose", "opencode", "opencode-desktop", "signal",
+                          "element", "mattermost", "slack", "rocketchat", "wechat", "teamviewer", "copilot-cli",
+                          "kilo", "cline", "antigravity-cli", "antigravity-ide", "android-studio"},
                          recipes)
 
     def test_first_run_steps_offer_the_choices_from_issue_46(self) -> None:

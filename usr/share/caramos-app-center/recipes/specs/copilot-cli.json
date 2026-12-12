@@ -1,0 +1,21 @@
+{
+  "kind": "cli",
+  "name": "GitHub Copilot CLI",
+  "download": {
+    "github": {"repo": "github/copilot-cli", "asset": "copilot-linux-x64.tar.gz", "tag": "^v([0-9]+\\.[0-9]+\\.[0-9]+)$"}
+  },
+  "check": "copilot",
+  "commands": {"copilot": "copilot"},
+  "env": {"COPILOT_AUTO_UPDATE": "false"},
+  "launcher": {
+    "name": "GitHub Copilot CLI",
+    "icon": "copilot-cli.png",
+    "exec": "copilot",
+    "terminal": true,
+    "comment": {
+      "vi": "Trợ lý lập trình AI của GitHub, chạy trong cửa sổ dòng lệnh",
+      "en": "GitHub's AI coding assistant, in a terminal window"
+    },
+    "categories": ["Development"]
+  }
+}

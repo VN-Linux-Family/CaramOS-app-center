@@ -158,6 +158,17 @@ def check_sha256(path: Path, expected: str) -> None:
         raise RecipeError(f"{path.name} does not match the sha256 the developer publishes")
 
 
+def check_sha512(path: Path, expected: str) -> None:
+    if not expected:
+        return
+    digest = hashlib.sha512()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    if digest.hexdigest() != expected.lower():
+        raise RecipeError(f"{path.name} does not match the sha512 the developer publishes")
+
+
 def work_dir() -> Path:
     """A new folder for downloads that only root can read until the download is checked."""
 

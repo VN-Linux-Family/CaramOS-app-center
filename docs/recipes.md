@@ -210,6 +210,14 @@ lists is refused.
   and may hold `{version}`. GitHub gives each asset's sha256 (`digest`), and the recipe checks it. Use github whenever
   the developer's own install script downloads from GitHub releases.
 - A plain `url` download works as in vendor-deb (`hosts`, `sha256`, `version`).
+- `{"page": {url, file, version, sha256 | sha512}, "hosts": […]}`: a page of the developer names the newest file and
+  its checksum, and the file's address holds a build number no rule can guess. `file` is a regex whose group is the
+  file's https address; `version` one whose group is the version in that address; `sha256` (or `sha512`) one whose
+  group is the checksum on the page, and `{file}` in it stands for the file's name, so the sum is the one in that
+  file's row. The page may be HTML or JSON (up to 2 MB), and every address must be on `hosts`. Examples: Android
+  Studio (developer.android.com/studio: the link and the sha256 column), the Antigravity IDE (the JSON its own updater
+  reads, with `sha256hash`), the Antigravity CLI (the manifest Google's install.sh reads, with `sha512`). Read the
+  install script, if there is one: the page it downloads from is the one to use.
 - `commands`: links in `/usr/local/bin` (`name: path inside the folder`). With `env`, they are small wrapper scripts
   instead. A command file that is not the App Center's stops the install.
 - `env`: variables for the app, set in the menu entry and the command wrappers. Use it to switch off the app's own
@@ -238,7 +246,9 @@ lists is refused.
 - Or an npm package instead of `download`: `"npm": {"package": "@scope/name", "node": 18, "scripts": false}`. The
   recipe installs Ubuntu's `nodejs` and `npm`, checks that `node --version` is at least `node`, and runs
   `npm install --global --prefix /opt/caramos-apps/<id> --ignore-scripts <package>@<latest>`. Noble has Node 18: if
-  the package's `engines.node` asks for more (`npm view <package> engines`), use its binary release instead.
+  the package's `engines.node` asks for more (`npm view <package> engines`), use its binary release instead. Cline
+  ships its program as a compiled binary in an npm package per platform (`@cline/cli-linux-x64`), with a small Node
+  wrapper: npm 18 only fetches it, and `commands` points at the binary, so Node's version does not matter.
   `scripts: true` only when the package cannot work without its install script, and after reading that script, since
   it runs as root.
 - Many CLIs update themselves into the home folder. Install the developer's system-wide build, turn its updater off

@@ -1,0 +1,21 @@
+{
+  "kind": "cli",
+  "name": "Kilo Code CLI",
+  "download": {
+    "github": {"repo": "Kilo-Org/kilocode", "asset": "kilo-linux-x64-baseline.tar.gz", "tag": "^v([0-9]+\\.[0-9]+\\.[0-9]+)$"}
+  },
+  "check": "kilo",
+  "commands": {"kilo": "kilo"},
+  "env": {"KILO_DISABLE_AUTOUPDATE": "1"},
+  "launcher": {
+    "name": "Kilo Code CLI",
+    "icon": "kilo.png",
+    "exec": "kilo",
+    "terminal": true,
+    "comment": {
+      "vi": "Trợ lý lập trình AI mã nguồn mở Kilo Code, chạy trong cửa sổ dòng lệnh",
+      "en": "The open-source Kilo Code AI coding agent, in a terminal window"
+    },
+    "categories": ["Development"]
+  }
+}

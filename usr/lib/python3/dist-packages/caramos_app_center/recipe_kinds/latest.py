@@ -10,11 +10,14 @@ with a plain User-Agent and nothing about the person or the computer.
     url download, no version      the URL as it is; no update check (the package's own repository updates it)
     github                        the repository's latest release (GitHub leaves out drafts and pre-releases): its tag
                                   gives the version, the asset its address, size and sha256 ("digest")
+    page                          a page of the developer names the file, and the file's sha256 or sha512 (Android
+                                  Studio's download page, the Antigravity CLI's manifest); the version is in the address
     npm                           the registry's "latest" version; npm checks what it downloads itself
 """
 
 from __future__ import annotations
 
+import html
 import json
 import re
 import urllib.error
@@ -29,7 +32,9 @@ USER_AGENT = "CaramOS-App-Center"
 TIMEOUT = 30
 MAX_TEXT = 64 * 1024
 MAX_JSON = 4 * 1024 * 1024
+MAX_PAGE = 2 * 1024 * 1024
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+SHA512_RE = re.compile(r"^[0-9a-fA-F]{128}$")
 GITHUB_API = "https://api.github.com/repos/{repo}/releases/latest"
 GITHUB_DOWNLOAD = "https://github.com/{repo}/releases/download/"
 NPM_REGISTRY = "https://registry.npmjs.org/{package}/latest"
@@ -45,6 +50,7 @@ class Release:
     url: str       # the file to download, after redirects for a "url" version
     sha256: str = ""
     size: int = 0  # 0 when unknown
+    sha512: str = ""  # a page that gives sha512 instead (the Antigravity CLI's manifest)
 
 
 class Fetcher(Protocol):
@@ -55,6 +61,10 @@ class Fetcher(Protocol):
     def text(self, url: str) -> str: ...
 
     def json(self, url: str) -> object: ...
+
+    def page(self, url: str) -> str:
+        """A web page (at most MAX_PAGE bytes): Android Studio's download page is 0.5 MB."""
+        ...
 
     def head(self, url: str) -> tuple[str, int]:
         """The address `url` leads to after redirects, and its Content-Length (0 when not given)."""
@@ -92,6 +102,9 @@ class UrllibFetcher:
 
     def json(self, url: str) -> object:
         return json.loads(self._read(url, MAX_JSON, {"Accept": "application/vnd.github+json"}))
+
+    def page(self, url: str) -> str:
+        return self._read(url, MAX_PAGE).decode("utf-8", errors="replace")
 
     def head(self, url: str) -> tuple[str, int]:
         request = urllib.request.Request(url, method="HEAD", headers=self.headers)
@@ -146,6 +159,8 @@ def newest(download: Download, fetch: Fetcher) -> Release:
 
     if download.github:
         return _newest_github(download, fetch)
+    if download.page is not None:
+        return _newest_page(download, fetch)
     url, size = download.url, 0
     version = ""
     if download.version is not None and download.version.source == "url":
@@ -164,6 +179,30 @@ def newest(download: Download, fetch: Fetcher) -> Release:
     if download.sha256_url:
         sha256 = sha256_from(fetch.text(download.sha256_url.replace("{version}", version)), file_name(url))
     return Release(version, url, sha256, size)
+
+
+def _newest_page(download: Download, fetch: Fetcher) -> Release:
+    page = download.page
+    assert page is not None
+    text = fetch.page(page.url)
+    found = re.search(page.file, text)
+    if found is None or not found.group(1):
+        raise ReleaseError(f"no download address on {page.url}")
+    # An address in HTML or JSON: entities undone, a space (Google's "Antigravity IDE.tar.gz") written as %20.
+    url = html.unescape(found.group(1)).replace("\\/", "/").replace(" ", "%20")
+    check_host(url, download.hosts)
+    version = _version(page.version, url, "the download address")
+    name = re.escape(file_name(url))
+    pattern, digits = (page.sha256, SHA256_RE) if page.sha256 else (page.sha512, SHA512_RE)
+    summed = re.search(pattern.replace("{file}", name), text)
+    if summed is None or not digits.fullmatch(summed.group(1) or ""):
+        raise ReleaseError(f"no checksum of {file_name(url)} on {page.url}")
+    try:   # only for the progress bar and the size on the Updates page
+        size = fetch.head(url)[1]
+    except Exception:  # noqa: BLE001 - a server that answers no HEAD still gives the file
+        size = 0
+    checksum = summed.group(1).lower()
+    return Release(version, url, checksum if page.sha256 else "", size, checksum if page.sha512 else "")
 
 
 def _newest_github(download: Download, fetch: Fetcher) -> Release:
