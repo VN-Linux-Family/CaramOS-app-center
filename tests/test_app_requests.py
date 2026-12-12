@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from caramos_app_center import app_requests
-from caramos_app_center.app_requests import AppRequest, FoundApp, RequestError, Store
+from caramos_app_center.app_requests import AppRequest, FoundApp, OpenRequest, RequestError, Store
 from test_search_view import NEEDS_DISPLAY, GtkCase, wait_for
 
 ID1 = "a" * 32
@@ -218,6 +218,41 @@ class StatusTests(TempStore):
                                                      saved["requests"][0]["seen"]))
 
 
+class OpenRequestsTests(TempStore):
+    """Help others find: the site's public list of the apps CaramOS users are looking for."""
+
+    def answer(self, rows) -> dict:
+        return {"searching": rows, "answered": [{"id": ID3, "name": "Zed", "state": "found"}]}
+
+    def test_lists_what_others_look_for_without_ours(self) -> None:
+        site = FakeSite(self.answer([
+            {"id": ID1, "name": "Lark  Suite", "ask_count": 3, "notes": ["chat ở công ty", "  họp  "],
+             "suggested": [{"slug": "mattermost", "name": "Mattermost", "votes": 2}], "software": None},
+            {"id": ID2, "name": "Photoshop", "ask_count": 1, "notes": [], "suggested": []}]))
+        others = app_requests.open_requests(http=site, skip={ID2})
+        self.assertEqual([("https://apps-api.vietnamlinuxfamily.net/api/app-requests", None)], site.calls)
+        self.assertEqual([OpenRequest(id=ID1, name="Lark Suite", ask_count=3, notes=("chat ở công ty", "họp"),
+                                      suggested=("Mattermost",))], others)
+        self.assertEqual("https://apps.vietnamlinuxfamily.net/community-help?suggest=" + ID1, others[0].help_url)
+
+    def test_odd_rows_are_left_out_and_the_list_is_short(self) -> None:
+        good = [{"id": f"{n:032x}", "name": f"App {n}"} for n in range(1, 15)]
+        site = FakeSite(self.answer([
+            "Lark", {"id": "../etc", "name": "Lark"}, {"id": ID1, "name": "x"}, {"id": ID2, "name": 7},
+            {"id": ID3, "name": "Zalo", "ask_count": "many", "notes": "chat", "suggested": [{"slug": "x"}, "y"]},
+            *good]))
+        others = app_requests.open_requests(http=site)
+        self.assertEqual(app_requests.MAX_OPEN, len(others))
+        self.assertEqual(OpenRequest(id=ID3, name="Zalo"), others[0])
+        self.assertEqual("App 1", others[1].name)
+
+    def test_odd_answers_are_refused(self) -> None:
+        for answer in (None, [], {"searching": "Lark"}, {"answered": []}):
+            with self.assertRaises(RequestError) as caught:
+                app_requests.open_requests(http=FakeSite(answer))
+            self.assertEqual("refused", caught.exception.kind)
+
+
 class LoginTests(TempStore):
     def test_due_only_with_waiting_requests_and_not_too_often(self) -> None:
         store = Store(self.path)
@@ -279,13 +314,14 @@ class RequestsViewTests(GtkCase, TempStore):
         GtkCase.setUp(self)
         TempStore.setUp(self)
 
-    def view(self, store=None, send=None, statuses=None):
+    def view(self, store=None, send=None, statuses=None, open_requests=None):
         from caramos_app_center.ui.requests import RequestsView
 
         self.installs, self.seen = [], []
         view = RequestsView(on_install=self.installs.append, on_seen=self.seen.append, store=store or Store(self.path),
                             send=send or (lambda name, note: AppRequest(id=ID1, name=name, note=note, asked=1.0)),
-                            statuses=statuses or (lambda ids: {}))
+                            statuses=statuses or (lambda ids: {}),
+                            open_requests=open_requests or (lambda skip=(): []))
         window = self.Gtk.Window()
         window.set_child(view)
         self.addCleanup(window.destroy)
@@ -374,6 +410,74 @@ class RequestsViewTests(GtkCase, TempStore):
         remove[0].emit("clicked")
         self.assertNotIn("Lark", self.labels(view))
         self.assertEqual([], Store.load().requests)
+
+    def opened(self) -> list[str]:
+        """Patch the web browser: the addresses the view opens."""
+
+        urls: list[str] = []
+        opener = patch("caramos_app_center.ui.requests.open_uri", lambda _widget, url: urls.append(url))
+        opener.start()
+        self.addCleanup(opener.stop)
+        return urls
+
+    def test_help_others_find_lists_their_apps_and_suggest_opens_the_site(self) -> None:
+        urls = self.opened()
+        lark = OpenRequest(id=ID2, name="Lark", ask_count=3, notes=("chat ở công ty",), suggested=("Mattermost",))
+        view = self.view(open_requests=lambda skip=(): [lark])
+        self.assertIn("Asking the apps site…", self.labels(view))
+        view.refresh()
+        wait_for(lambda: view.others is not None)
+        labels = self.labels(view)
+        for text in ("Help others find", "Lark", "3 asks", "See all on the Community help page"):
+            self.assertIn(text, labels)
+        self.assertIn("chat ở công ty · Suggested: Mattermost", labels)
+        self.click(view, "Suggest")
+        self.assertEqual(["https://apps.vietnamlinuxfamily.net/community-help?suggest=" + ID2], urls)
+        row = next(r for r in self.widgets(view, self.Gtk.ListBoxRow)
+                   if (r.get_tooltip_text() or "").endswith("community-help in the web browser"))
+        row.get_parent().emit("row-activated", row)
+        self.assertEqual("https://apps.vietnamlinuxfamily.net/community-help", urls[-1])
+
+    def test_our_own_requests_are_not_in_help_others_find(self) -> None:
+        Store(self.path, [AppRequest(id=ID1, name="Lark")]).save()
+        skipped = []
+        mine = OpenRequest(id=ID1, name="Lark")
+        view = self.view(open_requests=lambda skip=(): skipped.append(set(skip)) or [mine])
+        view.refresh()
+        wait_for(lambda: view.others is not None and not view.checking)
+        self.assertEqual([{ID1}], skipped)
+        self.assertNotIn("Suggest", self.buttons(view))
+        self.assertTrue(any(text.startswith("Nobody is looking for an app right now.") for text in self.labels(view)))
+
+    def test_a_list_that_cannot_be_read_says_so_and_is_asked_again(self) -> None:
+        asked = []
+
+        def fail(skip=()):
+            asked.append(1)
+            raise RequestError("network")
+
+        view = self.view(open_requests=fail)
+        view.refresh()
+        wait_for(lambda: not view.loading_others)
+        self.assertIn("Could not read the list from the apps site. Try again later.", self.labels(view))
+        self.assertIn("See all on the Community help page", self.labels(view))
+        view.refresh()
+        wait_for(lambda: not view.loading_others)
+        self.assertEqual(2, len(asked))
+
+    def test_the_list_is_asked_again_only_after_a_while(self) -> None:
+        from caramos_app_center.ui import requests
+
+        asked = []
+        view = self.view(open_requests=lambda skip=(): asked.append(1) or [])
+        view.refresh()
+        wait_for(lambda: view.others is not None)
+        view.refresh()
+        self.assertEqual(1, len(asked))
+        view.others_at -= requests.OTHERS_EVERY + 1
+        view.refresh()
+        wait_for(lambda: not view.loading_others)
+        self.assertEqual(2, len(asked))
 
 
 if __name__ == "__main__":
