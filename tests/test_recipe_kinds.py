@@ -2,10 +2,13 @@
 folder of their own, with fake commands and a fake network (docs/recipes.md)."""
 
 import base64
+import gzip
 import hashlib
 import io
 import json
 import os
+import shutil
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -74,6 +77,7 @@ class FakeSystem:
         self.remotes = {}
         self.flatpaks = {}  # app -> origin
         self.node = "v18.19.1"
+        self.users = set()
 
     def __call__(self, args, *, input=None, capture=False, on_line=None):
         self.calls.append(list(args))
@@ -100,6 +104,16 @@ class FakeSystem:
             return system.Done(0)
         if program == "flatpak":
             return self.flatpak(args)
+        if program == "getent":
+            return system.Done(0 if args[-1] in self.users else 2, f"{args[-1]}:x:999:999::/:/bin/false\n")
+        if program == "useradd":
+            self.users.add(args[-1])
+            home = Path(self.root) / args[args.index("-d") + 1].lstrip("/")
+            home.mkdir(parents=True, exist_ok=True)
+            return system.Done(0)
+        if program == "userdel":
+            self.users.discard(args[-1])
+            return system.Done(0)
         if program == "node":
             return system.Done(0, self.node + "\n")
         if program == "npm":
@@ -171,9 +185,10 @@ class SpecTests(unittest.TestCase):
                           "chatgpt", "claude-code", "claude-desktop", "cline", "codex", "copilot-cli", "crush",
                           "cursor", "dbeaver", "devin-cli", "devin-desktop", "docker", "element", "gitkraken",
                           "goose", "heidisql", "hoppscotch", "insomnia", "kilo", "kiro", "lm-studio", "mattermost",
-                          "mongodb-compass", "navicat-premium-lite", "notion", "opencode", "opencode-desktop",
-                          "pgadmin4", "postman", "rocketchat", "signal", "slack", "sublime-merge", "sublime-text",
-                          "tabby", "tableplus", "teamviewer", "termius", "vscode", "warp", "wechat", "zed"],
+                          "mongodb-compass", "navicat-premium-lite", "notion", "ollama", "opencode",
+                          "opencode-desktop", "pgadmin4", "postman", "rocketchat", "signal", "slack", "sublime-merge",
+                          "sublime-text", "tabby", "tableplus", "teamviewer", "termius", "vscode", "warp", "wechat",
+                          "zed"],
                          names)
         by_recipe = {app.recipe: app for app in catalog.apps.values() if app.method == "recipe"}
         for name in names:
@@ -885,6 +900,98 @@ class PageDownloadTests(KindCase):
         self.assertTrue(any("matches the developer's sha512" in line for line in self.lines), self.lines)
         install.remove(self.ctx, cli)
         self.assertFalse(self.file("/usr/local/bin/agy").exists())
+
+
+def tar_zst(files):
+    raw = tar_gz(files)
+    plain = gzip.decompress(raw)
+    return subprocess.run(["zstd", "-q", "-c"], input=plain, stdout=subprocess.PIPE, check=True).stdout
+
+
+@unittest.skipIf(shutil.which("zstd") is None, "zstd is not installed")
+class ServiceTests(KindCase):
+    """Ollama: a .tar.zst from GitHub, and its server as a systemd service of its own user."""
+
+    def setUp(self):
+        super().setUp()
+        self.ollama = spec.load(SPECS / "ollama.json")
+        self.release("0.40.22", tar_zst({"bin/ollama": b"server", "lib/ollama/libggml.so": b"lib"}))
+
+    def release(self, version, data):
+        url = f"https://github.com/ollama/ollama/releases/download/v{version}/ollama-linux-amd64.tar.zst"
+        self.fetch.json_by_url[latest.GITHUB_API.format(repo="ollama/ollama")] = {
+            "tag_name": f"v{version}", "assets": [{"name": "ollama-linux-amd64.tar.zst", "size": len(data),
+                                                   "browser_download_url": url,
+                                                   "digest": "sha256:" + hashlib.sha256(data).hexdigest()}]}
+        self.downloads[url] = ("https://release-assets.githubusercontent.com/x", data)
+
+    def test_install_update_and_remove(self):
+        install.install(self.ctx, self.ollama)
+        self.assertEqual(b"server", self.file("/opt/caramos-apps/ollama/bin/ollama").read_bytes())
+        self.assertEqual(b"lib", self.file("/opt/caramos-apps/ollama/lib/ollama/libggml.so").read_bytes())
+        unit = self.file("/etc/systemd/system/ollama.service").read_text()
+        self.assertIn("ExecStart=/opt/caramos-apps/ollama/bin/ollama serve\nUser=ollama\nGroup=ollama\n", unit)
+        self.assertIn("WantedBy=multi-user.target\n", unit)
+        self.assertEqual([["useradd", "-r", "-s", "/bin/false", "-U", "-m", "-d", "/usr/share/ollama", "ollama"]],
+                         self.fake.ran("useradd"))
+        self.assertTrue(self.fake.ran("systemctl", "enable", "ollama.service"))
+        self.assertTrue(self.fake.ran("systemctl", "restart", "ollama.service"))
+        self.assertTrue(self.fake.ran("apt-get", "zstd"))
+        self.assertTrue(json.loads(self.file("/var/lib/caramos-app-center/recipes/ollama.json").read_text())["service_user"])
+        # An update: the new files, the service restarted, the user made once.
+        self.release("0.40.23", tar_zst({"bin/ollama": b"server2", "lib/ollama/libggml.so": b"lib2"}))
+        install.install(self.ctx, self.ollama)
+        self.assertEqual(b"server2", self.file("/opt/caramos-apps/ollama/bin/ollama").read_bytes())
+        self.assertEqual(1, len(self.fake.ran("useradd")))
+        self.assertEqual(2, len(self.fake.ran("systemctl", "restart", "ollama.service")))
+        self.write("/usr/share/ollama/.ollama/models/blob", "model")
+        install.remove(self.ctx, self.ollama)
+        self.assertTrue(self.fake.ran("systemctl", "disable", "--now", "ollama.service"))
+        self.assertEqual([["userdel", "ollama"]], self.fake.ran("userdel"))
+        self.assertEqual([], self.fake.ran("groupdel"))   # userdel took the group
+        for path in ("/etc/systemd/system/ollama.service", "/usr/share/ollama", "/opt/caramos-apps/ollama",
+                     "/usr/local/bin/ollama"):
+            self.assertFalse(self.file(path).exists(), path)
+
+    def test_a_user_and_a_unit_of_someone_else(self):
+        # An Ollama installed by hand before: its unit stops the install; its user and models stay.
+        self.write("/etc/systemd/system/ollama.service", "[Service]\nExecStart=/usr/bin/ollama serve\n")
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, self.ollama)
+        self.file("/etc/systemd/system/ollama.service").unlink()
+        self.fake.users.add("ollama")
+        self.write("/usr/share/ollama/.ollama/models/blob", "model")
+        install.install(self.ctx, self.ollama)
+        self.assertEqual([], self.fake.ran("useradd"))
+        install.remove(self.ctx, self.ollama)
+        self.assertEqual([], self.fake.ran("userdel"))
+        self.assertTrue(self.file("/usr/share/ollama/.ollama/models/blob").exists())
+        # A home with no user: not the App Center's to take.
+        self.fake.users.clear()
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, self.ollama)
+
+    def test_a_broken_or_hostile_zst(self):
+        for bad in (b"\x28\xb5\x2f\xfd" + b"not zstd", tar_zst({"../../etc/evil": b"x", "bin/ollama": b"s"})):
+            self.release("0.40.22", bad)
+            with self.assertRaises(system.RecipeError):
+                install.install(self.ctx, self.ollama)
+            self.assertFalse(self.file("/opt/caramos-apps/ollama").exists())
+            self.assertFalse(self.file("/etc/evil").exists())
+            self.assertFalse(self.file("/etc/systemd/system/ollama.service").exists())
+
+    def test_the_service_spec(self):
+        raw = raw_spec("ollama")
+        for change in (lambda r: r["service"].update(home="/usr/share/doc/ollama"),
+                       lambda r: r["service"].update(home="/home/ollama"),
+                       lambda r: r["service"].update(exec="bin/ollama serve"),
+                       lambda r: r["service"].update(args="serve; rm -rf /"),
+                       lambda r: r["service"].update(user="Root"),
+                       lambda r: r["service"].pop("user")):
+            broken = json.loads(json.dumps(raw))
+            change(broken)
+            with self.assertRaises(spec.SpecError):
+                spec.parse("ollama", broken)
 
 
 class CliTests(KindCase):

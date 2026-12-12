@@ -1,0 +1,29 @@
+{
+  "kind": "cli",
+  "name": "Ollama",
+  "download": {
+    "github": {"repo": "ollama/ollama", "asset": "ollama-linux-amd64.tar.zst", "tag": "^v([0-9]+\\.[0-9]+\\.[0-9]+)$"}
+  },
+  "needs": ["zstd"],
+  "check": "bin/ollama",
+  "commands": {"ollama": "bin/ollama"},
+  "service": {
+    "name": "ollama",
+    "description": "Ollama Service",
+    "exec": "bin/ollama",
+    "args": "serve",
+    "user": "ollama",
+    "home": "/usr/share/ollama"
+  },
+  "launcher": {
+    "name": "Ollama",
+    "icon": "ollama.png",
+    "exec": "bin/ollama",
+    "terminal": true,
+    "comment": {
+      "vi": "Chạy mô hình AI ngay trên máy, trong cửa sổ dòng lệnh",
+      "en": "Run AI models on your own computer, in a terminal window"
+    },
+    "categories": ["Development"]
+  }
+}

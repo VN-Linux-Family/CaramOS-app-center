@@ -2205,6 +2205,32 @@
       "keywords": {"vi": ["lập trình android", "làm app điện thoại", "viết app", "kotlin", "java"], "en": ["android", "mobile app", "kotlin", "java", "ide", "sdk"]}
     },
     {
+      "id": "ollama",
+      "name": "Ollama",
+      "category": "tools",
+      "icon": "ollama.png",
+      "summary": {"vi": "Chạy mô hình AI ngay trên máy, không cần gửi dữ liệu lên mạng", "en": "Run AI models on your own computer, without sending your data online"},
+      "pros": {
+        "vi": ["Mã nguồn mở (MIT), bản chính hãng từ trang GitHub của Ollama, cài như hướng dẫn cài tay của hãng; App Center báo khi có bản mới", "Chạy mô hình AI trên máy: dữ liệu không rời máy, không cần tài khoản", "Nhiều app khác dùng được (Goose, OpenCode, AnythingLLM...), qua địa chỉ localhost:11434"],
+        "en": ["Open source (MIT), Ollama's own build from its GitHub page, set up as the developer's manual install says; the App Center tells you about new versions", "Runs AI models on your computer: your data stays on it, no account needed", "Many other apps can use it (Goose, OpenCode, AnythingLLM...) at localhost:11434"]
+      },
+      "cons": {
+        "vi": ["Nặng: tải về 1,7 GB, cài xong khoảng 2,6 GB; mỗi mô hình tải thêm từ vài trăm MB tới vài chục GB", "Mô hình lớn cần nhiều RAM và card đồ họa NVIDIA; không có thì chỉ chạy được mô hình nhỏ, chậm. Card AMD cần thêm gói ROCm, chưa có ở đây", "Dùng bằng dòng lệnh, giao diện tiếng Anh"],
+        "en": ["Heavy: a 1.7 GB download, about 2.6 GB installed; each model adds from a few hundred MB to tens of GB", "Big models need a lot of RAM and an NVIDIA graphics card; without one only small models run, slowly. AMD cards need the ROCm package, not included here", "Used from the command line, English interface"]
+      },
+      "size_mb": 2700,
+      "website": "https://ollama.com/",
+      "install": {"recipe": "ollama"},
+      "source": "cli",
+      "detect": {"file": "/opt/caramos-apps/ollama/bin/ollama"},
+      "remove_note": {
+        "vi": "Gỡ Ollama xóa luôn các mô hình đã tải (trong /usr/share/ollama) và người dùng hệ thống ollama, như hướng dẫn gỡ của hãng.",
+        "en": "Removing Ollama also deletes the models it downloaded (in /usr/share/ollama) and its ollama system user, as the developer's uninstall steps do."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (MIT), dùng miễn phí. Mỗi mô hình có giấy phép riêng.", "en": "Open source (MIT), free. Each model has its own licence."}},
+      "keywords": {"vi": ["ai chạy trên máy", "mô hình ngôn ngữ", "chatbot offline", "llm", "trợ lý ai"], "en": ["local ai", "llm", "language model", "offline", "llama", "server"]}
+    },
+    {
       "id": "notion",
       "name": "Notion",
       "category": "office",
