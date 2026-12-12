@@ -121,7 +121,8 @@ class SearchView(Adw.Bin):
                  load_apt_apps: Callable[[], list[apt_apps.AptApp]] | None = None,
                  on_ask: Callable[[str], None] | None = None) -> None:
         """installed: the catalog's installed app ids; installed_flatpaks: the Flatpak ids on this computer.
-        on_catalog_action(app, "install" | "remove"); on_flathub(site app, "install" | "open" | "remove").
+        on_catalog_action(app, "install" | "remove" | "report"); on_flathub(site app, "install" | "open" | "remove" |
+        "report").
         monitor: the network monitor (Gio.NetworkMonitor) and online(): the window's network test. While the page says
         "No Internet connection", the network coming back asks the site again, as Try again does.
         icons: the window's icon loader; without one the view makes its own. load_apt_apps(): the Ubuntu archive's apps
@@ -864,7 +865,8 @@ class SearchView(Adw.Bin):
         view = Adw.ToolbarView()
         view.add_top_bar(Adw.HeaderBar())
         action = self._catalog_action(app)
-        view.set_content(scrolled(clamp(detail_content(app, action))))
+        view.set_content(scrolled(clamp(detail_content(app, action,
+                                                       on_report=lambda: self._on_catalog_action(app, "report")))))
         self._push_detail(Adw.NavigationPage(title=app.name, tag="detail", child=view))
         self._detail_shown = False   # no newer answers: the catalog's pages do not come from the site
         self._detail_apply = lambda: self._fill_catalog_action(action, app)

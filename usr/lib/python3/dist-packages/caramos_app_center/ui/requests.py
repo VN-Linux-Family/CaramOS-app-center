@@ -6,6 +6,10 @@ the site's Community help page. Signed in, the requests follow the account (owne
 the list brings the ones asked on the person's other computers; signing in asks the site again, signing out takes the
 account's off the list. The work without GTK is in app_requests.py. Find apps opens this section, with the words typed
 there, when a search finds nothing.
+
+The reports sent with Report this app (owner 2026-12-12, ui/report.py) are listed here too, with the CaramOS team's
+status and reply: this section is the one place where the person hears back. They follow the account the same way
+(app_reports.py).
 """
 
 from __future__ import annotations
@@ -16,8 +20,9 @@ from collections.abc import Callable
 
 from gi.repository import Adw, GLib, Gtk
 
-from .. import account, app_requests
+from .. import account, app_reports, app_requests
 from ..account import Account, AccountError
+from ..app_reports import ReportStatus, ReportStore
 from ..app_requests import AppRequest, Checked, OpenRequest, RequestError, Store
 from ..i18n import _, ngettext
 from .account import AccountState, ask_sign_in, error_text as account_error_text, locale
@@ -53,9 +58,11 @@ class RequestsView(Gtk.Box):
     def __init__(self, *, on_install: Callable[[str], None], on_seen: Callable[[int], None],
                  store: Store | None = None, send=app_requests.send, check=app_requests.check,
                  open_requests=app_requests.open_requests, account_state: AccountState | None = None,
-                 search_apps: Callable[[str], list] | None = None, on_toast: Callable[[str], None] | None = None) -> None:
+                 search_apps: Callable[[str], list] | None = None, on_toast: Callable[[str], None] | None = None,
+                 reports: ReportStore | None = None, reports_mine=app_reports.mine) -> None:
         """on_install(link): open an install link (caramos-app://install/<id>) in the App Center. on_seen(n): the number
-        of answers not seen yet, for the sidebar (0 once this section showed them)."""
+        of answers not seen yet, requests' and reports', for the sidebar (0 once this section showed them).
+        reports_mine(device, token=, account=): the site's answers to the reports (app_reports.mine)."""
 
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.on_install = on_install
@@ -75,6 +82,11 @@ class RequestsView(Gtk.Box):
         self.others_error: Exception | None = None
         self.others_at = 0.0
         self.loading_others = False
+        self.reports = reports or ReportStore.load()
+        self._reports_mine = reports_mine
+        self.checking_reports = False
+        self.reports_again = False
+        self.reports_error: Exception | None = None
 
         self.name = Adw.EntryRow(title=_("App name"))
         self.name.connect("changed", lambda *_args: self._update_button())
@@ -100,10 +112,12 @@ class RequestsView(Gtk.Box):
         ask.append(self.sent_error)
 
         self.list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.reports_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.others_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         page = page_box()
         page.append(ask)
         page.append(self.list_box)
+        page.append(self.reports_box)
         page.append(self.others_box)
         view = Adw.ToolbarView(content=scrolled(clamp(page)))
         view.add_top_bar(Adw.HeaderBar())
@@ -111,8 +125,10 @@ class RequestsView(Gtk.Box):
         self._update_button()
         self.account_email = self._email()     # the account the list is for ("" signed out)
         self.store.keep_account(self.account_email)
+        self.reports.keep_account(self.account_email)
         self._draw_privacy()
         self._draw()
+        self._draw_reports()
         self._draw_others()
         if account_state is not None:
             account_state.connect(self._account_changed)
@@ -132,8 +148,11 @@ class RequestsView(Gtk.Box):
 
         if self.store.keep_account(self._email()):
             self._save()
+        if self.reports.keep_account(self._email()):
+            self._save_reports()
         self._draw_privacy()
         self._draw()
+        self._draw_reports()
         self._draw_others()
         if self._email() == self.account_email:
             return     # the same account (new tokens, a confirmed email): nothing to ask
@@ -142,6 +161,8 @@ class RequestsView(Gtk.Box):
             self.again = True
         else:
             self.refresh(seen=self.get_mapped())
+        if self.checking_reports:
+            self.reports_again = True
 
     def _draw_privacy(self) -> None:
         if self._member() is None:
@@ -202,6 +223,7 @@ class RequestsView(Gtk.Box):
         answers as seen (seen=False: the section is not on the screen, the sidebar counts them). Only the asking runs
         in a thread; the answers change the list here, so a request sent meanwhile is kept."""
 
+        self._refresh_reports(seen)
         if self.checking:   # the sidebar opens the section twice for one click (selected, then activated)
             return
         self.store = Store.load(self.store.path)
@@ -252,10 +274,12 @@ class RequestsView(Gtk.Box):
 
     def _seen(self, seen: bool = True) -> None:
         if not seen:
-            self.on_seen(len(self.store.unseen()))
+            self.on_seen(len(self.store.unseen()) + len(self.reports.unseen()))
             return
         if self.store.mark_seen():
             self._save()
+        if self.reports.mark_seen():
+            self._save_reports()
         self.on_seen(0)
 
     def _remove(self, request: AppRequest) -> None:
@@ -283,6 +307,108 @@ class RequestsView(Gtk.Box):
             description = _("The answers come from the Vietnam Linux Family. Found apps install from here.")
         title = _("Your requests") if signed_in else _("Asked from this computer")
         self.list_box.append(section(title, listbox, description=description))
+
+    # The reports (Report this app) ----------------------------------------------------------------
+
+    def reports_changed(self) -> None:
+        """A report was just sent (ui/report.py): it joins the list."""
+
+        self.reports = ReportStore.load(self.reports.path)
+        self.reports.keep_account(self._email())
+        self._draw_reports()
+
+    def _save_reports(self) -> None:
+        try:
+            self.reports.save()
+        except OSError:
+            pass
+
+    def _refresh_reports(self, seen: bool) -> None:
+        """Ask the site for the reports' status and reply (signed in, the account's too), as for the requests."""
+
+        if self.checking_reports:
+            return
+        self.reports = ReportStore.load(self.reports.path)
+        if self.reports.keep_account(self._email()):
+            self._save_reports()
+        if not self.reports.reports and self._member() is None:
+            self._draw_reports()
+            return
+        self.checking_reports = True
+        self._draw_reports()
+
+        def done(rows, error) -> None:
+            self.checking_reports = False
+            self.reports_error = error
+            if error is None:
+                self.reports.take(rows)
+                self.reports.keep_account(self._email())   # signed out while the site was asked
+                self._save_reports()
+            self._seen(seen)
+            self._draw_reports()
+            if self.reports_again:
+                self.reports_again = False
+                self._refresh_reports(self.get_mapped())
+
+        def ask(token: str = "", email: str = ""):
+            return self._reports_mine(app_reports.device_id(), token=token, account=email)
+
+        def signed_in(rows, error) -> None:
+            if isinstance(error, AccountError):     # the token could not be renewed: this computer's reports only
+                background(ask, done)
+            else:
+                done(rows, error)
+
+        if self._member() is None:
+            background(ask, done)
+        else:
+            self.account_state.run(lambda member: ask(member.token, member.email), signed_in)
+
+    def _draw_reports(self) -> None:
+        while (child := self.reports_box.get_first_child()) is not None:
+            self.reports_box.remove(child)
+        if not self.reports.reports:
+            return
+        listbox = boxed_list()
+        for report in self.reports.reports:
+            listbox.append(self._report_row(report))
+        if self.checking_reports:
+            description = _("Asking the apps site…")
+        elif self.reports_error is not None:
+            description = error_text(self.reports_error, asking=True)
+        else:
+            description = _("Only the CaramOS team reads them. Its answers show here.")
+        self.reports_box.append(section(_("Your reports"), listbox, description=description))
+
+    @staticmethod
+    def _report_row(report: ReportStatus) -> Adw.ActionRow:
+        from .report import kind_text
+
+        about = [kind_text(report.kind)]
+        if report.created and report.account:
+            about.append(_("Sent on %s from another computer") % _date(report.created))
+        elif report.account:
+            about.append(_("Sent from another computer"))
+        elif report.created:
+            about.append(_("Sent on %s") % _date(report.created))
+        subtitle = " · ".join(about)
+        if report.reply:
+            subtitle += "\n" + _("CaramOS team: %s") % report.reply
+        row = Adw.ActionRow(title=GLib.markup_escape_text(report.app_name or report.app_id),
+                            subtitle=GLib.markup_escape_text(subtitle), subtitle_lines=6)
+        fixed = report.status == "fixed"
+        icon = {"new": "mail-send-symbolic", "looking": "system-search-symbolic", "fixed": "object-select-symbolic",
+                "wont_fix": "action-unavailable-symbolic"}.get(report.status, "mail-send-symbolic")
+        image = Gtk.Image(icon_name=icon, pixel_size=16, valign=Gtk.Align.CENTER)
+        image.add_css_class("success" if fixed else "dim-label")
+        row.add_prefix(image)
+        state = secondary(app_reports.status_text(report.status), wrap=False)
+        state.set_valign(Gtk.Align.CENTER)
+        if fixed:
+            state.remove_css_class("dim-label")
+            state.add_css_class("success")
+        row.add_suffix(state)
+        return row
 
     # Help others find ----------------------------------------------------------------------------
 

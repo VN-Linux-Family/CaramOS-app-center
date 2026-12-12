@@ -471,6 +471,8 @@ class UpdatesPage(Adw.Bin):
                            {key: code for part in parts for key, code in part.codes.items()},
                            [line for part in parts for line in part.logs],
                            {key: event for part in parts for key, event in part.events.items()})
+        if not result.cancelled:
+            record_update_logs(steps, result)
         # What the job updated leaves the page and the count now; the scan below says what is really left.
         ids, system = updates_text.updated_in_job(view, steps, result)
         if ids or system:
@@ -530,3 +532,19 @@ class UpdatesPage(Adw.Bin):
 
 def _error_sentence() -> str:
     return _("Something went wrong while looking for updates. Try again.")
+
+
+KEEP_EACH = 20   # an update of more things than this keeps the log only for the ones that failed
+
+
+def record_update_logs(steps, result: JobResult) -> None:
+    """Report this app (app_logs.py): the job's log kept for each package or Flatpak it updated, so a report about one
+    of them carries it. A big update keeps it only for those that failed, not a copy per package."""
+
+    from .. import app_logs
+
+    items = list(dict.fromkeys(item for _verb, ids in steps for item in ids))
+    failed = set(result.failed)
+    for item in items:
+        if item in failed or len(items) <= KEEP_EACH:
+            app_logs.record((item,), "update", result.logs, ok=item not in failed)

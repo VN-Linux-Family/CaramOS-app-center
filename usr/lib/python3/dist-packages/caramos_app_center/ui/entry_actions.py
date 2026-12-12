@@ -14,12 +14,14 @@ from gi.repository import Adw
 
 from ..i18n import _
 
-from .. import problem
+from .. import app_logs, app_reports, problem
 from ..catalog import App, data_dir
 from .jobs import JobResult, JobState
 
 # What an entry's buttons do besides opening it and its services (rowmodel.entry_steps).
 ENTRY_ACTIONS = ("update", "reinstall", "remove")
+# What failed, as a report says it (app_reports.ACTIONS): reinstalling is installing; Updates' "update-all" is updating.
+REPORT_ACTIONS = {"update": "update", "reinstall": "install", "remove": "remove", "update-all": "update"}
 
 
 class EntryActions:
@@ -93,6 +95,9 @@ class EntryActions:
             return
         if action == "open-tool":
             self.window._launch(rowmodel.tool_desktop_id(entry.tool))
+            return
+        if action == "report":   # Report this app (ui/report.py)
+            self.window.report_app(app_reports.subject_of_entry(entry))
             return
         if self.window._busy():
             return
@@ -281,6 +286,9 @@ class EntryActions:
 
         from .. import rowmodel
 
+        if action in ENTRY_ACTIONS and not result.cancelled:   # kept for Report this app (app_logs.py)
+            app_logs.record(app_reports.subject_of_entry(entry).log_keys, REPORT_ACTIONS[action], result.logs,
+                            ok=result.ok)
         if action == "update" and result.ok and not result.cancelled:
             self.window.inventory.drop_updates({entry.id})   # the row and the count go now; the scan says what is left
         if not self.window.get_visible():
@@ -311,14 +319,38 @@ class EntryActions:
         dialog = Adw.AlertDialog(heading=text.heading, body=text.body)
         if text.details:
             dialog.set_extra_child(dialogs.details_list(text.details))
+        reportable = action in REPORT_ACTIONS
+        if reportable:
+            dialog.add_response("report", _("Report to the CaramOS team"))
         if helped:
             dialog.add_response("help", _("Ask for help"))
         dialog.add_response("close", _("Close"))
         dialog.set_default_response("close")
         dialog.set_close_response("close")
-        dialog.connect("response", lambda _dialog, response: self._ask_help(entry, action, steps, result, when)
-                       if response == "help" else None)
+
+        def answered(_dialog, response: str) -> None:
+            if response == "help":
+                self._ask_help(entry, action, steps, result, when)
+            elif response == "report":
+                self._report(entry, action, steps, result, when if helped else None)
+
+        dialog.connect("response", answered)
         dialog.present(self.window)
+
+    def _report(self, entry, action: str, steps, result: JobResult, when: datetime | None) -> None:
+        """Report to the CaramOS team: the report dialog with the kind chosen and this job's log. when: Ask for help is
+        there too (Feedback & Help is on this computer)."""
+
+        reasons = "; ".join(f"{item}: {result.events.get(item, {}).get('error') or result.codes.get(item) or ''}"
+                            for item in result.failed)
+        if hasattr(entry, "packages"):
+            subject = app_reports.subject_of_entry(entry)
+        else:   # Updates' stand-in: the first thing that did not update names the report
+            first = result.failed[0] if result.failed else entry.id
+            subject = app_reports.Subject(app_reports.clean_app_id(first), entry.name, "updates", tuple(result.failed))
+        on_help = (lambda: self._ask_help(entry, action, steps, result, when)) if when is not None else None
+        self.window.report_app(subject, kind="install", action=REPORT_ACTIONS[action], error=reasons,
+                               lines=list(result.logs), on_help=on_help)
 
     def _ask_help(self, entry, action: str, steps, result: JobResult, when: datetime) -> None:
         """Ask for help with an entry's failed job. problem.py speaks of apps: the entry stands in as one, with the

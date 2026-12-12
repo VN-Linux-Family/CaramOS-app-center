@@ -487,23 +487,28 @@ def notice_text(fresh: list[AppRequest]) -> tuple[str, str]:
 
 def at_login(*, store: Store | None = None, http: Callable[..., object] = _http,
              notify: Callable[[str, str], None] | None = None, wait_network: Callable[[], bool] | None = None,
-             signed_in: Callable[[], object] | None = None) -> int:
+             signed_in: Callable[[], object] | None = None, reports=None) -> int:
     """Run in its own process at login (caramos-app-center --first-run starts it): ask about the waiting requests (and,
-    signed in, the account's) at most every LOGIN_EVERY, and tell the person about new answers. signed_in(): the
-    account with a good token (account.signed_in_now, which renews it); when it cannot be renewed, this computer's
-    requests are asked without it, and the window signs out."""
+    signed in, the account's) and the install reports still waiting for the team (app_reports.py), each at most
+    every LOGIN_EVERY, and tell the person about new answers. signed_in(): the account with a good token
+    (account.signed_in_now, which renews it); when it cannot be renewed, this computer's are asked without it, and the
+    window signs out. reports: the install reports' store."""
 
-    from . import account as accounts
+    from . import account as accounts, app_reports
 
     store = store or Store.load()
+    reports = reports or app_reports.ReportStore.load()
     kept = accounts.load()
     email = kept.email if kept is not None else ""
-    if store.keep_account(email):
-        try:
-            store.save()
-        except OSError:
-            pass
-    if not due(store, signed_in=kept is not None):
+    for known in (store, reports):
+        if known.keep_account(email):
+            try:
+                known.save()
+            except OSError:
+                pass
+    asks = due(store, signed_in=kept is not None)
+    tells = app_reports.due(reports, signed_in=kept is not None)
+    if not asks and not tells:
         return 0
     if wait_network is not None and not wait_network():
         return 0
@@ -515,12 +520,30 @@ def at_login(*, store: Store | None = None, http: Callable[..., object] = _http,
             member = None
         if member is not None and getattr(member, "email", "") == email:
             token = member.token
-    try:
-        fresh = refresh(store, http=http, token=token, account=email if token else "")
-    except (RequestError, OSError):
-        return 0
-    if fresh:
-        (notify or _notify)(*notice_text(fresh))
+    signed = {"token": token, "account": email if token else ""}
+    # Run as a module, this file is __main__ and app_reports has its own copy of it: both kinds of RequestError.
+    failures = (RequestError, app_reports.RequestError, OSError)
+    notices = []
+    if asks:
+        try:
+            fresh = refresh(store, http=http, **signed)
+        except failures:
+            fresh = []
+        if fresh:
+            notices.append(notice_text(fresh))
+    if tells:
+        try:
+            news = app_reports.refresh(reports, http=http, **signed)
+        except failures:
+            news = []
+        if news:
+            notices.append(app_reports.notice_text(news))
+    if len(notices) > 1:
+        from .i18n import _
+
+        notices = [(_("News in Ask for an app"), "; ".join(title for title, _body in notices))]
+    if notices:
+        (notify or _notify)(*notices[0])
     return 0
 
 
@@ -568,9 +591,11 @@ def start_login_check() -> None:
     import subprocess
     import sys
 
-    from . import account
+    from . import account, app_reports
 
-    if not due(Store.load(), signed_in=account.account_file().exists()):
+    signed_in = account.account_file().exists()
+    if not due(Store.load(), signed_in=signed_in) and \
+            not app_reports.due(app_reports.ReportStore.load(), signed_in=signed_in):
         return
     try:
         subprocess.Popen([sys.executable, "-m", "caramos_app_center.app_requests", "--at-login"],

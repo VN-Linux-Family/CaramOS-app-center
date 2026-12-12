@@ -49,6 +49,12 @@ class FakeSite:
         return self.answer(url, body) if callable(self.answer) else self.answer
 
 
+def requests_tokens(site: FakeSite) -> list[str]:
+    """The tokens of the calls about requests (signed in, the login check asks about install reports too)."""
+
+    return [token for (url, _body), token in zip(site.calls, site.tokens) if "/app-requests" in url]
+
+
 def found(slug="chitup-office", name="CHITUP Office", install_id="chitup-office") -> dict:
     return {"slug": slug, "name": name, "install_id": install_id, "url": f"https://apps.vietnamlinuxfamily.net/app/{slug}"}
 
@@ -416,7 +422,7 @@ class LoginTests(TempStore):
                                        "asked_at": ASKED_AT}]})
         app_requests.at_login(store=store, http=site, notify=lambda *text: told.append(text),
                               signed_in=lambda: member(token="tok-2"))
-        self.assertEqual(["tok-2"], site.tokens)
+        self.assertEqual(["tok-2"], requests_tokens(site))
         self.assertEqual([("Office is in the App Center now",
                            "The app you asked for was found. Open the App Center to install it.")], told)
         self.assertEqual([(ID2, LAN, False)], [(r.id, r.account, r.seen) for r in Store.load().requests])
@@ -430,7 +436,7 @@ class LoginTests(TempStore):
 
         site = FakeSite({"requests": [{"id": ID1, "state": "searching", "app": None}]})
         app_requests.at_login(store=store, http=site, notify=lambda *text: None, signed_in=expired)
-        self.assertEqual([""], site.tokens)
+        self.assertEqual([""], requests_tokens(site))
         self.assertEqual([ID1, ID2], [r.id for r in Store.load().requests])   # the window signs out, not this
 
     def test_the_login_check_drops_the_requests_of_an_account_signed_out(self) -> None:
@@ -479,7 +485,8 @@ class RequestsViewTests(GtkCase, TempStore):
         view = RequestsView(on_install=self.installs.append, on_seen=self.seen.append, store=store or Store(self.path),
                             send=send or (lambda name, note: AppRequest(id=ID1, name=name, note=note, asked=1.0)),
                             check=check or (lambda ids: Checked()),
-                            open_requests=open_requests or (lambda skip=(): []), account_state=account_state)
+                            open_requests=open_requests or (lambda skip=(): []), account_state=account_state,
+                            reports_mine=lambda device, **signed: [])
         window = self.Gtk.Window()
         window.set_child(view)
         self.addCleanup(window.destroy)

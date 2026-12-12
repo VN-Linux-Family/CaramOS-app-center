@@ -67,9 +67,9 @@ class EntryDetailPage(Adw.NavigationPage):
                  on_service: Callable[[str, str, str], None], on_autostart: Callable[[AutostartItem, bool], None],
                  on_logs: Callable[[str, str], None]) -> None:
         """inventory: the scan the entry comes from (its units and start-at-login files). on_action(action) for the
-        buttons beside the name (update, reinstall, remove, open, open-tool); on_service(verb, unit, scope) for start,
-        stop, restart, enable and disable, once the person agreed to a warning; on_autostart(item, enabled) for a
-        start-at-login switch; on_logs(unit, scope) for View logs."""
+        buttons beside the name (update, reinstall, remove, open, open-tool) and Report this app (report);
+        on_service(verb, unit, scope) for start, stop, restart, enable and disable, once the person agreed to a warning;
+        on_autostart(item, enabled) for a start-at-login switch; on_logs(unit, scope) for View logs."""
 
         super().__init__(title=entry.name)
         self.entry = entry
@@ -106,6 +106,9 @@ class EntryDetailPage(Adw.NavigationPage):
         box = page_box()
         for part in (self.header, self.facts_slot, self.service_slot, self.autostart_slot, self.details_slot):
             box.append(part)
+        from .report import report_button
+
+        box.append(report_button(lambda: self._on_action("report")))   # Report this app (ui/report.py)
         view = Adw.ToolbarView(content=scrolled(clamp(box)))
         view.add_top_bar(Adw.HeaderBar())
         # The page's own width decides where its buttons go (the sidebar takes a part of the window).

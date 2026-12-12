@@ -102,13 +102,13 @@ class SiteDetailPage(Adw.NavigationPage):
                  fetch_shot: Callable[[str], bytes | None] | None = None,
                  fetch_icon: Callable[[str], object] | None = None, icons: IconLoader | None = None,
                  icon_scale: int = 1, job: tuple[str, int] | None = None, pool: ThreadPoolExecutor | None = None) -> None:
-        """on_action gets "install", "open" or "remove". The fetch_* functions block (they run in threads): the size
-        from Flathub, a screenshot's bytes, an icon's file; without them the page asks for nothing. The icon comes from
-        icons, the window's loader (at icon_scale), or from a loader of its own made over fetch_icon. job: (action,
-        percent) while the app is being installed or removed: its progress takes the buttons' place (set_job). pool: the
-        apps API's pool, where the fetches run; without one each fetch gets a thread. elsewhere: installed another way
-        than from Flathub (SearchView.installed_elsewhere, Flameshot's package): the page says so instead of the size
-        of the Flathub copy, which this computer does not have."""
+        """on_action gets "install", "open", "remove" or "report" (Report this app). The fetch_* functions block (they
+        run in threads): the size from Flathub, a screenshot's bytes, an icon's file; without them the page asks for
+        nothing. The icon comes from icons, the window's loader (at icon_scale), or from a loader of its own made over
+        fetch_icon. job: (action, percent) while the app is being installed or removed: its progress takes the buttons'
+        place (set_job). pool: the apps API's pool, where the fetches run; without one each fetch gets a thread.
+        elsewhere: installed another way than from Flathub (SearchView.installed_elsewhere, Flameshot's package): the
+        page says so instead of the size of the Flathub copy, which this computer does not have."""
 
         app = detail.app
         super().__init__(title=app.name, tag="detail")
@@ -132,6 +132,9 @@ class SiteDetailPage(Adw.NavigationPage):
             box.append(section(_("About"), self._text_row(description)))
         if app.website_url or app.source_code_url or not app.apt_package:
             box.append(section(_("Links"), self._links(app)))
+        from .report import report_button
+
+        box.append(report_button(lambda: self._on_action("report")))   # Report this app (ui/report.py)
 
         view = Adw.ToolbarView()
         view.add_top_bar(Adw.HeaderBar())
