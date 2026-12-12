@@ -117,12 +117,15 @@ def _purge_packages(ctx: Context, packages: tuple[str, ...], name: str) -> None:
 def _source_text(spec: Spec) -> str:
     source, key = spec.source, spec.key
     assert source is not None and key is not None
+    # A flat repository (DBeaver's) has a suite that ends in "/" and no components.
     if source.deb822:
+        components = f"Components: {source.components}\n" if source.components else ""
         return (f"# {MARK}={spec.recipe}: {spec.name}, from its developer's repository, added by the CaramOS App Center.\n"
-                f"Types: deb\nURIs: {source.uris}\nSuites: {source.suites}\nComponents: {source.components}\n"
+                f"Types: deb\nURIs: {source.uris}\nSuites: {source.suites}\n{components}"
                 f"Architectures: {source.architectures}\nSigned-By: {key.path}\n")
+    components = f" {source.components}" if source.components else ""
     return (f"# {MARK}={spec.recipe}: {spec.name}, from its developer's repository, added by the CaramOS App Center.\n"
-            f"deb [arch={source.architectures} signed-by={key.path}] {source.uris} {source.suites} {source.components}\n")
+            f"deb [arch={source.architectures} signed-by={key.path}] {source.uris} {source.suites}{components}\n")
 
 
 def _other_sources(ctx: Context, spec: Spec) -> list[str]:

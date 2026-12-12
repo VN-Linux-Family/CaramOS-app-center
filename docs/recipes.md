@@ -72,6 +72,9 @@ allowed folders, or a lowercase fingerprint fails `load()`. The unit tests catch
 - `source.path` is a `.list` (one `deb` line) or a `.sources` (deb822) file. Use the file name from the developer's
   docs, so a manual install from before is replaced, not doubled. `architectures` defaults to `amd64`, which keeps
   apt quiet about i386 on computers with Wine.
+- A flat repository (DBeaver: `deb … https://dbeaver.io/debs/dbeaver-ce /`) has no `dists/`: write `suites` as
+  `"/"` (or a path ending in `/`) and leave `components` out. Its signature is in `<uris>/InRelease` (with a path:
+  `<uris>/<path>InRelease`), not in `dists/<suite>/InRelease`.
 - The install checks that the key file holds exactly the pinned primary keys. It writes the key and the source, then
   runs `apt-get update` for this repository only and `apt-get install`. If that fails before the package is in, it
   takes the key and the source away again.

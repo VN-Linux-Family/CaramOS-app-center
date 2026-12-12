@@ -1,0 +1,21 @@
+{
+  "kind": "archive",
+  "name": "HeidiSQL",
+  "download": {
+    "github": {"repo": "HeidiSQL/HeidiSQL", "asset": "build-qt5-v{version}.tgz", "tag": "^v([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)$"}
+  },
+  "check": "heidisql",
+  "commands": {"heidisql": "heidisql"},
+  "needs": ["libqt5pas1", "libmariadb3", "libpq5", "libsqlite3-0", "libsybdb5", "libodbc2"],
+  "launcher": {
+    "name": "HeidiSQL",
+    "icon": "heidisql.png",
+    "exec": "heidisql",
+    "comment": {
+      "vi": "Làm việc với MySQL, MariaDB, PostgreSQL, SQL Server và SQLite",
+      "en": "Work with MySQL, MariaDB, PostgreSQL, SQL Server and SQLite"
+    },
+    "categories": ["Development", "Database"],
+    "wm_class": "heidisql"
+  }
+}

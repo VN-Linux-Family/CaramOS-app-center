@@ -1,0 +1,15 @@
+{
+  "kind": "vendor-apt",
+  "name": "DBeaver Community",
+  "key": {
+    "url": "https://dbeaver.io/debs/dbeaver.gpg.key",
+    "fingerprints": ["BDFB19F681514B43875D16FA132C13A8A330F403"],
+    "path": "/etc/apt/keyrings/dbeaver.asc"
+  },
+  "source": {
+    "path": "/etc/apt/sources.list.d/dbeaver.list",
+    "uris": "https://dbeaver.io/debs/dbeaver-ce",
+    "suites": "/"
+  },
+  "packages": ["dbeaver-ce"]
+}

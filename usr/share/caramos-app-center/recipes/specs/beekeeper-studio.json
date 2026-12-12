@@ -1,0 +1,17 @@
+{
+  "kind": "vendor-apt",
+  "name": "Beekeeper Studio",
+  "key": {
+    "url": "https://deb.beekeeperstudio.io/beekeeper.key",
+    "fingerprints": ["BC1CD0DD651A3C0E382FC894E0DF9378AD1B460B"],
+    "path": "/etc/apt/keyrings/beekeeper-studio.asc"
+  },
+  "source": {
+    "path": "/etc/apt/sources.list.d/beekeeper-studio-app.list",
+    "uris": "https://deb.beekeeperstudio.io",
+    "suites": "stable",
+    "components": "main"
+  },
+  "packages": ["beekeeper-studio"],
+  "vendor_files": ["/etc/apt/sources.list.d/beekeeper-studio.list", "/usr/share/keyrings/beekeeper.gpg"]
+}

@@ -1,0 +1,8 @@
+{
+  "kind": "vendor-deb",
+  "name": "MongoDB Compass",
+  "download": {
+    "github": {"repo": "mongodb-js/compass", "asset": "mongodb-compass_{version}_amd64.deb", "tag": "^v([0-9]+\\.[0-9]+\\.[0-9]+)$"}
+  },
+  "package": "mongodb-compass"
+}

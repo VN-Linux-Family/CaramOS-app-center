@@ -1,0 +1,10 @@
+{
+  "kind": "vendor-flatpak",
+  "name": "Navicat Premium Lite",
+  "flatpakref": "https://dn.navicat.com/flatpak/flatpakref/navicat18/com.navicat.premiumlite.en.flatpakref",
+  "hosts": ["dn.navicat.com"],
+  "fingerprints": ["75995123AC5A8B55B01A60166F5268D7F0564EC7"],
+  "app": "com.navicat.premiumlite.en",
+  "branch": "navicat18",
+  "remote": "navicat"
+}

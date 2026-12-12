@@ -88,6 +88,14 @@
       "choice": "multi",
       "apps": ["vscode", "zed", "claude-code", "codex"],
       "default": []
+    },
+    {
+      "id": "database",
+      "web_category": "development",
+      "title": {"vi": "Cơ sở dữ liệu", "en": "Databases"},
+      "choice": "multi",
+      "apps": ["dbeaver", "beekeeper-studio", "pgadmin4", "mongodb-compass", "heidisql", "navicat-premium-lite", "tableplus"],
+      "default": []
     }
   ],
   "categories": [
@@ -1501,6 +1509,192 @@
       },
       "licence": {"class": "freeware", "note": {"vi": "App miễn phí, mã nguồn đóng. Notion có gói miễn phí cho cá nhân; nhóm và công ty cần trả phí cho nhiều tính năng.", "en": "Free app, closed source. Notion has a free plan for individuals; teams and companies pay for many features."}},
       "keywords": {"vi": ["ghi chú", "quản lý công việc", "wiki", "tài liệu nhóm", "notion"], "en": ["notes", "wiki", "project management", "tasks", "notion"]}
+    },
+    {
+      "id": "dbeaver",
+      "name": "DBeaver Community",
+      "category": "tools",
+      "icon": "dbeaver.png",
+      "summary": {"vi": "Một app cho nhiều loại cơ sở dữ liệu: MySQL, PostgreSQL, SQL Server, Oracle, SQLite", "en": "One app for many databases: MySQL, PostgreSQL, SQL Server, Oracle, SQLite"},
+      "pros": {
+        "vi": ["Viết và chạy câu lệnh SQL, xem và sửa bảng, vẽ sơ đồ quan hệ giữa các bảng", "Mã nguồn mở, miễn phí, kể cả trong công ty", "Bản của hãng, từ kho phần mềm của DBeaver, cập nhật cùng hệ thống"],
+        "en": ["Write and run SQL, view and edit tables, draw diagrams of how tables relate", "Free and open source, also in companies", "The developer's own build, from DBeaver's software archive, updated with the system"]
+      },
+      "cons": {
+        "vi": ["Lần đầu kết nối tới một loại cơ sở dữ liệu, app tải driver của nó từ mạng về", "MongoDB, Redis và một số tính năng chỉ có ở bản trả phí DBeaver PRO", "Giao diện tiếng Anh"],
+        "en": ["The first time you connect to a kind of database, the app downloads its driver from the internet", "MongoDB, Redis and some features are only in the paid DBeaver PRO", "English interface"]
+      },
+      "size_mb": 206,
+      "website": "https://dbeaver.io/",
+      "install": {"recipe": "dbeaver"},
+      "source": "vendor-apt",
+      "flathub": "io.dbeaver.DBeaverCommunity",
+      "detect": {"deb": "dbeaver-ce"},
+      "remove_note": {
+        "vi": "Kết nối, câu lệnh đã lưu, driver đã tải và cài đặt của từng người dùng vẫn được giữ trong ~/.local/share/DBeaverData. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's connections, saved scripts, downloaded drivers and settings stay in ~/.local/share/DBeaverData. Delete that folder to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (Apache-2.0), dùng miễn phí, kể cả trong công ty. Hãng còn có bản trả phí DBeaver PRO.", "en": "Open source (Apache-2.0), free to use, also in companies. The developer also sells DBeaver PRO."}},
+      "keywords": {"vi": ["cơ sở dữ liệu", "quản lý database", "sql", "mysql", "postgresql", "sql server"], "en": ["database", "sql client", "mysql", "postgresql", "sql server"]}
+    },
+    {
+      "id": "beekeeper-studio",
+      "name": "Beekeeper Studio",
+      "category": "tools",
+      "icon": "beekeeper-studio.png",
+      "summary": {"vi": "Xem, sửa dữ liệu và chạy câu lệnh SQL với MySQL, PostgreSQL, SQLite, SQL Server", "en": "View and edit data and run SQL with MySQL, PostgreSQL, SQLite and SQL Server"},
+      "pros": {
+        "vi": ["Giao diện gọn, dễ làm quen; sửa dữ liệu ngay trong bảng như bảng tính", "Bản Community miễn phí, mã nguồn mở, không giới hạn số kết nối, có đường hầm SSH", "Bản của hãng, từ kho phần mềm của Beekeeper Studio, cập nhật cùng hệ thống"],
+        "en": ["A tidy interface that is easy to learn; edit data right in the table, like a spreadsheet", "The Community edition is free and open source, with unlimited connections and SSH tunnels", "The developer's own build, from Beekeeper Studio's software archive, updated with the system"]
+      },
+      "cons": {
+        "vi": ["Bản miễn phí không có nhập, xuất, sao lưu và phục hồi dữ liệu; Oracle và MongoDB chỉ có ở bản trả phí (từ 9 USD một tháng, trả theo năm)", "Cài xong chiếm khoảng 1,1 GB ổ đĩa", "Giao diện tiếng Anh"],
+        "en": ["The free edition has no import, export, backup or restore; Oracle and MongoDB need a paid plan (from 9 USD a month, paid yearly)", "Takes about 1.1 GB of disk space", "English interface"]
+      },
+      "size_mb": 1131,
+      "website": "https://www.beekeeperstudio.io/",
+      "install": {"recipe": "beekeeper-studio"},
+      "source": "vendor-apt",
+      "flathub": "io.beekeeperstudio.Studio",
+      "detect": {"deb": "beekeeper-studio"},
+      "remove_note": {
+        "vi": "Kết nối, câu lệnh đã lưu và cài đặt của từng người dùng vẫn được giữ trong ~/.config/beekeeper-studio. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's connections, saved queries and settings stay in ~/.config/beekeeper-studio. Delete that folder to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Phần Community là mã nguồn mở (GPL-3.0), dùng miễn phí. App còn có phần trả phí, theo điều khoản thương mại riêng của hãng.", "en": "The Community part is open source (GPL-3.0) and free. The app also has paid features, under the developer's own commercial terms."}},
+      "keywords": {"vi": ["cơ sở dữ liệu", "quản lý database", "sql", "mysql", "postgresql", "sqlite"], "en": ["database", "sql client", "mysql", "postgresql", "sqlite"]}
+    },
+    {
+      "id": "pgadmin4",
+      "name": "pgAdmin 4",
+      "category": "tools",
+      "icon": "pgadmin4.png",
+      "summary": {"vi": "Quản lý cơ sở dữ liệu PostgreSQL: bảng, người dùng, câu lệnh SQL, sao lưu", "en": "Manage PostgreSQL databases: tables, users, SQL queries, backups"},
+      "pros": {
+        "vi": ["Công cụ quản trị chính thức của PostgreSQL, đủ việc: tạo bảng, phân quyền, theo dõi máy chủ, sao lưu", "Mã nguồn mở, miễn phí, kể cả trong công ty", "Bản của hãng, từ kho phần mềm của pgAdmin, cập nhật cùng hệ thống"],
+        "en": ["PostgreSQL's official admin tool, for the whole job: tables, permissions, server monitoring, backups", "Free and open source, also in companies", "The developer's own build, from pgAdmin's software archive, updated with the system"]
+      },
+      "cons": {
+        "vi": ["Chỉ dùng cho PostgreSQL; lần mở đầu tiên phải chờ khoảng một phút", "Sao lưu và phục hồi cần thêm gói postgresql-client", "Kho của pgAdmin có thư viện PostgreSQL (libpq5) mới hơn của Ubuntu; cập nhật hệ thống sẽ lấy bản đó", "Nhóm pgAdmin không thử trên Linux Mint, nền của CaramOS"],
+        "en": ["For PostgreSQL only; the first start takes about a minute", "Backup and restore also need the postgresql-client package", "pgAdmin's archive has a newer PostgreSQL library (libpq5) than Ubuntu's; system updates take that one", "The pgAdmin team does not test on Linux Mint, which CaramOS is based on"]
+      },
+      "size_mb": 640,
+      "website": "https://www.pgadmin.org/",
+      "install": {"recipe": "pgadmin4"},
+      "source": "vendor-apt",
+      "flathub": "org.pgadmin.pgadmin4",
+      "detect": {"deb": "pgadmin4-desktop"},
+      "remove_note": {
+        "vi": "Máy chủ đã lưu và cài đặt của từng người dùng vẫn được giữ trong ~/.pgadmin và ~/.config/pgadmin4. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's saved servers and settings stay in ~/.pgadmin and ~/.config/pgadmin4. Delete those two folders to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (giấy phép PostgreSQL), dùng miễn phí, kể cả trong công ty.", "en": "Open source (PostgreSQL licence), free to use, also in companies."}},
+      "keywords": {"vi": ["cơ sở dữ liệu", "quản lý database", "postgresql", "postgres", "sql"], "en": ["database", "postgresql", "postgres", "sql client", "database admin"]}
+    },
+    {
+      "id": "mongodb-compass",
+      "name": "MongoDB Compass",
+      "category": "tools",
+      "icon": "mongodb-compass.png",
+      "summary": {"vi": "Xem, tìm và sửa dữ liệu trong MongoDB bằng giao diện đồ họa", "en": "View, query and edit MongoDB data in a graphical app"},
+      "pros": {
+        "vi": ["App chính thức của MongoDB: xem cấu trúc dữ liệu, chạy truy vấn và aggregation, tạo chỉ mục", "Miễn phí; tải thẳng từ trang GitHub của MongoDB, có kiểm tra mã sha256", "App Center báo khi có bản mới"],
+        "en": ["MongoDB's own app: see how your data is shaped, run queries and aggregations, create indexes", "Free; downloaded from MongoDB's GitHub page and checked against its sha256", "The App Center tells you about new versions"]
+      },
+      "cons": {
+        "vi": ["Chỉ dùng cho MongoDB", "Với một số card NVIDIA, cửa sổ có thể lỗi; khi đó mở bằng lệnh mongodb-compass --disable-gpu", "Giao diện tiếng Anh; app gửi số liệu dùng ẩn danh về MongoDB, tắt được trong Settings"],
+        "en": ["For MongoDB only", "With some NVIDIA cards the window can break; then open it with mongodb-compass --disable-gpu", "English interface; the app sends anonymous usage data to MongoDB, which you can turn off in Settings"]
+      },
+      "size_mb": 482,
+      "website": "https://www.mongodb.com/products/tools/compass",
+      "install": {"recipe": "mongodb-compass"},
+      "source": "vendor-deb",
+      "flathub": "com.mongodb.Compass",
+      "detect": {"deb": "mongodb-compass"},
+      "remove_note": {
+        "vi": "Kết nối đã lưu và cài đặt của từng người dùng vẫn được giữ trong ~/.config/MongoDB Compass, nhật ký trong ~/.mongodb/compass. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's saved connections and settings stay in ~/.config/MongoDB Compass, and logs in ~/.mongodb/compass. Delete those two folders to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Dùng miễn phí, kể cả trong công ty. Mã nguồn công khai theo giấy phép SSPL của MongoDB.", "en": "Free to use, also in companies. The source code is public under MongoDB's SSPL licence."}},
+      "keywords": {"vi": ["cơ sở dữ liệu", "mongodb", "nosql", "quản lý database"], "en": ["database", "mongodb", "nosql", "mongo client"]}
+    },
+    {
+      "id": "heidisql",
+      "name": "HeidiSQL",
+      "category": "tools",
+      "icon": "heidisql.png",
+      "summary": {"vi": "App nhẹ để làm việc với MySQL, MariaDB, PostgreSQL, SQL Server và SQLite", "en": "A light app for MySQL, MariaDB, PostgreSQL, SQL Server and SQLite"},
+      "pros": {
+        "vi": ["Nhẹ: cài xong khoảng 40 MB, mở nhanh cả trên máy yếu", "Quen thuộc với người từng dùng HeidiSQL trên Windows; có tiếng Việt", "Mã nguồn mở, miễn phí; App Center báo khi có bản mới"],
+        "en": ["Light: about 40 MB installed, opens fast even on slow computers", "Familiar if you used HeidiSQL on Windows; has a Vietnamese translation", "Free and open source; the App Center tells you about new versions"]
+      },
+      "cons": {
+        "vi": ["Bản cho Linux mới có từ năm 2025, hãng vẫn đang chuyển dần tính năng từ bản Windows sang", "Gói .deb của hãng cần thư viện mà Ubuntu 24.04 không có, nên App Center cài bản tệp nén (Qt5) của hãng"],
+        "en": ["The Linux version is new since 2025; the developer is still moving features over from the Windows version", "The developer's .deb needs a library Ubuntu 24.04 lacks, so the App Center installs the developer's archive (Qt5) instead"]
+      },
+      "size_mb": 40,
+      "website": "https://www.heidisql.com/",
+      "install": {"recipe": "heidisql"},
+      "source": "vendor-archive",
+      "detect": {"file": "/opt/caramos-apps/heidisql/heidisql"},
+      "remove_note": {
+        "vi": "Phiên kết nối và cài đặt của từng người dùng vẫn được giữ trong ~/.config/heidisql. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's sessions and settings stay in ~/.config/heidisql. Delete that folder to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (GPL-2.0), dùng miễn phí, kể cả trong công ty.", "en": "Open source (GPL-2.0), free to use, also in companies."}},
+      "keywords": {"vi": ["cơ sở dữ liệu", "quản lý database", "mysql", "mariadb", "sql server", "heidi"], "en": ["database", "sql client", "mysql", "mariadb", "sql server"]}
+    },
+    {
+      "id": "navicat-premium-lite",
+      "name": "Navicat Premium Lite",
+      "category": "tools",
+      "icon": "navicat-premium-lite.png",
+      "summary": {"vi": "Bản miễn phí của Navicat: kết nối MySQL, PostgreSQL, SQL Server, Oracle, MongoDB, Redis", "en": "The free edition of Navicat: connect to MySQL, PostgreSQL, SQL Server, Oracle, MongoDB, Redis"},
+      "pros": {
+        "vi": ["Quen thuộc với người từng dùng Navicat trên Windows hay macOS", "Nhiều loại cơ sở dữ liệu trong một app, cả MongoDB và Redis", "Bản của hãng, từ kho Flatpak riêng của Navicat, cập nhật cùng các app Flatpak khác"],
+        "en": ["Familiar if you used Navicat on Windows or macOS", "Many kinds of databases in one app, MongoDB and Redis too", "The developer's own app, from Navicat's own Flatpak repository, updated with the other Flatpak apps"]
+      },
+      "cons": {
+        "vi": ["Phải tạo tài khoản Navicat ID và đăng nhập thì mới dùng được", "Dùng cho công việc thì tối đa 5 người trong một tổ chức, Navicat ghi vậy trong app", "Lần cài đầu tải thêm bộ nền KDE của Flathub, khoảng 1,1 GB, nếu máy chưa có", "Mã nguồn đóng, giao diện tiếng Anh; app được đọc ghi cả thư mục nhà, không cách ly như phần lớn app Flatpak"],
+        "en": ["You need a Navicat ID account and must sign in before you can use it", "For work use, at most 5 users per organization, as Navicat says in the app", "The first install also downloads Flathub's KDE runtime, about 1.1 GB, if the computer does not have it", "Closed source, English interface; the app can read and write the whole home folder, unlike most Flatpak apps"]
+      },
+      "size_mb": 750,
+      "website": "https://www.navicat.com/en/products/navicat-premium-lite",
+      "install": {"recipe": "navicat-premium-lite"},
+      "source": "vendor-flatpak",
+      "detect": {"flatpak": "com.navicat.premiumlite.en"},
+      "remove_note": {
+        "vi": "Kết nối và cài đặt của từng người dùng vẫn được giữ trong ~/.config/navicat và ~/.var/app/com.navicat.premiumlite.en. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's connections and settings stay in ~/.config/navicat and ~/.var/app/com.navicat.premiumlite.en. Delete those two folders to remove them too."
+      },
+      "licence": {"class": "commercial", "note": {"vi": "Miễn phí nhưng phải có tài khoản Navicat ID, mã nguồn đóng. Dùng cho công việc thì tối đa 5 người trong một tổ chức; đông hơn thì cần bản trả phí.", "en": "Free but needs a Navicat ID account, closed source. For work use, at most 5 users per organization; more need a paid edition."}},
+      "keywords": {"vi": ["cơ sở dữ liệu", "quản lý database", "navicat", "mysql", "sql server", "redis"], "en": ["database", "sql client", "navicat", "mysql", "redis"]}
+    },
+    {
+      "id": "tableplus",
+      "name": "TablePlus",
+      "category": "tools",
+      "icon": "tableplus.png",
+      "summary": {"vi": "App nhanh, gọn để làm việc với MySQL, PostgreSQL, SQLite, SQL Server, Redis", "en": "A fast, tidy app for MySQL, PostgreSQL, SQLite, SQL Server and Redis"},
+      "pros": {
+        "vi": ["Viết bằng mã máy, không chạy trên nền trình duyệt, nên mở nhanh và nhẹ", "Kết nối qua SSH, sửa dữ liệu ngay trong bảng", "Bản của hãng, từ kho phần mềm của TablePlus, cập nhật cùng hệ thống"],
+        "en": ["Native code, not built on a browser engine, so it opens fast and stays light", "Connects over SSH; edit data right in the table", "The developer's own build, from TablePlus's software archive, updated with the system"]
+      },
+      "cons": {
+        "vi": ["Phần mềm trả phí: chưa mua thì chỉ mở được 2 tab, 2 cửa sổ và 2 bộ lọc một lúc; giấy phép từ 99 USD, mua một lần", "Mã nguồn đóng, giao diện tiếng Anh"],
+        "en": ["Paid software: until you buy it, only 2 tabs, 2 windows and 2 filters at a time; licences from 99 USD, bought once", "Closed source, English interface"]
+      },
+      "size_mb": 260,
+      "website": "https://tableplus.com/",
+      "install": {"recipe": "tableplus"},
+      "source": "vendor-apt",
+      "detect": {"deb": "tableplus"},
+      "remove_note": {
+        "vi": "Kết nối và cài đặt của từng người dùng vẫn được giữ trong ~/.tableplus. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's connections and settings stay in ~/.tableplus. Delete that folder to remove them too."
+      },
+      "licence": {"class": "commercial", "note": {"vi": "Phần mềm trả phí, mã nguồn đóng. Dùng thử không hết hạn nhưng giới hạn 2 tab, 2 cửa sổ; giấy phép từ 99 USD, dùng chung cho Windows, macOS và Linux.", "en": "Paid, closed source. The trial does not expire but allows 2 tabs and 2 windows; licences from 99 USD, shared across Windows, macOS and Linux."}},
+      "keywords": {"vi": ["cơ sở dữ liệu", "quản lý database", "sql", "mysql", "postgresql", "redis"], "en": ["database", "sql client", "mysql", "postgresql", "redis"]}
     }
   ]
 }

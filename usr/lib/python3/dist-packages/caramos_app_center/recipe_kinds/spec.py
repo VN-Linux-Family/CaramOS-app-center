@@ -167,6 +167,9 @@ class AptKey:
 
 @dataclass(frozen=True)
 class AptSource:
+    """components is empty for a flat repository (DBeaver's): its suite is a path that ends in "/", and apt reads its
+    lists straight from <uris>/<suite>."""
+
     path: str
     uris: str
     suites: str
@@ -176,6 +179,10 @@ class AptSource:
     @property
     def deb822(self) -> bool:
         return self.path.endswith(".sources")
+
+    @property
+    def flat(self) -> bool:
+        return self.suites.endswith("/")
 
 
 @dataclass(frozen=True)
@@ -443,15 +450,19 @@ def parse(recipe: str, raw: object) -> Spec:
         _need(isinstance(source, Mapping), f"{where}.source must be an object")
         assert isinstance(source, Mapping)
         _keys(source, {"path", "uris", "suites", "components", "architectures"},
-              {"path", "uris", "suites", "components"}, f"{where}.source")
+              {"path", "uris", "suites"}, f"{where}.source")
         path = _abs_path(source["path"], f"{where}.source.path", (APT_SOURCE_DIR,))
         _need(path.endswith((".list", ".sources")) and "/" not in path[len(APT_SOURCE_DIR):],
               f"{where}.source.path is a .list or .sources file of {APT_SOURCE_DIR}")
         word = re.compile(r"^[A-Za-z0-9._/-]{1,60}$")
-        values["source"] = AptSource(path, https_url(source["uris"], f"{where}.source.uris"),
-                                     _text(source["suites"], f"{where}.source.suites", word),
+        suites = _text(source["suites"], f"{where}.source.suites", word)
+        # A flat repository (suites "/" or a path that ends in "/") has no components; any other has them.
+        _need(("components" in source) != suites.endswith("/"),
+              f"{where}.source: components, unless suites ends in / (a flat repository, which has none)")
+        values["source"] = AptSource(path, https_url(source["uris"], f"{where}.source.uris"), suites,
                                      _text(source["components"], f"{where}.source.components",
-                                           re.compile(r"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$")),
+                                           re.compile(r"^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$"))
+                                     if "components" in source else "",
                                      _text(source.get("architectures", "amd64"), f"{where}.source.architectures",
                                            re.compile(r"^(amd64|all)$")))
         values["packages"] = _list(raw["packages"], f"{where}.packages", DEB_RE)
