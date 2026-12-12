@@ -188,8 +188,9 @@ class SpecTests(unittest.TestCase):
                           "hoppscotch", "insomnia", "kilo", "kiro", "lm-studio", "mattermost", "mega",
                           "mongodb-compass", "msty-studio", "navicat-premium-lite", "notion", "ollama", "onedrive",
                           "open-webui", "opencode", "opencode-desktop", "pgadmin4", "pinokio", "postman",
-                          "rocketchat", "seafile", "signal", "slack", "sublime-merge", "sublime-text", "tabby",
-                          "tableplus", "teamviewer", "termius", "vibe", "vscode", "warp", "webex", "wechat", "zed"],
+                          "rocketchat", "seafile", "signal", "slack", "stability-matrix", "sublime-merge", "sublime-text",
+                          "tabby", "tableplus", "teamviewer", "termius", "vibe", "vscode", "warp", "webex", "wechat",
+                          "zed"],
                          names)
         by_recipe = {app.recipe: app for app in catalog.apps.values() if app.method == "recipe"}
         for name in names:
@@ -268,6 +269,14 @@ class SpecTests(unittest.TestCase):
         self.broken("android-studio", lambda r: r["download"]["page"].pop("sha256"))
         self.broken("android-studio", lambda r: r["download"]["page"].update(file="no group"))
         self.broken("android-studio", lambda r: r["download"].update(url="https://developer.android.com/x"))
+        self.broken("chatbox", lambda r: r["download"]["feed"].update(url="https://evil.example/latest-linux.yml"))
+        self.broken("chatbox", lambda r: r["download"]["feed"].update(file="Chatbox-(["))
+        self.broken("chatbox", lambda r: r["download"]["feed"].update(sha512="([0-9a-f]{128})"))
+        self.broken("chatbox", lambda r: r["download"]["feed"].pop("file"))
+        self.broken("chatbox", lambda r: r["download"].update(url="https://download.chatboxai.app/x.AppImage"))
+        self.broken("stability-matrix", lambda r: r.update(executable=["../StabilityMatrix.AppImage"]))
+        self.broken("stability-matrix", lambda r: r.update(executable=[]))
+        self.broken("anythingllm", lambda r: r.update(executable=["AnythingLLMDesktop.AppImage"]))
         self.broken("lm-studio", lambda r: r["download"].update(url="https://lmstudio.ai/{version}/x.deb"))
         self.broken("kiro", lambda r: r["download"].update(url="https://prod.download.desktop.kiro.dev/{name}.deb"))
         self.broken("codex", lambda r: r["launcher"].update(terminal=False))
@@ -415,23 +424,67 @@ class LatestTests(unittest.TestCase):
         with self.assertRaises(latest.ReleaseError):
             latest.newest(cli, FakeFetch(data={cli.page.url: text.replace("d" * 128, "d" * 64).encode()}, heads={}))
 
-    def test_version_from_an_electron_builder_feed(self):
-        # ClickUp's feed (latest-linux.yml) starts with "version: …" and has more lines after it.
-        download = spec.load(SPECS / "clickup.json").download
-        feed = (b"version: 3.5.452\nfiles:\n  - url: desktop-3.5.452-build-261201b6psn2xzb-x86_64.AppImage\n"
-                b"    sha512: abc==\n    size: 167016793\npath: desktop-3.5.452.AppImage\nreleaseDate: '2026-12-01'\n")
-        fetch = FakeFetch(data={download.version.url: feed})
-        self.assertEqual(latest.Release("3.5.452", download.url, ""), latest.newest(download, fetch))
+    FEED = """version: {version}
+files:
+  - url: {first}
+    sha512: {first_sum}
+    size: 199532659
+    blockMapSize: 209031
+  - url: {second}
+    sha512: {second_sum}
+    size: 154041900
+path: {first}
+sha512: {first_sum}
+releaseDate: '2026-12-10T14:38:32.145Z'
+"""
 
-    def test_version_from_electron_builders_latest_file(self):
-        # Msty Studio and Chatbox keep their newest download at one address and say its version in latest-linux.yml.
-        for name in ("msty-studio", "chatbox"):
-            with self.subTest(spec=name):
-                download = spec.load(SPECS / f"{name}.json").download
-                yml = b"version: 3.0.2\nfiles:\n  - url: x\n    sha512: abc\nreleaseDate: '2026-12-01'\n"
-                release = latest.newest(download, FakeFetch(data={download.version.url: yml},
-                                                            heads={download.url: (download.url, 10)}))
-                self.assertEqual(("3.0.2", download.url), (release.version, release.url))
+    def feed(self, version="1.25.0", first="Chatbox-1.25.0-x86_64.AppImage", first_sum=None,
+             second="Chatbox-1.25.0-amd64.deb", second_sum=None):
+        def b64(byte):
+            return base64.b64encode(bytes([byte]) * 64).decode()
+
+        return self.FEED.format(version=version, first=first, first_sum=first_sum or b64(0xAB), second=second,
+                                second_sum=second_sum or b64(0xCD)).encode()
+
+    def test_an_electron_builder_feed_names_the_file_and_its_sha512(self):
+        # Chatbox, ClickUp and Msty Studio: latest-linux.yml, the file their own updater reads. Its addresses are
+        # relative to the feed and its sums are base64 sha512s.
+        chatbox = spec.load(SPECS / "chatbox.json").download
+        self.assertEqual("https://download.chatboxai.app/releases/latest-linux.yml", chatbox.feed.url)
+        release = latest.newest(chatbox, FakeFetch(data={chatbox.feed.url: self.feed()}))
+        self.assertEqual(latest.Release("1.25.0", "https://download.chatboxai.app/releases/Chatbox-1.25.0-x86_64.AppImage",
+                                        "", 199532659, "ab" * 64), release)
+        # Msty Studio's .deb is the second file; its name holds no version, the feed's "version" says it.
+        msty = spec.load(SPECS / "msty-studio.json").download
+        feed = self.feed(version="3.0.2", first="MstyStudio_x86_64.AppImage", second="MstyStudio_amd64.deb")
+        release = latest.newest(msty, FakeFetch(data={msty.feed.url: feed}))
+        self.assertEqual(("3.0.2", "https://next-assets.msty.studio/app/latest/v3/linux/MstyStudio_amd64.deb", "cd" * 64,
+                          154041900), (release.version, release.url, release.sha512, release.size))
+        # ClickUp's file name holds a build number no rule can guess.
+        clickup = spec.load(SPECS / "clickup.json").download
+        feed = self.feed(version="3.5.452", first="desktop-3.5.452-build-261201b6psn2xzb-x86_64.AppImage",
+                         second="desktop-3.5.452-build-261201b6psn2xzb-arm64.AppImage")
+        release = latest.newest(clickup, FakeFetch(data={clickup.feed.url: feed}))
+        self.assertEqual(("3.5.452", "https://download.todesktop.com/221003ra4tebclw/"
+                          "desktop-3.5.452-build-261201b6psn2xzb-x86_64.AppImage", "ab" * 64),
+                         (release.version, release.url, release.sha512))
+        # A version is text, not a number: 3.10 stays 3.10.
+        self.assertEqual("3.10", latest.newest(chatbox, FakeFetch(data={chatbox.feed.url: self.feed(
+            version="3.10", first="Chatbox-3.10-x86_64.AppImage")})).version)
+
+    def test_a_feed_that_does_not_say_one_file_and_its_sum(self):
+        chatbox = spec.load(SPECS / "chatbox.json").download
+        hex_sum = "ab" * 64
+        short = base64.b64encode(b"x" * 32).decode()
+        for bad in (self.feed(first_sum=hex_sum), self.feed(first_sum=short), self.feed(first_sum="not base64!"),
+                    self.feed(first="Chatbox-1.25.0-arm64.AppImage"),
+                    self.feed(second="Chatbox-1.25.1-x86_64.AppImage"),
+                    self.feed(first="https://evil.example/Chatbox-1.25.0-x86_64.AppImage"),
+                    self.feed(first="http://download.chatboxai.app/releases/Chatbox-1.25.0-x86_64.AppImage"),
+                    self.feed(version="1.26.0-beta.1"), self.feed(version=""),
+                    b"<html>Not found</html>", b"version: 1.25.0\n", b"files: [\n"):
+            with self.subTest(bad=bad[:60]), self.assertRaises(latest.ReleaseError):
+                latest.newest(chatbox, FakeFetch(data={chatbox.feed.url: bad}))
 
     def test_sha256_files(self):
         sha = "a" * 64
@@ -984,6 +1037,96 @@ class PageDownloadTests(KindCase):
         self.assertTrue(any("matches the developer's sha512" in line for line in self.lines), self.lines)
         install.remove(self.ctx, cli)
         self.assertFalse(self.file("/usr/local/bin/agy").exists())
+
+
+class FeedDownloadTests(KindCase):
+    def test_chatbox_checks_the_sha512_its_feed_gives(self):
+        chatbox = spec.load(SPECS / "chatbox.json")
+        data = appimage_bytes()
+        url = "https://download.chatboxai.app/releases/Chatbox-1.25.0-x86_64.AppImage"
+
+        def feed(digest):
+            self.fetch.data_by_url[chatbox.download.feed.url] = (
+                f"version: 1.25.0\nfiles:\n  - url: Chatbox-1.25.0-x86_64.AppImage\n"
+                f"    sha512: {base64.b64encode(digest).decode()}\n    size: {len(data)}\n").encode()
+
+        self.downloads[url] = (url, data)
+        self.fake.installed.add("libfuse2t64")
+        feed(hashlib.sha512(b"another file").digest())
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, chatbox)
+        self.assertFalse(self.file("/opt/caramos-apps/chatbox/Chatbox-x86_64.AppImage").exists())
+        feed(hashlib.sha512(data).digest())
+        install.install(self.ctx, chatbox)
+        self.assertEqual(data, self.file("/opt/caramos-apps/chatbox/Chatbox-x86_64.AppImage").read_bytes())
+        self.assertEqual("1.25.0", json.loads(
+            self.file("/var/lib/caramos-app-center/recipes/chatbox.json").read_text())["version"])
+        self.assertTrue(any("matches the developer's sha512" in line for line in self.lines), self.lines)
+        self.assertTrue(spec.load(SPECS / "chatbox.json").checks_updates)
+
+
+def zip_of(files, mode=0o644):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zipped:
+        for name, data in files.items():
+            info = zipfile.ZipInfo(name)
+            info.create_system, info.external_attr = 3, (0o100000 | mode) << 16
+            zipped.writestr(info, data)
+    return buffer.getvalue()
+
+
+class ExecutableTests(KindCase):
+    """Stability Matrix: its zip holds StabilityMatrix.AppImage without the exec bit (mode 0644); the spec's
+    "executable" names the files to make executable."""
+
+    def setUp(self):
+        super().setUp()
+        self.sm = spec.load(SPECS / "stability-matrix.json")
+        self.fake.installed.add("fuse3")
+
+    def release(self, data, version="2.17.0"):
+        name = "StabilityMatrix-linux-x64.zip"
+        url = f"https://github.com/LykosAI/StabilityMatrix/releases/download/v{version}/{name}"
+        self.fetch.json_by_url[latest.GITHUB_API.format(repo="LykosAI/StabilityMatrix")] = {
+            "tag_name": f"v{version}", "assets": [{"name": name, "size": len(data), "browser_download_url": url,
+                                                   "digest": "sha256:" + hashlib.sha256(data).hexdigest()}]}
+        self.downloads[url] = ("https://release-assets.githubusercontent.com/x", data)
+
+    def test_the_appimage_in_the_zip_becomes_executable(self):
+        self.assertEqual(("StabilityMatrix.AppImage",), self.sm.executable)
+        self.release(zip_of({"StabilityMatrix.AppImage": appimage_bytes(), "README.txt": b"read me"}))
+        install.install(self.ctx, self.sm)
+        folder = self.file("/opt/caramos-apps/stability-matrix")
+        self.assertEqual(0o755, (folder / "StabilityMatrix.AppImage").stat().st_mode & 0o777)
+        self.assertEqual(0o644, (folder / "README.txt").stat().st_mode & 0o777)
+        entry = self.file("/usr/share/applications/caramos-stability-matrix.desktop").read_text()
+        self.assertIn("Exec=/opt/caramos-apps/stability-matrix/StabilityMatrix.AppImage\n", entry)
+        install.remove(self.ctx, self.sm)
+        for path in ("/opt/caramos-apps", "/usr/share/applications/caramos-stability-matrix.desktop",
+                     "/var/lib/caramos-app-center/recipes/stability-matrix.json"):
+            self.assertFalse(self.file(path).exists(), path)
+
+    def test_a_missing_file_or_a_link_is_refused(self):
+        self.release(zip_of({"StabilityMatrix.AppImage": appimage_bytes()}))
+        install.install(self.ctx, self.sm)
+        self.release(zip_of({"Other.AppImage": appimage_bytes()}), version="2.17.1")
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, self.sm)
+        # The installed version stays as it was.
+        self.assertTrue(self.file("/opt/caramos-apps/stability-matrix/StabilityMatrix.AppImage").is_file())
+        self.assertEqual(["stability-matrix"], os.listdir(self.file("/opt/caramos-apps")))
+        # A link, even one inside the folder, is not made executable: chmod would follow it.
+        zed = parse("zed", {**raw_spec("zed"), "executable": ["zed.app/run"]})
+        url = "https://github.com/zed-industries/zed/releases/download/v1.32.0/zed-linux-x86_64.tar.gz"
+        data = tar_gz({"zed.app/bin/zed": b"c", "zed.app/libexec/zed-editor": b"e"}, links=[("zed.app/run", "bin/zed")])
+        self.fetch.json_by_url[latest.GITHUB_API.format(repo="zed-industries/zed")] = {
+            "tag_name": "v1.32.0", "assets": [{"name": "zed-linux-x86_64.tar.gz", "size": len(data),
+                                               "browser_download_url": url,
+                                               "digest": "sha256:" + hashlib.sha256(data).hexdigest()}]}
+        self.downloads[url] = (url, data)
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, zed)
+        self.assertFalse(self.file("/opt/caramos-apps/zed").exists())
 
 
 def tar_zst(files):

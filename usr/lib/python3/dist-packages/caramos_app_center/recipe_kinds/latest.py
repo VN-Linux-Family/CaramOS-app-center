@@ -12,11 +12,15 @@ with a plain User-Agent and nothing about the person or the computer.
                                   gives the version, the asset its address, size and sha256 ("digest")
     page                          a page of the developer names the file, and the file's sha256 or sha512 (Android
                                   Studio's download page, the Antigravity CLI's manifest); the version is in the address
+    feed                          electron-builder's latest-linux.yml, which the app's own updater reads (Chatbox,
+                                  ClickUp, Msty Studio): the version, the file's address and its sha512 (base64)
     npm                           the registry's "latest" version; npm checks what it downloads itself
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 import html
 import json
 import re
@@ -25,6 +29,8 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from typing import Protocol
+
+import yaml   # python3-yaml
 
 from .spec import Download, Npm, url_host
 
@@ -35,6 +41,8 @@ MAX_JSON = 4 * 1024 * 1024
 MAX_PAGE = 2 * 1024 * 1024
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 SHA512_RE = re.compile(r"^[0-9a-fA-F]{128}$")
+# The version in an update feed: a plain release, not a beta ("1.26.0-beta.1") someone put in the stable feed.
+FEED_VERSION_RE = re.compile(r"^[0-9]+(\.[0-9]+){1,3}$")
 GITHUB_API = "https://api.github.com/repos/{repo}/releases/latest"
 GITHUB_DOWNLOAD = "https://github.com/{repo}/releases/download/"
 NPM_REGISTRY = "https://registry.npmjs.org/{package}/latest"
@@ -161,6 +169,8 @@ def newest(download: Download, fetch: Fetcher) -> Release:
         return _newest_github(download, fetch)
     if download.page is not None:
         return _newest_page(download, fetch)
+    if download.feed is not None:
+        return _newest_feed(download, fetch)
     url, size = download.url, 0
     version = ""
     if download.version is not None and download.version.source == "url":
@@ -203,6 +213,45 @@ def _newest_page(download: Download, fetch: Fetcher) -> Release:
         size = 0
     checksum = summed.group(1).lower()
     return Release(version, url, checksum if page.sha256 else "", size, checksum if page.sha512 else "")
+
+
+def _newest_feed(download: Download, fetch: Fetcher) -> Release:
+    """electron-builder's feed:
+
+        version: 1.25.0
+        files:
+          - url: Chatbox-1.25.0-x86_64.AppImage      (relative to the feed, or a whole https address)
+            sha512: 5Xxuwlwc…tMsw==                   (base64)
+            size: 199532659
+
+    The one file whose address matches the spec's file is the download."""
+
+    feed = download.feed
+    assert feed is not None
+    try:   # BaseLoader: every value stays text, so a version 3.10 is not the number 3.1
+        data = yaml.load(fetch.text(feed.url), Loader=getattr(yaml, "CBaseLoader", yaml.BaseLoader))
+    except yaml.YAMLError as exc:
+        raise ReleaseError(f"{feed.url} is not an update feed") from exc
+    files = data.get("files") if isinstance(data, dict) else None
+    if not isinstance(files, list):
+        raise ReleaseError(f"{feed.url} is not an update feed")
+    version = str(data.get("version") or "")
+    if not FEED_VERSION_RE.fullmatch(version):
+        raise ReleaseError(f"an odd version in {feed.url}: {version!r}")
+    found = [item for item in files if isinstance(item, dict) and isinstance(item.get("url"), str)
+             and re.fullmatch(feed.file, urllib.parse.urljoin(feed.url, item["url"]).rpartition("/")[2])]
+    if len(found) != 1:
+        raise ReleaseError(f"{feed.url} names {len(found)} files the recipe takes, not one")
+    url = urllib.parse.urljoin(feed.url, found[0]["url"])
+    check_host(url, download.hosts)
+    try:
+        digest = base64.b64decode(str(found[0].get("sha512") or ""), validate=True)
+    except (binascii.Error, ValueError):
+        digest = b""
+    if len(digest) != 64:
+        raise ReleaseError(f"no sha512 of {file_name(url)} in {feed.url}")
+    size = str(found[0].get("size") or "")
+    return Release(version, url, "", int(size) if size.isdigit() else 0, digest.hex())
 
 
 def _newest_github(download: Download, fetch: Fetcher) -> Release:

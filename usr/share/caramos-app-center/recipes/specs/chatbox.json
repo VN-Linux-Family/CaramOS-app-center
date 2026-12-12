@@ -2,10 +2,9 @@
   "kind": "appimage",
   "name": "Chatbox",
   "download": {
-    "url": "https://chatboxai.app/install_chatbox/linux",
-    "hosts": ["chatboxai.app", "download.chatboxai.app"],
-    "version": {"from": "text", "url": "https://download.chatboxai.app/releases/latest-linux.yml",
-                "pattern": "^version: ([0-9]+\\.[0-9]+\\.[0-9]+)\\s"}
+    "feed": {"url": "https://download.chatboxai.app/releases/latest-linux.yml",
+             "file": "Chatbox-[0-9.]+-x86_64\\.AppImage"},
+    "hosts": ["download.chatboxai.app"]
   },
   "file": "Chatbox-x86_64.AppImage",
   "apparmor": true,

@@ -1885,6 +1885,41 @@
       "keywords": {"vi": ["trò chuyện ai", "ai trên máy", "ollama", "khóa api", "msty"], "en": ["ai chat", "local ai", "ollama", "api key", "msty"]}
     },
     {
+      "id": "stability-matrix",
+      "name": "Stability Matrix",
+      "category": "tools",
+      "icon": "stability-matrix.png",
+      "summary": {"vi": "Cài và chạy ComfyUI, Forge và các công cụ tạo ảnh AI khác trên máy", "en": "Install and run ComfyUI, Forge and other AI image tools on your computer"},
+      "pros": {
+        "vi": ["Cài ComfyUI, Forge, Fooocus, InvokeAI, SwarmUI và nhiều công cụ khác bằng vài cú bấm, không phải tự cài Python hay Git", "Một kho mô hình dùng chung cho mọi công cụ; tìm và tải mô hình từ CivitAI, Hugging Face ngay trong app", "Miễn phí; App Center báo khi có bản mới"],
+        "en": ["Installs ComfyUI, Forge, Fooocus, InvokeAI, SwarmUI and many other tools in a few clicks, without setting up Python or Git yourself", "One model library shared by every tool; find and download models from CivitAI and Hugging Face inside the app", "Free; the App Center tells you about new versions"]
+      },
+      "cons": {
+        "vi": ["Cần card đồ họa rời, tốt nhất là NVIDIA, từ 12 GB bộ nhớ đồ họa cho các mô hình hiện nay, và 16 GB RAM; máy không có card rời thì tạo ảnh rất chậm", "Mỗi công cụ tải về vài GB, mỗi mô hình vài GB tới hàng chục GB; kho mô hình dễ lên hàng trăm GB", "Lần đầu mở phải bỏ chọn Portable Mode; mỗi lần mở, app tự thêm một mục nữa vào menu (xem hộp hỏi lúc cài)", "Stability Matrix tự báo có bản mới nhưng không tự cài được; cập nhật ở mục Cập nhật của App Center", "Lần đầu mở, app hỏi có gửi dữ liệu sử dụng ẩn danh cho Lykos AI không (sau đổi được trong Settings); giao diện chưa có tiếng Việt"],
+        "en": ["Needs a dedicated graphics card, ideally NVIDIA, with 12 GB of video memory for current models, and 16 GB of RAM; without one, making images is very slow", "Each tool downloads several GB and each model several GB to tens of GB; a model library easily reaches hundreds of GB", "On first start you must untick Portable Mode; every time it starts, the app adds a second entry to the menu (see the question when you install)", "Stability Matrix finds new versions but cannot install them itself; update it in the App Center's Updates", "On first start it asks whether to send anonymous usage data to Lykos AI (you can change it later in Settings); no Vietnamese interface yet"]
+      },
+      "size_mb": 110,
+      "website": "https://lykos.ai/",
+      "install": {"recipe": "stability-matrix"},
+      "source": "vendor-archive",
+      "detect": {"file": "/opt/caramos-apps/stability-matrix/StabilityMatrix.AppImage"},
+      "remove_note": {
+        "vi": "Các công cụ, mô hình và ảnh đã tạo của từng người dùng vẫn nằm trong ~/StabilityMatrix (thường rất nặng), cài đặt trong ~/.config/StabilityMatrix, mục menu app tự thêm trong ~/.local/share/applications/stabilitymatrix-app.desktop. Muốn xóa hẳn thì xóa chúng.",
+        "en": "Each user's tools, models and images stay in ~/StabilityMatrix (often very large), settings in ~/.config/StabilityMatrix, and the menu entry the app adds in ~/.local/share/applications/stabilitymatrix-app.desktop. Delete them to remove those too."
+      },
+      "warning": {
+        "heading": {"vi": "Cài Stability Matrix?", "en": "Install Stability Matrix?"},
+        "body": {"vi": "Stability Matrix tải các công cụ tạo ảnh AI và mô hình về máy, nên cần card đồ họa mạnh và nhiều chỗ trống trên ổ đĩa. App làm ra để chạy từ thư mục của người dùng; App Center cài nó cho cả máy, nên có vài điểm khác:", "en": "Stability Matrix downloads AI image tools and models to this computer, so it needs a strong graphics card and plenty of free disk space. The app is made to run from a user's own folder; the App Center installs it for the whole computer, so a few things differ:"},
+        "points": {
+          "vi": ["Lần đầu mở, ở bước chọn thư mục dữ liệu (Data Directory), bỏ dấu chọn Portable Mode rồi bấm Continue. Dữ liệu sẽ nằm trong ~/StabilityMatrix. Để nguyên dấu chọn thì app báo lỗi không ghi được vào /opt/caramos-apps.", "Mỗi lần mở, app tự thêm một mục Stability Matrix của nó vào menu, nên menu có hai mục giống nhau; mở mục nào cũng được. Gỡ app xong, muốn mục đó biến mất thì xóa tệp ~/.local/share/applications/stabilitymatrix-app.desktop.", "App tự báo có bản mới nhưng không tự cài được; cập nhật ở mục Cập nhật của App Center."],
+          "en": ["On first start, at the data folder step (Data Directory), untick Portable Mode and click Continue. Your data then goes to ~/StabilityMatrix. With the box left ticked, the app says it cannot write to /opt/caramos-apps.", "Every time it starts, the app adds its own Stability Matrix entry to the menu, so the menu shows two of them; either one opens it. After you remove the app, delete ~/.local/share/applications/stabilitymatrix-app.desktop to make that entry go too.", "The app finds new versions but cannot install them itself; update it in the App Center's Updates."]
+        },
+        "learn_more": {"vi": "https://github.com/LykosAI/StabilityMatrix/blob/main/docs/getting-started/data-directory.md", "en": "https://github.com/LykosAI/StabilityMatrix/blob/main/docs/getting-started/data-directory.md"}
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Mã nguồn mở (AGPL-3.0), nhưng bản dựng sẵn của Lykos AI dùng theo thỏa thuận người dùng (EULA) riêng của Lykos. Miễn phí; một vài tính năng trên mạng như Prompt Amplifier cần tài khoản, có gói thành viên trả phí. Mỗi công cụ và mô hình tải về có giấy phép riêng.", "en": "The source is open (AGPL-3.0), but Lykos AI's ready-made builds come under Lykos's own End User License Agreement. Free; a few online features such as Prompt Amplifier need an account, with paid memberships. Each tool and model you download has its own licence."}},
+      "keywords": {"vi": ["tạo ảnh ai", "vẽ ảnh ai", "stable diffusion", "comfyui", "forge"], "en": ["ai image generation", "stable diffusion", "comfyui", "forge", "fooocus"]}
+    },
+    {
       "id": "vscode",
       "name": "Visual Studio Code",
       "category": "tools",
@@ -2979,8 +3014,8 @@
         "en": ["Assign tasks, follow progress, Kanban boards, calendars, docs and team chat in one app", "The free plan has no limit on people or tasks", "The developer's own build; the App Center tells you about new versions"]
       },
       "cons": {
-        "vi": ["Phải có tài khoản ClickUp; dữ liệu nằm trên máy chủ của ClickUp, cần mạng", "Gói miễn phí chỉ có 60 MB cho tệp đính kèm và giới hạn nhiều tính năng; gói trả phí từ khoảng 9 USD/người/tháng (trả theo năm)", "Đóng cửa sổ thì ClickUp vẫn chạy ở khay hệ thống; muốn tắt hẳn thì bấm chuột phải vào biểu tượng ClickUp ở đó, chọn Quit", "Mã nguồn đóng, giao diện tiếng Anh; ClickUp không đăng mã sha256 cho bản Linux nên App Center chỉ kiểm tra tệp tải đúng từ máy chủ của hãng"],
-        "en": ["Needs a ClickUp account; your data is on ClickUp's servers, so it needs the internet", "The free plan has only 60 MB for attachments and limits many features; paid plans start at about 9 USD per person a month (paid yearly)", "Closing the window leaves ClickUp running in the system tray; to quit, right-click its icon there and choose Quit", "Closed source, English interface; ClickUp publishes no sha256 for the Linux app, so the App Center only checks that it came from ClickUp's server"]
+        "vi": ["Phải có tài khoản ClickUp; dữ liệu nằm trên máy chủ của ClickUp, cần mạng", "Gói miễn phí chỉ có 60 MB cho tệp đính kèm và giới hạn nhiều tính năng; gói trả phí từ khoảng 9 USD/người/tháng (trả theo năm)", "Đóng cửa sổ thì ClickUp vẫn chạy ở khay hệ thống; muốn tắt hẳn thì bấm chuột phải vào biểu tượng ClickUp ở đó, chọn Quit", "Mã nguồn đóng, giao diện tiếng Anh"],
+        "en": ["Needs a ClickUp account; your data is on ClickUp's servers, so it needs the internet", "The free plan has only 60 MB for attachments and limits many features; paid plans start at about 9 USD per person a month (paid yearly)", "Closing the window leaves ClickUp running in the system tray; to quit, right-click its icon there and choose Quit", "Closed source, English interface"]
       },
       "size_mb": 170,
       "website": "https://clickup.com/",

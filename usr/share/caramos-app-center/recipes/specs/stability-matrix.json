@@ -1,0 +1,20 @@
+{
+  "kind": "archive",
+  "name": "Stability Matrix",
+  "download": {"github": {"repo": "LykosAI/StabilityMatrix", "asset": "StabilityMatrix-linux-x64.zip",
+                          "tag": "^v([0-9]+\\.[0-9]+\\.[0-9]+)$"}},
+  "check": "StabilityMatrix.AppImage",
+  "executable": ["StabilityMatrix.AppImage"],
+  "needs": ["fuse3"],
+  "launcher": {
+    "name": "Stability Matrix",
+    "icon": "stability-matrix.png",
+    "exec": "StabilityMatrix.AppImage",
+    "comment": {
+      "vi": "Cài và chạy ComfyUI, Forge và các công cụ tạo ảnh AI khác",
+      "en": "Install and run ComfyUI, Forge and other AI image tools"
+    },
+    "categories": ["Graphics", "Utility"],
+    "wm_class": "stabilitymatrix"
+  }
+}

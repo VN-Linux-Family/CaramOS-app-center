@@ -41,7 +41,7 @@ KIND_KEYS = {
     "vendor-apt": {"key", "source", "packages", "debconf", "vendor_files"},
     "vendor-deb": {"download", "package", "debconf", "vendor_files"},
     "appimage": {"download", "file", "apparmor", "env"},
-    "archive": {"download", "check", "commands", "env", "apparmor", "service"},
+    "archive": {"download", "check", "commands", "env", "apparmor", "service", "executable"},
     "cli": {"download", "npm", "check", "commands", "env", "service"},
     "vendor-flatpak": {"flatpakref", "hosts", "fingerprints", "app", "branch", "remote"},
 }
@@ -126,13 +126,24 @@ class Page:
 
 
 @dataclass(frozen=True)
+class Feed:
+    """electron-builder's update feed (latest-linux.yml), the file the app's own updater reads (Chatbox, ClickUp, Msty
+    Studio): its "version", and per file an address relative to the feed and a base64 sha512. file: a regular
+    expression the whole name of the one file to download matches (ClickUp's names hold a build number)."""
+
+    url: str
+    file: str
+
+
+@dataclass(frozen=True)
 class Download:
     """What a vendor-deb, appimage, archive or cli recipe downloads: a fixed URL of the developer (hosts: every host
     it may end up on, after redirects), or the newest release of a GitHub repository (repo, an asset name that may
     hold {version}, tag: a regular expression with one group, the version). sha256_url: a file with the download's
     sha256 (GitHub releases have one for every asset). url and sha256_url may hold {version} when a text file gives
     the version. version: None when the recipe never offers an update itself (the package adds the developer's
-    repository, which then updates it). page: a page that names the file, its version and its checksum (Page)."""
+    repository, which then updates it). page: a page that names the file, its version and its checksum (Page).
+    feed: electron-builder's update feed, which gives all three (Feed)."""
 
     url: str = ""
     hosts: tuple[str, ...] = ()
@@ -142,6 +153,7 @@ class Download:
     github_asset: str = ""
     github_tag: str = ""
     page: Page | None = None
+    feed: Feed | None = None
 
     @property
     def github(self) -> bool:
@@ -149,7 +161,7 @@ class Download:
 
     @property
     def checks_updates(self) -> bool:
-        return self.github or self.page is not None or self.version is not None
+        return self.github or self.page is not None or self.feed is not None or self.version is not None
 
 
 @dataclass(frozen=True)
@@ -257,6 +269,7 @@ class Spec:
     check: str = ""
     commands: Mapping[str, str] = field(default_factory=dict)
     env: Mapping[str, str] = field(default_factory=dict)
+    executable: tuple[str, ...] = ()   # archive: files to make executable (Stability Matrix's zip loses the bit)
     npm: Npm | None = None
     service: Service | None = None
     # vendor-flatpak
@@ -414,6 +427,21 @@ def _download(raw: object, where: str) -> Download:
                 if name in page}
         return Download(hosts=hosts, page=Page(page_url, _group(page["file"], f"{where}.page.file", "the address"),
                                                _pattern(page["version"], f"{where}.page.version"), **sums))
+    if "feed" in raw:
+        _keys(raw, {"feed", "hosts"}, {"feed", "hosts"}, where)
+        feed = raw["feed"]
+        _need(isinstance(feed, Mapping), f"{where}.feed must be an object")
+        assert isinstance(feed, Mapping)
+        _keys(feed, {"url", "file"}, {"url", "file"}, f"{where}.feed")
+        hosts = _list(raw["hosts"], f"{where}.hosts", HOST_RE)
+        feed_url = https_url(feed["url"], f"{where}.feed.url")
+        _need(url_host(feed_url) in hosts, f"{where}.feed.url must be on one of its hosts")
+        file = _text(feed["file"], f"{where}.feed.file")
+        try:
+            re.compile(file)
+        except re.error as exc:
+            raise SpecError(f"{where}.feed.file is not a regular expression: {exc}") from exc
+        return Download(hosts=hosts, feed=Feed(feed_url, file))
     _keys(raw, {"url", "hosts", "sha256", "version"}, {"url", "hosts"}, where)
     url = https_url(raw["url"], f"{where}.url")
     hosts = _list(raw["hosts"], f"{where}.hosts", HOST_RE)
@@ -570,6 +598,9 @@ def parse(recipe: str, raw: object) -> Spec:
         values["apparmor"] = _bool(raw.get("apparmor", False), f"{where}.apparmor")
     if kind in ("archive", "cli"):
         values["check"] = _rel_path(raw["check"], f"{where}.check")
+    if "executable" in raw:
+        values["executable"] = tuple(_rel_path(path, f"{where}.executable")
+                                     for path in _list(raw["executable"], f"{where}.executable"))
     if kind == "cli":
         _need(("download" in raw) != ("npm" in raw), f"{where}: a cli recipe has download or npm, not both")
         if "npm" in raw:
