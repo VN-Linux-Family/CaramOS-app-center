@@ -96,6 +96,14 @@
       "choice": "multi",
       "apps": ["dbeaver", "beekeeper-studio", "pgadmin4", "mongodb-compass", "heidisql", "navicat-premium-lite", "tableplus"],
       "default": []
+    },
+    {
+      "id": "devtools",
+      "web_category": "development",
+      "title": {"vi": "Docker, kiểm thử API và SSH", "en": "Docker, API testing and SSH"},
+      "choice": "multi",
+      "apps": ["docker", "postman", "hoppscotch", "insomnia", "tabby", "termius"],
+      "default": []
     }
   ],
   "categories": [
@@ -1879,6 +1887,167 @@
       },
       "licence": {"class": "commercial", "note": {"vi": "Phần mềm trả phí, mã nguồn đóng. Dùng thử không hết hạn nhưng giới hạn 2 tab, 2 cửa sổ; giấy phép từ 99 USD, dùng chung cho Windows, macOS và Linux.", "en": "Paid, closed source. The trial does not expire but allows 2 tabs and 2 windows; licences from 99 USD, shared across Windows, macOS and Linux."}},
       "keywords": {"vi": ["cơ sở dữ liệu", "quản lý database", "sql", "mysql", "postgresql", "redis"], "en": ["database", "sql client", "mysql", "postgresql", "redis"]}
+    },
+    {
+      "id": "docker",
+      "name": "Docker Engine",
+      "category": "tools",
+      "icon": "docker.png",
+      "summary": {"vi": "Chạy phần mềm trong container: Docker Engine, lệnh docker và Docker Compose", "en": "Run software in containers: Docker Engine, the docker command and Docker Compose"},
+      "pros": {
+        "vi": ["Bản chính thức từ kho phần mềm của Docker cho Ubuntu 24.04, cập nhật cùng hệ thống", "Có sẵn docker compose và docker buildx: đúng các gói trong hướng dẫn cài của Docker", "Mã nguồn mở, miễn phí, kể cả trong công ty"],
+        "en": ["Docker's official build from its software archive for Ubuntu 24.04, updated with the system", "Comes with docker compose and docker buildx: the same packages as Docker's install guide", "Free and open source, also in companies"]
+      },
+      "cons": {
+        "vi": ["Chỉ có lệnh trong Terminal, không có cửa sổ hay biểu tượng trong menu", "Lúc đầu phải gõ sudo trước lệnh docker. Muốn bỏ sudo: mở Terminal, gõ sudo usermod -aG docker $USER, rồi đăng xuất và đăng nhập lại. Người trong nhóm docker có quyền ngang root trên máy này", "Cổng mà container mở ra ngoài đi thẳng qua tường lửa ufw", "Docker không chính thức hỗ trợ các bản dựa trên Ubuntu như Linux Mint và CaramOS, dù thường vẫn chạy được"],
+        "en": ["Terminal commands only: no window and no menu icon", "At first docker needs sudo. To drop sudo: open a terminal, type sudo usermod -aG docker $USER, then log out and back in. Members of the docker group have root-level power on this computer", "Ports that containers open to the outside go straight past the ufw firewall", "Docker does not officially support Ubuntu-based systems such as Linux Mint and CaramOS, though it usually works"]
+      },
+      "size_mb": 365,
+      "website": "https://docs.docker.com/engine/",
+      "install": {"recipe": "docker"},
+      "source": "vendor-apt",
+      "archive_packages": ["docker.io"],
+      "detect": {"deb": "docker-ce"},
+      "warning": {"heading": {"vi": "Cài Docker Engine?", "en": "Install Docker Engine?"}, "body": {"vi": "Docker chạy một dịch vụ nền với quyền root, tự bật cùng máy, và thêm luật tường lửa của riêng nó. App Center cài đúng các gói trong hướng dẫn của Docker cho Ubuntu và không thêm ai vào nhóm docker.", "en": "Docker runs a background service as root that starts with the computer, and adds firewall rules of its own. The App Center installs the packages from Docker's guide for Ubuntu and adds nobody to the docker group."}, "points": {"vi": ["Lúc đầu phải gõ sudo trước lệnh docker. Muốn bỏ sudo, mở Terminal, gõ sudo usermod -aG docker $USER, rồi đăng xuất và đăng nhập lại.", "Ai trong nhóm docker cũng có quyền ngang root trên máy này. Chỉ thêm tài khoản của chính bạn, đừng thêm tài khoản dùng chung.", "Cổng mà container mở ra ngoài (docker run -p) đi thẳng qua tường lửa ufw, máy khác trong mạng vào được.", "Nếu máy này phát Wi-Fi hay chia sẻ mạng cho máy khác, Docker có thể chặn việc đó.", "Nếu máy đã có Docker của Ubuntu (docker.io), containerd, runc hoặc podman-docker, App Center dừng lại và không gỡ chúng. Gỡ chúng trước rồi cài lại."], "en": ["At first docker needs sudo. To drop sudo, open a terminal, type sudo usermod -aG docker $USER, then log out and back in.", "Everyone in the docker group has root-level power on this computer. Add only your own account, never a shared one.", "Ports that containers open to the outside (docker run -p) go straight past the ufw firewall; other computers on the network can reach them.", "If this computer shares Wi-Fi or its network with other computers, Docker may block that.", "If Ubuntu's Docker (docker.io), containerd, runc or podman-docker is installed, the App Center stops and does not remove them. Remove them first, then install again."]}, "learn_more": {"vi": "https://docs.docker.com/engine/install/linux-postinstall/", "en": "https://docs.docker.com/engine/install/linux-postinstall/"}},
+      "remove_note": {
+        "vi": "Image, container và volume vẫn được giữ trong /var/lib/docker và /var/lib/containerd; nhóm docker cũng vẫn còn. Muốn xóa hẳn thì mở Terminal và gõ: sudo rm -rf /var/lib/docker /var/lib/containerd. Luật tường lửa của Docker hết hẳn sau khi khởi động lại máy.",
+        "en": "Images, containers and volumes stay in /var/lib/docker and /var/lib/containerd; the docker group stays too. To delete them, open a terminal and type: sudo rm -rf /var/lib/docker /var/lib/containerd. Docker's firewall rules are gone after the next restart."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (Apache-2.0), dùng miễn phí, kể cả trong công ty. Gói trả phí của Docker là cho Docker Desktop, một app khác.", "en": "Open source (Apache-2.0), free to use, also in companies. Docker's paid plans are for Docker Desktop, a different app."}},
+      "keywords": {"vi": ["container", "docker compose", "máy chủ", "triển khai", "devops"], "en": ["container", "containers", "docker compose", "devops", "server"]}
+    },
+    {
+      "id": "postman",
+      "name": "Postman",
+      "category": "tools",
+      "icon": "postman.png",
+      "summary": {"vi": "Gửi thử yêu cầu tới API, lưu thành bộ sưu tập và chạy kiểm thử", "en": "Send test requests to APIs, save them in collections and run tests"},
+      "pros": {
+        "vi": ["Công cụ thử API được dùng nhiều nhất; dễ tìm hướng dẫn", "Thử REST, GraphQL, gRPC và WebSocket; viết kiểm thử bằng JavaScript", "Bản của hãng; App Center báo khi có bản mới"],
+        "en": ["The most used API testing tool; guides are easy to find", "Tests REST, GraphQL, gRPC and WebSocket; write tests in JavaScript", "The developer's own build; the App Center tells you about new versions"]
+      },
+      "cons": {
+        "vi": ["Không đăng nhập thì chỉ gửi thử yêu cầu và xem kết quả; lưu bộ sưu tập, môi trường và kiểm thử cần tài khoản Postman, dữ liệu nằm trên máy chủ của Postman", "Gói miễn phí giới hạn làm việc nhóm; gói Solo khoảng 9 USD/tháng, Team 19 USD/người/tháng", "Postman tự tìm bản mới nhưng không tự cài được, nên có lúc báo \"Update failed\"; cập nhật ở mục Cập nhật của App Center", "Nặng: cài xong khoảng 550 MB; mã nguồn đóng, giao diện tiếng Anh"],
+        "en": ["Without signing in it only sends requests and shows the answers; collections, environments and tests need a Postman account, with your data on Postman's servers", "The free plan limits teamwork; Solo is about 9 USD a month, Team 19 USD per person a month", "Postman finds new versions but cannot install them itself, so it may say \"Update failed\"; update it in the App Center's Updates", "Heavy: about 550 MB installed; closed source, English interface"]
+      },
+      "size_mb": 550,
+      "website": "https://www.postman.com/",
+      "install": {"recipe": "postman"},
+      "source": "vendor-archive",
+      "flathub": "com.getpostman.Postman",
+      "detect": {"file": "/opt/caramos-apps/postman/Postman/app/Postman"},
+      "remove_note": {
+        "vi": "Phiên đăng nhập, bản lưu tạm và cài đặt của từng người dùng vẫn được giữ trong ~/.config/Postman. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's login, local copies and settings stay in ~/.config/Postman. Delete that folder to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Phần mềm của Postman, mã nguồn đóng. Dùng miễn phí được; làm việc nhóm nhiều hơn thì phải trả phí.", "en": "Postman's software, closed source. Free to use; more teamwork needs a paid plan."}},
+      "keywords": {"vi": ["thử api", "kiểm thử api", "rest", "http", "lập trình"], "en": ["api testing", "api client", "rest client", "http", "graphql"]}
+    },
+    {
+      "id": "hoppscotch",
+      "name": "Hoppscotch",
+      "category": "tools",
+      "icon": "hoppscotch.png",
+      "summary": {"vi": "Thử API gọn nhẹ, mã nguồn mở, thay cho Postman", "en": "Light open-source API testing, an alternative to Postman"},
+      "pros": {
+        "vi": ["Nhẹ: cài xong khoảng 76 MB", "Có tiếng Việt; dùng được không cần tài khoản, bộ sưu tập lưu trên máy", "Thử REST, GraphQL, WebSocket, SSE và MQTT", "Mã nguồn mở, miễn phí; App Center báo khi có bản mới"],
+        "en": ["Light: about 76 MB installed", "Has a Vietnamese interface; works without an account, collections stay on this computer", "Tests REST, GraphQL, WebSocket, SSE and MQTT", "Free and open source; the App Center tells you about new versions"]
+      },
+      "cons": {
+        "vi": ["Đồng bộ giữa các máy và làm việc nhóm cần tài khoản Hoppscotch; gói Business khoảng 6 USD/người/tháng", "Lần mở đầu tiên cửa sổ trắng khoảng nửa phút trong lúc app chuẩn bị giao diện"],
+        "en": ["Sync between computers and teamwork need a Hoppscotch account; the Business plan is about 6 USD per person a month", "The first time, the window stays blank for about half a minute while the app sets up its interface"]
+      },
+      "size_mb": 76,
+      "website": "https://hoppscotch.com/",
+      "install": {"recipe": "hoppscotch"},
+      "source": "vendor-deb",
+      "detect": {"deb": "hoppscotch"},
+      "remove_note": {
+        "vi": "Bộ sưu tập và cài đặt của từng người dùng vẫn được giữ trong ~/.local/share/io.hoppscotch.desktop và ~/.config/io.hoppscotch.desktop. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's collections and settings stay in ~/.local/share/io.hoppscotch.desktop and ~/.config/io.hoppscotch.desktop. Delete those folders to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (MIT), dùng miễn phí, kể cả trong công ty. Hãng còn có gói trả phí cho nhóm.", "en": "Open source (MIT), free to use, also in companies. The developer also sells team plans."}},
+      "keywords": {"vi": ["thử api", "kiểm thử api", "rest", "http", "thay postman"], "en": ["api testing", "api client", "rest client", "postman alternative", "graphql"]}
+    },
+    {
+      "id": "insomnia",
+      "name": "Insomnia",
+      "category": "tools",
+      "icon": "insomnia.png",
+      "summary": {"vi": "Thử và thiết kế API: REST, GraphQL, gRPC, WebSocket", "en": "Test and design APIs: REST, GraphQL, gRPC, WebSocket"},
+      "pros": {
+        "vi": ["Không cần tài khoản vẫn thử API được: chế độ Scratch Pad lưu trên máy, ít tính năng hơn", "Có tài khoản miễn phí thì có nhiều bộ sưu tập, lưu dự án vào Git, soạn tài liệu OpenAPI và giả lập API", "Mã nguồn mở; App Center báo khi có bản mới"],
+        "en": ["Test APIs without an account: Scratch Pad keeps things on this computer, with fewer features", "With a free account: many collections, projects in Git, OpenAPI documents and mock APIs", "Open source; the App Center tells you about new versions"]
+      },
+      "cons": {
+        "vi": ["Rất nặng: cài xong khoảng 1,6 GB", "Đồng bộ qua mạng và nhóm trên 3 người cần gói trả phí, từ 12 USD/người/tháng", "Giao diện tiếng Anh"],
+        "en": ["Very heavy: about 1.6 GB installed", "Cloud sync and teams over 3 people need a paid plan, from 12 USD per person a month", "English interface"]
+      },
+      "size_mb": 1652,
+      "website": "https://insomnia.rest/",
+      "install": {"recipe": "insomnia"},
+      "source": "vendor-deb",
+      "flathub": "rest.insomnia.Insomnia",
+      "detect": {"deb": "insomnia"},
+      "remove_note": {
+        "vi": "Dự án, yêu cầu đã lưu và cài đặt của từng người dùng vẫn được giữ trong ~/.config/Insomnia. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's projects, saved requests and settings stay in ~/.config/Insomnia. Delete that folder to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (Apache-2.0), dùng miễn phí, kể cả trong công ty. Hãng (Kong) còn có gói trả phí cho nhóm.", "en": "Open source (Apache-2.0), free to use, also in companies. The developer (Kong) also sells team plans."}},
+      "keywords": {"vi": ["thử api", "kiểm thử api", "rest", "graphql", "thay postman"], "en": ["api testing", "api client", "rest client", "postman alternative", "grpc"]}
+    },
+    {
+      "id": "tabby",
+      "name": "Tabby",
+      "category": "tools",
+      "icon": "tabby.png",
+      "summary": {"vi": "Cửa sổ dòng lệnh có tab, kết nối SSH, SFTP và cổng nối tiếp, giống MobaXterm", "en": "A terminal with tabs, SSH, SFTP and serial connections, like MobaXterm"},
+      "pros": {
+        "vi": ["Lưu danh sách máy chủ SSH, mật khẩu và khóa trong kho có mật khẩu chủ", "Kéo thả tệp qua SFTP, chia đôi cửa sổ, nhiều giao diện màu", "Mã nguồn mở, miễn phí; App Center báo khi có bản mới"],
+        "en": ["Keeps your SSH servers, passwords and keys in a vault with a master password", "Drag-and-drop file transfer over SFTP, split panes, many colour themes", "Free and open source; the App Center tells you about new versions"]
+      },
+      "cons": {
+        "vi": ["Lần đầu mở, Tabby bật sẵn phím Ctrl+Space cho cả máy (ẩn hiện cửa sổ Tabby) và gửi số liệu dùng ẩn danh; tắt được ngay ở màn hình chào", "Nặng hơn Terminal có sẵn: khoảng 160 MB, mở chậm hơn", "Không có tiếng Việt"],
+        "en": ["The first time, Tabby turns on Ctrl+Space for the whole computer (shows and hides Tabby) and anonymous usage statistics; switch them off on its welcome screen", "Heavier than the built-in Terminal: about 160 MB, slower to open", "No Vietnamese translation"]
+      },
+      "size_mb": 160,
+      "website": "https://tabby.sh/",
+      "install": {"recipe": "tabby"},
+      "source": "vendor-appimage",
+      "detect": {"appimage": "/opt/caramos-apps/tabby/Tabby.AppImage"},
+      "remove_note": {
+        "vi": "Danh sách máy chủ, kho mật khẩu và cài đặt của từng người dùng vẫn được giữ trong ~/.config/tabby. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's server list, vault and settings stay in ~/.config/tabby. Delete that folder to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (MIT), dùng miễn phí, kể cả trong công ty.", "en": "Open source (MIT), free to use, also in companies."}},
+      "keywords": {"vi": ["ssh", "sftp", "dòng lệnh", "terminal", "mobaxterm", "putty"], "en": ["ssh client", "sftp", "terminal", "mobaxterm", "putty", "serial"]}
+    },
+    {
+      "id": "termius",
+      "name": "Termius",
+      "category": "tools",
+      "icon": "termius.png",
+      "summary": {"vi": "Kết nối SSH và SFTP tới máy chủ, đồng bộ danh sách máy chủ giữa máy tính và điện thoại", "en": "SSH and SFTP to your servers, with the server list synced between computer and phone"},
+      "pros": {
+        "vi": ["Gói miễn phí đủ dùng: SSH, SFTP, chuyển tiếp cổng, kể cả cho công việc", "Có app cho Windows, macOS, Android, iPhone; gói trả phí đồng bộ máy chủ và khóa giữa các máy", "Bản của hãng; trong ngày đầu, Termius tự thêm kho phần mềm của hãng nên sau đó cập nhật cùng hệ thống. Bản trên Flathub cũ hơn nhiều"],
+        "en": ["The free plan does a lot: SSH, SFTP, port forwarding, also for work", "Has apps for Windows, macOS, Android and iPhone; paid plans sync servers and keys between them", "The developer's own build; within a day Termius adds its developer's software archive, so it then updates with the system. The Flathub copy is much older"]
+      },
+      "cons": {
+        "vi": ["Phải có tài khoản Termius (tạo miễn phí) mới dùng được", "Đồng bộ và chia sẻ trong nhóm cần gói trả phí, từ khoảng 10 USD/tháng", "Nặng: cài xong khoảng 530 MB; mã nguồn đóng, giao diện tiếng Anh"],
+        "en": ["Needs a Termius account (free to make) before anything else", "Sync and team sharing need a paid plan, from about 10 USD a month", "Heavy: about 530 MB installed; closed source, English interface"]
+      },
+      "size_mb": 530,
+      "website": "https://termius.com/",
+      "install": {"recipe": "termius"},
+      "source": "vendor-deb",
+      "flathub": "com.termius.Termius",
+      "detect": {"deb": "termius-app"},
+      "remove_note": {
+        "vi": "Danh sách máy chủ, phiên đăng nhập và cài đặt của từng người dùng vẫn được giữ trong ~/.config/Termius. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's server list, login and settings stay in ~/.config/Termius. Delete that folder to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Phần mềm của Termius, mã nguồn đóng. Cần tài khoản; gói miễn phí dùng được cả cho công việc, đồng bộ và nhóm cần gói trả phí.", "en": "Termius' software, closed source. Needs an account; the free plan is fine for work too, sync and teams need a paid plan."}},
+      "keywords": {"vi": ["ssh", "sftp", "kết nối máy chủ", "terminal", "putty"], "en": ["ssh client", "sftp", "server", "terminal", "putty"]}
     }
   ]
 }

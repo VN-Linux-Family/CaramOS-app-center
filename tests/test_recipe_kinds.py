@@ -165,9 +165,9 @@ class SpecTests(unittest.TestCase):
         catalog = load_catalog(CATALOG, recipe_dir=DATA / "recipes")
         names = sorted(p.stem for p in SPECS.glob("*.json"))
         self.assertEqual(["anythingllm", "beekeeper-studio", "chatgpt", "claude-code", "claude-desktop", "codex",
-                          "crush", "cursor", "dbeaver", "heidisql", "lm-studio", "mongodb-compass",
-                          "navicat-premium-lite", "notion", "pgadmin4", "sublime-merge", "sublime-text", "tableplus",
-                          "vscode", "warp", "zed"],
+                          "crush", "cursor", "dbeaver", "docker", "heidisql", "hoppscotch", "insomnia", "lm-studio",
+                          "mongodb-compass", "navicat-premium-lite", "notion", "pgadmin4", "postman", "sublime-merge",
+                          "sublime-text", "tabby", "tableplus", "termius", "vscode", "warp", "zed"],
                          names)
         by_recipe = {app.recipe: app for app in catalog.apps.values() if app.method == "recipe"}
         for name in names:
@@ -187,7 +187,9 @@ class SpecTests(unittest.TestCase):
                                    ("dev.zed.Zed", "zed"), ("com.notion.app.desktop.notion", "notion"),
                                    ("io.dbeaver.DBeaverCommunity", "dbeaver"), ("io.beekeeperstudio.Studio", "beekeeper-studio"),
                                    ("org.pgadmin.pgadmin4", "pgadmin4"), ("com.mongodb.Compass", "mongodb-compass"),
-                                   ("com.sublimehq.SublimeText", "sublime-text"), ("com.sublimemerge.App", "sublime-merge")):
+                                   ("com.sublimehq.SublimeText", "sublime-text"), ("com.sublimemerge.App", "sublime-merge"),
+                                   ("com.getpostman.Postman", "postman"), ("rest.insomnia.Insomnia", "insomnia"),
+                                   ("com.termius.Termius", "termius")):
             self.assertEqual(app_id, catalog.app_for_flathub_id(flathub_id).id)
             self.assertEqual(app_id, catalog.app_for_site(flathub_id, "x").id)
         self.assertEqual({"flatpak": "com.notion.app.desktop.notion"}, dict(catalog.app("notion").detect))
@@ -339,6 +341,8 @@ class VendorAptTests(KindCase):
         self.assertEqual(["debconf-set-selections"], self.fake.ran("debconf-set-selections")[0])
         update, = [c for c in self.fake.ran("apt-get", "update")]
         self.assertTrue(any(a.startswith("Dir::Etc::sourceparts=") for a in update))
+        apt, = self.fake.ran("apt-get", "install")
+        self.assertIn("--no-remove", apt)  # never takes other software away (Docker's packages and docker.io)
         self.assertIn("code", self.fake.installed)
         self.assertIn("PROGRESS 100", self.lines)
         install.remove(self.ctx, self.vscode)
@@ -346,6 +350,27 @@ class VendorAptTests(KindCase):
         for path in ("/etc/apt/sources.list.d/vscode.sources", "/etc/apt/keyrings/vscode.asc",
                      "/usr/share/keyrings/microsoft.gpg", "/var/lib/caramos-app-center/recipes/vscode.json"):
             self.assertFalse(self.file(path).exists(), path)
+
+    def test_docker_keeps_images_and_takes_its_runtime_folder(self):
+        # docs.docker.com/engine/install/ubuntu: these packages, and on uninstall /var/lib/docker and /var/lib/containerd
+        # stay unless the person deletes them (the remove note says how). containerd makes /opt/containerd itself.
+        docker = spec.load(SPECS / "docker.json")
+        self.assertEqual(("docker-ce", "docker-ce-cli", "containerd.io", "docker-buildx-plugin", "docker-compose-plugin",
+                          "docker-ce-rootless-extras"), docker.packages)
+        key = b"-----BEGIN PGP PUBLIC KEY BLOCK-----\ndocker\n"
+        self.fetch.data_by_url[docker.key.url] = key
+        self.keys[key] = list(docker.key.fingerprints)
+        install.install(self.ctx, docker)
+        self.assertIn("URIs: https://download.docker.com/linux/ubuntu\nSuites: noble\nComponents: stable\n",
+                      self.file("/etc/apt/sources.list.d/docker.sources").read_text())
+        for name in ("/opt/containerd/bin", "/var/lib/docker/image", "/var/lib/containerd/io.containerd.content.v1"):
+            self.file(name).mkdir(parents=True)
+        install.remove(self.ctx, docker)
+        self.assertFalse(self.file("/opt/containerd").exists())
+        self.assertTrue(self.file("/var/lib/docker/image").is_dir())
+        self.assertTrue(self.file("/var/lib/containerd/io.containerd.content.v1").is_dir())
+        self.assertFalse(self.file("/etc/apt/sources.list.d/docker.sources").exists())
+        self.assertFalse(self.file("/etc/apt/keyrings/docker.asc").exists())
 
     def test_a_source_the_package_writes_on_install_goes(self):
         def package_writes_its_source(_names):
@@ -484,6 +509,7 @@ class VendorDebTests(KindCase):
         install.install(self.ctx, self.lms)
         apt, = self.fake.ran("apt-get", "install")
         self.assertTrue(apt[-1].endswith("/lm-studio.deb"))
+        self.assertIn("--no-remove", apt)
         self.assertIn("lm-studio", self.fake.installed)
         state = json.loads(self.file("/var/lib/caramos-app-center/recipes/lm-studio.json").read_text())
         self.assertEqual(("0.4.31", self.final, "0.4.31+1"), (state["version"], state["url"], state["package_version"]))
@@ -491,6 +517,25 @@ class VendorDebTests(KindCase):
         install.remove(self.ctx, self.lms)
         self.assertNotIn("lm-studio", self.fake.installed)
         self.assertFalse(self.file("/var/lib/caramos-app-center/recipes/lm-studio.json").exists())
+
+    def test_the_source_termius_adds_later_goes_on_remove(self):
+        # Termius' daily cron job adds its repository (deb.termius.com) and keys after the install; no package owns them.
+        termius = spec.load(SPECS / "termius.json")
+        final = "https://download.termius.com/linux/Termius.deb"
+        self.fetch.heads[termius.download.url] = (final, 10)
+        self.downloads[termius.download.url] = (final, b"deb")
+        self.fake.deb_fields = {"Package": "termius-app", "Architecture": "amd64", "Version": "10.4.1"}
+        install.install(self.ctx, termius)
+        self.assertIn("termius-app", self.fake.installed)
+        self.write("/etc/apt/sources.list.d/termius.list", "deb [arch=amd64 signed-by=/usr/share/keyrings/termius-2026.gpg,"
+                   "/usr/share/keyrings/termius-2029.gpg] https://deb.termius.com squeeze main\n")
+        for name in ("/usr/share/keyrings/termius-2026.gpg", "/usr/share/keyrings/termius-2029.gpg",
+                     "/etc/default/termius-apt"):
+            self.write(name, "x")
+        install.remove(self.ctx, termius)
+        self.assertNotIn("termius-app", self.fake.installed)
+        for name in termius.vendor_files:
+            self.assertFalse(self.file(name).exists(), name)
 
     def test_another_package_is_refused(self):
         self.fake.deb_fields["Package"] = "other"
@@ -617,6 +662,16 @@ class ArchiveTests(KindCase):
         install.remove(self.ctx, self.zed)
         for path in ("/opt/caramos-apps/zed", "/usr/local/bin/zed", "/usr/share/applications/caramos-zed.desktop"):
             self.assertFalse(self.file(path).exists(), path)
+
+    def test_an_electron_app_in_an_archive_gets_a_profile_for_its_folder(self):
+        # Postman: its launcher starts another binary in the folder, and that one makes the sandbox.
+        zed = parse("zed", {**raw_spec("zed"), "apparmor": True})
+        install.install(self.ctx, zed)
+        profile = self.file("/etc/apparmor.d/caramos-zed").read_text()
+        self.assertIn("profile caramos-zed /opt/caramos-apps/zed/** flags=(unconfined) {\n  userns,\n", profile)
+        install.remove(self.ctx, zed)
+        self.assertFalse(self.file("/etc/apparmor.d/caramos-zed").exists())
+        self.assertTrue(spec.load(SPECS / "postman.json").apparmor)
 
     def test_a_command_of_someone_else_stops_the_install(self):
         self.write("/usr/local/bin/zed", "#!/bin/sh\necho mine\n")

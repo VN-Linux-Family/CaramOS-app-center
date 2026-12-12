@@ -82,8 +82,11 @@ allowed folders, or a lowercase fingerprint fails `load()`. The unit tests catch
 - Two apps from one repository (Sublime Text and Sublime Merge) name the same `source.path` and `key.path`. The state
   file of each records its source, and remove keeps the source and the key while another installed app still has it.
 - The install checks that the key file holds exactly the pinned primary keys. It writes the key and the source, then
-  runs `apt-get update` for this repository only and `apt-get install`. If that fails before the package is in, it
-  takes the key and the source away again.
+  runs `apt-get update` for this repository only and `apt-get install --no-remove`. If that fails before the package
+  is in, it takes the key and the source away again.
+- `--no-remove` (vendor-deb too): a package that conflicts with something already on the computer stops the install
+  instead of taking that away. Docker's `containerd.io` conflicts with Ubuntu's `containerd` and `runc`, for example.
+  Say in the catalog text what the person has to remove first if that is likely.
 - **Packages that write their own source** (Slack, Cursor, ChatGPT, TeamViewer, Beekeeper, Warp, VS Code): read the
   package's scripts first. Get the .deb (`apt-get download <pkg>` once the source is in, or the vendor's .deb URL),
   then run `dpkg-deb -e x.deb ctl && less ctl/postinst ctl/templates ctl/postrm`.
@@ -138,7 +141,9 @@ lists is refused.
   - `{"from": "url", "pattern": …}`: from the address the URL redirects to (one regex group);
   - `{"from": "text", "url": …, "pattern": …}`: from a small text file on one of `hosts`.
   Leave `version` out when the package adds the developer's apt repository itself. apt then updates it, and it is
-  also a `vendor_files` case.
+  also a `vendor_files` case. Some packages add it only later, from their daily cron job (Termius: `termius.list`,
+  two keys in `/usr/share/keyrings/` and `/etc/default/termius-apt`, a day after install). Read the cron script and
+  list what it writes, `.list` first, so remove takes them away too.
 - Find the redirect with `curl -sSI '<url>' | grep -i '^location'`. Make the pattern match the part that compares
   well with the package's `Version` (the check compares it with the installed package's version, as dpkg does).
 - Checks: `download.sha256: {"url": …}` when the developer publishes a checksum file (a line `<sha256>  <file name>`,
@@ -208,6 +213,8 @@ lists is refused.
 - `env`: variables for the app, set in the menu entry and the command wrappers. Use it to switch off the app's own
   updater, which cannot write to `/opt` anyway (Zed: `ZED_UPDATE_EXPLANATION`). Find the variable or setting in the
   developer's docs or source code. Then say in the catalog text that the App Center updates it.
+- `apparmor: true` for an Electron app in an archive (Postman), as for an AppImage. The profile covers every program
+  in the folder (`/opt/caramos-apps/<id>/**`), since the launcher starts another binary that makes the sandbox.
 
 ## cli
 

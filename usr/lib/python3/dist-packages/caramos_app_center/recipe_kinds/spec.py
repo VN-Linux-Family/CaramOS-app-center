@@ -41,7 +41,7 @@ KIND_KEYS = {
     "vendor-apt": {"key", "source", "packages", "debconf", "vendor_files"},
     "vendor-deb": {"download", "package", "debconf", "vendor_files"},
     "appimage": {"download", "file", "apparmor", "env"},
-    "archive": {"download", "check", "commands", "env"},
+    "archive": {"download", "check", "commands", "env", "apparmor"},
     "cli": {"download", "npm", "check", "commands", "env"},
     "vendor-flatpak": {"flatpakref", "hosts", "fingerprints", "app", "branch", "remote"},
 }
@@ -248,6 +248,13 @@ class Spec:
     @property
     def apparmor_path(self) -> Path:
         return APPARMOR_DIR / f"caramos-{self.recipe}"
+
+    @property
+    def apparmor_target(self) -> str:
+        """The programs the AppArmor profile is for: the AppImage, or every program in an archive's folder (an Electron
+        app's launcher starts its real binary, and that one makes the sandbox)."""
+
+        return str(self.appimage_path) if self.kind == "appimage" else f"{self.app_dir}/**"
 
     @property
     def checks_updates(self) -> bool:
@@ -486,8 +493,9 @@ def parse(recipe: str, raw: object) -> Spec:
                   f"{where}: an archive is one of {', '.join(ARCHIVE_SUFFIXES)}")
     if kind == "appimage":
         values["file"] = file = _text(raw["file"], f"{where}.file", re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.AppImage$"))
-        values["apparmor"] = _bool(raw.get("apparmor", False), f"{where}.apparmor")
         assert file
+    if kind in ("appimage", "archive"):
+        values["apparmor"] = _bool(raw.get("apparmor", False), f"{where}.apparmor")
     if kind in ("archive", "cli"):
         values["check"] = _rel_path(raw["check"], f"{where}.check")
     if kind == "cli":
