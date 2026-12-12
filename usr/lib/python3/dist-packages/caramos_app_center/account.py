@@ -1,6 +1,7 @@
 """The member's VNLF account (VNLF ID, id.vietnamlinuxfamily.net, owner 2026-12-12): one sign-in in the App Center,
-for what needs a member: suggesting an app for someone's "Ask for an app" request (Help others find), and keeping the
-app list (Back up apps) in the account. It is the same account as the VNLF community (vietnamlinuxfamily.net) and the
+for what needs a member: suggesting an app for someone's "Ask for an app" request (Help others find), keeping the app
+list (Back up apps) in the account, and the person's own "Ask for an app" requests, which follow the account to their
+other computers (app_requests.py). It is the same account as the VNLF community (vietnamlinuxfamily.net) and the
 apps site.
 
 The person types the email (or username) and the password in the App Center's own window (the owner's choice); they go
@@ -16,6 +17,8 @@ Without GTK, so the tests can use it.
 from __future__ import annotations
 
 import base64
+import contextlib
+import fcntl
 import hashlib
 import hmac
 import html
@@ -143,6 +146,31 @@ def save(account: Account, path: Path | None = None) -> None:
 
 def forget(path: Path | None = None) -> None:
     (path or account_file()).unlink(missing_ok=True)
+
+
+@contextlib.contextmanager
+def renewing(path: Path | None = None):
+    """One renewal at a time among the App Center's processes (the window, and the login check of "Ask for an app",
+    which runs in its own): VNLF ID takes each refresh token once, so the second must use what the first got."""
+
+    lock = (path or account_file()).with_name(".account.lock")
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)     # closing lets the lock go
+
+
+def newest(current: Account, path: Path | None = None) -> Account:
+    """current, or the same account with the newer tokens the file holds: another process renewed them meanwhile."""
+
+    kept = load(path)
+    if kept is not None and kept.email == current.email and kept.saved > current.saved:
+        return kept
+    return current
+
 
 
 # --- The web --------------------------------------------------------------------------------------------------------
@@ -281,6 +309,21 @@ def refreshed(account: Account, *, http: Http = _http, now: float | None = None,
         if error.kind in ("wrong", "refused", "browser"):
             raise AccountError("expired", str(error)) from error
         raise
+
+
+def signed_in_now(path: Path | None = None, *, http: Http = _http, now: float | None = None) -> Account | None:
+    """For a process without the window (the login check): the account with an access token good for a while,
+    renewed and kept when it runs out; None signed out. AccountError("expired") when VNLF ID no longer takes the
+    refresh token (the window signs out then)."""
+
+    with renewing(path):
+        current = load(path)
+        if current is None:
+            return None
+        fresh = refreshed(current, http=http, now=now)
+        if fresh is not current:
+            save(fresh, path)
+        return fresh
 
 
 def revoke(account: Account, *, http: Http = _http) -> None:

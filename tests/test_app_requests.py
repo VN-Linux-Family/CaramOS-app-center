@@ -6,18 +6,30 @@ import io
 import json
 import os
 import tempfile
+import time
 import unittest
 import urllib.error
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from caramos_app_center import app_requests
-from caramos_app_center.app_requests import AppRequest, FoundApp, OpenRequest, RequestError, Store
+from caramos_app_center import account, app_requests
+from caramos_app_center.account import Account, AccountError
+from caramos_app_center.app_requests import AppRequest, Checked, FoundApp, OpenRequest, RequestError, Store
 from test_search_view import NEEDS_DISPLAY, GtkCase, wait_for
 
 ID1 = "a" * 32
 ID2 = "b" * 32
 ID3 = "c" * 32
+ID4 = "d" * 32
+LAN = "lan@example.com"
+# 2026-12-12 03:04:05 UTC, as the site writes asked_at
+ASKED_AT, ASKED = "2026-12-12 03:04:05", 1797044645.0
+
+
+def member(email=LAN, token="tok-1") -> Account:
+    return Account(token=token, email=email, name="Lan", verified=True, saved=time.time(), refresh="ref-1",
+                   expires=time.time() + 900)
 
 
 class FakeSite:
@@ -27,9 +39,11 @@ class FakeSite:
         self.answer = answer
         self.error = error
         self.calls: list[tuple[str, dict | None]] = []
+        self.tokens: list[str] = []      # the sign-in token of each call ("" signed out)
 
-    def __call__(self, url: str, body: dict | None) -> object:
+    def __call__(self, url: str, body: dict | None, token: str = "") -> object:
         self.calls.append((url, body))
+        self.tokens.append(token)
         if self.error is not None:
             raise self.error
         return self.answer(url, body) if callable(self.answer) else self.answer
@@ -61,6 +75,15 @@ class SendTests(TempStore):
     def test_no_note_no_note_field(self) -> None:
         self.assertEqual({"name": "Zed"}, app_requests.request_body("Zed", "   "))
         self.assertEqual(app_requests.NOTE_MAX, len(app_requests.request_body("Zed", "x" * 900)["note"]))
+
+    def test_signed_in_the_token_goes_along_and_the_request_is_this_computer_s(self) -> None:
+        site = FakeSite({"request": {"id": ID1, "state": "searching", "app": None}, "counted": True})
+        request = app_requests.send("Lark", "chat", http=site, now=100.0, token="tok-1")
+        self.assertEqual(["tok-1"], site.tokens)
+        self.assertEqual({"name": "Lark", "note": "chat"}, site.calls[0][1])
+        self.assertEqual("", request.account)
+        app_requests.send("Lark", http=site)
+        self.assertEqual("", site.tokens[1])
 
     def test_a_name_needs_two_letters_and_nothing_is_sent_without(self) -> None:
         site = FakeSite({})
@@ -126,6 +149,12 @@ class HttpTests(unittest.TestCase):
         with self.urlopen(data=b"not json"), self.assertRaises(RequestError):
             app_requests._http("https://x/api/app-requests", None)
 
+    def test_a_token_goes_in_the_authorization_header_only_when_there_is_one(self) -> None:
+        with self.urlopen(data=b'{"requests": []}'):
+            app_requests._http("https://x/api/app-requests/status?ids=", None, token="tok-1")
+            app_requests._http("https://x/api/app-requests/status?ids=", None)
+        self.assertEqual(["Bearer tok-1", None], [r.get_header("Authorization") for r in self.requests])
+
     def test_a_post_is_json_with_the_app_center_user_agent(self) -> None:
         with self.urlopen(data=b'{"ok": 1}'), patch.object(app_requests, "_user_agent", lambda: "CaramOS-App-Center/9"):
             self.assertEqual({"ok": 1}, app_requests._http("https://x/api/app-requests", {"name": "Lark"}))
@@ -171,6 +200,57 @@ class StoreTests(TempStore):
         self.assertEqual(app_requests.MAX_KEPT, len(store.requests))
         self.assertEqual("app 59", store.requests[0].name)
 
+    def test_the_account_s_requests_join_the_list_once(self) -> None:
+        store = Store(self.path, [AppRequest(id=ID1, name="Lark", asked=ASKED + 60)])
+        zed = FoundApp("zed", "Zed", "dev.zed.Zed")
+        checked = Checked(answers={ID1: ("searching", None), ID2: ("searching", None), ID3: ("found", zed)},
+                          account=(AppRequest(id=ID1, name="lark", asked=ASKED, account=LAN),
+                                   AppRequest(id=ID2, name="Canva", asked=ASKED + 120, account=LAN),
+                                   AppRequest(id=ID3, name="Zed", asked=ASKED, state="found", app=zed, account=LAN)))
+        fresh = store.take(checked, now=500.0)
+        self.assertEqual([(ID2, LAN), (ID1, ""), (ID3, LAN)], [(r.id, r.account) for r in store.requests])
+        self.assertEqual([(ID3, False, 500.0)], [(r.id, r.seen, r.answered) for r in fresh])
+        self.assertEqual("Lark", store.requests[1].name)     # asked here: this computer's own words stay
+        self.assertEqual(500.0, store.checked)
+        self.assertEqual([], store.take(checked, now=600.0))   # the same answers again: nothing new
+        self.assertEqual(3, len(store.requests))
+
+    def test_signing_out_drops_the_account_s_requests_and_keeps_this_computer_s(self) -> None:
+        store = Store(self.path, [AppRequest(id=ID1, name="Lark"), AppRequest(id=ID2, name="Canva", account=LAN),
+                                  AppRequest(id=ID3, name="Zed", account="binh@example.com")])
+        self.assertTrue(store.keep_account(LAN))
+        self.assertEqual([ID1, ID2], [r.id for r in store.requests])
+        self.assertFalse(store.keep_account(LAN))
+        self.assertTrue(store.keep_account(""))
+        self.assertEqual([ID1], [r.id for r in store.requests])
+
+    def test_removed_requests_do_not_come_back_from_the_account_until_asked_again(self) -> None:
+        store = Store(self.path, [AppRequest(id=ID2, name="Canva", account=LAN)])
+        store.remove(ID2)
+        store.take(Checked(answers={ID2: ("searching", None)},
+                           account=(AppRequest(id=ID2, name="Canva", account=LAN),)), now=5.0)
+        self.assertEqual([], store.requests)
+        store.save()
+        again = Store.load()
+        again.take(Checked(account=(AppRequest(id=ID2, name="Canva", account=LAN),)), now=6.0)
+        self.assertEqual([], again.requests)
+        again.add(AppRequest(id=ID2, name="Canva", asked=7.0))
+        self.assertEqual([(ID2, "")], [(r.id, r.account) for r in again.requests])
+        self.assertEqual([], again.hidden)
+
+    def test_asking_here_makes_an_account_request_this_computer_s(self) -> None:
+        store = Store(self.path, [AppRequest(id=ID2, name="Canva", state="no_linux", account=LAN)])
+        store.add(AppRequest(id=ID2, name="Canva", asked=9.0))
+        self.assertEqual([(ID2, "no_linux", "")], [(r.id, r.state, r.account) for r in store.requests])
+        store.save()
+        self.assertEqual("", Store.load().requests[0].account)
+
+    def test_the_account_is_kept_in_the_file(self) -> None:
+        store = Store(self.path, [AppRequest(id=ID2, name="Canva", account=LAN)], hidden=[ID3])
+        store.save()
+        again = Store.load()
+        self.assertEqual((LAN, [ID3]), (again.requests[0].account, again.hidden))
+
     def test_answers_count_once_and_are_seen_once(self) -> None:
         store = Store(self.path, [AppRequest(id=ID1, name="Lark"), AppRequest(id=ID2, name="Zed"),
                                   AppRequest(id=ID3, name="Old", state="no_linux")])
@@ -200,6 +280,42 @@ class StatusTests(TempStore):
         self.assertEqual(f"https://apps-api.vietnamlinuxfamily.net/api/app-requests/status?ids={ID1}%2C{ID2}%2C{ID3}",
                          site.calls[0][0])
         self.assertIsNone(site.calls[0][1])
+
+    def test_signed_in_the_account_s_requests_come_with_their_names(self) -> None:
+        site = FakeSite({"requests": [
+            {"id": ID1, "state": "searching", "app": None},                                   # asked here
+            {"id": ID2, "state": "searching", "app": None, "name": " Canva\n", "asked_at": ASKED_AT},
+            {"id": ID3, "state": "found", "app": found(), "name": "Office", "asked_at": "yesterday"},
+            {"id": ID4, "state": "found", "app": None, "name": "Lark", "asked_at": ASKED_AT},   # no page yet
+            {"id": "e" * 32, "state": "found", "app": found()},                               # not ours: no name
+            {"id": "f" * 32, "state": "searching", "name": "!"}]})
+        checked = app_requests.check([ID1], http=site, token="tok-1", account=LAN)
+        self.assertEqual([f"https://apps-api.vietnamlinuxfamily.net/api/app-requests/status?ids={ID1}"],
+                         [url for url, _body in site.calls])
+        self.assertEqual(["tok-1"], site.tokens)
+        office = FoundApp("chitup-office", "CHITUP Office", "chitup-office")
+        self.assertEqual({ID1: ("searching", None), ID2: ("searching", None), ID3: ("found", office)},
+                         checked.answers)
+        self.assertEqual([AppRequest(id=ID2, name="Canva", asked=ASKED, account=LAN),
+                          AppRequest(id=ID3, name="Office", state="found", app=office, account=LAN),
+                          AppRequest(id=ID4, name="Lark", asked=ASKED, account=LAN)], list(checked.account))
+
+    def test_signed_out_names_bring_nothing(self) -> None:
+        site = FakeSite({"requests": [{"id": ID2, "state": "searching", "app": None, "name": "Canva"}]})
+        self.assertEqual(Checked(), app_requests.check([ID1], http=site))
+        self.assertEqual([""], site.tokens)
+
+    def test_signed_in_with_no_requests_here_the_account_is_still_asked(self) -> None:
+        site = FakeSite({"requests": []})
+        self.assertEqual(Checked(), app_requests.check([], http=site, token="tok-1", account=LAN))
+        self.assertEqual(["https://apps-api.vietnamlinuxfamily.net/api/app-requests/status?ids="],
+                         [url for url, _body in site.calls])
+        store = Store(self.path)
+        site = FakeSite({"requests": [{"id": ID2, "state": "no_linux", "app": None, "name": "Canva",
+                                       "asked_at": ASKED_AT}]})
+        fresh = app_requests.refresh(store, http=site, now=70.0, token="tok-1", account=LAN)
+        self.assertEqual([(ID2, "no_linux", LAN)], [(r.id, r.state, r.account) for r in fresh])
+        self.assertEqual([ID2], [r.id for r in Store.load().requests])
 
     def test_nothing_to_ask_asks_nothing(self) -> None:
         site = FakeSite({})
@@ -290,6 +406,48 @@ class LoginTests(TempStore):
                               http=FakeSite(error=RequestError("network")), notify=notify)
         self.assertEqual([], told)
 
+    def test_signed_in_the_login_check_asks_with_the_account_and_tells_about_its_answers(self) -> None:
+        account.save(member())
+        store = Store(self.path)
+        self.assertFalse(app_requests.due(store, now=10_000.0))
+        self.assertTrue(app_requests.due(store, now=10_000.0, signed_in=True))
+        told = []
+        site = FakeSite({"requests": [{"id": ID2, "state": "found", "app": found(), "name": "Office",
+                                       "asked_at": ASKED_AT}]})
+        app_requests.at_login(store=store, http=site, notify=lambda *text: told.append(text),
+                              signed_in=lambda: member(token="tok-2"))
+        self.assertEqual(["tok-2"], site.tokens)
+        self.assertEqual([("Office is in the App Center now",
+                           "The app you asked for was found. Open the App Center to install it.")], told)
+        self.assertEqual([(ID2, LAN, False)], [(r.id, r.account, r.seen) for r in Store.load().requests])
+
+    def test_a_token_that_cannot_be_renewed_asks_as_this_computer(self) -> None:
+        account.save(member())
+        store = Store(self.path, [AppRequest(id=ID1, name="Lark"), AppRequest(id=ID2, name="Canva", account=LAN)])
+
+        def expired():
+            raise AccountError("expired")
+
+        site = FakeSite({"requests": [{"id": ID1, "state": "searching", "app": None}]})
+        app_requests.at_login(store=store, http=site, notify=lambda *text: None, signed_in=expired)
+        self.assertEqual([""], site.tokens)
+        self.assertEqual([ID1, ID2], [r.id for r in Store.load().requests])   # the window signs out, not this
+
+    def test_the_login_check_drops_the_requests_of_an_account_signed_out(self) -> None:
+        store = Store(self.path, [AppRequest(id=ID1, name="Lark", state="no_linux"),
+                                  AppRequest(id=ID2, name="Canva", account=LAN)])
+        site = FakeSite({"requests": []})
+        app_requests.at_login(store=store, http=site, notify=lambda *text: None,
+                              signed_in=lambda: self.fail("nobody is signed in"))
+        self.assertEqual([], site.calls)
+        self.assertEqual([ID1], [r.id for r in Store.load().requests])
+
+    def test_the_check_starts_when_signed_in_even_without_requests_here(self) -> None:
+        with patch("subprocess.Popen") as popen:
+            account.save(member())
+            app_requests.start_login_check()
+        popen.assert_called_once()
+
     def test_notice_texts(self) -> None:
         lark = AppRequest(id=ID1, name="Lark", state="no_linux")
         self.assertEqual("No Linux version of Lark yet", app_requests.notice_text([lark])[0])
@@ -314,14 +472,14 @@ class RequestsViewTests(GtkCase, TempStore):
         GtkCase.setUp(self)
         TempStore.setUp(self)
 
-    def view(self, store=None, send=None, statuses=None, open_requests=None):
+    def view(self, store=None, send=None, check=None, open_requests=None, account_state=None):
         from caramos_app_center.ui.requests import RequestsView
 
         self.installs, self.seen = [], []
         view = RequestsView(on_install=self.installs.append, on_seen=self.seen.append, store=store or Store(self.path),
                             send=send or (lambda name, note: AppRequest(id=ID1, name=name, note=note, asked=1.0)),
-                            statuses=statuses or (lambda ids: {}),
-                            open_requests=open_requests or (lambda skip=(): []))
+                            check=check or (lambda ids: Checked()),
+                            open_requests=open_requests or (lambda skip=(): []), account_state=account_state)
         window = self.Gtk.Window()
         window.set_child(view)
         self.addCleanup(window.destroy)
@@ -364,7 +522,7 @@ class RequestsViewTests(GtkCase, TempStore):
             AppRequest(id=ID3, name="Zed", state="found", app=FoundApp("zed", "Zed"))])
         store.save()
         asked = []
-        view = self.view(store=store, statuses=lambda ids: asked.append(ids) or {})
+        view = self.view(store=store, check=lambda ids: asked.append(ids) or Checked())
         view.refresh()
         view.refresh()   # the sidebar's second call for the same click asks nothing more
         wait_for(lambda: not view.checking)
@@ -382,7 +540,7 @@ class RequestsViewTests(GtkCase, TempStore):
 
     def test_an_answer_shows_once_the_site_says_it(self) -> None:
         Store(self.path, [AppRequest(id=ID1, name="Photoshop")]).save()
-        view = self.view(statuses=lambda ids: {ID1: ("no_linux", None)})
+        view = self.view(check=lambda ids: Checked({ID1: ("no_linux", None)}))
         view.refresh()
         view.refresh()
         wait_for(lambda: not view.checking)
@@ -397,7 +555,7 @@ class RequestsViewTests(GtkCase, TempStore):
         def fail(ids):
             raise RequestError("refused")
 
-        view = self.view(statuses=fail)
+        view = self.view(check=fail)
         view.refresh()
         wait_for(lambda: not view.checking)
         self.assertIn("Could not read the answers from the apps site. Try again later.", self.labels(view))
@@ -478,6 +636,99 @@ class RequestsViewTests(GtkCase, TempStore):
         view.refresh()
         wait_for(lambda: not view.loading_others)
         self.assertEqual(2, len(asked))
+
+
+@NEEDS_DISPLAY
+class AccountRequestsViewTests(GtkCase, TempStore):
+    """Signed in, the requests follow the VNLF account (owner 2026-12-12)."""
+
+    def setUp(self) -> None:
+        GtkCase.setUp(self)
+        TempStore.setUp(self)
+
+    def state(self, signed_in: Account | None):
+        from caramos_app_center.ui.account import AccountState
+
+        if signed_in is not None:
+            account.save(signed_in)
+        return AccountState(http=lambda *args, **kwargs: self.fail("no VNLF ID call: the token is good"))
+
+    def test_signed_in_a_request_goes_with_the_token_and_the_page_says_so(self) -> None:
+        sent = []
+        view = RequestsViewTests.view(self, account_state=self.state(member()),
+                                      send=lambda name, note, token="": sent.append((name, token))
+                                      or AppRequest(id=ID1, name=name, note=note))
+        self.assertIn("Sends the name and the note you type, and keeps the request in your VNLF account: your other "
+                      "computers signed in to it show it too.", self.labels(view))
+        view.ask("Lark")
+        view.button.emit("clicked")
+        wait_for(lambda: Store.load().requests)
+        self.assertEqual([("Lark", "tok-1")], sent)
+        self.assertEqual("", Store.load().requests[0].account)
+
+    def test_signed_in_the_list_brings_the_account_s_requests_from_other_computers(self) -> None:
+        Store(self.path, [AppRequest(id=ID1, name="Lark", asked=ASKED + 60)]).save()
+        office = FoundApp("chitup-office", "CHITUP Office", "chitup-office")
+        asked = []
+
+        def check(ids, token="", account=""):
+            asked.append((ids, token, account))
+            return Checked({ID1: ("searching", None), ID2: ("found", office)},
+                           (AppRequest(id=ID2, name="Office", asked=ASKED, state="found", app=office, account=account),))
+
+        view = RequestsViewTests.view(self, account_state=self.state(member()), check=check)
+        view.refresh()
+        wait_for(lambda: not view.checking)
+        self.assertEqual([([ID1], "tok-1", LAN)], asked)
+        labels = self.labels(view)
+        self.assertIn("Your requests", labels)
+        self.assertIn("Office", labels)
+        self.assertTrue(any(text.endswith("from another computer") for text in labels), labels)
+        self.click(view, "Install")
+        self.assertEqual(["caramos-app://install/chitup-office"], self.installs)
+        self.assertEqual([], Store.load().unseen())     # the section is open: seen
+
+    def test_signing_in_asks_the_account_and_signing_out_drops_its_requests(self) -> None:
+        Store(self.path, [AppRequest(id=ID1, name="Lark", state="no_linux")]).save()
+        state = self.state(None)
+        asked = []
+
+        def check(ids, token="", account=""):
+            asked.append((ids, token))
+            return Checked({ID2: ("no_linux", None)},
+                           (AppRequest(id=ID2, name="Canva", asked=ASKED, state="no_linux", account=account),))
+
+        view = RequestsViewTests.view(self, store=Store.load(), account_state=state, check=check)
+        self.assertIn("Asked from this computer", self.labels(view))
+        state.set(member())
+        wait_for(lambda: "Canva" in self.labels(view))
+        self.assertEqual([([], "tok-1")], asked)
+        self.assertEqual([1], self.seen[-1:])          # the section is not open: the sidebar counts the answer
+        self.assertEqual([ID2, ID1], [r.id for r in Store.load().requests])
+        state.set(None)
+        self.assertNotIn("Canva", self.labels(view))
+        self.assertIn("Lark", self.labels(view))
+        self.assertEqual([ID1], [r.id for r in Store.load().requests])
+        self.assertIn("Sends only the name and the note you type: nothing about you or this computer.",
+                      self.labels(view))
+
+    def test_a_token_that_cannot_be_renewed_asks_as_this_computer(self) -> None:
+        from caramos_app_center.ui.account import AccountState
+
+        Store(self.path, [AppRequest(id=ID1, name="Lark")]).save()
+        account.save(replace(member(), expires=0.0))
+
+        def vnlf_id(*args, **kwargs):
+            raise AccountError("network")
+
+        asked = []
+        view = RequestsViewTests.view(self, account_state=AccountState(http=vnlf_id),
+                                      check=lambda ids, token="", account="": asked.append((ids, token)) or
+                                      Checked({ID1: ("no_linux", None)}))
+        view.refresh()
+        wait_for(lambda: not view.checking)
+        self.assertEqual([([ID1], "")], asked)
+        self.assertIn("No Linux version yet", self.labels(view))
 
 
 if __name__ == "__main__":
