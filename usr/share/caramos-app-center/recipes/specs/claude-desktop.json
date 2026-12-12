@@ -1,0 +1,17 @@
+{
+  "kind": "vendor-apt",
+  "name": "Claude Desktop",
+  "key": {
+    "url": "https://downloads.claude.ai/claude-desktop/key.asc",
+    "fingerprints": ["31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE"],
+    "path": "/etc/apt/keyrings/claude-desktop.asc"
+  },
+  "source": {
+    "path": "/etc/apt/sources.list.d/claude-desktop.list",
+    "uris": "https://downloads.claude.ai/claude-desktop/apt/stable",
+    "suites": "stable",
+    "components": "main"
+  },
+  "packages": ["claude-desktop"],
+  "vendor_files": ["/usr/share/keyrings/claude-desktop-archive-keyring.asc"]
+}

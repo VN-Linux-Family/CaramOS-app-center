@@ -1,0 +1,19 @@
+{
+  "kind": "vendor-apt",
+  "name": "Cursor",
+  "key": {
+    "url": "https://downloads.cursor.com/keys/anysphere.asc",
+    "fingerprints": ["380FF4BCDC34A4BD92A3565342A1772E62E492D6"],
+    "path": "/etc/apt/keyrings/cursor.asc"
+  },
+  "source": {
+    "path": "/etc/apt/sources.list.d/cursor.sources",
+    "uris": "https://downloads.cursor.com/aptrepo",
+    "suites": "stable",
+    "components": "main"
+  },
+  "packages": ["cursor"],
+  "debconf": ["cursor cursor/add-cursor-repo boolean false"],
+  "vendor_files": ["/etc/apt/sources.list.d/cursor.list", "/usr/share/keyrings/anysphere.gpg",
+                   "/etc/apt/trusted.gpg.d/anysphere.gpg"]
+}

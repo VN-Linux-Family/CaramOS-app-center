@@ -26,7 +26,8 @@ class ShippedCatalogTests(unittest.TestCase):
                           "exelearning", "anydesk", "vgca-xeonline", "ky-so-da-nang", "veyon-4-11", "veyon-4-7", "chitup-office",
                           "line", "ventoy", "vscode", "lm-studio", "anythingllm", "zed", "claude-code", "codex", "notion",
                           "dbeaver", "beekeeper-studio", "pgadmin4", "mongodb-compass", "heidisql", "navicat-premium-lite",
-                          "tableplus"},
+                          "tableplus", "claude-desktop", "chatgpt", "cursor", "warp", "sublime-text", "sublime-merge",
+                          "crush"},
                          recipes)
 
     def test_first_run_steps_offer_the_choices_from_issue_46(self) -> None:
@@ -177,11 +178,17 @@ class ShippedCatalogTests(unittest.TestCase):
             self.assertIn("“Only Show Current Language”", " ".join(app.cons[language]), language)
         self.assertTrue(all(other.recommends for other in self.catalog.apps.values() if other.id != app.id))
 
-    def test_every_app_can_be_reached_in_the_picker(self) -> None:
-        # The store list is hidden (window.py), so an app in no step of the picker cannot be installed.
+    def test_every_app_can_be_reached_in_the_picker_or_by_search(self) -> None:
+        # The store list is hidden (window.py). The picker offers the well-known apps; the others of a kind (twenty AI
+        # coding tools, 12/12) are found by search, which lists the catalog's matches first (apps_api.catalog_matches).
+        from caramos_app_center.apps_api import catalog_matches
+
         in_steps = [app_id for step in self.catalog.steps for app_id in step.apps]
-        self.assertEqual(set(self.catalog.apps), set(in_steps))
         self.assertEqual(len(in_steps), len(set(in_steps)), "an app is in one step only")
+        for app in self.catalog.apps.values():
+            if app.id not in in_steps:
+                with self.subTest(app=app.id):
+                    self.assertIn(app, catalog_matches(self.catalog, app.name))
 
     def test_spotify_from_flathub_and_no_steam(self) -> None:
         # A user's report (2026-11-25): Spotify and Steam installed straight from their makers did not run. Spotify from

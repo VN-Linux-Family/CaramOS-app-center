@@ -164,8 +164,10 @@ class SpecTests(unittest.TestCase):
     def test_the_shipped_specs_load_and_match_the_catalog(self):
         catalog = load_catalog(CATALOG, recipe_dir=DATA / "recipes")
         names = sorted(p.stem for p in SPECS.glob("*.json"))
-        self.assertEqual(["anythingllm", "beekeeper-studio", "claude-code", "codex", "dbeaver", "heidisql", "lm-studio",
-                          "mongodb-compass", "navicat-premium-lite", "notion", "pgadmin4", "tableplus", "vscode", "zed"],
+        self.assertEqual(["anythingllm", "beekeeper-studio", "chatgpt", "claude-code", "claude-desktop", "codex",
+                          "crush", "cursor", "dbeaver", "heidisql", "lm-studio", "mongodb-compass",
+                          "navicat-premium-lite", "notion", "pgadmin4", "sublime-merge", "sublime-text", "tableplus",
+                          "vscode", "warp", "zed"],
                          names)
         by_recipe = {app.recipe: app for app in catalog.apps.values() if app.method == "recipe"}
         for name in names:
@@ -184,7 +186,8 @@ class SpecTests(unittest.TestCase):
         for flathub_id, app_id in (("com.visualstudio.code", "vscode"), ("ai.lmstudio.lm-studio", "lm-studio"),
                                    ("dev.zed.Zed", "zed"), ("com.notion.app.desktop.notion", "notion"),
                                    ("io.dbeaver.DBeaverCommunity", "dbeaver"), ("io.beekeeperstudio.Studio", "beekeeper-studio"),
-                                   ("org.pgadmin.pgadmin4", "pgadmin4"), ("com.mongodb.Compass", "mongodb-compass")):
+                                   ("org.pgadmin.pgadmin4", "pgadmin4"), ("com.mongodb.Compass", "mongodb-compass"),
+                                   ("com.sublimehq.SublimeText", "sublime-text"), ("com.sublimemerge.App", "sublime-merge")):
             self.assertEqual(app_id, catalog.app_for_flathub_id(flathub_id).id)
             self.assertEqual(app_id, catalog.app_for_site(flathub_id, "x").id)
         self.assertEqual({"flatpak": "com.notion.app.desktop.notion"}, dict(catalog.app("notion").detect))
@@ -239,6 +242,19 @@ class SpecTests(unittest.TestCase):
         # A flat repository (suites ending in /) has no components; any other has them.
         self.broken("dbeaver", lambda r: r["source"].update(components="main"))
         self.broken("vscode", lambda r: r["source"].pop("components"))
+
+    def test_apt_sources_of_other_shapes(self):
+        # Sublime HQ's is a flat repository (apt/stable/, no components); Charm's is "* *".
+        sublime = spec.load(SPECS / "sublime-text.json")
+        self.assertEqual(("apt/stable/", ""), (sublime.source.suites, sublime.source.components))
+        self.assertEqual(3, len(sublime.key.fingerprints))
+        crush = spec.load(SPECS / "crush.json")
+        self.assertEqual(("*", "*"), (crush.source.suites, crush.source.components))
+        self.assertEqual(("cursor cursor/add-cursor-repo boolean false",), spec.load(SPECS / "cursor.json").debconf)
+        self.broken("sublime-text", lambda r: r["source"].update(components="main"))
+        self.broken("vscode", lambda r: r["source"].pop("components"))
+        self.broken("crush", lambda r: r["source"].update(suites="*/../x"))
+        self.broken("crush", lambda r: r["source"].update(components="main *"))
 
     def test_an_npm_cli(self):
         raw = raw_spec("codex")
@@ -369,6 +385,44 @@ class VendorAptTests(KindCase):
         install.remove(self.ctx, self.vscode)
         self.assertTrue(self.file("/usr/share/keyrings/microsoft.gpg").exists())
         self.assertTrue(self.file("/etc/apt/sources.list.d/edge.list").exists())
+
+    def with_key(self, name):
+        loaded = spec.load(SPECS / f"{name}.json")
+        key = f"-----BEGIN PGP PUBLIC KEY BLOCK-----\n{name}\n".encode()
+        self.fetch.data_by_url[loaded.key.url] = key
+        self.keys[key] = list(loaded.key.fingerprints)
+        return loaded
+
+    def test_a_flat_repository_and_one_named_star(self):
+        sublime = self.with_key("sublime-text")
+        install.install(self.ctx, sublime)
+        source = self.file("/etc/apt/sources.list.d/sublime-text.sources").read_text()
+        self.assertIn("URIs: https://download.sublimetext.com/\nSuites: apt/stable/\nArchitectures: amd64\n", source)
+        self.assertNotIn("Components", source)
+        crush = self.with_key("crush")
+        install.install(self.ctx, crush)
+        self.assertIn("deb [arch=amd64 signed-by=/etc/apt/keyrings/charm.asc] https://repo.charm.sh/apt/ * *\n",
+                      self.file("/etc/apt/sources.list.d/charm.list").read_text())
+
+    def test_two_apps_of_one_repository_share_its_source(self):
+        text, merge = self.with_key("sublime-text"), self.with_key("sublime-merge")
+        install.install(self.ctx, text)
+        install.install(self.ctx, merge)
+        self.assertEqual({"sublime-text", "sublime-merge"}, self.fake.installed)
+        install.remove(self.ctx, text)
+        self.assertEqual({"sublime-merge"}, self.fake.installed)
+        self.assertTrue(self.file("/etc/apt/sources.list.d/sublime-text.sources").exists())
+        self.assertTrue(self.file("/etc/apt/keyrings/sublimehq-pub.asc").exists())
+        self.assertIn("/etc/apt/sources.list.d/sublime-text.sources stays: sublime-merge uses it too", self.lines)
+        # A failed install of the other one leaves the source of the installed one too.
+        self.fake.fail.add("apt-get")
+        with self.assertRaises(system.RecipeError):
+            install.install(self.ctx, text)
+        self.assertTrue(self.file("/etc/apt/sources.list.d/sublime-text.sources").exists())
+        self.fake.fail.clear()
+        install.remove(self.ctx, merge)
+        self.assertFalse(self.file("/etc/apt/sources.list.d/sublime-text.sources").exists())
+        self.assertFalse(self.file("/etc/apt/keyrings/sublimehq-pub.asc").exists())
 
     def test_claude_code_gets_a_terminal_menu_entry(self):
         claude = spec.load(SPECS / "claude-code.json")

@@ -78,7 +78,7 @@
       "web_category": "utility",
       "title": {"vi": "Trợ lý AI", "en": "AI assistants"},
       "choice": "multi",
-      "apps": ["lm-studio", "anythingllm"],
+      "apps": ["chatgpt", "claude-desktop", "lm-studio", "anythingllm"],
       "default": []
     },
     {
@@ -86,7 +86,7 @@
       "web_category": "development",
       "title": {"vi": "Lập trình", "en": "Coding"},
       "choice": "multi",
-      "apps": ["vscode", "zed", "claude-code", "codex"],
+      "apps": ["vscode", "cursor", "zed", "claude-code", "codex"],
       "default": []
     },
     {
@@ -1482,6 +1482,190 @@
       },
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (Apache-2.0). Muốn dùng phải có gói ChatGPT Plus trở lên hoặc API key của OpenAI.", "en": "Open source (Apache-2.0). Using it needs ChatGPT Plus or higher, or an OpenAI API key."}},
       "keywords": {"vi": ["trợ lý lập trình", "ai lập trình", "viết code bằng ai", "openai", "chatgpt"], "en": ["ai coding", "coding agent", "openai", "chatgpt", "cli"]}
+    },
+    {
+      "id": "claude-desktop",
+      "name": "Claude Desktop",
+      "category": "tools",
+      "icon": "claude-desktop.png",
+      "summary": {"vi": "App Claude của Anthropic: trò chuyện với AI, làm việc với tệp và lập trình", "en": "Anthropic's Claude app: chat with AI, work with files and code"},
+      "pros": {
+        "vi": ["Bản chính hãng từ kho apt của Anthropic, cập nhật cùng hệ thống", "Gói Free dùng được phần trò chuyện", "Có sẵn Claude Code trong app, có cửa sổ xem thay đổi của mã"],
+        "en": ["Anthropic's own build from its apt repository, updated with the system", "Chat works on the Free plan", "Claude Code is built in, with a window to review code changes"]
+      },
+      "cons": {
+        "vi": ["Bản Linux còn thử nghiệm (beta)", "Claude Code và Cowork trong app cần gói Pro trở lên (trả phí)", "Chưa có Computer Use và nhập bằng giọng nói trên Linux", "Cần mạng và tài khoản Claude; cài kèm QEMU cho Cowork nên khá nặng"],
+        "en": ["The Linux app is still in beta", "Claude Code and Cowork in the app need Pro or higher (paid)", "No Computer Use and no dictation on Linux yet", "Needs the internet and a Claude account; it also installs QEMU for Cowork, so it is large"]
+      },
+      "size_mb": 780,
+      "website": "https://claude.com/download",
+      "install": {"recipe": "claude-desktop"},
+      "source": "vendor-apt",
+      "detect": {"deb": "claude-desktop"},
+      "remove_note": {
+        "vi": "Phiên đăng nhập và cài đặt của từng người dùng vẫn được giữ trong ~/.config/Claude. Muốn xóa hẳn thì xóa thư mục đó. QEMU cài kèm cho Cowork vẫn còn trên máy; trang Dọn dẹp gỡ được.",
+        "en": "Each user's login and settings stay in ~/.config/Claude. Delete that folder to remove them too. QEMU, installed with it for Cowork, stays; the Cleanup page removes it."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Tải và cài miễn phí. Trang tải của Anthropic ghi: trò chuyện dùng được với mọi gói, kể cả Free; Claude Code và Cowork cần gói Pro, Max, Ultra, Team hoặc Enterprise.", "en": "Free to download and install. Anthropic's download page says chat works on every plan, Free included; Claude Code and Cowork need Pro, Max, Ultra, Team or Enterprise."}},
+      "keywords": {"vi": ["trợ lý ai", "trò chuyện ai", "chat ai", "anthropic", "claude ai", "lập trình ai"], "en": ["ai assistant", "ai chat", "anthropic", "claude ai", "cowork"]}
+    },
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT",
+      "category": "tools",
+      "icon": "chatgpt.png",
+      "summary": {"vi": "App ChatGPT của OpenAI cho Linux: trò chuyện, làm việc với tệp và Codex", "en": "OpenAI's ChatGPT app for Linux: chat, work with files, and Codex"},
+      "pros": {
+        "vi": ["Bản chính hãng: tệp .deb của OpenAI, cài xong tự thêm kho apt của OpenAI để cập nhật cùng hệ thống", "Trò chuyện, dự án, tệp trên máy và Codex trong một app"],
+        "en": ["OpenAI's own .deb; it adds OpenAI's apt repository, so it updates with the system", "Chat, projects, local files and Codex in one app"]
+      },
+      "cons": {
+        "vi": ["Bản Linux còn là bản xem trước (preview, từ 11/8/2026)", "Trang hướng dẫn không nói gói Free dùng được những gì trên Linux", "Chưa có Computer Use trên Linux", "Cài xong chiếm khoảng 1,6 GB ổ đĩa; cần mạng và tài khoản ChatGPT"],
+        "en": ["The Linux app is a preview (since 11 August 2026)", "The guide does not say what the Free plan can do on Linux", "No Computer Use on Linux yet", "Takes about 1.6 GB of disk space; needs the internet and a ChatGPT account"]
+      },
+      "size_mb": 1557,
+      "website": "https://learn.chatgpt.com/docs/linux/linux-app",
+      "install": {"recipe": "chatgpt"},
+      "source": "vendor-deb",
+      "detect": {"deb": "chatgpt"},
+      "remove_note": {
+        "vi": "Phiên đăng nhập và cài đặt của từng người dùng vẫn được giữ trong ~/.config/Codex và ~/.codex. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's login and settings stay in ~/.config/Codex and ~/.codex. Delete those folders to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Tải miễn phí, cần tài khoản ChatGPT. Mã nguồn đóng.", "en": "Free to download, needs a ChatGPT account. Closed source."}},
+      "keywords": {"vi": ["trợ lý ai", "trò chuyện ai", "chat gpt", "openai", "lập trình ai"], "en": ["ai assistant", "ai chat", "openai", "chat gpt", "codex"]}
+    },
+    {
+      "id": "cursor",
+      "name": "Grok Build (Cursor)",
+      "category": "tools",
+      "icon": "cursor.png",
+      "summary": {"vi": "Trình soạn mã có AI viết và sửa mã, trước đây tên là Cursor", "en": "A code editor where AI writes and edits code, formerly called Cursor"},
+      "pros": {
+        "vi": ["Bản chính hãng từ kho apt của hãng, cập nhật cùng hệ thống", "Dựa trên VS Code: quen tay, dùng được phần lớn tiện ích mở rộng của VS Code", "AI đọc cả dự án, sửa nhiều tệp một lúc theo yêu cầu"],
+        "en": ["The developer's own build from its apt repository, updated with the system", "Based on VS Code: familiar, and most VS Code extensions work", "The AI reads the whole project and edits many files at once when you ask"]
+      },
+      "cons": {
+        "vi": ["Cần tài khoản; gói miễn phí giới hạn và giá các gói trả phí: chưa rõ (trang giá của hãng không mở được khi kiểm tra ngày 12/12/2026)", "Năm 2026 đổi tên thành Grok Build và đổi chủ (SpaceX); trong menu app có tên Grok Build", "Mã nguồn đóng, cài xong chiếm khoảng 720 MB"],
+        "en": ["Needs an account; the free plan's limits and the paid prices are unclear (the developer's pricing page would not open when checked on 12 December 2026)", "Renamed Grok Build in 2026, under a new owner (SpaceX); the menu calls it Grok Build", "Closed source, takes about 720 MB"]
+      },
+      "size_mb": 724,
+      "website": "https://cursor.com/download",
+      "install": {"recipe": "cursor"},
+      "source": "vendor-apt",
+      "detect": {"deb": "cursor"},
+      "remove_note": {
+        "vi": "Cài đặt và tiện ích mở rộng của từng người dùng vẫn được giữ trong ~/.config/Cursor và ~/.cursor. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's settings and extensions stay in ~/.config/Cursor and ~/.cursor. Delete those folders to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Tải miễn phí, cần tài khoản. Mã nguồn đóng; phần AI dùng nhiều phải trả phí.", "en": "Free to download, needs an account. Closed source; heavy AI use is paid."}},
+      "keywords": {"vi": ["lập trình ai", "trình soạn mã", "viết code bằng ai", "cursor", "grok"], "en": ["ai coding", "code editor", "ai editor", "cursor", "grok build"]}
+    },
+    {
+      "id": "warp",
+      "name": "Warp",
+      "category": "tools",
+      "icon": "warp.png",
+      "summary": {"vi": "Cửa sổ dòng lệnh hiện đại, có trợ lý AI giúp gõ và sửa lệnh", "en": "A modern terminal with an AI agent that helps write and fix commands"},
+      "pros": {
+        "vi": ["Bản chính hãng từ kho apt của Warp, cập nhật cùng hệ thống", "Mã nguồn mở (AGPL-3.0); dùng terminal không cần đăng nhập", "Gói Free 0 đồng có trợ lý AI; dùng được API key riêng của OpenAI, Anthropic, Google"],
+        "en": ["Warp's own build from its apt repository, updated with the system", "Open source (AGPL-3.0); the terminal works without signing in", "The $0 Free plan includes the AI agent; you can also use your own OpenAI, Anthropic or Google API key"]
+      },
+      "cons": {
+        "vi": ["Hãng ghi cần card đồ họa hỗ trợ OpenGL ES 3.0 hoặc Vulkan; máy quá cũ có thể không mở được, máy không có card rời thì chạy chậm hơn", "Lần đầu mở cần mạng", "AI dùng nhiều phải trả thêm"],
+        "en": ["The developer says it needs OpenGL ES 3.0 or Vulkan graphics; very old computers may not open it, and it is slower without a real graphics card", "Needs the internet the first time", "Heavy AI use costs extra"]
+      },
+      "size_mb": 355,
+      "website": "https://www.warp.dev/",
+      "install": {"recipe": "warp"},
+      "source": "vendor-apt",
+      "detect": {"deb": "warp-terminal"},
+      "remove_note": {
+        "vi": "Cài đặt và lịch sử của từng người dùng vẫn được giữ trong ~/.config/warp-terminal và ~/.local/share/warp-terminal. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's settings and history stay in ~/.config/warp-terminal and ~/.local/share/warp-terminal. Delete those folders to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (AGPL-3.0). Gói Free 0 đồng; AI dùng nhiều trả theo mức dùng hoặc dùng API key riêng.", "en": "Open source (AGPL-3.0). Free plan at $0; heavier AI use is pay as you go, or use your own API key."}},
+      "keywords": {"vi": ["dòng lệnh", "cửa sổ lệnh", "terminal ai", "lập trình ai"], "en": ["terminal", "ai terminal", "shell", "ai coding"]}
+    },
+    {
+      "id": "sublime-text",
+      "name": "Sublime Text",
+      "category": "tools",
+      "icon": "sublime-text.png",
+      "summary": {"vi": "Trình soạn mã nhẹ và nhanh, mở tệp lớn không bị đơ", "en": "A light, fast code editor that opens big files without stalling"},
+      "pros": {
+        "vi": ["Bản chính hãng từ kho apt của Sublime HQ, cập nhật cùng hệ thống", "Nhẹ, mở ngay, chạy tốt cả trên máy yếu", "Dùng thử miễn phí, đủ tính năng"],
+        "en": ["Sublime HQ's own build from its apt repository, updated with the system", "Light, opens at once, runs well on weak computers", "Free to evaluate, with every feature"]
+      },
+      "cons": {
+        "vi": ["Dùng lâu dài phải mua giấy phép: 99 USD cho cá nhân; doanh nghiệp từ 65 USD/người/năm", "Mã nguồn đóng, giao diện tiếng Anh"],
+        "en": ["Continued use needs a licence: 99 USD personal; business from 65 USD per seat per year", "Closed source, English interface"]
+      },
+      "size_mb": 68,
+      "website": "https://www.sublimetext.com/",
+      "install": {"recipe": "sublime-text"},
+      "source": "vendor-apt",
+      "flathub": "com.sublimehq.SublimeText",
+      "detect": {"deb": "sublime-text"},
+      "remove_note": {
+        "vi": "Cài đặt và gói mở rộng của từng người dùng vẫn được giữ trong ~/.config/sublime-text. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's settings and packages stay in ~/.config/sublime-text. Delete that folder to remove them too."
+      },
+      "licence": {"class": "commercial", "note": {"vi": "Phần mềm trả phí: tải và dùng thử miễn phí, dùng lâu dài phải mua giấy phép (99 USD cá nhân, gồm 3 năm cập nhật).", "en": "Paid software: free to download and evaluate, continued use needs a licence (99 USD personal, with 3 years of updates)."}},
+      "keywords": {"vi": ["trình soạn mã", "soạn thảo văn bản", "lập trình", "sửa code"], "en": ["code editor", "text editor", "programming", "sublime"]}
+    },
+    {
+      "id": "sublime-merge",
+      "name": "Sublime Merge",
+      "category": "tools",
+      "icon": "sublime-merge.png",
+      "summary": {"vi": "App quản lý Git có giao diện, xem lịch sử và gộp nhánh dễ dàng", "en": "A Git app with a window: browse history and merge branches easily"},
+      "pros": {
+        "vi": ["Bản chính hãng, chung kho apt của Sublime HQ với Sublime Text, cập nhật cùng hệ thống", "Nhẹ, nhanh, xem thay đổi rõ ràng", "Dùng thử miễn phí, hiện không giới hạn thời gian"],
+        "en": ["Sublime HQ's own build, from the same apt repository as Sublime Text, updated with the system", "Light and fast, with clear diffs", "Free to evaluate, with no enforced time limit for now"]
+      },
+      "cons": {
+        "vi": ["Dùng lâu dài phải mua giấy phép", "Mã nguồn đóng, giao diện tiếng Anh", "Cần biết Git cơ bản"],
+        "en": ["Continued use needs a licence", "Closed source, English interface", "You need to know basic Git"]
+      },
+      "size_mb": 28,
+      "website": "https://www.sublimemerge.com/",
+      "install": {"recipe": "sublime-merge"},
+      "source": "vendor-apt",
+      "flathub": "com.sublimemerge.App",
+      "detect": {"deb": "sublime-merge"},
+      "remove_note": {
+        "vi": "Cài đặt của từng người dùng vẫn được giữ trong ~/.config/sublime-merge. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's settings stay in ~/.config/sublime-merge. Delete that folder to remove them too."
+      },
+      "licence": {"class": "commercial", "note": {"vi": "Phần mềm trả phí: tải và dùng thử miễn phí (hiện không giới hạn thời gian), dùng lâu dài phải mua giấy phép.", "en": "Paid software: free to download and evaluate (no enforced time limit for now), continued use needs a licence."}},
+      "keywords": {"vi": ["quản lý git", "git giao diện", "lập trình", "gộp nhánh"], "en": ["git", "git client", "git gui", "merge"]}
+    },
+    {
+      "id": "crush",
+      "name": "Crush",
+      "category": "tools",
+      "icon": "crush.png",
+      "summary": {"vi": "Trợ lý lập trình AI của Charm, chạy trong cửa sổ dòng lệnh", "en": "Charm's AI coding assistant, in a terminal window"},
+      "pros": {
+        "vi": ["Bản chính hãng từ kho apt của Charm, cập nhật cùng hệ thống", "Dùng được nhiều hãng AI (OpenAI, Anthropic, Google...) hoặc mô hình chạy trên máy như Ollama", "Đọc, sửa mã và chạy lệnh trong thư mục dự án khi bạn nhờ"],
+        "en": ["Charm's own build from its apt repository, updated with the system", "Works with many AI providers (OpenAI, Anthropic, Google...) or local models such as Ollama", "Reads and edits code and runs commands in your project folder when you ask"]
+      },
+      "cons": {
+        "vi": ["Cần API key hoặc tài khoản của một hãng AI; dùng nhiều thì tốn tiền theo hãng đó", "Mở từ menu thì nó làm việc trong thư mục nhà; với một dự án, mở Terminal ở thư mục dự án rồi gõ crush", "Giao diện tiếng Anh"],
+        "en": ["Needs an API key or an account of an AI provider; heavy use costs what that provider charges", "Opened from the menu it works in your home folder; for a project, open a terminal in the project folder and type crush", "English interface"]
+      },
+      "size_mb": 105,
+      "website": "https://crush.charm.land/",
+      "install": {"recipe": "crush"},
+      "source": "vendor-apt",
+      "detect": {"deb": "crush"},
+      "remove_note": {
+        "vi": "Cài đặt và các phiên làm việc của từng người dùng vẫn được giữ trong ~/.config/crush, ~/.local/share/crush và thư mục .crush trong mỗi dự án. Muốn xóa hẳn thì xóa các thư mục đó.",
+        "en": "Each user's settings and sessions stay in ~/.config/crush, ~/.local/share/crush and a .crush folder in each project. Delete those folders to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Mã nguồn công khai theo giấy phép FSL-1.1-MIT: dùng miễn phí, kể cả trong công ty, chỉ không được làm sản phẩm cạnh tranh với Charm; mỗi bản thành MIT sau 2 năm.", "en": "Source available under FSL-1.1-MIT: free to use, also in companies, except to build a competing product; each version becomes MIT after 2 years."}},
+      "keywords": {"vi": ["trợ lý lập trình", "ai lập trình", "viết code bằng ai", "dòng lệnh"], "en": ["ai coding", "coding agent", "charm", "cli", "terminal"]}
     },
     {
       "id": "notion",

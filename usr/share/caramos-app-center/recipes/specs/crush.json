@@ -1,0 +1,28 @@
+{
+  "kind": "vendor-apt",
+  "name": "Crush",
+  "key": {
+    "url": "https://repo.charm.sh/apt/gpg.key",
+    "fingerprints": ["ED927B38BE981E53CA09153D03BBF595D4DFD35C"],
+    "path": "/etc/apt/keyrings/charm.asc"
+  },
+  "source": {
+    "path": "/etc/apt/sources.list.d/charm.list",
+    "uris": "https://repo.charm.sh/apt/",
+    "suites": "*",
+    "components": "*"
+  },
+  "packages": ["crush"],
+  "vendor_files": ["/etc/apt/keyrings/charm.gpg"],
+  "launcher": {
+    "name": "Crush",
+    "icon": "crush.png",
+    "exec": "/usr/bin/crush",
+    "terminal": true,
+    "comment": {
+      "vi": "Trợ lý lập trình AI của Charm, chạy trong cửa sổ dòng lệnh",
+      "en": "Charm's AI coding assistant, in a terminal window"
+    },
+    "categories": ["Development"]
+  }
+}
