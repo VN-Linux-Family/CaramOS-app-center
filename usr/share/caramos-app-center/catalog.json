@@ -285,7 +285,7 @@
         "en": ["Blocks ads and trackers out of the box", "Works with Chrome extensions"]
       },
       "cons": {
-        "vi": ["Một số trang lỗi khi bị chặn quảng cáo", "Có ví tiền mã hoá, tin tài trợ bật sẵn"],
+        "vi": ["Một số trang lỗi khi bị chặn quảng cáo", "Có ví tiền mã hóa, tin tài trợ bật sẵn"],
         "en": ["Some sites break when ads are blocked", "Crypto wallet and sponsored content are on by default"]
       },
       "size_mb": 420,
@@ -411,7 +411,7 @@
         "en": ["Light, syncs instantly between computer and phone", "Sends files up to 2 GB"]
       },
       "cons": {
-        "vi": ["Tin nhắn thường không mã hoá đầu cuối"],
+        "vi": ["Tin nhắn thường không mã hóa đầu cuối"],
         "en": ["Regular chats are not end-to-end encrypted"]
       },
       "size_mb": 200,
@@ -930,7 +930,7 @@
         "en": ["High quality lessons and tutorials", "Streams to YouTube and Facebook"]
       },
       "cons": {
-        "vi": ["Nhiều tuỳ chỉnh, cần làm quen"],
+        "vi": ["Nhiều tùy chỉnh, cần làm quen"],
         "en": ["Many settings to learn"]
       },
       "size_mb": 450,
@@ -1338,7 +1338,7 @@
       "name": "Klickety",
       "category": "education",
       "icon": "klickety.png",
-      "summary": {"vi": "Bấm chuột xoá các nhóm ô cùng màu, như trò Clickomania", "en": "Click away groups of blocks of one colour, like Clickomania"},
+      "summary": {"vi": "Bấm chuột xóa các nhóm ô cùng màu, như trò Clickomania", "en": "Click away groups of blocks of one colour, like Clickomania"},
       "pros": {
         "vi": ["Thay cho Clickomania trong các bài tập dùng chuột ở tiết Tin học tiểu học", "Luật chơi đơn giản, mỗi ván chỉ vài phút", "Miễn phí, mã nguồn mở"],
         "en": ["Replaces Clickomania in the mouse exercises of primary school computer lessons", "Simple rules, a game takes a few minutes", "Free and open source"]

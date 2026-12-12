@@ -41,6 +41,20 @@ def _date(when: float) -> str:
     return datetime.datetime.fromtimestamp(when).strftime("%d/%m/%Y") if when > 0 else ""
 
 
+def sentences(parts: list[str]) -> str:
+    """A row's facts as sentences (DESIGN.md: never joined with "·"): "Does not install. Sent on 13/12/2026".
+    A part that ends a sentence itself (a note typed with its full stop) gets no second one."""
+
+    text = ""
+    for part in (p.strip() for p in parts):
+        if not part:
+            continue
+        if text:
+            text += " " if text.endswith((".", "!", "?", "…", ":")) else ". "
+        text += part
+    return text
+
+
 def error_text(error: Exception, *, asking: bool = False) -> str:
     """Why sending failed, or (asking) why the answers could not be read."""
 
@@ -391,7 +405,7 @@ class RequestsView(Gtk.Box):
             about.append(_("Sent from another computer"))
         elif report.created:
             about.append(_("Sent on %s") % _date(report.created))
-        subtitle = " · ".join(about)
+        subtitle = sentences(about)
         if report.reply:
             subtitle += "\n" + _("CaramOS team: %s") % report.reply
         row = Adw.ActionRow(title=GLib.markup_escape_text(report.app_name or report.app_id),
@@ -473,7 +487,7 @@ class RequestsView(Gtk.Box):
         if other.suggested:
             about.append(_("Suggested: %s") % ", ".join(other.suggested))
         row = Adw.ActionRow(title=GLib.markup_escape_text(other.name),
-                            subtitle=GLib.markup_escape_text(" · ".join(about)), subtitle_lines=2)
+                            subtitle=GLib.markup_escape_text(sentences(about)), subtitle_lines=2)
         image = Gtk.Image(icon_name="system-search-symbolic", pixel_size=16, valign=Gtk.Align.CENTER)
         image.add_css_class("dim-label")
         row.add_prefix(image)
@@ -511,7 +525,7 @@ class RequestsView(Gtk.Box):
         elif request.asked:
             about.append(_("Asked on %s") % _date(request.asked))
         row = Adw.ActionRow(title=GLib.markup_escape_text(request.name),
-                            subtitle=GLib.markup_escape_text(" · ".join(about)), subtitle_lines=2)
+                            subtitle=GLib.markup_escape_text(sentences(about)), subtitle_lines=2)
         icon = {"searching": "system-search-symbolic", "found": "object-select-symbolic",
                 "no_linux": "action-unavailable-symbolic", "closed": "window-close-symbolic"}[request.state]
         is_found = request.state == "found"
@@ -599,7 +613,7 @@ class SuggestDialog(Adw.Dialog):
                       margin_start=24, margin_end=24)
         box.append(intro)
         if other.notes:
-            box.append(secondary(_("What they use it for: %s") % " · ".join(other.notes)))
+            box.append(secondary(_("What they use it for: %s") % "; ".join(other.notes)))
         for widget in (self.entry, self.status, self.resend, self.results, missing):
             box.append(widget)
         view = Adw.ToolbarView(content=scrolled(box))

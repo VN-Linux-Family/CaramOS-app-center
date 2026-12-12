@@ -17,6 +17,7 @@ from caramos_app_center import app_logs, app_reports, app_requests
 from caramos_app_center.app_reports import Draft, ReportStatus, ReportStore, Subject
 from caramos_app_center.app_requests import RequestError
 from caramos_app_center.catalog import apt_app, flathub_app
+from test_search_view import NEEDS_GTK
 
 ID1 = "a" * 32
 ID2 = "b" * 32
@@ -194,6 +195,11 @@ class SubjectTests(unittest.TestCase):
                          app_reports.subject_of_app(gimp))
         gparted = app_reports.subject_of_app(apt_app("gparted", name="GParted", summary=""))
         self.assertEqual(("gparted", "apt", ("gparted",)), (gparted.app_id, gparted.source, gparted.log_keys))
+        # A recipe app says its kind, not "recipe" (VM check 13/12: the report form showed "Installed with: recipe").
+        data = Path(__file__).resolve().parent.parent / "usr/share/caramos-app-center"
+        catalog = load_catalog(data / "catalog.json", data / "recipes")
+        self.assertEqual("vendor-archive", app_reports.subject_of_app(catalog.app("heidisql")).source)
+        self.assertEqual("vendor-deb", app_reports.subject_of_app(catalog.app("hoppscotch")).source)
 
     def test_from_an_app_of_the_site(self) -> None:
         site = SimpleNamespace(slug="zalo-linux", name="Zalo", flatpak_id="", apt_package="", desktop_id="",
@@ -429,3 +435,16 @@ class LoginTests(TempHome):
         with patch("subprocess.Popen") as popen:
             app_requests.start_login_check()
         popen.assert_called_once()
+
+
+@NEEDS_GTK   # ui/report.py imports libadwaita
+class SourceWordsTests(unittest.TestCase):
+    def test_how_an_app_is_installed_reads_as_words(self) -> None:
+        from caramos_app_center.ui.report import source_words
+
+        self.assertEqual("The developer's archive", source_words("vendor-archive"))
+        self.assertEqual("Flathub", source_words("flatpak"))
+        self.assertEqual("Ubuntu software archive", source_words("apt"))
+        self.assertEqual("Ubuntu software archive", source_words("distro"))
+        self.assertEqual("CaramOS App Center", source_words("app-center"))
+        self.assertEqual("something-new", source_words("something-new"))   # a code the words do not know yet

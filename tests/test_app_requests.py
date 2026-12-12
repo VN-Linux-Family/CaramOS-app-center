@@ -595,7 +595,7 @@ class RequestsViewTests(GtkCase, TempStore):
         labels = self.labels(view)
         for text in ("Help others find", "Lark", "3 asks", "See all on the Community help page"):
             self.assertIn(text, labels)
-        self.assertIn("chat ở công ty · Suggested: Mattermost", labels)
+        self.assertIn("chat ở công ty. Suggested: Mattermost", labels)
         self.click(view, "Suggest")
         self.assertEqual(["https://apps.vietnamlinuxfamily.net/community-help?suggest=" + ID2], urls)
         row = next(r for r in self.widgets(view, self.Gtk.ListBoxRow)

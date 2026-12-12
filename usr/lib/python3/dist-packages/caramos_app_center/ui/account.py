@@ -332,6 +332,7 @@ class AccountButton(Gtk.Button):
         self.set_child(box)
         self.popover = Gtk.Popover()
         self.popover.set_parent(self)
+        self.popover.connect("closed", lambda _popover: self._draw())   # the tooltip back
         self.connect("clicked", lambda _button: self._clicked())
         self.connect("destroy", lambda _button: self.popover.unparent())
         state.connect(lambda _account: self._draw())
@@ -353,6 +354,8 @@ class AccountButton(Gtk.Button):
             ask_sign_in(self, self.state)
             return
         self.popover.set_child(self._account_box(self.state.account))
+        # The popover is a child of this button: its buttons without a tooltip showed this one's, over Sign out.
+        self.set_tooltip_text(None)
         self.popover.popup()
 
     def _account_box(self, signed_in: Account) -> Gtk.Widget:

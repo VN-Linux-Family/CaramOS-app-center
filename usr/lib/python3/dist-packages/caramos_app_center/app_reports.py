@@ -132,7 +132,7 @@ class Subject:
 
     app_id: str                           # a catalog id, a Flathub id, an Ubuntu package or the site's slug
     app_name: str
-    source: str                           # how the App Center installs it: the recipe's method, flatpak, apt, site…
+    source: str                           # how the App Center installs it: a recipe's source, flatpak, apt, site…
     log_keys: tuple[str, ...] = ()        # the names app_logs keeps its runs under
     desktop_ids: tuple[str, ...] = ()     # the launchers the App Center may have opened it with
 
@@ -141,7 +141,9 @@ def subject_of_app(app) -> Subject:
     """An app of the catalog, of Flathub (catalog.flathub_app) or of the Ubuntu archive (catalog.apt_app)."""
 
     desktop = (f"{app.id}.desktop",) if app.method == "flatpak" else ()
-    return Subject(app_id=clean_app_id(app.id), app_name=app.name, source=app.method, log_keys=(app.id,),
+    # A recipe says which kind (vendor-deb, vendor-archive, community…): "recipe" alone told the team nothing.
+    source = app.source if app.method == "recipe" else app.method
+    return Subject(app_id=clean_app_id(app.id), app_name=app.name, source=source, log_keys=(app.id,),
                    desktop_ids=desktop)
 
 
