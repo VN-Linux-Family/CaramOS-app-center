@@ -304,8 +304,13 @@ class GtkCase(unittest.TestCase):
     def setUpClass(cls) -> None:
         import gi
 
-        gi.require_version("Gtk", "4.0")
-        gi.require_version("Adw", "1")
+        # CI's unit-test job has no GTK: a GtkCase without NEEDS_DISPLAY used to fail there ("Namespace Gtk not
+        # available", 8/12 and 12/12) instead of skipping like the others.
+        try:
+            gi.require_version("Gtk", "4.0")
+            gi.require_version("Adw", "1")
+        except ValueError as error:
+            raise unittest.SkipTest(str(error)) from error
         from gi.repository import Adw, Gtk
 
         if not Gtk.init_check():
