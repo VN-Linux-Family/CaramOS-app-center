@@ -1,0 +1,24 @@
+{
+  "kind": "vendor-apt",
+  "name": "Dropbox",
+  "key": {
+    "url": "https://linux.dropbox.com/fedora/rpm-public-key.asc",
+    "fingerprints": [
+      "1C61A2656FB57B7E4DE0F4C1FC918B335044912E"
+    ],
+    "path": "/etc/apt/keyrings/dropbox.asc"
+  },
+  "source": {
+    "path": "/etc/apt/sources.list.d/dropbox.list",
+    "uris": "https://linux.dropbox.com/ubuntu",
+    "suites": "noble",
+    "components": "main"
+  },
+  "packages": [
+    "dropbox",
+    "nemo-dropbox"
+  ],
+  "needs": [
+    "python3-gpg"
+  ]
+}

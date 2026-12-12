@@ -1,0 +1,7 @@
+{
+  "kind": "vendor-deb",
+  "name": "Vibe",
+  "download": {"github": {"repo": "thewh1teagle/vibe", "asset": "vibe_{version}_amd64.deb",
+                          "tag": "^v([0-9]+\\.[0-9]+\\.[0-9]+)$"}},
+  "package": "vibe"
+}

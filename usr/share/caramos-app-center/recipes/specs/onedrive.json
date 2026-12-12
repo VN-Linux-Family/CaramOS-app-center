@@ -1,0 +1,26 @@
+{
+  "kind": "vendor-apt",
+  "name": "OneDrive",
+  "key": {
+    "url": "https://download.opensuse.org/repositories/home:/npreining:/debian-ubuntu-onedrive/xUbuntu_24.04/Release.key",
+    "fingerprints": ["63CE457B3C269D011BCD74ABB8AC39B0876D807E"],
+    "path": "/etc/apt/keyrings/obs-onedrive.asc"
+  },
+  "source": {
+    "path": "/etc/apt/sources.list.d/onedrive.list",
+    "uris": "https://download.opensuse.org/repositories/home:/npreining:/debian-ubuntu-onedrive/xUbuntu_24.04",
+    "suites": "./"
+  },
+  "packages": ["onedrive"],
+  "launcher": {
+    "name": "OneDrive",
+    "icon": "onedrive.png",
+    "exec": "/usr/bin/onedrive",
+    "terminal": true,
+    "comment": {
+      "vi": "Đăng nhập tài khoản Microsoft để đồng bộ OneDrive",
+      "en": "Sign in to your Microsoft account to sync OneDrive"
+    },
+    "categories": ["Network", "FileTransfer"]
+  }
+}

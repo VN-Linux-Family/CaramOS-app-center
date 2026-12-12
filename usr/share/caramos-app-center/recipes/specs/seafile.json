@@ -1,0 +1,22 @@
+{
+  "kind": "appimage",
+  "name": "Seafile",
+  "download": {"github": {"repo": "haiwen/seafile-client", "asset": "Seafile-x86_64.AppImage",
+                          "tag": "^v([0-9]+\\.[0-9]+\\.[0-9]+)$"}},
+  "file": "Seafile-x86_64.AppImage",
+  "apparmor": true,
+  "needs": ["libfuse2t64"],
+  "launcher": {
+    "name": "Seafile",
+    "icon": "seafile.png",
+    "exec": "Seafile-x86_64.AppImage",
+    "args": "%u",
+    "comment": {
+      "vi": "Đồng bộ thư mục với máy chủ Seafile",
+      "en": "Sync folders with a Seafile server"
+    },
+    "categories": ["Network", "FileTransfer"],
+    "mime": ["x-scheme-handler/seafile"],
+    "wm_class": "seafile-applet"
+  }
+}

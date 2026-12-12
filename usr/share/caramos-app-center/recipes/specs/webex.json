@@ -1,0 +1,17 @@
+{
+  "kind": "vendor-deb",
+  "name": "Webex",
+  "download": {
+    "url": "https://binaries.webex.com/WebexDesktop-Ubuntu-Official-Package/Webex.deb",
+    "hosts": [
+      "binaries.webex.com"
+    ]
+  },
+  "package": "webex",
+  "files": [
+    {
+      "path": "/etc/apparmor.d/Webex",
+      "content": "# Written by the CaramOS App Center. Webex's own package writes its rule (/etc/apparmor.d/webex) only when\n# /etc/os-release says Ubuntu, and leaves it out when this file is there, so the two never clash. The rule lets\n# Webex's browser part start where unprivileged user namespaces are restricted. AppArmor loads it at the next start.\nabi <abi/4.0>,\ninclude <tunables/global>\n\nprofile caramos-webex /opt/Webex/bin/CiscoCollabHost flags=(unconfined) {\n  userns,\n}\n"
+    }
+  ]
+}

@@ -183,20 +183,24 @@ class SpecTests(unittest.TestCase):
         names = sorted(p.stem for p in SPECS.glob("*.json"))
         self.assertEqual(["affine", "android-studio", "antigravity-cli", "antigravity-ide", "anythingllm",
                           "beekeeper-studio", "chatgpt", "claude-code", "claude-desktop", "clickup", "cline", "codex",
-                          "copilot-cli", "crush", "cursor", "dbeaver", "devin-cli", "devin-desktop", "docker", "drawio",
-                          "element", "gitkraken", "goose", "heidisql", "hoppscotch", "insomnia", "kilo", "kiro",
-                          "lm-studio", "mattermost", "mongodb-compass", "navicat-premium-lite", "notion", "ollama",
-                          "opencode", "opencode-desktop", "pgadmin4", "postman", "rocketchat", "signal", "slack",
-                          "sublime-merge", "sublime-text", "tabby", "tableplus", "teamviewer", "termius", "vscode",
-                          "warp", "wechat", "zed"],
+                          "copilot-cli", "crush", "cursor", "dbeaver", "devin-cli", "devin-desktop", "docker",
+                          "drawio", "dropbox", "element", "gitkraken", "goose", "heidisql", "hoppscotch", "insomnia",
+                          "kilo", "kiro", "lm-studio", "mattermost", "mega", "mongodb-compass",
+                          "navicat-premium-lite", "notion", "ollama", "onedrive", "opencode", "opencode-desktop",
+                          "pgadmin4", "pinokio", "postman", "rocketchat", "seafile", "signal", "slack",
+                          "sublime-merge", "sublime-text", "tabby", "tableplus", "teamviewer", "termius", "vibe",
+                          "vscode", "warp", "webex", "wechat", "zed"],
                          names)
         by_recipe = {app.recipe: app for app in catalog.apps.values() if app.method == "recipe"}
         for name in names:
             with self.subTest(spec=name):
                 loaded = spec.load(SPECS / f"{name}.json")
                 app = by_recipe[name]
-                self.assertEqual(loaded.source_label, app.source)
-                self.assertIn(app.source, RECIPE_SOURCES)
+                if app.community:   # OneDrive: someone else's build, labelled as such whatever its kind
+                    self.assertEqual("community", app.source)
+                else:
+                    self.assertEqual(loaded.source_label, app.source)
+                    self.assertIn(app.source, RECIPE_SOURCES)
                 self.assertFalse((DATA / "recipes" / name).exists(), "a spec and a script of one name")
                 if loaded.launcher is not None:
                     self.assertTrue((DATA / "icons" / loaded.launcher.icon).is_file())
@@ -216,7 +220,8 @@ class SpecTests(unittest.TestCase):
                                    ("com.mattermost.Desktop", "mattermost"), ("com.slack.Slack", "slack"),
                                    ("chat.rocket.RocketChat", "rocketchat"), ("com.tencent.WeChat", "wechat"),
                                    ("com.google.AndroidStudio", "android-studio"),
-                                   ("com.jgraph.drawio.desktop", "drawio")):
+                                   ("com.jgraph.drawio.desktop", "drawio"),
+                                   ("com.dropbox.Client", "dropbox"), ("com.seafile.Client", "seafile")):
             self.assertEqual(app_id, catalog.app_for_flathub_id(flathub_id).id)
             self.assertEqual(app_id, catalog.app_for_site(flathub_id, "x").id)
         self.assertEqual({"flatpak": "com.notion.app.desktop.notion"}, dict(catalog.app("notion").detect))
@@ -648,6 +653,37 @@ class VendorAptTests(KindCase):
                      "/etc/apt/trusted.gpg.d/slack-desktop.gpg"):
             self.assertFalse(self.file(path).exists(), path)
 
+    def test_dropbox_with_its_nemo_part_and_signature_checks(self):
+        # Dropbox's .deb adds its repository only on Ubuntu or Debian (lsb_release), so the App Center adds it. Linux
+        # Mint's nemo-dropbox comes along; python3-gpg lets the launcher check the signature of the daemon it downloads.
+        dropbox = spec.load(SPECS / "dropbox.json")
+        key = b"-----BEGIN PGP PUBLIC KEY BLOCK-----\ndropbox\n"
+        self.fetch.data_by_url[dropbox.key.url] = key
+        self.keys[key] = list(dropbox.key.fingerprints)
+        install.install(self.ctx, dropbox)
+        self.assertIn("https://linux.dropbox.com/ubuntu noble main\n",
+                      self.file("/etc/apt/sources.list.d/dropbox.list").read_text())
+        self.assertLessEqual({"dropbox", "nemo-dropbox", "python3-gpg"}, set(self.fake.installed))
+        install.remove(self.ctx, dropbox)
+        self.assertNotIn("dropbox", self.fake.installed)
+        self.assertNotIn("nemo-dropbox", self.fake.installed)
+        self.assertIn("python3-gpg", self.fake.installed)   # a need stays
+        self.assertFalse(self.file("/etc/apt/sources.list.d/dropbox.list").exists())
+
+    def test_onedrive_from_its_packagers_flat_repository(self):
+        # The abraunegg/onedrive client as Norbert Preining builds it on the OpenSUSE Build Service, as the project's
+        # own install guide says; Ubuntu's onedrive 2.4 is too old for it.
+        onedrive = spec.load(SPECS / "onedrive.json")
+        self.assertTrue(onedrive.source.flat)
+        key = b"-----BEGIN PGP PUBLIC KEY BLOCK-----\nonedrive\n"
+        self.fetch.data_by_url[onedrive.key.url] = key
+        self.keys[key] = list(onedrive.key.fingerprints)
+        install.install(self.ctx, onedrive)
+        self.assertIn("/repositories/home:/npreining:/debian-ubuntu-onedrive/xUbuntu_24.04 ./\n",
+                      self.file("/etc/apt/sources.list.d/onedrive.list").read_text())
+        install.remove(self.ctx, onedrive)
+        self.assertFalse(self.file("/etc/apt/sources.list.d/onedrive.list").exists())
+
 
 class VendorDebTests(KindCase):
     def setUp(self):
@@ -723,6 +759,34 @@ class VendorDebTests(KindCase):
         self.ctx.runner = purge_takes_the_conffile
         install.remove(self.ctx, teamviewer)
         self.assertFalse(self.file(key).exists())   # the package's purge leaves it
+
+    def test_megas_package_writes_a_source_its_purge_leaves(self):
+        mega = spec.load(SPECS / "mega.json")
+        self.downloads[mega.download.url] = (mega.download.url, b"deb")
+        self.fake.deb_fields = {"Package": "megasync", "Architecture": "amd64", "Version": "7.0.0-2.1"}
+        source, key = "/etc/apt/sources.list.d/megaio.sources", "/etc/apt/keyrings/meganz-archive-keyring.gpg"
+
+        def package_scripts(_names):
+            self.write(source, f"Types: deb\nURIs: https://mega.nz/linux/repo/xUbuntu_24.04/\nSuites: ./\nSigned-By: {key}\n")
+            self.write(key, "key")
+        self.fake.on_install = package_scripts
+        install.install(self.ctx, mega)
+        install.remove(self.ctx, mega)
+        self.assertFalse(self.file(source).exists())
+        self.assertFalse(self.file(key).exists())
+
+    def test_webex_gets_the_apparmor_rule_its_package_writes_only_on_ubuntu(self):
+        # Webex's postinst writes /etc/apparmor.d/webex only when /etc/os-release says Ubuntu, and not when
+        # /etc/apparmor.d/Webex is there; its prerm deletes the lower-case one.
+        webex = spec.load(SPECS / "webex.json")
+        self.assertFalse(webex.checks_updates)
+        self.downloads[webex.download.url] = (webex.download.url, b"deb")
+        self.fake.deb_fields = {"Package": "webex", "Architecture": "amd64", "Version": "46.10.0.36042"}
+        install.install(self.ctx, webex)
+        self.assertIn("profile caramos-webex /opt/Webex/bin/CiscoCollabHost flags=(unconfined) {\n  userns,\n}\n",
+                      self.file("/etc/apparmor.d/Webex").read_text())
+        install.remove(self.ctx, webex)
+        self.assertFalse(self.file("/etc/apparmor.d/Webex").exists())
 
     def test_a_published_sha256_is_checked(self):
         raw = raw_spec("lm-studio")
