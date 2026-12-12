@@ -1,0 +1,11 @@
+{
+  "kind": "vendor-deb",
+  "name": "MEGA",
+  "download": {
+    "url": "https://mega.nz/linux/repo/xUbuntu_24.04/amd64/megasync-xUbuntu_24.04_amd64.deb",
+    "hosts": ["mega.nz"]
+  },
+  "package": "megasync",
+  "vendor_files": ["/etc/apt/sources.list.d/megaio.sources", "/etc/apt/sources.list.d/megasync.list",
+                   "/etc/apt/keyrings/meganz-archive-keyring.gpg"]
+}

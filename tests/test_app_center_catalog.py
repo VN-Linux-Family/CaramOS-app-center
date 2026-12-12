@@ -31,7 +31,8 @@ class ShippedCatalogTests(unittest.TestCase):
                           "devin-cli", "kiro", "gitkraken", "goose", "opencode", "opencode-desktop", "signal",
                           "element", "mattermost", "slack", "rocketchat", "wechat", "teamviewer", "copilot-cli",
                           "kilo", "cline", "antigravity-cli", "antigravity-ide", "android-studio", "ollama", "drawio", "affine",
-                          "clickup"},
+                          "clickup",
+                          "webex", "dropbox", "mega", "seafile", "onedrive", "vibe", "pinokio"},
                          recipes)
 
     def test_first_run_steps_offer_the_choices_from_issue_46(self) -> None:
@@ -219,6 +220,16 @@ class ShippedCatalogTests(unittest.TestCase):
             app = self.catalog.app(app_id)
             self.assertIn("veyon-master", app.archive_packages)
             self.assertIn("quản lý học sinh", app.keywords["vi"])
+
+    def test_onedrive_is_the_community_client(self) -> None:
+        app = self.catalog.app("onedrive")
+        self.assertEqual("community", app.source)
+        self.assertIn("onedrive", app.archive_packages)    # Ubuntu's 2.4: too old, the project says
+        for words in ("Alex Braunegg", "Norbert Preining", "Microsoft không hỗ trợ"):
+            self.assertIn(words, app.warning.body["vi"])
+        self.assertIn("systemctl --user enable --now onedrive", " ".join(app.warning.points["vi"]))
+        # Ubuntu's caja-dropbox is a second Dropbox launcher, for MATE's file manager.
+        self.assertEqual(("caja-dropbox",), self.catalog.app("dropbox").archive_packages)
 
     def test_photos_video_and_design(self) -> None:
         steps = {step.id: step for step in self.catalog.steps}
@@ -513,7 +524,7 @@ class ValidationTests(unittest.TestCase):
     def test_the_community_build_says_who_packages_it(self) -> None:
         catalog = parse_catalog(self.data, RECIPES)
         community = [a for a in catalog.apps.values() if a.source == "community"]
-        self.assertEqual(["zalo-full"], [a.id for a in community])
+        self.assertEqual(["zalo-full", "onedrive"], [a.id for a in community])
         zalo = community[0]
         self.assertIsNone(next((s for s in catalog.steps if zalo.id in s.default), None))
         vi, en = {"LANGUAGE": "vi", "LANG": "vi_VN.UTF-8"}, {"LANGUAGE": "en", "LANG": "en_US.UTF-8"}

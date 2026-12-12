@@ -671,6 +671,210 @@
       "keywords": {"vi": ["điều khiển từ xa", "hỗ trợ từ xa", "teamviewer", "truy cập máy từ xa", "ultraviewer"], "en": ["remote desktop", "remote support", "teamviewer", "remote access"]}
     },
     {
+      "id": "webex",
+      "name": "Webex",
+      "category": "chat",
+      "icon": "webex.png",
+      "summary": {"vi": "Họp video và nhắn tin của Cisco, cho công ty dùng Webex", "en": "Cisco's video meetings and messaging, for companies on Webex"},
+      "pros": {
+        "vi": ["Vào cuộc họp Webex của công ty, đối tác bằng app, chia sẻ màn hình, nhắn tin", "Gói miễn phí cho họp không giới hạn số lần", "Bản chính hãng: gói .deb của Cisco cho Ubuntu 24.04"],
+        "en": ["Join your company's or partners' Webex meetings in the app, share your screen, send messages", "The free plan has unlimited meetings", "The official build: Cisco's .deb for Ubuntu 24.04"]
+      },
+      "cons": {
+        "vi": ["Gói miễn phí: mỗi cuộc họp tối đa 40 phút và 100 người", "Bản Linux không cho người khác điều khiển máy từ xa", "App Center không tự cập nhật Webex", "Cài xong chiếm khoảng 1 GB; mã nguồn đóng"],
+        "en": ["Free plan: up to 40 minutes and 100 people per meeting", "The Linux app does not let others control your computer", "The App Center does not update Webex itself", "Takes about 1 GB once installed; closed source"]
+      },
+      "size_mb": 1030,
+      "website": "https://www.webex.com/",
+      "install": {"recipe": "webex"},
+      "source": "vendor-deb",
+      "detect": {"deb": "webex"},
+      "remove_note": {
+        "vi": "Khi gỡ, Webex tự xóa cài đặt và phiên đăng nhập (~/.local/share/Webex) của người đang dùng máy; của các tài khoản khác trên máy thì vẫn còn.",
+        "en": "When removed, Webex deletes the settings and sign-in (~/.local/share/Webex) of the person using the computer; other accounts on the computer keep theirs."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Miễn phí với gói Webex Free (họp tối đa 40 phút); các gói nhiều hơn phải trả phí. Mã nguồn đóng.", "en": "Free with the Webex Free plan (meetings up to 40 minutes); bigger plans are paid. Closed source."}},
+      "keywords": {"vi": ["họp trực tuyến", "họp video", "cisco", "webex meetings", "chat công ty"], "en": ["video meetings", "online meeting", "cisco", "webex meetings", "team chat"]}
+    },
+    {
+      "id": "dropbox",
+      "name": "Dropbox",
+      "category": "tools",
+      "icon": "dropbox.png",
+      "summary": {"vi": "Đồng bộ tệp với Dropbox, có biểu tượng trạng thái trong Nemo", "en": "Sync files with Dropbox, with status icons in Nemo"},
+      "pros": {
+        "vi": ["Thư mục Dropbox trên máy tự đồng bộ với tài khoản và các máy khác", "Trong Nemo: biểu tượng trạng thái, bấm chuột phải để chia sẻ link", "Bản chính hãng từ kho phần mềm của Dropbox, cập nhật cùng hệ thống; phần đồng bộ tự cập nhật"],
+        "en": ["The Dropbox folder on this computer syncs with your account and your other devices", "In Nemo: status icons, right-click to share a link", "The official build from Dropbox's software archive, updated with the system; the sync part updates itself"]
+      },
+      "cons": {
+        "vi": ["Gói miễn phí chỉ có 2 GB và tối đa 3 thiết bị", "Lần đầu mở, Dropbox tải thêm phần đồng bộ của nó vào thư mục nhà", "Trên bản Xfce, biểu tượng trạng thái chỉ có trong Nemo, không có trong Thunar", "Mã nguồn đóng"],
+        "en": ["The free plan has only 2 GB and up to 3 devices", "The first time, Dropbox downloads its sync part into your home folder", "On the Xfce edition, status icons are only in Nemo, not in Thunar", "Closed source"]
+      },
+      "size_mb": 300,
+      "website": "https://www.dropbox.com/",
+      "install": {"recipe": "dropbox"},
+      "source": "vendor-apt",
+      "flathub": "com.dropbox.Client",
+      "detect": {"deb": "dropbox"},
+      "archive_packages": ["caja-dropbox"],
+      "remove_note": {
+        "vi": "Tệp đã đồng bộ vẫn nằm trong ~/Dropbox; phần đồng bộ và cài đặt của từng người dùng nằm trong ~/.dropbox-dist và ~/.dropbox, cùng tệp tự bật ~/.config/autostart/dropbox.desktop. Muốn xóa hẳn thì xóa các thứ đó.",
+        "en": "Synced files stay in ~/Dropbox; each user's sync part and settings stay in ~/.dropbox-dist and ~/.dropbox, with the start-up file ~/.config/autostart/dropbox.desktop. Delete those to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Miễn phí với gói Basic (2 GB); nhiều dung lượng hơn phải trả phí. Mã nguồn đóng; phần tích hợp Nemo là mã nguồn mở của Linux Mint.", "en": "Free with the Basic plan (2 GB); more space is paid. Closed source; the Nemo part is Linux Mint's open source code."}},
+      "keywords": {"vi": ["đồng bộ tệp", "lưu trữ đám mây", "sao lưu", "chia sẻ tệp", "dropbox"], "en": ["file sync", "cloud storage", "backup", "file sharing", "dropbox"]}
+    },
+    {
+      "id": "mega",
+      "name": "MEGA",
+      "category": "tools",
+      "icon": "mega.png",
+      "summary": {"vi": "Đồng bộ và sao lưu tệp với MEGA, mã hóa trên máy", "en": "Sync and back up files with MEGA, encrypted on your computer"},
+      "pros": {
+        "vi": ["Tệp được mã hóa ngay trên máy trước khi tải lên", "Đồng bộ thư mục, sao lưu máy, tải lên và tải xuống; có giao diện tiếng Việt", "Bản chính hãng: gói của MEGA tự thêm kho phần mềm của MEGA, cập nhật cùng hệ thống"],
+        "en": ["Files are encrypted on your computer before they are uploaded", "Folder sync, computer backup, uploads and downloads; has a Vietnamese interface", "The official build: MEGA's package adds MEGA's software archive, updated with the system"]
+      },
+      "cons": {
+        "vi": ["Gói miễn phí có giới hạn dung lượng; muốn nhiều hơn phải trả phí", "Chưa có biểu tượng trạng thái trong Nemo hay Thunar", "Cài xong chiếm khoảng 200 MB"],
+        "en": ["The free plan has limited space; more is paid", "No status icons in Nemo or Thunar", "Takes about 200 MB once installed"]
+      },
+      "size_mb": 198,
+      "website": "https://mega.io/desktop",
+      "install": {"recipe": "mega"},
+      "source": "vendor-deb",
+      "detect": {"deb": "megasync"},
+      "remove_note": {
+        "vi": "Thư mục đã đồng bộ vẫn giữ nguyên; cài đặt của từng người dùng nằm trong ~/.local/share/data/Mega Limited. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Synced folders stay as they are; each user's settings stay in ~/.local/share/data/Mega Limited. Delete that folder to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Miễn phí, có gói trả phí. Mã nguồn được công bố để xem theo giấy phép riêng của MEGA, không phải mã nguồn mở.", "en": "Free, with paid plans. The source code is published for review under MEGA's own licence, not as open source."}},
+      "keywords": {"vi": ["đồng bộ tệp", "lưu trữ đám mây", "sao lưu", "mã hóa", "megasync"], "en": ["file sync", "cloud storage", "backup", "encrypted", "megasync"]}
+    },
+    {
+      "id": "seafile",
+      "name": "Seafile",
+      "category": "tools",
+      "icon": "seafile.png",
+      "summary": {"vi": "Đồng bộ thư mục với máy chủ Seafile của công ty", "en": "Sync folders with your company's Seafile server"},
+      "pros": {
+        "vi": ["Công ty tự giữ máy chủ và dữ liệu", "Đồng bộ thư mục, chia sẻ thư viện tệp với đồng nghiệp", "Mã nguồn mở, miễn phí; bản AppImage chính hãng, App Center cập nhật"],
+        "en": ["Your company keeps the server and the data", "Folder sync, file libraries shared with colleagues", "Open source, free; the official AppImage, updated by the App Center"]
+      },
+      "cons": {
+        "vi": ["Chỉ là app để vào: công ty phải có máy chủ Seafile", "Cài xong chiếm khoảng 190 MB"],
+        "en": ["It is only the app: your company needs a Seafile server", "Takes about 190 MB once installed"]
+      },
+      "size_mb": 185,
+      "website": "https://www.seafile.com/en/download/",
+      "install": {"recipe": "seafile"},
+      "source": "vendor-appimage",
+      "flathub": "com.seafile.Client",
+      "detect": {"appimage": "/opt/caramos-apps/seafile/Seafile-x86_64.AppImage"},
+      "remove_note": {
+        "vi": "Thư mục đã đồng bộ vẫn giữ nguyên; cài đặt của từng người dùng nằm trong ~/.ccnet, ~/.config/Seafile và ~/Seafile/.seafile-data. Muốn xóa hẳn thì xóa các thư mục đó.",
+        "en": "Synced folders stay as they are; each user's settings stay in ~/.ccnet, ~/.config/Seafile and ~/Seafile/.seafile-data. Delete those folders to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "App mã nguồn mở (Apache-2.0), miễn phí. Máy chủ Seafile có bản cộng đồng miễn phí và bản Pro trả phí.", "en": "Open source app (Apache-2.0), free. The Seafile server has a free community edition and a paid Pro edition."}},
+      "keywords": {"vi": ["đồng bộ tệp", "lưu trữ nội bộ", "máy chủ tệp công ty", "seafile"], "en": ["file sync", "self-hosted storage", "company file server", "seafile"]}
+    },
+    {
+      "id": "onedrive",
+      "name": "OneDrive Client for Linux",
+      "category": "tools",
+      "icon": "onedrive.png",
+      "summary": {"vi": "Đồng bộ OneDrive bằng app dòng lệnh do cộng đồng làm", "en": "Sync OneDrive with a community-made command-line client"},
+      "pros": {
+        "vi": ["Đồng bộ thư mục ~/OneDrive với OneDrive cá nhân hoặc OneDrive công ty (Microsoft 365)", "Chạy nền, đồng bộ ngay khi tệp đổi", "Mã nguồn mở, miễn phí, còn được duy trì; cập nhật cùng hệ thống"],
+        "en": ["Syncs the ~/OneDrive folder with personal OneDrive or work OneDrive (Microsoft 365)", "Runs in the background and syncs as soon as files change", "Open source, free, still maintained; updated with the system"]
+      },
+      "cons": {
+        "vi": ["Không có cửa sổ riêng: đăng nhập qua trình duyệt, bật tự đồng bộ bằng một lệnh", "Microsoft không làm và không hỗ trợ app này"],
+        "en": ["No window of its own: you sign in through the web browser and turn on syncing with one command", "Microsoft does not make or support this app"]
+      },
+      "size_mb": 15,
+      "website": "https://github.com/abraunegg/onedrive",
+      "install": {"recipe": "onedrive"},
+      "community": true,
+      "detect": {"deb": "onedrive"},
+      "archive_packages": ["onedrive"],
+      "warning": {
+        "heading": {
+          "vi": "Cài OneDrive bản cộng đồng?",
+          "en": "Install the community OneDrive client?"
+        },
+        "body": {
+          "vi": "Microsoft không làm OneDrive cho Linux. App này là OneDrive Client for Linux của Alex Braunegg (dự án abraunegg/onedrive trên GitHub); gói cho Ubuntu do Norbert Preining đóng trên OpenSUSE Build Service. Microsoft không hỗ trợ app này: gặp lỗi thì báo cho dự án trên GitHub, đừng báo cho Microsoft.",
+          "en": "Microsoft makes no OneDrive app for Linux. This is Alex Braunegg's OneDrive Client for Linux (the abraunegg/onedrive project on GitHub); Norbert Preining packages it for Ubuntu on the OpenSUSE Build Service. Microsoft does not support it: report problems to the project on GitHub, not to Microsoft."
+        },
+        "points": {
+          "vi": ["Đăng nhập: mở OneDrive trong menu. Một cửa sổ dòng lệnh hiện ra và trình duyệt mở trang đăng nhập của Microsoft. Đăng nhập xong thì app tự nhận, cửa sổ dòng lệnh tự đóng.", "Bật tự đồng bộ: mở Terminal, gõ systemctl --user enable --now onedrive. Lần đầu, app tải toàn bộ OneDrive về thư mục ~/OneDrive.", "Cài xong chiếm khoảng 15 MB."],
+          "en": ["To sign in, open OneDrive from the menu. A terminal window opens and the web browser shows Microsoft's sign-in page. Once you sign in, the app picks it up and the terminal window closes.", "To sync on its own, open Terminal and type systemctl --user enable --now onedrive. The first time, the app downloads your whole OneDrive into ~/OneDrive.", "Takes about 15 MB once installed."]
+        },
+        "learn_more": {
+          "vi": "https://github.com/abraunegg/onedrive/blob/master/docs/usage.md",
+          "en": "https://github.com/abraunegg/onedrive/blob/master/docs/usage.md"
+        }
+      },
+      "remove_note": {
+        "vi": "Tệp đã đồng bộ vẫn nằm trong ~/OneDrive; phiên đăng nhập và cài đặt của từng người dùng nằm trong ~/.config/onedrive. Muốn xóa hẳn thì xóa hai thư mục đó. Nếu đã bật tự đồng bộ, hãy tắt trước bằng lệnh systemctl --user disable --now onedrive.",
+        "en": "Synced files stay in ~/OneDrive; each user's sign-in and settings stay in ~/.config/onedrive. Delete both folders to remove them too. If you turned on syncing on its own, turn it off first with systemctl --user disable --now onedrive."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (GPL-3.0), miễn phí. Cần tài khoản Microsoft có OneDrive.", "en": "Open source (GPL-3.0), free. Needs a Microsoft account with OneDrive."}},
+      "keywords": {"vi": ["đồng bộ tệp", "lưu trữ đám mây", "microsoft 365", "office 365", "onedrive"], "en": ["file sync", "cloud storage", "microsoft 365", "office 365", "onedrive"]}
+    },
+    {
+      "id": "vibe",
+      "name": "Vibe",
+      "category": "media",
+      "icon": "vibe.png",
+      "summary": {"vi": "Chép lời ghi âm và video thành chữ, chạy ngay trên máy", "en": "Turn recordings and videos into text, right on this computer"},
+      "pros": {
+        "vi": ["Chép lời bằng Whisper chạy trên máy: âm thanh không gửi lên mạng", "Chép tiếng Việt tốt (đã thử) và nhiều thứ tiếng khác; xuất phụ đề SRT, VTT, văn bản, DOCX", "Mã nguồn mở (MIT), miễn phí; App Center cập nhật"],
+        "en": ["Transcribes with Whisper on this computer: no audio goes online", "Transcribes Vietnamese well (tried) and many other languages; exports SRT, VTT subtitles, text, DOCX", "Open source (MIT), free; updated by the App Center"]
+      },
+      "cons": {
+        "vi": ["Lần đầu mở, app tự tải mô hình chép lời khoảng 1,6 GB", "Cần khoảng 2 GB RAM trống. Máy yếu chép lời chậm: 20 giây ghi âm mất 4 phút trên máy thử 2 nhân, 2 phút trên máy 4 nhân", "App gửi số liệu dùng app ẩn danh cho nhóm làm Vibe; tắt ở Cài đặt, mục Dữ liệu ẩn danh"],
+        "en": ["The first time, it downloads a speech model of about 1.6 GB on its own", "Needs about 2 GB of free memory. Slow on a weak computer: 20 seconds of speech took 4 minutes on our 2-core test machine, 2 minutes on a 4-core one", "The app sends anonymous usage data to the Vibe team; turn it off in Settings, Anonymous analytics"]
+      },
+      "size_mb": 100,
+      "website": "https://thewh1teagle.github.io/vibe/",
+      "install": {"recipe": "vibe"},
+      "source": "vendor-deb",
+      "detect": {"deb": "vibe"},
+      "remove_note": {
+        "vi": "Mô hình đã tải và cài đặt của từng người dùng vẫn được giữ trong ~/.local/share/github.com.thewh1teagle.vibe và ~/.config/github.com.thewh1teagle.vibe. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's downloaded models and settings stay in ~/.local/share/github.com.thewh1teagle.vibe and ~/.config/github.com.thewh1teagle.vibe. Delete both folders to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (MIT), miễn phí.", "en": "Open source (MIT), free."}},
+      "keywords": {"vi": ["chép lời", "chuyển giọng nói thành chữ", "làm phụ đề", "ghi âm thành văn bản", "whisper"], "en": ["transcription", "speech to text", "subtitles", "transcribe audio", "whisper"]}
+    },
+    {
+      "id": "pinokio",
+      "name": "Pinokio",
+      "category": "tools",
+      "icon": "pinokio.png",
+      "summary": {"vi": "Cài và chạy app AI mã nguồn mở bằng một cú bấm", "en": "Install and run open-source AI apps in one click"},
+      "pros": {
+        "vi": ["Có sẵn danh sách app AI (tạo ảnh, giọng nói, chat) để cài một chạm", "Mỗi app nằm trong thư mục riêng, gỡ dễ", "Mã nguồn mở (MIT), miễn phí; App Center cập nhật"],
+        "en": ["A list of AI apps (images, voice, chat) to install in one click", "Each app lives in its own folder and is easy to delete", "Open source (MIT), free; updated by the App Center"]
+      },
+      "cons": {
+        "vi": ["Nhiều app trong đó cần card đồ họa NVIDIA mạnh và hàng chục GB ổ đĩa", "Các script cài app trong Pinokio do cộng đồng viết; Pinokio và CaramOS không kiểm chúng", "Cài xong chiếm khoảng 450 MB, chưa kể các app AI"],
+        "en": ["Many of its apps need a strong NVIDIA graphics card and tens of GB of disk", "The install scripts in Pinokio are written by its community; neither Pinokio nor CaramOS checks them", "Takes about 450 MB once installed, not counting the AI apps"]
+      },
+      "size_mb": 445,
+      "website": "https://pinokio.co/",
+      "install": {"recipe": "pinokio"},
+      "source": "vendor-deb",
+      "detect": {"deb": "pinokio"},
+      "remove_note": {
+        "vi": "Các app AI đã cài và cài đặt của từng người dùng vẫn được giữ trong ~/pinokio và ~/.config/Pinokio. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's AI apps and settings stay in ~/pinokio and ~/.config/Pinokio. Delete both folders to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (MIT), miễn phí. Mỗi app AI cài trong Pinokio có giấy phép riêng.", "en": "Open source (MIT), free. Each AI app installed in Pinokio has its own licence."}},
+      "keywords": {"vi": ["ai trên máy", "tạo ảnh ai", "cài app ai", "stable diffusion", "comfyui"], "en": ["local ai", "ai image generation", "ai app installer", "stable diffusion", "comfyui"]}
+    },
+    {
       "id": "ms-fonts",
       "name": "Microsoft Core Fonts",
       "category": "tools",
