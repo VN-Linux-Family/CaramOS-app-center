@@ -1779,6 +1779,112 @@
       "keywords": {"vi": ["ai chạy trên máy", "hỏi đáp tài liệu", "chatbot", "trợ lý ai", "llm"], "en": ["local ai", "document chat", "rag", "chatbot", "llm"]}
     },
     {
+      "id": "cherry-studio",
+      "name": "Cherry Studio",
+      "category": "tools",
+      "icon": "cherry-studio.png",
+      "summary": {"vi": "Trò chuyện với nhiều mô hình AI trong một app, có kho tài liệu riêng", "en": "Chat with many AI models in one app, with your own document library"},
+      "pros": {
+        "vi": ["Dùng ChatGPT, Claude, Gemini và nhiều dịch vụ khác bằng khóa API của bạn, hoặc mô hình chạy trên máy qua Ollama, LM Studio", "Hỏi đáp trên tệp, thư mục của bạn; dịch văn bản; có trợ lý làm việc với tệp", "Mã nguồn mở (AGPL-3.0), miễn phí; có giao diện tiếng Việt, chọn ở góc trên vì lần đầu mở là tiếng Anh; App Center cập nhật"],
+        "en": ["Use ChatGPT, Claude, Gemini and many other services with your API keys, or models on this computer through Ollama or LM Studio", "Ask questions about your files and folders; translate text; agents that work with files", "Open source (AGPL-3.0), free; has a Vietnamese interface, picked at the top since it starts in English; updated by the App Center"]
+      },
+      "cons": {
+        "vi": ["Các dịch vụ AI tính tiền theo khóa API của bạn", "Cài xong chiếm khoảng 1 GB"],
+        "en": ["AI services charge you through your API keys", "Takes about 1 GB once installed"]
+      },
+      "size_mb": 1049,
+      "website": "https://www.cherry-ai.com/",
+      "install": {"recipe": "cherry-studio"},
+      "source": "vendor-deb",
+      "flathub": "com.cherry_ai.CherryStudio",
+      "detect": {"deb": "cherrystudio"},
+      "remove_note": {
+        "vi": "Cuộc trò chuyện, khóa API và cài đặt của từng người dùng vẫn được giữ trong ~/.config/CherryStudio và ~/.cherrystudio. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's chats, API keys and settings stay in ~/.config/CherryStudio and ~/.cherrystudio. Delete both folders to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (AGPL-3.0), miễn phí, kể cả trong công ty. Có bản Enterprise trả phí cho công ty.", "en": "Open source (AGPL-3.0), free, also in companies. A paid Enterprise edition exists for companies."}},
+      "keywords": {"vi": ["trò chuyện ai", "chatgpt", "trợ lý ai", "khóa api", "ollama"], "en": ["ai chat", "chatgpt", "ai assistant", "api key", "ollama"]}
+    },
+    {
+      "id": "chatbox",
+      "name": "Chatbox",
+      "category": "tools",
+      "icon": "chatbox.png",
+      "summary": {"vi": "Trò chuyện với ChatGPT, Claude, Gemini và mô hình trên máy bằng khóa API của bạn", "en": "Chat with ChatGPT, Claude, Gemini and local models using your own API keys"},
+      "pros": {
+        "vi": ["Một cửa sổ cho nhiều dịch vụ AI và mô hình chạy trên máy qua Ollama", "Lịch sử trò chuyện nằm trên máy", "App Center cập nhật"],
+        "en": ["One window for many AI services and local models through Ollama", "Chat history stays on this computer", "Updated by the App Center"]
+      },
+      "cons": {
+        "vi": ["Bản tải từ trang Chatbox là bản chính, mã nguồn đóng; bản cộng đồng mã nguồn mở trên GitHub không có bản dựng sẵn cho Linux", "Các dịch vụ AI tính tiền theo khóa API của bạn; dịch vụ Chatbox AI có sẵn trong app phải trả phí", "Giao diện chưa có tiếng Việt; cài xong chiếm khoảng 200 MB"],
+        "en": ["The download from Chatbox's site is the main build, closed source; the open-source community edition on GitHub has no ready-made Linux build", "AI services charge you through your API keys; the built-in Chatbox AI service is paid", "No Vietnamese interface yet; takes about 200 MB once installed"]
+      },
+      "size_mb": 200,
+      "website": "https://chatboxai.app/",
+      "install": {"recipe": "chatbox"},
+      "source": "vendor-appimage",
+      "detect": {"appimage": "/opt/caramos-apps/chatbox/Chatbox-x86_64.AppImage"},
+      "remove_note": {
+        "vi": "Cuộc trò chuyện, khóa API và cài đặt của từng người dùng vẫn được giữ trong ~/.config/xyz.chatboxapp.app. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's chats, API keys and settings stay in ~/.config/xyz.chatboxapp.app. Delete that folder to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "App miễn phí, mã nguồn đóng, theo điều khoản của Chatbox; dịch vụ Chatbox AI trong app trả phí. Bản cộng đồng trên GitHub là mã nguồn mở (GPL-3.0).", "en": "The app is free, closed source, under Chatbox's terms; the Chatbox AI service in it is paid. The community edition on GitHub is open source (GPL-3.0)."}},
+      "keywords": {"vi": ["trò chuyện ai", "chatgpt", "trợ lý ai", "khóa api", "ollama"], "en": ["ai chat", "chatgpt", "ai assistant", "api key", "ollama"]}
+    },
+    {
+      "id": "open-webui",
+      "name": "Open WebUI",
+      "category": "tools",
+      "icon": "open-webui.png",
+      "summary": {"vi": "Cài và chạy Open WebUI trên máy này, giao diện trò chuyện AI giống ChatGPT", "en": "Install and run Open WebUI on this computer, a ChatGPT-like AI chat interface"},
+      "pros": {
+        "vi": ["Bấm Get Started là app tự cài Open WebUI trên máy và mở nó; Open WebUI có giao diện tiếng Việt", "Dùng với mô hình trên máy qua Ollama hoặc dịch vụ AI bằng khóa API; có kho tài liệu để hỏi đáp", "Mã nguồn mở, miễn phí; App Center cập nhật app, app tự cập nhật Open WebUI"],
+        "en": ["Click Get Started and the app installs Open WebUI on this computer and opens it; Open WebUI has a Vietnamese interface", "Works with local models through Ollama or AI services with API keys; has a document library to ask questions about", "Open source, free; the App Center updates the app, the app updates Open WebUI"]
+      },
+      "cons": {
+        "vi": ["Bấm Get Started là app tải Open WebUI về thư mục nhà, khoảng 7,5 GB, mất 5 đến 10 phút", "Open WebUI chạy nền chiếm khoảng 1,2 GB RAM: máy 4 GB chạy được, máy thử 2 GB thì không mở nổi", "Muốn chạy AI trên máy thì bật llama.cpp lúc cài (còn thử nghiệm) hoặc cài Ollama, rồi tải mô hình; máy yếu chạy rất chậm", "Muốn vào máy chủ Open WebUI có sẵn thì dùng trình duyệt, app này chỉ chạy bản trên máy"],
+        "en": ["Get Started downloads Open WebUI into your home folder: about 7.5 GB, 5 to 10 minutes", "Open WebUI takes about 1.2 GB of memory while it runs: fine with 4 GB, our 2 GB test machine could not start it", "Running AI on this computer needs llama.cpp (an experimental option at setup) or Ollama, and a model; very slow on a weak computer", "To use an existing Open WebUI server, use the web browser: this app runs only its own local copy"]
+      },
+      "size_mb": 333,
+      "website": "https://openwebui.com/",
+      "install": {"recipe": "open-webui"},
+      "source": "vendor-deb",
+      "flathub": "com.openwebui.open-webui",
+      "detect": {"deb": "open-webui"},
+      "remove_note": {
+        "vi": "Open WebUI mà app đã tải (khoảng 7,5 GB), cuộc trò chuyện và cài đặt của từng người dùng vẫn nằm trong ~/.config/open-webui. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "The Open WebUI the app downloaded (about 7.5 GB), each user's chats and settings stay in ~/.config/open-webui. Delete that folder to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "App mã nguồn mở (AGPL-3.0), miễn phí. Open WebUI mà app cài theo giấy phép Open WebUI: dùng miễn phí, nhưng muốn bỏ tên và logo Open WebUI khi cho hơn 50 người dùng thì cần giấy phép doanh nghiệp.", "en": "The app is open source (AGPL-3.0), free. The Open WebUI it installs is under the Open WebUI License: free to use, but removing the Open WebUI name and logo for more than 50 users needs an enterprise licence."}},
+      "keywords": {"vi": ["trò chuyện ai", "ai trên máy", "ollama", "giống chatgpt", "open webui"], "en": ["ai chat", "local ai", "ollama", "chatgpt alternative", "open webui"]}
+    },
+    {
+      "id": "msty-studio",
+      "name": "Msty Studio",
+      "category": "tools",
+      "icon": "msty-studio.png",
+      "summary": {"vi": "Trò chuyện với mô hình AI trên máy và trên mạng trong một app", "en": "Chat with local and online AI models in one app"},
+      "pros": {
+        "vi": ["Chạy mô hình trên máy (Ollama, llama.cpp đi kèm) hoặc dùng dịch vụ AI bằng khóa API", "Kho tài liệu để hỏi đáp, so sánh câu trả lời của nhiều mô hình", "App Center cập nhật"],
+        "en": ["Runs models on this computer (Ollama, llama.cpp included) or uses AI services with API keys", "Document libraries to ask questions about, compare answers from several models", "Updated by the App Center"]
+      },
+      "cons": {
+        "vi": ["Bản Free chỉ có các tính năng chính cho làm việc cá nhân; Aurum 149 USD một năm hoặc 349 USD trọn đời", "Mã nguồn đóng; cài xong chiếm khoảng 1 GB, chưa kể mô hình"],
+        "en": ["The Free plan has only the core features for individual work; Aurum is 149 USD a year or 349 USD for life", "Closed source; takes about 1 GB once installed, not counting models"]
+      },
+      "size_mb": 1061,
+      "website": "https://msty.ai/",
+      "install": {"recipe": "msty-studio"},
+      "source": "vendor-deb",
+      "detect": {"deb": "mstystudio"},
+      "remove_note": {
+        "vi": "Cuộc trò chuyện, mô hình đã tải và cài đặt của từng người dùng vẫn được giữ trong ~/.config/MstyStudio. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's chats, downloaded models and settings stay in ~/.config/MstyStudio. Delete that folder to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Bản Free miễn phí; các gói Aurum và Teams trả phí. Mã nguồn đóng.", "en": "The Free plan costs nothing; the Aurum and Teams plans are paid. Closed source."}},
+      "keywords": {"vi": ["trò chuyện ai", "ai trên máy", "ollama", "khóa api", "msty"], "en": ["ai chat", "local ai", "ollama", "api key", "msty"]}
+    },
+    {
       "id": "vscode",
       "name": "Visual Studio Code",
       "category": "tools",
