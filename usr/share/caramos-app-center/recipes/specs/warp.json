@@ -1,0 +1,18 @@
+{
+  "kind": "vendor-apt",
+  "name": "Warp",
+  "key": {
+    "url": "https://releases.warp.dev/linux/keys/warp.asc",
+    "fingerprints": ["0913165C78D5B7A41B42AC657FF7AB39D60F803F"],
+    "path": "/etc/apt/keyrings/warpdotdev.asc"
+  },
+  "source": {
+    "path": "/etc/apt/sources.list.d/warpdotdev.list",
+    "uris": "https://releases.warp.dev/linux/deb",
+    "suites": "stable",
+    "components": "main"
+  },
+  "packages": ["warp-terminal"],
+  "vendor_files": ["/etc/apt/sources.list.d/warpdotdev.sources", "/etc/apt/trusted.gpg.d/warpdotdev.gpg",
+                   "/etc/apt/keyrings/warpdotdev.gpg"]
+}

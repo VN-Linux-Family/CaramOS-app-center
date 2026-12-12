@@ -18,6 +18,7 @@ from __future__ import annotations
 import base64
 import binascii
 import configparser
+import json
 import os
 import re
 import shutil
@@ -27,7 +28,7 @@ import zipfile
 from pathlib import Path
 
 from . import latest
-from .spec import APPS_DIR, COMMAND_DIR, VENDOR_FILE_DIRS, Spec
+from .spec import APPS_DIR, COMMAND_DIR, STATE_DIR, VENDOR_FILE_DIRS, Spec
 from .system import (APT_GET, MARK, Context, RecipeError, apt_get, apt_installed, check_key, check_sha256,
                      forget_state, install_needs, is_ours, key_in_use, read_state, remove_config_files, remove_launcher,
                      remove_path, same_uri, set_debconf, sources_with, write_config_files, write_file, write_launcher,
@@ -133,8 +134,30 @@ def _other_sources(ctx: Context, spec: Spec) -> list[str]:
     return [name for name in sources_with(ctx, spec.source.uris) if name != spec.source.path]
 
 
+def _sharing_recipes(ctx: Context, spec: Spec) -> list[str]:
+    """The other installed recipes whose state names the same source file (Sublime Text and Sublime Merge)."""
+
+    assert spec.source is not None
+    directory = ctx.path(STATE_DIR)
+    found = []
+    for path in sorted(directory.glob("*.json")) if directory.is_dir() else []:
+        if path.stem == spec.recipe:
+            continue
+        try:
+            state = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(state, dict) and state.get("source") == spec.source.path:
+            found.append(path.stem)
+    return found
+
+
 def _forget_repository(ctx: Context, spec: Spec) -> None:
     assert spec.source is not None and spec.key is not None
+    sharing = _sharing_recipes(ctx, spec)
+    if sharing:
+        ctx.say(f"{spec.source.path} stays: {', '.join(sharing)} uses it too")
+        return
     ctx.path(spec.source.path).unlink(missing_ok=True)
     if not key_in_use(ctx, spec.key.path):
         ctx.path(spec.key.path).unlink(missing_ok=True)
@@ -187,7 +210,7 @@ def install_vendor_apt(ctx: Context, spec: Spec) -> None:
             ctx.say(f"Deleted {name}: the App Center's source has the same repository")
         else:
             ctx.say(f"Note: {name} names the same repository")
-    _finish(ctx, spec, packages=list(spec.packages))
+    _finish(ctx, spec, packages=list(spec.packages), source=source.path)
 
 
 def remove_vendor_apt(ctx: Context, spec: Spec) -> None:

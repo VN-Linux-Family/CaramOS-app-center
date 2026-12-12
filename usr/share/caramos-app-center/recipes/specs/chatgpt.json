@@ -1,0 +1,12 @@
+{
+  "kind": "vendor-deb",
+  "name": "ChatGPT",
+  "download": {
+    "url": "https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb",
+    "hosts": ["persistent.oaistatic.com"]
+  },
+  "package": "chatgpt",
+  "vendor_files": ["/etc/apt/sources.list.d/chatgpt.sources", "/usr/share/keyrings/chatgpt-archive-keyring.gpg",
+                   "/etc/default/chatgpt"],
+  "purge": ["/var/lib/chatgpt"]
+}

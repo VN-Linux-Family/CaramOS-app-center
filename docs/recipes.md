@@ -28,8 +28,9 @@ The pilots are working examples: `vscode`, `claude-code` (vendor-apt), `lm-studi
 ## Files to add for one app
 
 1. `usr/share/caramos-app-center/recipes/specs/<id>.json`: the spec. Name it after the catalog id.
-2. An entry in `usr/share/caramos-app-center/catalog.json` with `"install": {"recipe": "<id>"}`, and the id in exactly
-   one step (`steps[].apps`). See "The catalog entry" below.
+2. An entry in `usr/share/caramos-app-center/catalog.json` with `"install": {"recipe": "<id>"}`. A well-known app also
+   goes in one step of the first-run picker (`steps[].apps`); the others are found by search, which lists the
+   catalog's apps first. See "The catalog entry" below.
 3. `usr/share/caramos-app-center/icons/<id>.png`: 128×128 PNG, the app's real icon. Take it from the developer's
    package (`usr/share/icons/hicolor/512x512/apps/…` in the .deb or archive) or the developer's site
    (`apple-touch-icon`, `icon.png`). Resize with
@@ -75,6 +76,11 @@ allowed folders, or a lowercase fingerprint fails `load()`. The unit tests catch
 - A flat repository (DBeaver: `deb … https://dbeaver.io/debs/dbeaver-ce /`) has no `dists/`: write `suites` as
   `"/"` (or a path ending in `/`) and leave `components` out. Its signature is in `<uris>/InRelease` (with a path:
   `<uris>/<path>InRelease`), not in `dists/<suite>/InRelease`.
+  Sublime HQ's is one too: `"suites": "apt/stable/"`.
+- `"*"` is allowed as the whole suite or the whole components, for a server that names them so (Charm:
+  `"suites": "*", "components": "*"`).
+- Two apps from one repository (Sublime Text and Sublime Merge) name the same `source.path` and `key.path`. The state
+  file of each records its source, and remove keeps the source and the key while another installed app still has it.
 - The install checks that the key file holds exactly the pinned primary keys. It writes the key and the source, then
   runs `apt-get update` for this repository only and `apt-get install`. If that fails before the package is in, it
   takes the key and the source away again.
