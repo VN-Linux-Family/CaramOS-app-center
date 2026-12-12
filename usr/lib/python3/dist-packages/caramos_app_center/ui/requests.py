@@ -1,7 +1,8 @@
 """Ask for an app (owner 2026-12-11): the form that sends a request to the VNLF apps site, and this computer's requests
 with what became of each one: being looked for, found (with Install), no Linux version yet. Below them, Help others
-find (owner 2026-12-12): the apps other CaramOS users are looking for, each with a Suggest button that opens the site's
-Community help page. The work without GTK is in app_requests.py. Find apps opens this section, with the words typed
+find (owner 2026-12-12): the apps other CaramOS users are looking for, each with a Suggest button. Signed in with an
+apps site account (ui/account.py), Suggest picks one of the site's apps right here; without an AccountState it opens
+the site's Community help page. The work without GTK is in app_requests.py. Find apps opens this section, with the words typed
 there, when a search finds nothing.
 """
 
@@ -13,10 +14,11 @@ from collections.abc import Callable
 
 from gi.repository import Adw, GLib, Gtk
 
-from .. import app_requests
+from .. import account, app_requests
 from ..app_requests import AppRequest, OpenRequest, RequestError, Store
 from ..i18n import _, ngettext
-from .common import background, boxed_list, clamp, label, open_uri, page_box, scrolled, secondary, section, themed_image
+from .account import AccountState, ask_sign_in, error_text as account_error_text
+from .common import Preedit, background, boxed_list, clamp, label, open_uri, page_box, scrolled, secondary, section, themed_image
 from .detail import display_url
 
 OTHERS_EVERY = 5 * 60   # seconds before the section asks the site again for the apps others look for
@@ -47,7 +49,8 @@ def error_text(error: Exception, *, asking: bool = False) -> str:
 class RequestsView(Gtk.Box):
     def __init__(self, *, on_install: Callable[[str], None], on_seen: Callable[[int], None],
                  store: Store | None = None, send=app_requests.send, statuses=app_requests.statuses,
-                 open_requests=app_requests.open_requests) -> None:
+                 open_requests=app_requests.open_requests, account_state: AccountState | None = None,
+                 search_apps: Callable[[str], list] | None = None, on_toast: Callable[[str], None] | None = None) -> None:
         """on_install(link): open an install link (caramos-app://install/<id>) in the App Center. on_seen(n): the number
         of answers not seen yet, for the sidebar (0 once this section showed them)."""
 
@@ -58,6 +61,9 @@ class RequestsView(Gtk.Box):
         self._send = send
         self._statuses = statuses
         self._open_requests = open_requests
+        self.account_state = account_state
+        self.search_apps = search_apps
+        self.on_toast = on_toast or (lambda _text: None)
         self.sending = False
         self.checking = False
         self.check_error: Exception | None = None
@@ -101,6 +107,8 @@ class RequestsView(Gtk.Box):
         self._update_button()
         self._draw()
         self._draw_others()
+        if account_state is not None:
+            account_state.connect(lambda _account: self._draw_others())
 
     # The form --------------------------------------------------------------------------------
 
@@ -238,11 +246,24 @@ class RequestsView(Gtk.Box):
         elif not others:
             description = _("Nobody is looking for an app right now. The Community help page also lists the Windows "
                             "programs people need a replacement for.")
-        else:
+        elif self.account_state is None:
             description = _("Other CaramOS users are looking for these apps. Know the app's Linux version, or a Linux "
                             "app that does its job? Press Suggest: the Community help page opens, and you suggest "
                             "there with an account on the apps site.")
-        self.others_box.append(section(_("Help others find"), listbox, description=description))
+        elif self.account_state.account is None:
+            description = _("Other CaramOS users are looking for these apps. Know the app's Linux version, or a Linux "
+                            "app that does its job? Sign in with your apps site account, then press Suggest.")
+        else:
+            description = _("Other CaramOS users are looking for these apps. Know the app's Linux version, or a Linux "
+                            "app that does its job? Press Suggest and pick it: a moderator reads the suggestions and "
+                            "answers everyone who asked.")
+        group = section(_("Help others find"), listbox, description=description)
+        if self.account_state is not None and self.account_state.account is None:
+            sign_in = Gtk.Button(label=_("Sign in"), halign=Gtk.Align.START, margin_top=8)
+            sign_in.add_css_class("suggested-action")
+            sign_in.connect("clicked", lambda _button: ask_sign_in(self, self.account_state))
+            group.insert_child_after(sign_in, group.get_first_child().get_next_sibling())
+        self.others_box.append(group)
 
     def _other_row(self, other: OpenRequest) -> Adw.ActionRow:
         about = list(other.notes)
@@ -258,9 +279,25 @@ class RequestsView(Gtk.Box):
         row.add_suffix(count)
         button = Gtk.Button(label=_("Suggest"), valign=Gtk.Align.CENTER)
         button.set_tooltip_text(_("Suggest an app for %s on the apps site") % other.name)
-        button.connect("clicked", lambda _button, url=other.help_url: open_uri(self, url))
+        button.connect("clicked", lambda _button, o=other: self._suggest(o))
         row.add_suffix(button)
         return row
+
+    def _suggest(self, other: OpenRequest) -> None:
+        state = self.account_state
+        if state is None or self.search_apps is None:
+            open_uri(self, other.help_url)
+        elif state.account is None:
+            ask_sign_in(self, state, reason=_("Sign in with your account on the VNLF apps site to suggest an app for "
+                                              "%s.") % other.name,
+                        then=lambda _account: self._suggest(other))
+        else:
+            SuggestDialog(state, other, search=self.search_apps, on_sent=self._suggested).present(self)
+
+    def _suggested(self, other: OpenRequest, app_name: str) -> None:
+        self.on_toast(_("Suggested %(app)s for %(request)s. Thank you!") % {"app": app_name, "request": other.name})
+        self.others_at = 0.0
+        self._load_others()
 
     def _row(self, request: AppRequest) -> Adw.ActionRow:
         about = [request.note] if request.note else []
@@ -318,3 +355,139 @@ def _help_page_row() -> Gtk.ListBoxRow:
     row.set_child(box)
     row.set_tooltip_text(_("Open %s in the web browser") % display_url(app_requests.HELP_PAGE))
     return row
+
+
+class SuggestDialog(Adw.Dialog):
+    """Pick the site's app that answers someone's request; the site keeps the suggestion for its moderators."""
+
+    SEARCH_DELAY = 300   # ms after the last key
+
+    def __init__(self, state: AccountState, other: OpenRequest, *, search: Callable[[str], list],
+                 on_sent: Callable[[OpenRequest, str], None]) -> None:
+        super().__init__(title=_("Suggest an app for %s") % other.name, content_width=520, content_height=560)
+        self.state = state
+        self.other = other
+        self._search = search
+        self.on_sent = on_sent
+        self.sending = False
+        self._typed = 0
+        self._timer = 0
+
+        intro = secondary(_("Which app is the Linux version of %s, or a Linux app that does its job? Pick one of the "
+                            "apps site's apps.") % other.name)
+        self.entry = Gtk.SearchEntry(placeholder_text=_("Search the apps site, e.g. LibreOffice"), hexpand=True)
+        self.entry.connect("search-changed", lambda _entry: self._typed_now())
+        # The word Lotus still holds in the box counts as typed (Find apps does the same).
+        self.preedit = Preedit(self.entry, self._typed_now)
+        self.results = boxed_list()
+        self.results.connect("row-activated", lambda _list, row: self._pick(row))
+        self.results.set_visible(False)
+        self.status = secondary("")
+        self.status.set_visible(False)
+        self.resend = Gtk.Button(label=_("Send the confirmation email again"), halign=Gtk.Align.START, visible=False)
+        self.resend.connect("clicked", lambda _button: self._resend())
+        missing = Gtk.Button(label=_("Not on the apps site? Submit the app"), halign=Gtk.Align.START)
+        missing.add_css_class("flat")
+        missing.connect("clicked", lambda _button: open_uri(self, account.SUBMIT_URL))
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=12, margin_bottom=24,
+                      margin_start=24, margin_end=24)
+        box.append(intro)
+        if other.notes:
+            box.append(secondary(_("What they use it for: %s") % " · ".join(other.notes)))
+        for widget in (self.entry, self.status, self.resend, self.results, missing):
+            box.append(widget)
+        view = Adw.ToolbarView(content=scrolled(box))
+        view.add_top_bar(Adw.HeaderBar())
+        self.set_child(view)
+        self.set_focus(self.entry)
+        self.connect("closed", lambda _dialog: self._stop_timer())
+
+    def _say(self, text: str, *, error: bool = False) -> None:
+        self.status.set_label(text)
+        self.status.set_visible(bool(text))
+        (self.status.add_css_class if error else self.status.remove_css_class)("error")
+
+    def _stop_timer(self) -> None:
+        if self._timer:
+            GLib.source_remove(self._timer)
+            self._timer = 0
+
+    def _typed_now(self) -> None:
+        self._stop_timer()
+        self._timer = GLib.timeout_add(self.SEARCH_DELAY, self._run_search)
+
+    def _run_search(self) -> bool:
+        self._timer = 0
+        query = self.preedit.shown_text().strip()
+        self._typed += 1
+        typed = self._typed
+        if len(query) < 2:
+            self._show([])
+            self._say("")
+            return False
+        self._say(_("Searching…"))
+
+        def done(apps, error) -> None:
+            if typed != self._typed or self.sending:
+                return
+            if error is not None:
+                self._say(_("Could not search the apps site. Try again later."), error=True)
+                return
+            self._show(apps[:8])
+            self._say("" if apps else _("Nothing found on the apps site."))
+
+        background(lambda: self._search(query), done)
+        return False
+
+    def _show(self, apps: list) -> None:
+        while (child := self.results.get_first_child()) is not None:
+            self.results.remove(child)
+        for app in apps:
+            row = Adw.ActionRow(title=GLib.markup_escape_text(app.name),
+                                subtitle=GLib.markup_escape_text(app.short_desc), subtitle_lines=1, activatable=True)
+            row.add_suffix(Gtk.Image(icon_name="go-next-symbolic", valign=Gtk.Align.CENTER))
+            row.app = app
+            self.results.append(row)
+        self.results.set_visible(bool(apps))
+
+    def _pick(self, row: Gtk.ListBoxRow) -> None:
+        app = getattr(row, "app", None)
+        if app is None or self.sending:
+            return
+        self.sending = True
+        self.results.set_sensitive(False)
+        self.resend.set_visible(False)
+        self._say(_("Sending…"))
+
+        def done(_result, error) -> None:
+            self.sending = False
+            self.results.set_sensitive(True)
+            if error is None:
+                self.state.confirmed()
+                self.close()
+                self.on_sent(self.other, app.name)
+                return
+            self._say(account_error_text(error), error=True)
+            unverified = isinstance(error, account.AccountError) and error.kind == "unverified"
+            self.resend.set_visible(unverified)
+            if isinstance(error, account.AccountError) and error.kind == "expired":
+                self.close()
+
+        self.state.run(lambda signed_in: account.suggest(signed_in, self.other.id, app.slug, http=self.state.http),
+                       done)
+
+    def _resend(self) -> None:
+        self.resend.set_sensitive(False)
+
+        def done(verified, error) -> None:
+            if error is not None:
+                self._say(account_error_text(error), error=True)
+            elif verified:
+                self.state.confirmed()
+                self.resend.set_visible(False)
+                self._say(_("Your email is confirmed. Pick the app again."))
+            else:
+                self._say(_("Sent. Open the link in the email, then pick the app again."))
+
+        self.state.run(lambda signed_in: account.resend_email(signed_in, http=self.state.http), done)
