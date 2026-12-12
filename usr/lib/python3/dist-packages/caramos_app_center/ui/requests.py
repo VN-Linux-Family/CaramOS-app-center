@@ -1,7 +1,7 @@
 """Ask for an app (owner 2026-12-11): the form that sends a request to the VNLF apps site, and this computer's requests
 with what became of each one: being looked for, found (with Install), no Linux version yet. Below them, Help others
-find (owner 2026-12-12): the apps other CaramOS users are looking for, each with a Suggest button. Signed in with an
-apps site account (ui/account.py), Suggest picks one of the site's apps right here; without an AccountState it opens
+find (owner 2026-12-12): the apps other CaramOS users are looking for, each with a Suggest button. Signed in with the
+VNLF account (ui/account.py), Suggest picks one of the site's apps right here; without an AccountState it opens
 the site's Community help page. The work without GTK is in app_requests.py. Find apps opens this section, with the words typed
 there, when a search finds nothing.
 """
@@ -17,7 +17,7 @@ from gi.repository import Adw, GLib, Gtk
 from .. import account, app_requests
 from ..app_requests import AppRequest, OpenRequest, RequestError, Store
 from ..i18n import _, ngettext
-from .account import AccountState, ask_sign_in, error_text as account_error_text
+from .account import AccountState, ask_sign_in, error_text as account_error_text, locale
 from .common import Preedit, background, boxed_list, clamp, label, open_uri, page_box, scrolled, secondary, section, themed_image
 from .detail import display_url
 
@@ -249,10 +249,10 @@ class RequestsView(Gtk.Box):
         elif self.account_state is None:
             description = _("Other CaramOS users are looking for these apps. Know the app's Linux version, or a Linux "
                             "app that does its job? Press Suggest: the Community help page opens, and you suggest "
-                            "there with an account on the apps site.")
+                            "there with your VNLF account.")
         elif self.account_state.account is None:
             description = _("Other CaramOS users are looking for these apps. Know the app's Linux version, or a Linux "
-                            "app that does its job? Sign in with your apps site account, then press Suggest.")
+                            "app that does its job? Sign in with your VNLF account, then press Suggest.")
         else:
             description = _("Other CaramOS users are looking for these apps. Know the app's Linux version, or a Linux "
                             "app that does its job? Press Suggest and pick it: a moderator reads the suggestions and "
@@ -288,9 +288,7 @@ class RequestsView(Gtk.Box):
         if state is None or self.search_apps is None:
             open_uri(self, other.help_url)
         elif state.account is None:
-            ask_sign_in(self, state, reason=_("Sign in with your account on the VNLF apps site to suggest an app for "
-                                              "%s.") % other.name,
-                        then=lambda _account: self._suggest(other))
+            ask_sign_in(self, state, then=lambda _account: self._suggest(other))
         else:
             SuggestDialog(state, other, search=self.search_apps, on_sent=self._suggested).present(self)
 
@@ -490,4 +488,4 @@ class SuggestDialog(Adw.Dialog):
             else:
                 self._say(_("Sent. Open the link in the email, then pick the app again."))
 
-        self.state.run(lambda signed_in: account.resend_email(signed_in, http=self.state.http), done)
+        self.state.run(lambda signed_in: account.resend_email(signed_in, http=self.state.http, locale=locale()), done)
