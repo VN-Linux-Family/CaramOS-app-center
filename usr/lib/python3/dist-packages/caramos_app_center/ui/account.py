@@ -88,8 +88,8 @@ class AccountState:
 
     def run(self, work: Callable[[Account], object], done: Callable[[object, Exception | None], None]) -> None:
         """work(account) in a thread, with new tokens when the access token runs out; then done(result, error) here.
-        Runs renew one at a time: VNLF ID takes each refresh token once. A refresh token VNLF ID no longer takes signs
-        out."""
+        Runs renew one at a time, with the other App Center processes too (account.renewing), and take the tokens one
+        of them renewed: VNLF ID takes each refresh token once. A refresh token VNLF ID no longer takes signs out."""
 
         signed_in = self.account
         if signed_in is None:
@@ -98,10 +98,12 @@ class AccountState:
         used: list[Account] = []
 
         def job():
-            with self._renewing:
+            with self._renewing, account.renewing(self.path):
                 current = self.account
                 if current is None:
                     raise AccountError("expired")
+                # The login check of "Ask for an app" (its own process) may have renewed the tokens meanwhile.
+                current = self.account = account.newest(current, self.path)
                 used.append(current)
                 fresh = account.refreshed(current, http=self.http, force=self._stale)
                 if fresh is not current:

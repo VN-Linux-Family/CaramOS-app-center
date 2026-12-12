@@ -12,11 +12,18 @@ Suggest button opens the site's Community help page with that request's suggest 
 What is sent: the name and the note, nothing else about the person or the computer. The status asks send only the
 requests' ids, which the site gave back.
 
+Requests follow the VNLF account (owner 2026-12-12): signed in (account.py), the App Center also sends the account's
+token, so the site keeps the request with the account; the status ask with the token brings the account's requests too,
+the ones asked on other computers among them (with the name as typed there), and this computer lists them with their
+answers. They are marked with the account (AppRequest.account) and leave the list when it signs out; the ones asked here
+stay, as without an account.
+
 Without GTK, so the tests can use it.
 """
 
 from __future__ import annotations
 
+import calendar
 import json
 import os
 import re
@@ -40,6 +47,7 @@ MAX_ANSWER_BYTES = 256 * 1024
 NAME_MAX = 120
 NOTE_MAX = 200        # what the site keeps of a note
 MAX_KEPT = 50          # requests the file keeps, newest first
+MAX_HIDDEN = 200       # ids of removed requests the file keeps
 MAX_IDS = 50           # ids one status ask sends (the site's limit)
 MAX_OPEN = 10          # apps others are looking for that the section lists
 MAX_OPEN_NOTES = 3
@@ -87,10 +95,19 @@ class AppRequest:
     app: FoundApp | None = None
     answered: float = 0.0         # when this computer learned the answer
     seen: bool = True             # whether the person saw the answer (in the section, or a notification)
+    account: str = ""             # "": asked from this computer; else the email of the VNLF account it came from
 
     @property
     def is_answered(self) -> bool:
         return self.state in ANSWERED
+
+
+@dataclass(frozen=True)
+class Checked:
+    """What the site answered about the requests."""
+
+    answers: dict[str, tuple[str, FoundApp | None]] = field(default_factory=dict)   # by id
+    account: tuple[AppRequest, ...] = ()   # signed in: the account's requests, as the site keeps them
 
 
 @dataclass(frozen=True)
@@ -157,9 +174,11 @@ def _request(raw: object) -> AppRequest | None:
         return None
     state = raw.get("state") if raw.get("state") in STATES else "searching"
     number = lambda key: float(raw.get(key)) if isinstance(raw.get(key), (int, float)) else 0.0
+    owner = raw.get("account")
     return AppRequest(id=request_id, name=clean_name(name), note=clean_note(str(raw.get("note") or "")),
                       asked=number("asked"), state=state, app=_found_app(raw.get("app")) if state == "found" else None,
-                      answered=number("answered"), seen=raw.get("seen") is not False)
+                      answered=number("answered"), seen=raw.get("seen") is not False,
+                      account=owner.strip()[:254] if isinstance(owner, str) else "")
 
 
 @dataclass
@@ -167,6 +186,7 @@ class Store:
     path: Path
     requests: list[AppRequest] = field(default_factory=list)   # newest first
     checked: float = 0.0   # when the site was last asked about them
+    hidden: list[str] = field(default_factory=list)   # ids the person removed: the account does not bring them back
 
     @classmethod
     def load(cls, path: Path | None = None) -> "Store":
@@ -179,10 +199,12 @@ class Store:
             return cls(path)
         requests = [r for r in map(_request, data.get("requests") or []) if r is not None]
         checked = data.get("checked")
-        return cls(path, requests[:MAX_KEPT], float(checked) if isinstance(checked, (int, float)) else 0.0)
+        hidden = [i for i in data.get("hidden") or [] if isinstance(i, str) and ID_RE.fullmatch(i)]
+        return cls(path, requests[:MAX_KEPT], float(checked) if isinstance(checked, (int, float)) else 0.0,
+                   hidden[:MAX_HIDDEN])
 
     def save(self) -> None:
-        data = {"format": FORMAT, "checked": self.checked,
+        data = {"format": FORMAT, "checked": self.checked, "hidden": self.hidden,
                 "requests": [{**asdict(r), "app": asdict(r.app) if r.app else None} for r in self.requests]}
         self.path.parent.mkdir(parents=True, exist_ok=True)
         handle, temp = tempfile.mkstemp(dir=self.path.parent, prefix=".app-requests-")
@@ -200,12 +222,36 @@ class Store:
 
         old = next((r for r in self.requests if r.id == request.id), None)
         if old is not None and old.is_answered and not request.is_answered:
-            request = replace(old, asked=request.asked, note=request.note or old.note)
+            request = replace(old, asked=request.asked, note=request.note or old.note, account=request.account)
         self.requests = [request] + [r for r in self.requests if r.id != request.id]
         del self.requests[MAX_KEPT:]
+        self.hidden = [i for i in self.hidden if i != request.id]
 
     def remove(self, request_id: str) -> None:
         self.requests = [r for r in self.requests if r.id != request_id]
+        self.hidden = ([request_id] + [i for i in self.hidden if i != request_id])[:MAX_HIDDEN]
+
+    def keep_account(self, email: str) -> bool:
+        """Only the requests of this account stay with the ones asked here ("": signed out, none of an account's).
+        Whether any left."""
+
+        kept = [r for r in self.requests if not r.account or r.account == email]
+        changed = len(kept) != len(self.requests)
+        self.requests = kept
+        return changed
+
+    def take(self, checked: Checked, now: float | None = None) -> list[AppRequest]:
+        """The site's answers, and the account's requests this computer did not list yet (newest first by when they
+        were asked); returns the requests answered just now, the account's that came with an answer among them."""
+
+        now = time.time() if now is None else now
+        known = {r.id for r in self.requests} | set(self.hidden)
+        joined = [r if not r.is_answered else replace(r, answered=now, seen=False)
+                  for r in checked.account if r.account and r.id not in known]
+        if joined:
+            self.requests = sorted(self.requests + joined, key=lambda r: -r.asked)[:MAX_KEPT]
+        fresh = [r for r in joined if r.is_answered and r in self.requests]
+        return fresh + self.apply(checked.answers, now=now)
 
     def waiting(self) -> list[AppRequest]:
         return [r for r in self.requests if r.state == "searching"]
@@ -252,11 +298,15 @@ def _user_agent() -> str:
     return f"CaramOS-App-Center/{problem._version()}"
 
 
-def _http(url: str, body: dict | None = None) -> object:
+def _http(url: str, body: dict | None = None, token: str = "") -> object:
+    """token: the VNLF account's access token, signed in. The site takes a token it cannot use as signed out."""
+
     data = json.dumps(body).encode() if body is not None else None
     headers = {"Accept": "application/json", "User-Agent": _user_agent()}
     if data is not None:
         headers["Content-Type"] = "application/json"
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(url, data=data, method="POST" if data is not None else "GET", headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
@@ -282,11 +332,19 @@ def request_body(name: str, note: str = "") -> dict:
     return body
 
 
-def send(name: str, note: str = "", *, http: Callable[[str, dict | None], object] = _http,
-         now: float | None = None) -> AppRequest:
+def _ask(http: Callable[..., object], url: str, body: dict | None, token: str) -> object:
+    """The token goes along only when there is one."""
+
+    return http(url, body, token) if token else http(url, body)
+
+
+def send(name: str, note: str = "", *, http: Callable[..., object] = _http, now: float | None = None,
+         token: str = "") -> AppRequest:
+    """token: signed in, the site keeps the request with the account too. The request is this computer's either way."""
+
     if not name_ok(name):
         raise RequestError("refused", "name too short")
-    answer = http(f"{api_base()}/app-requests", request_body(name, note))
+    answer = _ask(http, f"{api_base()}/app-requests", request_body(name, note), token)
     raw = answer.get("request") if isinstance(answer, Mapping) else None
     request = _request({**raw, "name": name, "note": note}) if isinstance(raw, Mapping) else None
     if request is None:
@@ -296,25 +354,53 @@ def send(name: str, note: str = "", *, http: Callable[[str, dict | None], object
     return replace(request, asked=time.time() if now is None else now, seen=True)
 
 
-def statuses(ids: list[str], *, http: Callable[[str, dict | None], object] = _http) -> dict[str, tuple[str, FoundApp | None]]:
-    """What became of these requests, by id. Ids the site does not know are left out."""
+def _utc(text: object) -> float:
+    """The site's "YYYY-MM-DD HH:MM:SS" (UTC) as seconds since 1970; 0 when it is not one."""
+
+    try:
+        return float(calendar.timegm(time.strptime(str(text), "%Y-%m-%d %H:%M:%S")))
+    except (ValueError, OverflowError):
+        return 0.0
+
+
+def check(ids: list[str], *, http: Callable[..., object] = _http, token: str = "", account: str = "") -> Checked:
+    """What became of these requests, by id; ids the site does not know are left out. Signed in (token, and the
+    account's email to mark them with), the account's requests come too, with their names."""
 
     ids = [i for i in ids if ID_RE.fullmatch(i)][:MAX_IDS]
-    if not ids:
-        return {}
-    answer = http(f"{api_base()}/app-requests/status?" + urllib.parse.urlencode({"ids": ",".join(ids)}), None)
+    signed_in = bool(token and account)
+    if not ids and not signed_in:
+        return Checked()
+    url = f"{api_base()}/app-requests/status?" + urllib.parse.urlencode({"ids": ",".join(ids)})
+    answer = _ask(http, url, None, token if signed_in else "")
     rows = answer.get("requests") if isinstance(answer, Mapping) else None
     if not isinstance(rows, list):
         raise RequestError("refused", "unexpected answer")
-    result = {}
+    answers: dict[str, tuple[str, FoundApp | None]] = {}
+    mine: list[AppRequest] = []
     for row in rows:
-        if not isinstance(row, Mapping) or row.get("id") not in ids or row.get("state") not in STATES:
+        if not isinstance(row, Mapping) or not isinstance(row.get("id"), str) or row.get("state") not in STATES:
             continue
-        app = _found_app(row.get("app")) if row["state"] == "found" else None
-        if row["state"] == "found" and app is None:
+        request_id, state, name = row["id"], row["state"], row.get("name")
+        ours = signed_in and ID_RE.fullmatch(request_id) is not None and isinstance(name, str) and name_ok(name)
+        if request_id not in ids and not ours:
+            continue
+        app = _found_app(row.get("app")) if state == "found" else None
+        if ours:
+            # Found, but no page this computer can show: listed as being looked for, asked again later (as send does).
+            mine.append(AppRequest(id=request_id, name=clean_name(name), asked=_utc(row.get("asked_at")),
+                                   state="searching" if state == "found" and app is None else state, app=app,
+                                   account=account))
+        if state == "found" and app is None:
             continue   # found, but no page this computer can show: ask again later
-        result[row["id"]] = (row["state"], app)
-    return result
+        answers[request_id] = (state, app)
+    return Checked(answers, tuple(mine))
+
+
+def statuses(ids: list[str], *, http: Callable[..., object] = _http) -> dict[str, tuple[str, FoundApp | None]]:
+    """What became of these requests, by id, signed out."""
+
+    return check(ids, http=http).answers
 
 
 def _texts(raw: object, clean: Callable[[str], str], most: int) -> tuple[str, ...]:
@@ -352,25 +438,33 @@ def open_requests(*, http: Callable[[str, dict | None], object] = _http,
     return result
 
 
-def refresh(store: Store, *, http: Callable[[str, dict | None], object] = _http,
-            now: float | None = None) -> list[AppRequest]:
-    """Ask the site about the requests still waiting (and the found ones: an app's page can change), save, and return
-    the ones answered just now."""
+def asked_ids(store: Store) -> list[str]:
+    """The requests to ask about: the ones still waiting, and the found ones (an app's page can change)."""
 
-    ids = [r.id for r in store.requests if r.state in ("searching", "found")]
-    if not ids:
+    return [r.id for r in store.requests if r.state in ("searching", "found")]
+
+
+def refresh(store: Store, *, http: Callable[..., object] = _http, now: float | None = None, token: str = "",
+            account: str = "") -> list[AppRequest]:
+    """Ask the site about the requests (signed in: the account's too), save, and return the ones answered just
+    now."""
+
+    ids = asked_ids(store)
+    if not ids and not (token and account):
         return []
-    fresh = store.apply(statuses(ids, http=http), now=now)
+    fresh = store.take(check(ids, http=http, token=token, account=account), now=now)
     store.save()
     return fresh
 
 
 # --- At login -------------------------------------------------------------------------------------------------------
 
-def due(store: Store, now: float | None = None) -> bool:
+def due(store: Store, now: float | None = None, signed_in: bool = False) -> bool:
+    """signed_in: the account may have requests from other computers, so it is asked even with none waiting here."""
+
     now = time.time() if now is None else now
     recent = store.checked > 0 and 0 <= now - store.checked < LOGIN_EVERY   # 0: never asked
-    return bool(store.waiting()) and not recent
+    return (bool(store.waiting()) or signed_in) and not recent
 
 
 def notice_text(fresh: list[AppRequest]) -> tuple[str, str]:
@@ -391,19 +485,39 @@ def notice_text(fresh: list[AppRequest]) -> tuple[str, str]:
     return title, ", ".join(r.name for r in fresh[:5])
 
 
-def at_login(*, store: Store | None = None, http: Callable[[str, dict | None], object] = _http,
-             notify: Callable[[str, str], None] | None = None, wait_network: Callable[[], bool] | None = None) -> int:
-    """Run in its own process at login (caramos-app-center --first-run starts it): ask about the waiting requests at
-    most every LOGIN_EVERY, and tell the person about new answers."""
+def at_login(*, store: Store | None = None, http: Callable[..., object] = _http,
+             notify: Callable[[str, str], None] | None = None, wait_network: Callable[[], bool] | None = None,
+             signed_in: Callable[[], object] | None = None) -> int:
+    """Run in its own process at login (caramos-app-center --first-run starts it): ask about the waiting requests (and,
+    signed in, the account's) at most every LOGIN_EVERY, and tell the person about new answers. signed_in(): the
+    account with a good token (account.signed_in_now, which renews it); when it cannot be renewed, this computer's
+    requests are asked without it, and the window signs out."""
+
+    from . import account as accounts
 
     store = store or Store.load()
-    if not due(store):
+    kept = accounts.load()
+    email = kept.email if kept is not None else ""
+    if store.keep_account(email):
+        try:
+            store.save()
+        except OSError:
+            pass
+    if not due(store, signed_in=kept is not None):
         return 0
     if wait_network is not None and not wait_network():
         return 0
+    token = ""
+    if kept is not None:
+        try:
+            member = (signed_in or accounts.signed_in_now)()
+        except accounts.AccountError:
+            member = None
+        if member is not None and getattr(member, "email", "") == email:
+            token = member.token
     try:
-        fresh = refresh(store, http=http)
-    except RequestError:
+        fresh = refresh(store, http=http, token=token, account=email if token else "")
+    except (RequestError, OSError):
         return 0
     if fresh:
         (notify or _notify)(*notice_text(fresh))
@@ -454,7 +568,9 @@ def start_login_check() -> None:
     import subprocess
     import sys
 
-    if not due(Store.load()):
+    from . import account
+
+    if not due(Store.load(), signed_in=account.account_file().exists()):
         return
     try:
         subprocess.Popen([sys.executable, "-m", "caramos_app_center.app_requests", "--at-login"],

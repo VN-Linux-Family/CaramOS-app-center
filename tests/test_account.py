@@ -142,6 +142,18 @@ class SignInTests(TempHome):
             account.refreshed(signed_in(saved=0.0), http=site, now=10_000.0)
         self.assertEqual("expired", caught.exception.kind)
 
+    def test_signed_in_now_renews_and_keeps_the_tokens_for_a_process_without_the_window(self) -> None:
+        site = FakeSite({("POST", "/token"): tokens("tok-2", "ref-2")})
+        self.assertIsNone(account.signed_in_now(http=site))
+        account.save(signed_in())
+        self.assertEqual("tok-1", account.signed_in_now(http=site).token)     # still good: as it is
+        self.assertEqual([], site.calls)
+        account.save(signed_in(expires=time.time() + 10))
+        self.assertEqual("tok-2", account.signed_in_now(http=site).token)
+        self.assertEqual(("tok-2", "ref-2"), (account.load().token, account.load().refresh))
+        self.assertEqual(["ref-1"], [c[2]["refresh_token"] for c in site.calls])
+        self.assertEqual(0o600, stat.S_IMODE(os.stat(self.path.with_name(".account.lock")).st_mode))
+
     def test_errors_have_kinds(self) -> None:
         cases = [(401, {"error": "x"}, "", False, "wrong"), (401, {}, "tok", False, "expired"),
                  (401, {"code": "email_taken"}, "tok", False, "refused"),
@@ -353,6 +365,19 @@ class AccountUiTests(GtkCase, TempHome):
         self.assertEqual([None], self.changes)
         self.assertIsNone(account.load())
 
+    def test_tokens_the_login_check_renewed_are_used_not_renewed_again(self) -> None:
+        # The window read ref-1; the login check of "Ask for an app" (its own process) traded it for ref-2 meanwhile.
+        # VNLF ID takes each refresh token once: the window must take ref-2 from the file, never send ref-1 again.
+        site = FakeSite({("POST", "/token"): tokens("tok-2", "ref-2")})
+        state = self.state(site, signed_in(expires=time.time() + 10))
+        account.signed_in_now(http=site)
+        results = []
+        state.run(lambda member: member.token, lambda value, error: results.append((value, error)))
+        wait_for(lambda: results)
+        self.assertEqual([("tok-2", None)], results)
+        self.assertEqual(["ref-1"], [c[2]["refresh_token"] for c in site.calls if c[1] == "/token"])
+        self.assertEqual("ref-2", state.account.refresh)
+
     def test_a_confirmed_email_gets_new_tokens_on_the_next_run(self) -> None:
         site = FakeSite({("POST", "/token"): tokens("tok-2", "ref-2", email_verified=True)})
         state = self.state(site, signed_in(verified=False))
@@ -511,7 +536,7 @@ class HelpOthersFindTests(GtkCase, TempHome):
         TempHome.setUp(self)
 
     def view(self, site: FakeSite, member: Account | None, search=None):
-        from caramos_app_center.app_requests import Store
+        from caramos_app_center.app_requests import Checked, Store
         from caramos_app_center.ui.account import AccountState
         from caramos_app_center.ui.requests import RequestsView
 
@@ -522,7 +547,7 @@ class HelpOthersFindTests(GtkCase, TempHome):
         canva = OpenRequest(id=ID2, name="Canva", ask_count=2, notes=("slide cho lớp",))
         view = RequestsView(on_install=lambda link: None, on_seen=lambda n: None,
                             store=Store(self.path.with_name("app-requests.json")),
-                            statuses=lambda ids: {}, open_requests=lambda skip=(): [canva],
+                            check=lambda ids, **signed: Checked(), open_requests=lambda skip=(): [canva],
                             account_state=self.state, search_apps=search or (lambda query: []),
                             on_toast=self.toasts.append)
         window = self.Gtk.Window(child=view)

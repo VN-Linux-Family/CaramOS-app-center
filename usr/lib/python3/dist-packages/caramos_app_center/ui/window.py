@@ -124,6 +124,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.content = Adw.NavigationPage(title=section_title("suggest"), child=self.sections)
         # The member's VNLF account (VNLF ID): suggesting apps for others, backups in the account (owner 2026-12-12).
         self.account = AccountState()
+        self.account.connect(self._requests_follow_account)
         self.sidebar = Sidebar(on_section=self.show_section, on_job_clicked=self._on_job_clicked,
                                account=AccountButton(self.account))
         # 300 px from a 1000 px window: with the window buttons on the left (Xfce, some looks of Tùy biến), the
@@ -174,6 +175,22 @@ class MainWindow(Adw.ApplicationWindow):
         # The autostarted picker opens on the picker, whatever page was asked for.
         self.show_section("suggest" if first_run else page)
         self._detect_installed()
+        self._count_answers()
+
+    def _requests_follow_account(self, member) -> None:
+        """Signed out (or another account) before "Ask for an app" was opened: the account's requests leave the list
+        here; once open, the section does it (and asks the site for the new account's)."""
+
+        if self.requests_view is not None:
+            return
+        from ..app_requests import Store
+
+        try:
+            store = Store.load()
+            if store.keep_account(member.email if member is not None else ""):
+                store.save()
+        except OSError:
+            return
         self._count_answers()
 
     def _count_answers(self) -> None:

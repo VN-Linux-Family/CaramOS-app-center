@@ -2,7 +2,9 @@
 with what became of each one: being looked for, found (with Install), no Linux version yet. Below them, Help others
 find (owner 2026-12-12): the apps other CaramOS users are looking for, each with a Suggest button. Signed in with the
 VNLF account (ui/account.py), Suggest picks one of the site's apps right here; without an AccountState it opens
-the site's Community help page. The work without GTK is in app_requests.py. Find apps opens this section, with the words typed
+the site's Community help page. Signed in, the requests follow the account (owner 2026-12-12): sent with its token, and
+the list brings the ones asked on the person's other computers; signing in asks the site again, signing out takes the
+account's off the list. The work without GTK is in app_requests.py. Find apps opens this section, with the words typed
 there, when a search finds nothing.
 """
 
@@ -15,7 +17,8 @@ from collections.abc import Callable
 from gi.repository import Adw, GLib, Gtk
 
 from .. import account, app_requests
-from ..app_requests import AppRequest, OpenRequest, RequestError, Store
+from ..account import Account, AccountError
+from ..app_requests import AppRequest, Checked, OpenRequest, RequestError, Store
 from ..i18n import _, ngettext
 from .account import AccountState, ask_sign_in, error_text as account_error_text, locale
 from .common import Preedit, background, boxed_list, clamp, label, open_uri, page_box, scrolled, secondary, section, themed_image
@@ -48,7 +51,7 @@ def error_text(error: Exception, *, asking: bool = False) -> str:
 
 class RequestsView(Gtk.Box):
     def __init__(self, *, on_install: Callable[[str], None], on_seen: Callable[[int], None],
-                 store: Store | None = None, send=app_requests.send, statuses=app_requests.statuses,
+                 store: Store | None = None, send=app_requests.send, check=app_requests.check,
                  open_requests=app_requests.open_requests, account_state: AccountState | None = None,
                  search_apps: Callable[[str], list] | None = None, on_toast: Callable[[str], None] | None = None) -> None:
         """on_install(link): open an install link (caramos-app://install/<id>) in the App Center. on_seen(n): the number
@@ -59,13 +62,14 @@ class RequestsView(Gtk.Box):
         self.on_seen = on_seen
         self.store = store or Store.load()
         self._send = send
-        self._statuses = statuses
+        self._check = check
         self._open_requests = open_requests
         self.account_state = account_state
         self.search_apps = search_apps
         self.on_toast = on_toast or (lambda _text: None)
         self.sending = False
         self.checking = False
+        self.again = False      # the account changed while the site was being asked: ask again after
         self.check_error: Exception | None = None
         self.others: list[OpenRequest] | None = None
         self.others_error: Exception | None = None
@@ -89,9 +93,9 @@ class RequestsView(Gtk.Box):
         ask = section(_("Ask for an app"), form,
                       description=_("Can't find an app you need? Send its name: the Vietnam Linux Family looks for a "
                                     "version that runs on CaramOS, and the App Center tells you the answer here."))
-        privacy = secondary(_("Sends only the name and the note you type: nothing about you or this computer."))
-        privacy.set_margin_top(8)
-        ask.append(privacy)
+        self.privacy = secondary("")
+        self.privacy.set_margin_top(8)
+        ask.append(self.privacy)
         ask.append(self.button)
         ask.append(self.sent_error)
 
@@ -105,10 +109,46 @@ class RequestsView(Gtk.Box):
         view.add_top_bar(Adw.HeaderBar())
         self.append(view)
         self._update_button()
+        self.account_email = self._email()     # the account the list is for ("" signed out)
+        self.store.keep_account(self.account_email)
+        self._draw_privacy()
         self._draw()
         self._draw_others()
         if account_state is not None:
-            account_state.connect(lambda _account: self._draw_others())
+            account_state.connect(self._account_changed)
+
+    # The account -----------------------------------------------------------------------------
+
+    def _member(self) -> Account | None:
+        return self.account_state.account if self.account_state is not None else None
+
+    def _email(self) -> str:
+        member = self._member()
+        return member.email if member is not None else ""
+
+    def _account_changed(self, _member: Account | None) -> None:
+        """Signed in: ask the site for the account's requests. Signed out (or another account): its requests leave the
+        list. Seen only when the section is on the screen; otherwise the sidebar counts the new answers."""
+
+        if self.store.keep_account(self._email()):
+            self._save()
+        self._draw_privacy()
+        self._draw()
+        self._draw_others()
+        if self._email() == self.account_email:
+            return     # the same account (new tokens, a confirmed email): nothing to ask
+        self.account_email = self._email()
+        if self.checking:
+            self.again = True
+        else:
+            self.refresh(seen=self.get_mapped())
+
+    def _draw_privacy(self) -> None:
+        if self._member() is None:
+            self.privacy.set_label(_("Sends only the name and the note you type: nothing about you or this computer."))
+        else:
+            self.privacy.set_label(_("Sends the name and the note you type, and keeps the request in your VNLF account: "
+                                     "your other computers signed in to it show it too."))
 
     # The form --------------------------------------------------------------------------------
 
@@ -144,36 +184,65 @@ class RequestsView(Gtk.Box):
                 self.sent_error.set_visible(True)
             self._update_button()
 
-        background(lambda: self._send(name, note), done)
+        def signed_in(request, error) -> None:
+            if isinstance(error, AccountError):     # the token could not be renewed: send it from this computer only
+                background(lambda: self._send(name, note), done)
+            else:
+                done(request, error)
+
+        if self._member() is None:
+            background(lambda: self._send(name, note), done)
+        else:
+            self.account_state.run(lambda member: self._send(name, note, token=member.token), signed_in)
 
     # The list --------------------------------------------------------------------------------
 
-    def refresh(self) -> None:
-        """Each time the section opens: ask the site about the requests, then mark the answers as seen. Only the asking
-        runs in a thread; the answers change the list here, so a request sent meanwhile is kept."""
+    def refresh(self, *, seen: bool = True) -> None:
+        """Each time the section opens: ask the site about the requests (signed in, the account's too), then mark the
+        answers as seen (seen=False: the section is not on the screen, the sidebar counts them). Only the asking runs
+        in a thread; the answers change the list here, so a request sent meanwhile is kept."""
 
         if self.checking:   # the sidebar opens the section twice for one click (selected, then activated)
             return
         self.store = Store.load(self.store.path)
+        if self.store.keep_account(self._email()):
+            self._save()
         self._load_others()
-        self._seen()
-        ids = [r.id for r in self.store.requests if r.state in ("searching", "found")]
-        if not ids:
+        self._seen(seen)
+        ids = app_requests.asked_ids(self.store)
+        if not ids and self._member() is None:
             self._draw()
             return
         self.checking = True
         self._draw()
 
-        def done(answers, error) -> None:
+        def done(checked, error) -> None:
             self.checking = False
             self.check_error = error
             if error is None:
-                self.store.apply(answers)
+                self.store.take(checked)
+                self.store.keep_account(self._email())   # signed out while the site was asked
                 self._save()
-            self._seen()
+            self._seen(seen)
             self._draw()
+            if self.again:
+                self.again = False
+                self.refresh(seen=self.get_mapped())
 
-        background(lambda: self._statuses(ids), done)
+        def signed_in(checked, error) -> None:
+            if isinstance(error, AccountError):     # the token could not be renewed: this computer's requests only
+                if ids:
+                    background(lambda: self._check(ids), done)
+                else:
+                    done(Checked(), None)
+            else:
+                done(checked, error)
+
+        if self._member() is None:
+            background(lambda: self._check(ids), done)
+        else:
+            self.account_state.run(lambda member: self._check(ids, token=member.token, account=member.email),
+                                   signed_in)
 
     def _save(self) -> None:
         try:
@@ -181,7 +250,10 @@ class RequestsView(Gtk.Box):
         except OSError:
             pass
 
-    def _seen(self) -> None:
+    def _seen(self, seen: bool = True) -> None:
+        if not seen:
+            self.on_seen(len(self.store.unseen()))
+            return
         if self.store.mark_seen():
             self._save()
         self.on_seen(0)
@@ -199,13 +271,18 @@ class RequestsView(Gtk.Box):
         listbox = boxed_list()
         for request in self.store.requests:
             listbox.append(self._row(request))
+        signed_in = self._member() is not None
         if self.checking:
             description = _("Asking the apps site…")
         elif self.check_error is not None:
             description = error_text(self.check_error, asking=True)
+        elif signed_in:
+            description = _("The answers come from the Vietnam Linux Family. Found apps install from here. Your "
+                            "requests follow your VNLF account, the ones from your other computers too.")
         else:
             description = _("The answers come from the Vietnam Linux Family. Found apps install from here.")
-        self.list_box.append(section(_("Asked from this computer"), listbox, description=description))
+        title = _("Your requests") if signed_in else _("Asked from this computer")
+        self.list_box.append(section(title, listbox, description=description))
 
     # Help others find ----------------------------------------------------------------------------
 
@@ -301,7 +378,11 @@ class RequestsView(Gtk.Box):
         about = [request.note] if request.note else []
         if request.app is not None and request.app.name.casefold() != request.name.casefold():
             about.insert(0, _("Found as %s") % request.app.name)
-        if request.asked:
+        if request.asked and request.account:
+            about.append(_("Asked on %s from another computer") % _date(request.asked))
+        elif request.account:
+            about.append(_("Asked from another computer"))
+        elif request.asked:
             about.append(_("Asked on %s") % _date(request.asked))
         row = Adw.ActionRow(title=GLib.markup_escape_text(request.name),
                             subtitle=GLib.markup_escape_text(" · ".join(about)), subtitle_lines=2)
