@@ -1,19 +1,25 @@
 """Ask for an app (owner 2026-12-11): the form that sends a request to the VNLF apps site, and this computer's requests
-with what became of each one: being looked for, found (with Install), no Linux version yet. The work without GTK is in
-app_requests.py. Find apps opens this section, with the words typed there, when a search finds nothing.
+with what became of each one: being looked for, found (with Install), no Linux version yet. Below them, Help others
+find (owner 2026-12-12): the apps other CaramOS users are looking for, each with a Suggest button that opens the site's
+Community help page. The work without GTK is in app_requests.py. Find apps opens this section, with the words typed
+there, when a search finds nothing.
 """
 
 from __future__ import annotations
 
 import datetime
+import time
 from collections.abc import Callable
 
 from gi.repository import Adw, GLib, Gtk
 
 from .. import app_requests
-from ..app_requests import AppRequest, RequestError, Store
-from ..i18n import _
-from .common import background, boxed_list, clamp, open_uri, page_box, scrolled, secondary, section
+from ..app_requests import AppRequest, OpenRequest, RequestError, Store
+from ..i18n import _, ngettext
+from .common import background, boxed_list, clamp, label, open_uri, page_box, scrolled, secondary, section, themed_image
+from .detail import display_url
+
+OTHERS_EVERY = 5 * 60   # seconds before the section asks the site again for the apps others look for
 
 
 def state_text(request: AppRequest) -> str:
@@ -40,7 +46,8 @@ def error_text(error: Exception, *, asking: bool = False) -> str:
 
 class RequestsView(Gtk.Box):
     def __init__(self, *, on_install: Callable[[str], None], on_seen: Callable[[int], None],
-                 store: Store | None = None, send=app_requests.send, statuses=app_requests.statuses) -> None:
+                 store: Store | None = None, send=app_requests.send, statuses=app_requests.statuses,
+                 open_requests=app_requests.open_requests) -> None:
         """on_install(link): open an install link (caramos-app://install/<id>) in the App Center. on_seen(n): the number
         of answers not seen yet, for the sidebar (0 once this section showed them)."""
 
@@ -50,9 +57,14 @@ class RequestsView(Gtk.Box):
         self.store = store or Store.load()
         self._send = send
         self._statuses = statuses
+        self._open_requests = open_requests
         self.sending = False
         self.checking = False
         self.check_error: Exception | None = None
+        self.others: list[OpenRequest] | None = None
+        self.others_error: Exception | None = None
+        self.others_at = 0.0
+        self.loading_others = False
 
         self.name = Adw.EntryRow(title=_("App name"))
         self.name.connect("changed", lambda *_args: self._update_button())
@@ -78,14 +90,17 @@ class RequestsView(Gtk.Box):
         ask.append(self.sent_error)
 
         self.list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.others_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         page = page_box()
         page.append(ask)
         page.append(self.list_box)
+        page.append(self.others_box)
         view = Adw.ToolbarView(content=scrolled(clamp(page)))
         view.add_top_bar(Adw.HeaderBar())
         self.append(view)
         self._update_button()
         self._draw()
+        self._draw_others()
 
     # The form --------------------------------------------------------------------------------
 
@@ -132,6 +147,7 @@ class RequestsView(Gtk.Box):
         if self.checking:   # the sidebar opens the section twice for one click (selected, then activated)
             return
         self.store = Store.load(self.store.path)
+        self._load_others()
         self._seen()
         ids = [r.id for r in self.store.requests if r.state in ("searching", "found")]
         if not ids:
@@ -183,6 +199,69 @@ class RequestsView(Gtk.Box):
             description = _("The answers come from the Vietnam Linux Family. Found apps install from here.")
         self.list_box.append(section(_("Asked from this computer"), listbox, description=description))
 
+    # Help others find ----------------------------------------------------------------------------
+
+    def _load_others(self) -> None:
+        fresh = self.others is not None and self.others_error is None \
+            and time.monotonic() - self.others_at < OTHERS_EVERY
+        if self.loading_others or fresh:
+            return
+        self.loading_others = True
+        self._draw_others()
+        mine = {r.id for r in self.store.requests}
+
+        def done(others, error) -> None:
+            self.loading_others = False
+            self.others_error = error
+            if error is None:
+                self.others, self.others_at = others, time.monotonic()
+            self._draw_others()
+
+        background(lambda: self._open_requests(skip=mine), done)
+
+    def _draw_others(self) -> None:
+        while (child := self.others_box.get_first_child()) is not None:
+            self.others_box.remove(child)
+        mine = {r.id for r in self.store.requests}
+        others = [other for other in self.others or [] if other.id not in mine]
+        listbox = boxed_list()
+        for other in others:
+            listbox.append(self._other_row(other))
+        help_row = _help_page_row()
+        listbox.append(help_row)
+        listbox.connect("row-activated", lambda widget, row: open_uri(widget, app_requests.HELP_PAGE)
+                        if row is help_row else None)
+        if self.others is None and self.others_error is not None:
+            description = _("Could not read the list from the apps site. Try again later.")
+        elif self.others is None:
+            description = _("Asking the apps site…")
+        elif not others:
+            description = _("Nobody is looking for an app right now. The Community help page also lists the Windows "
+                            "programs people need a replacement for.")
+        else:
+            description = _("Other CaramOS users are looking for these apps. Know the app's Linux version, or a Linux "
+                            "app that does its job? Press Suggest: the Community help page opens, and you suggest "
+                            "there with an account on the apps site.")
+        self.others_box.append(section(_("Help others find"), listbox, description=description))
+
+    def _other_row(self, other: OpenRequest) -> Adw.ActionRow:
+        about = list(other.notes)
+        if other.suggested:
+            about.append(_("Suggested: %s") % ", ".join(other.suggested))
+        row = Adw.ActionRow(title=GLib.markup_escape_text(other.name),
+                            subtitle=GLib.markup_escape_text(" · ".join(about)), subtitle_lines=2)
+        image = Gtk.Image(icon_name="system-search-symbolic", pixel_size=16, valign=Gtk.Align.CENTER)
+        image.add_css_class("dim-label")
+        row.add_prefix(image)
+        count = secondary(ngettext("%d ask", "%d asks", other.ask_count) % other.ask_count, wrap=False)
+        count.set_valign(Gtk.Align.CENTER)
+        row.add_suffix(count)
+        button = Gtk.Button(label=_("Suggest"), valign=Gtk.Align.CENTER)
+        button.set_tooltip_text(_("Suggest an app for %s on the apps site") % other.name)
+        button.connect("clicked", lambda _button, url=other.help_url: open_uri(self, url))
+        row.add_suffix(button)
+        return row
+
     def _row(self, request: AppRequest) -> Adw.ActionRow:
         about = [request.note] if request.note else []
         if request.app is not None and request.app.name.casefold() != request.name.casefold():
@@ -221,3 +300,21 @@ class RequestsView(Gtk.Box):
         remove.connect("clicked", lambda _button, r=request: self._remove(r))
         row.add_suffix(remove)
         return row
+
+
+def _help_page_row() -> Gtk.ListBoxRow:
+    """The last row of Help others find: the site's Community help page, in the web browser."""
+
+    row = Gtk.ListBoxRow(activatable=True)
+    row.add_css_class("text-row")
+    box = Gtk.Box(spacing=12)
+    column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+    column.append(label(_("See all on the Community help page"), "row-title"))
+    column.append(secondary(display_url(app_requests.HELP_PAGE), lines=1))
+    box.append(column)
+    icon = themed_image("adw-external-link-symbolic", "external-link-symbolic")
+    icon.set_valign(Gtk.Align.CENTER)
+    box.append(icon)
+    row.set_child(box)
+    row.set_tooltip_text(_("Open %s in the web browser") % display_url(app_requests.HELP_PAGE))
+    return row

@@ -5,6 +5,10 @@ request per name, its moderators look for the app, and answer "found" (with the 
 it) or "no Linux version". This computer keeps its own requests in a small file, asks the site what became of them when
 the "Ask for an app" section opens and at login, and tells the person once an answer comes.
 
+Help others find (owner 2026-12-12): the same section lists the apps other CaramOS users are looking for, from the
+site's public list (only names a moderator let through). Suggesting an app needs an account on the site, so its
+Suggest button opens the site's Community help page with that request's suggest box open.
+
 What is sent: the name and the note, nothing else about the person or the computer. The status asks send only the
 requests' ids, which the site gave back.
 
@@ -21,7 +25,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
@@ -37,6 +41,10 @@ NAME_MAX = 120
 NOTE_MAX = 200        # what the site keeps of a note
 MAX_KEPT = 50          # requests the file keeps, newest first
 MAX_IDS = 50           # ids one status ask sends (the site's limit)
+MAX_OPEN = 10          # apps others are looking for that the section lists
+MAX_OPEN_NOTES = 3
+MAX_OPEN_SUGGESTED = 5
+HELP_PAGE = f"{SITE}/community-help"
 ID_RE = re.compile(r"^[0-9a-f]{32}$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,99}$")
 STATES = ("searching", "found", "no_linux", "closed")
@@ -83,6 +91,23 @@ class AppRequest:
     @property
     def is_answered(self) -> bool:
         return self.state in ANSWERED
+
+
+@dataclass(frozen=True)
+class OpenRequest:
+    """An app other CaramOS users are looking for, from the site's public list."""
+
+    id: str
+    name: str
+    ask_count: int = 1
+    notes: tuple[str, ...] = ()       # what the askers use it for, as a moderator let through
+    suggested: tuple[str, ...] = ()   # the apps members already suggested, best first
+
+    @property
+    def help_url(self) -> str:
+        """The site's Community help page with this request's suggest box open."""
+
+        return f"{HELP_PAGE}?" + urllib.parse.urlencode({"suggest": self.id})
 
 
 def api_base(environ: Mapping[str, str] | None = None) -> str:
@@ -289,6 +314,41 @@ def statuses(ids: list[str], *, http: Callable[[str, dict | None], object] = _ht
         if row["state"] == "found" and app is None:
             continue   # found, but no page this computer can show: ask again later
         result[row["id"]] = (row["state"], app)
+    return result
+
+
+def _texts(raw: object, clean: Callable[[str], str], most: int) -> tuple[str, ...]:
+    if not isinstance(raw, list):
+        return ()
+    return tuple(text for text in (clean(item) for item in raw if isinstance(item, str)) if text)[:most]
+
+
+def open_requests(*, http: Callable[[str, dict | None], object] = _http,
+                  skip: Collection[str] = ()) -> list[OpenRequest]:
+    """The apps other people are looking for, most asked first; skip: this computer's own requests."""
+
+    answer = http(f"{api_base()}/app-requests", None)
+    rows = answer.get("searching") if isinstance(answer, Mapping) else None
+    if not isinstance(rows, list):
+        raise RequestError("refused", "unexpected answer")
+    result = []
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        request_id, name = row.get("id"), row.get("name")
+        if not isinstance(request_id, str) or not ID_RE.fullmatch(request_id) or request_id in skip:
+            continue
+        if not isinstance(name, str) or not name_ok(name):
+            continue
+        count = row.get("ask_count")
+        suggested = [app.get("name") for app in row.get("suggested") or [] if isinstance(app, Mapping)] \
+            if isinstance(row.get("suggested"), list) else []
+        result.append(OpenRequest(id=request_id, name=clean_name(name),
+                                  ask_count=count if isinstance(count, int) and count > 0 else 1,
+                                  notes=_texts(row.get("notes"), clean_note, MAX_OPEN_NOTES),
+                                  suggested=_texts(suggested, clean_name, MAX_OPEN_SUGGESTED)))
+        if len(result) == MAX_OPEN:
+            break
     return result
 
 
