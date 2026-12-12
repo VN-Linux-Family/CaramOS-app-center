@@ -165,9 +165,10 @@ class SpecTests(unittest.TestCase):
         catalog = load_catalog(CATALOG, recipe_dir=DATA / "recipes")
         names = sorted(p.stem for p in SPECS.glob("*.json"))
         self.assertEqual(["anythingllm", "beekeeper-studio", "chatgpt", "claude-code", "claude-desktop", "codex",
-                          "crush", "cursor", "dbeaver", "docker", "heidisql", "hoppscotch", "insomnia", "lm-studio",
-                          "mongodb-compass", "navicat-premium-lite", "notion", "pgadmin4", "postman", "sublime-merge",
-                          "sublime-text", "tabby", "tableplus", "termius", "vscode", "warp", "zed"],
+                          "crush", "cursor", "dbeaver", "devin-cli", "devin-desktop", "docker", "gitkraken", "goose",
+                          "heidisql", "hoppscotch", "insomnia", "kiro", "lm-studio", "mongodb-compass",
+                          "navicat-premium-lite", "notion", "opencode", "opencode-desktop", "pgadmin4", "postman",
+                          "sublime-merge", "sublime-text", "tabby", "tableplus", "termius", "vscode", "warp", "zed"],
                          names)
         by_recipe = {app.recipe: app for app in catalog.apps.values() if app.method == "recipe"}
         for name in names:
@@ -189,7 +190,8 @@ class SpecTests(unittest.TestCase):
                                    ("org.pgadmin.pgadmin4", "pgadmin4"), ("com.mongodb.Compass", "mongodb-compass"),
                                    ("com.sublimehq.SublimeText", "sublime-text"), ("com.sublimemerge.App", "sublime-merge"),
                                    ("com.getpostman.Postman", "postman"), ("rest.insomnia.Insomnia", "insomnia"),
-                                   ("com.termius.Termius", "termius")):
+                                   ("com.termius.Termius", "termius"), ("com.axosoft.GitKraken", "gitkraken"),
+                                   ("ai.opencode.opencode", "opencode-desktop")):
             self.assertEqual(app_id, catalog.app_for_flathub_id(flathub_id).id)
             self.assertEqual(app_id, catalog.app_for_site(flathub_id, "x").id)
         self.assertEqual({"flatpak": "com.notion.app.desktop.notion"}, dict(catalog.app("notion").detect))
@@ -230,6 +232,8 @@ class SpecTests(unittest.TestCase):
         self.broken("vscode", lambda r: r.pop("packages"))
         self.broken("lm-studio", lambda r: r["download"].update(hosts=["example.com"]))
         self.broken("lm-studio", lambda r: r["download"]["version"].update(pattern="no group"))
+        self.broken("lm-studio", lambda r: r["download"].update(url="https://lmstudio.ai/{version}/x.deb"))
+        self.broken("kiro", lambda r: r["download"].update(url="https://prod.download.desktop.kiro.dev/{name}.deb"))
         self.broken("codex", lambda r: r["launcher"].update(terminal=False))
         self.broken("codex", lambda r: r.update(npm={"package": "x"}))
         self.broken("codex", lambda r: r.update(check="../bin/codex"))
@@ -283,6 +287,31 @@ class LatestTests(unittest.TestCase):
         fetch = FakeFetch(data={download.version.url: b"1.21.0",
                                 download.sha256_url: f"{sha}  AnythingLLMDesktop.AppImage\n".encode()})
         self.assertEqual(latest.Release("1.21.0", download.url, sha), latest.newest(download, fetch))
+
+    def test_an_address_that_holds_the_version(self):
+        # Kiro: a JSON file names the version, the .deb's address holds it twice.
+        download = spec.load(SPECS / "kiro.json").download
+        fetch = FakeFetch(data={download.version.url: b'{"currentRelease":"1.7.25","releases":[{"version":"1.7.24"}]}'},
+                          heads={})
+        fetch.head = lambda url: (_ for _ in ()).throw(latest.ReleaseError("no HEAD"))
+        release = latest.newest(download, fetch)
+        self.assertEqual("1.7.25", release.version)
+        self.assertEqual("https://prod.download.desktop.kiro.dev/releases/stable/linux-x64/signed/1.7.25/deb/"
+                         "kiro-ide-1.7.25-stable-linux-x64.deb", release.url)
+        gitkraken = spec.load(SPECS / "gitkraken.json").download
+        text = b'{"name":"12.7.1","url_deb":"https://api.gitkraken.dev/releases/production/linux/x64/12.7.1/gitkraken-amd64.deb"}'
+        fetch = FakeFetch(data={gitkraken.version.url: text}, heads={})
+        fetch.head = lambda url: (_ for _ in ()).throw(latest.ReleaseError("no HEAD"))
+        self.assertEqual("https://api.gitkraken.dev/releases/production/linux/x64/12.7.1/gitkraken-amd64.deb",
+                         latest.newest(gitkraken, fetch).url)
+        raw = raw_spec("kiro")
+        raw["download"]["sha256"] = {"url": "https://prod.download.desktop.kiro.dev/{version}/SHA256SUMS"}
+        sums = parse("kiro", raw).download
+        fetch = FakeFetch(data={download.version.url: b'{"currentRelease":"1.7.25"}',
+                                "https://prod.download.desktop.kiro.dev/1.7.25/SHA256SUMS":
+                                    f"{'a' * 64}  kiro-ide-1.7.25-stable-linux-x64.deb\n".encode()}, heads={})
+        fetch.head = lambda url: (url, 5)
+        self.assertEqual("a" * 64, latest.newest(sums, fetch).sha256)
 
     def test_sha256_files(self):
         sha = "a" * 64

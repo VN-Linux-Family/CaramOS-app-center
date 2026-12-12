@@ -139,7 +139,9 @@ lists is refused.
   is https only, redirects too, and must end on one of `hosts`.
 - `download.version` is how the update check reads the newest version:
   - `{"from": "url", "pattern": …}`: from the address the URL redirects to (one regex group);
-  - `{"from": "text", "url": …, "pattern": …}`: from a small text file on one of `hosts`.
+  - `{"from": "text", "url": …, "pattern": …}`: from a small text file on one of `hosts` (a JSON file works too:
+    Kiro's `"currentRelease": *"([0-9.]+)"`). Then `download.url` and `sha256.url` may hold `{version}`, for a
+    developer whose "latest" address is a file that names the version (Kiro, GitKraken).
   Leave `version` out when the package adds the developer's apt repository itself. apt then updates it, and it is
   also a `vendor_files` case. Some packages add it only later, from their daily cron job (Termius: `termius.list`,
   two keys in `/usr/share/keyrings/` and `/etc/default/termius-apt`, a day after install). Read the cron script and

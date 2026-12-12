@@ -112,8 +112,9 @@ class Download:
     """What a vendor-deb, appimage, archive or cli recipe downloads: a fixed URL of the developer (hosts: every host
     it may end up on, after redirects), or the newest release of a GitHub repository (repo, an asset name that may
     hold {version}, tag: a regular expression with one group, the version). sha256_url: a file with the download's
-    sha256 (GitHub releases have one for every asset). version: None when the recipe never offers an update itself
-    (the package adds the developer's repository, which then updates it)."""
+    sha256 (GitHub releases have one for every asset). url and sha256_url may hold {version} when a text file gives
+    the version. version: None when the recipe never offers an update itself (the package adds the developer's
+    repository, which then updates it)."""
 
     url: str = ""
     hosts: tuple[str, ...] = ()
@@ -374,6 +375,12 @@ def _download(raw: object, where: str) -> Download:
             text_url = https_url(ver["url"], f"{where}.version.url")
             _need(url_host(text_url) in hosts, f"{where}.version.url must be on one of its hosts")
             version = Version("text", _pattern(ver["pattern"], f"{where}.version.pattern"), text_url)
+    # The address of a version a text file names (Kiro's .../signed/{version}/deb/kiro-ide-{version}-...deb).
+    for name, address in (("url", url), ("sha256.url", sha256_url)):
+        _need("{" not in address.replace("{version}", "") and "}" not in address.replace("{version}", ""),
+              f"{where}.{name} may only hold {{version}}")
+        _need("{version}" not in address or (version is not None and version.source == "text"),
+              f"{where}.{name} holds {{version}} only when a text file gives the version")
     return Download(url=url, hosts=hosts, sha256_url=sha256_url, version=version)
 
 

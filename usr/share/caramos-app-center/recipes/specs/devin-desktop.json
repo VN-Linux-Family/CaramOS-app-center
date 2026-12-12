@@ -1,0 +1,17 @@
+{
+  "kind": "vendor-apt",
+  "name": "Devin Desktop",
+  "key": {
+    "url": "https://windsurf-stable.codeiumdata.com/wVxQEIWkwPUEAGf3/windsurf.gpg",
+    "fingerprints": ["EE2C46CC44E1578C23135B0E9E608A1B9FD62A3F"],
+    "path": "/etc/apt/keyrings/windsurf-stable.asc"
+  },
+  "source": {
+    "path": "/etc/apt/sources.list.d/windsurf.list",
+    "uris": "https://windsurf-stable.codeiumdata.com/wVxQEIWkwPUEAGf3/apt",
+    "suites": "stable",
+    "components": "main"
+  },
+  "packages": ["devin-desktop"],
+  "vendor_files": ["/etc/apt/keyrings/windsurf-stable.gpg"]
+}

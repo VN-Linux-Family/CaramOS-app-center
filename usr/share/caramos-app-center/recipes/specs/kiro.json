@@ -1,0 +1,11 @@
+{
+  "kind": "vendor-deb",
+  "name": "Kiro",
+  "download": {
+    "url": "https://prod.download.desktop.kiro.dev/releases/stable/linux-x64/signed/{version}/deb/kiro-ide-{version}-stable-linux-x64.deb",
+    "hosts": ["prod.download.desktop.kiro.dev"],
+    "version": {"from": "text", "url": "https://prod.download.desktop.kiro.dev/stable/metadata-linux-x64-deb-stable.json",
+                "pattern": "\"currentRelease\": *\"([0-9]+\\.[0-9]+\\.[0-9]+)\""}
+  },
+  "package": "kiro"
+}

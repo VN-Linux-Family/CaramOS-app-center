@@ -1,0 +1,21 @@
+{
+  "kind": "cli",
+  "name": "OpenCode",
+  "download": {
+    "github": {"repo": "anomalyco/opencode", "asset": "opencode-linux-x64.tar.gz", "tag": "^v([0-9]+\\.[0-9]+\\.[0-9]+)$"}
+  },
+  "check": "opencode",
+  "commands": {"opencode": "opencode"},
+  "env": {"OPENCODE_DISABLE_AUTOUPDATE": "1"},
+  "launcher": {
+    "name": "OpenCode",
+    "icon": "opencode.png",
+    "exec": "opencode",
+    "terminal": true,
+    "comment": {
+      "vi": "Trợ lý lập trình AI mã nguồn mở, chạy trong cửa sổ dòng lệnh",
+      "en": "An open-source AI coding agent, in a terminal window"
+    },
+    "categories": ["Development"]
+  }
+}
