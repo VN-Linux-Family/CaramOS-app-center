@@ -28,7 +28,8 @@ class ShippedCatalogTests(unittest.TestCase):
                           "dbeaver", "beekeeper-studio", "pgadmin4", "mongodb-compass", "heidisql", "navicat-premium-lite",
                           "tableplus", "claude-desktop", "chatgpt", "cursor", "warp", "sublime-text", "sublime-merge",
                           "crush", "docker", "postman", "hoppscotch", "insomnia", "tabby", "termius", "devin-desktop",
-                          "devin-cli", "kiro", "gitkraken", "goose", "opencode", "opencode-desktop"},
+                          "devin-cli", "kiro", "gitkraken", "goose", "opencode", "opencode-desktop",
+                          "signal", "element", "mattermost", "slack", "rocketchat", "wechat", "teamviewer"},
                          recipes)
 
     def test_first_run_steps_offer_the_choices_from_issue_46(self) -> None:
@@ -220,8 +221,8 @@ class ShippedCatalogTests(unittest.TestCase):
     def test_photos_video_and_design(self) -> None:
         steps = {step.id: step for step in self.catalog.steps}
         self.assertEqual(("vlc", "spotify", "obs-studio", "kdenlive", "gimp", "inkscape"), steps["media"].apps)
-        self.assertEqual(("ms-fonts", "thunderbird", "obsidian", "notion", "rustdesk", "anydesk", "ventoy", "openconnect",
-                          "chinese-input"),
+        self.assertEqual(("ms-fonts", "thunderbird", "obsidian", "notion", "rustdesk", "anydesk", "teamviewer", "ventoy",
+                          "openconnect", "chinese-input"),
                          steps["extras"].apps)
         self.assertEqual("audiovideo", steps["media"].web_category)
 

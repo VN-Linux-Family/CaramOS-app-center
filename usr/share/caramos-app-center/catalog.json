@@ -22,7 +22,7 @@
       "web_category": "communication",
       "title": {"vi": "Liên lạc và họp trực tuyến", "en": "Chat and meetings"},
       "choice": "multi",
-      "apps": ["zalo-full", "line", "telegram", "zoom", "teams", "discord"],
+      "apps": ["zalo-full", "line", "telegram", "zoom", "teams", "discord", "slack"],
       "default": []
     },
     {
@@ -30,7 +30,7 @@
       "web_category": "utility",
       "title": {"vi": "Tiện ích thường dùng", "en": "Everyday tools"},
       "choice": "multi",
-      "apps": ["ms-fonts", "thunderbird", "obsidian", "notion", "rustdesk", "anydesk", "ventoy", "openconnect", "chinese-input"],
+      "apps": ["ms-fonts", "thunderbird", "obsidian", "notion", "rustdesk", "anydesk", "teamviewer", "ventoy", "openconnect", "chinese-input"],
       "default": []
     },
     {
@@ -480,6 +480,194 @@
       "website": "https://discord.com/",
       "install": {"flatpak": "com.discordapp.Discord"},
       "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Discord.", "en": "Free of charge but closed source, under Discord's terms."}}
+    },
+    {
+      "id": "signal",
+      "name": "Signal",
+      "category": "chat",
+      "icon": "signal.png",
+      "summary": {"vi": "Nhắn tin, gọi thoại, gọi video, mã hóa đầu cuối", "en": "Messages, voice and video calls, end-to-end encrypted"},
+      "pros": {
+        "vi": ["Tin nhắn và cuộc gọi được mã hóa đầu cuối: chỉ người gửi và người nhận đọc được", "Dùng chung tài khoản với Signal trên điện thoại", "Mã nguồn mở, miễn phí, không quảng cáo; bản chính hãng từ kho phần mềm của Signal, cập nhật cùng hệ thống"],
+        "en": ["Messages and calls are end-to-end encrypted: only the sender and the receiver can read them", "Uses the same account as Signal on your phone", "Open source, free, no ads; the official build from Signal's software archive, updated with the system"]
+      },
+      "cons": {
+        "vi": ["Phải cài Signal trên điện thoại trước, rồi quét mã để nối máy tính", "Ở Việt Nam ít người dùng hơn Zalo hay Messenger", "Cài xong chiếm khoảng 350 MB"],
+        "en": ["You need Signal on your phone first, then scan a code to link this computer", "Fewer people use it in Vietnam than Zalo or Messenger", "Takes about 350 MB once installed"]
+      },
+      "size_mb": 352,
+      "website": "https://signal.org/",
+      "install": {"recipe": "signal"},
+      "source": "vendor-apt",
+      "flathub": "org.signal.Signal",
+      "detect": {"deb": "signal-desktop"},
+      "remove_note": {
+        "vi": "Tin nhắn và cài đặt của từng người dùng vẫn được giữ trong ~/.config/Signal. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's messages and settings stay in ~/.config/Signal. Delete that folder to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (AGPL-3.0), miễn phí, kể cả trong công ty. Signal là tổ chức phi lợi nhuận, sống nhờ tiền ủng hộ.", "en": "Open source (AGPL-3.0), free, also in companies. Signal is a nonprofit that lives on donations."}},
+      "keywords": {"vi": ["nhắn tin", "chat bảo mật", "mã hóa", "gọi video", "signal"], "en": ["messaging", "secure chat", "encrypted chat", "video call", "signal"]}
+    },
+    {
+      "id": "slack",
+      "name": "Slack",
+      "category": "chat",
+      "icon": "slack.png",
+      "summary": {"vi": "Chat công việc theo kênh, gọi nhóm, nối với nhiều ứng dụng khác", "en": "Work chat in channels, group calls, many connected apps"},
+      "pros": {
+        "vi": ["Nhiều công ty phần mềm và khởi nghiệp dùng", "Bản chính hãng từ kho phần mềm của Slack, cập nhật cùng hệ thống"],
+        "en": ["Used by many software companies and start-ups", "The official build from Slack's software archive, updated with the system"]
+      },
+      "cons": {
+        "vi": ["Slack vẫn gọi bản cho Linux là bản thử (beta)", "Gói miễn phí chỉ giữ tin nhắn 90 ngày gần nhất; công ty muốn hơn thì trả phí", "Mã nguồn đóng"],
+        "en": ["Slack still calls its Linux app a beta", "The free plan keeps only the last 90 days of messages; companies pay for more", "Closed source"]
+      },
+      "size_mb": 142,
+      "website": "https://slack.com/",
+      "install": {"recipe": "slack"},
+      "source": "vendor-apt",
+      "flathub": "com.slack.Slack",
+      "detect": {"deb": "slack-desktop"},
+      "remove_note": {
+        "vi": "Phiên đăng nhập và cài đặt của từng người dùng vẫn được giữ trong ~/.config/Slack. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's sign-in and settings stay in ~/.config/Slack. Delete that folder to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "App miễn phí, mã nguồn đóng. Gói miễn phí của Slack có giới hạn (90 ngày tin nhắn, 10 ứng dụng nối vào); các gói trả phí bỏ giới hạn đó.", "en": "Free app, closed source. Slack's free plan has limits (90 days of messages, 10 connected apps); paid plans lift them."}},
+      "keywords": {"vi": ["chat công ty", "chat công việc", "nhắn tin nhóm", "slack"], "en": ["team chat", "work chat", "workspace", "slack"]}
+    },
+    {
+      "id": "element",
+      "name": "Element",
+      "category": "chat",
+      "icon": "element.png",
+      "summary": {"vi": "Chat nhóm và gọi video qua Matrix, công ty tự dựng máy chủ được", "en": "Group chat and video calls over Matrix; a company can run its own server"},
+      "pros": {
+        "vi": ["Chat với người dùng Matrix ở bất kỳ máy chủ nào: matrix.org, hay máy chủ riêng của công ty, trường học", "Tin nhắn được mã hóa đầu cuối", "Mã nguồn mở, miễn phí; bản chính hãng từ kho phần mềm của Element, cập nhật cùng hệ thống"],
+        "en": ["Chat with Matrix users on any server: matrix.org, or your company's or school's own", "Messages are end-to-end encrypted", "Open source, free; the official build from Element's software archive, updated with the system"]
+      },
+      "cons": {
+        "vi": ["Ở Việt Nam ít người dùng; hợp với nhóm, công ty muốn tự giữ máy chủ chat", "Cài xong chiếm hơn 500 MB"],
+        "en": ["Few people use it in Vietnam; it suits teams and companies that want their own chat server", "Takes more than 500 MB once installed"]
+      },
+      "size_mb": 536,
+      "website": "https://element.io/",
+      "install": {"recipe": "element"},
+      "source": "vendor-apt",
+      "flathub": "im.riot.Riot",
+      "detect": {"deb": "element-desktop"},
+      "remove_note": {
+        "vi": "Tin nhắn đã lưu trên máy và cài đặt của từng người dùng vẫn được giữ trong ~/.config/Element. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's saved messages and settings stay in ~/.config/Element. Delete that folder to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "Mã nguồn mở (AGPL-3.0), miễn phí. Element có gói trả phí cho công ty cần hỗ trợ, không bắt buộc.", "en": "Open source (AGPL-3.0), free. Element sells paid plans to companies that want support; they are optional."}},
+      "keywords": {"vi": ["chat nhóm", "chat công ty", "matrix", "máy chủ chat riêng", "nhắn tin"], "en": ["team chat", "matrix", "self-hosted chat", "messaging", "riot"]}
+    },
+    {
+      "id": "mattermost",
+      "name": "Mattermost",
+      "category": "chat",
+      "icon": "mattermost.png",
+      "summary": {"vi": "Chat công ty kiểu Slack, chạy trên máy chủ của công ty bạn", "en": "Slack-style team chat on your company's own server"},
+      "pros": {
+        "vi": ["Kênh chat, tin nhắn riêng, gửi tệp cho cả công ty", "Dữ liệu nằm trên máy chủ của công ty", "App mã nguồn mở; bản chính hãng từ kho phần mềm của Mattermost, cập nhật cùng hệ thống"],
+        "en": ["Channels, direct messages and file sharing for the whole company", "Your data stays on your company's server", "Open source app; the official build from Mattermost's software archive, updated with the system"]
+      },
+      "cons": {
+        "vi": ["Chỉ là app để vào: công ty phải có máy chủ Mattermost (tự dựng, hoặc thuê của Mattermost)", "Mở lần đầu là app tự bật cùng máy; muốn tắt thì vào Cài đặt của app", "Cài xong chiếm khoảng 290 MB"],
+        "en": ["It is only the app: your company needs a Mattermost server (its own, or one rented from Mattermost)", "After the first start it opens with the computer; turn that off in its settings", "Takes about 290 MB once installed"]
+      },
+      "size_mb": 288,
+      "website": "https://mattermost.com/",
+      "install": {"recipe": "mattermost"},
+      "source": "vendor-apt",
+      "flathub": "com.mattermost.Desktop",
+      "detect": {"deb": "mattermost-desktop"},
+      "remove_note": {
+        "vi": "Cài đặt và danh sách máy chủ của từng người dùng vẫn được giữ trong ~/.config/Mattermost, cùng tệp tự bật ~/.config/autostart/com.Mattermost.Desktop.desktop. Muốn xóa hẳn thì xóa hai thứ đó.",
+        "en": "Each user's settings and server list stay in ~/.config/Mattermost, with the start-up file ~/.config/autostart/com.Mattermost.Desktop.desktop. Delete both to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "App mã nguồn mở (Apache-2.0), miễn phí. Máy chủ Mattermost có bản miễn phí và các gói trả phí.", "en": "Open source app (Apache-2.0), free. The Mattermost server has a free edition and paid plans."}},
+      "keywords": {"vi": ["chat công ty", "chat nội bộ", "chat nhóm", "thay slack", "mattermost"], "en": ["team chat", "company chat", "self-hosted chat", "slack alternative", "mattermost"]}
+    },
+    {
+      "id": "rocketchat",
+      "name": "Rocket.Chat",
+      "category": "chat",
+      "icon": "rocketchat.png",
+      "summary": {"vi": "App để vào Rocket.Chat của công ty hay cộng đồng", "en": "The app for your company's or community's Rocket.Chat"},
+      "pros": {
+        "vi": ["Chat, gọi video, gửi tệp trên máy chủ Rocket.Chat mà công ty tự dựng", "Mã nguồn mở (MIT), miễn phí", "Bản .deb của hãng từ GitHub; App Center báo khi có bản mới"],
+        "en": ["Chat, video calls and file sharing on a Rocket.Chat server your company runs", "Open source (MIT), free", "The developer's .deb from GitHub; the App Center tells you about new versions"]
+      },
+      "cons": {
+        "vi": ["Chỉ là app để vào: phải có địa chỉ máy chủ Rocket.Chat của công ty hay cộng đồng", "Cài xong chiếm khoảng 420 MB"],
+        "en": ["It is only the app: you need the address of your company's or community's Rocket.Chat server", "Takes about 420 MB once installed"]
+      },
+      "size_mb": 420,
+      "website": "https://www.rocket.chat/",
+      "install": {"recipe": "rocketchat"},
+      "source": "vendor-deb",
+      "flathub": "chat.rocket.RocketChat",
+      "detect": {"deb": "rocketchat"},
+      "remove_note": {
+        "vi": "Danh sách máy chủ và cài đặt của từng người dùng vẫn được giữ trong ~/.config/Rocket.Chat. Muốn xóa hẳn thì xóa thư mục đó.",
+        "en": "Each user's server list and settings stay in ~/.config/Rocket.Chat. Delete that folder to remove them too."
+      },
+      "licence": {"class": "free", "note": {"vi": "App mã nguồn mở (MIT), miễn phí. Máy chủ Rocket.Chat có bản miễn phí và các gói trả phí.", "en": "Open source app (MIT), free. The Rocket.Chat server has a free edition and paid plans."}},
+      "keywords": {"vi": ["chat công ty", "chat nội bộ", "chat nhóm", "thay slack", "rocket chat"], "en": ["team chat", "self-hosted chat", "slack alternative", "rocket chat"]}
+    },
+    {
+      "id": "wechat",
+      "name": "WeChat",
+      "category": "chat",
+      "icon": "wechat.png",
+      "summary": {"vi": "Nhắn tin, gọi thoại, gọi video với người dùng WeChat (Weixin)", "en": "Messages, voice and video calls with WeChat (Weixin) users"},
+      "pros": {
+        "vi": ["Bản chính thức cho Linux của Tencent", "Tiện liên lạc với đối tác, khách hàng ở Trung Quốc", "App Center báo khi có bản mới"],
+        "en": ["Tencent's own Linux app", "Handy for partners and customers in China", "The App Center tells you about new versions"]
+      },
+      "cons": {
+        "vi": ["Đăng nhập bằng cách quét mã QR bằng WeChat trên điện thoại", "Cài xong chiếm khoảng 750 MB", "Mã nguồn đóng"],
+        "en": ["You sign in by scanning a QR code with WeChat on your phone", "Takes about 750 MB once installed", "Closed source"]
+      },
+      "size_mb": 754,
+      "website": "https://linux.weixin.qq.com/en",
+      "install": {"recipe": "wechat"},
+      "source": "vendor-deb",
+      "flathub": "com.tencent.WeChat",
+      "detect": {"deb": "wechat"},
+      "remove_note": {
+        "vi": "Tin nhắn và tệp của từng người dùng vẫn được giữ trong ~/.xwechat và ~/Documents/xwechat_files. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's messages and files stay in ~/.xwechat and ~/Documents/xwechat_files. Delete those folders to remove them too."
+      },
+      "licence": {"class": "freeware", "note": {"vi": "Miễn phí, mã nguồn đóng, theo điều khoản của Tencent.", "en": "Free of charge, closed source, under Tencent's terms."}},
+      "keywords": {"vi": ["nhắn tin", "wechat", "weixin", "chat trung quốc", "gọi video"], "en": ["messaging", "wechat", "weixin", "china", "video call"]}
+    },
+    {
+      "id": "teamviewer",
+      "name": "TeamViewer",
+      "category": "tools",
+      "icon": "teamviewer.png",
+      "summary": {"vi": "Điều khiển máy tính từ xa, dùng chung với TeamViewer trên Windows", "en": "Remote desktop that works with TeamViewer on Windows"},
+      "pros": {
+        "vi": ["Người giúp bạn dùng TeamViewer trên Windows, macOS hay điện thoại kết nối được", "Bản .deb của hãng; khi cài, TeamViewer tự thêm kho phần mềm của nó và cập nhật cùng hệ thống"],
+        "en": ["Whoever helps you can connect from TeamViewer on Windows, macOS or a phone", "The developer's .deb; it adds TeamViewer's software archive and is updated with the system"]
+      },
+      "cons": {
+        "vi": ["Chỉ miễn phí khi dùng cá nhân; dùng cho công việc ở công ty phải mua giấy phép", "Luôn chạy nền từ khi bật máy để chờ kết nối, kể cả khi đã đóng cửa sổ", "Kẻ lừa đảo hay nhờ cài TeamViewer: chỉ cho người bạn biết rõ điều khiển máy", "Cài xong chiếm khoảng 550 MB"],
+        "en": ["Free for personal use only; work use in a company needs a licence", "Runs in the background from start-up to wait for connections, also when its window is closed", "Scammers often ask people to install TeamViewer: only let people you know control your computer", "Takes about 550 MB once installed"]
+      },
+      "size_mb": 550,
+      "website": "https://www.teamviewer.com/",
+      "install": {"recipe": "teamviewer"},
+      "source": "vendor-deb",
+      "detect": {"deb": "teamviewer"},
+      "remove_note": {
+        "vi": "Cài đặt của từng người dùng vẫn được giữ trong ~/.config/teamviewer và ~/.local/share/teamviewer15. Muốn xóa hẳn thì xóa hai thư mục đó.",
+        "en": "Each user's settings stay in ~/.config/teamviewer and ~/.local/share/teamviewer15. Delete those folders to remove them too."
+      },
+      "licence": {"class": "commercial", "note": {"vi": "TeamViewer ghi rõ: miễn phí cho dùng cá nhân. Công ty, trường học dùng cho công việc cần mua giấy phép. Mã nguồn đóng.", "en": "TeamViewer says it is free for personal use. Companies and schools using it for work need a licence. Closed source."}},
+      "keywords": {"vi": ["điều khiển từ xa", "hỗ trợ từ xa", "teamviewer", "truy cập máy từ xa", "ultraviewer"], "en": ["remote desktop", "remote support", "teamviewer", "remote access"]}
     },
     {
       "id": "ms-fonts",

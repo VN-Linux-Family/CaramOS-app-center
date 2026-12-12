@@ -1,0 +1,24 @@
+{
+  "kind": "vendor-apt",
+  "name": "Slack",
+  "key": {
+    "url": "https://packagecloud.io/slacktechnologies/slack/gpgkey",
+    "fingerprints": ["DB085A08CA13B8ACB917E0F6D938EC0D038651BD"],
+    "path": "/etc/apt/keyrings/slack.asc"
+  },
+  "source": {
+    "path": "/etc/apt/sources.list.d/slack-desktop.sources",
+    "uris": "https://packagecloud.io/slacktechnologies/slack/debian/",
+    "suites": "jessie",
+    "components": "main"
+  },
+  "packages": ["slack-desktop"],
+  "files": [
+    {
+      "path": "/etc/default/slack",
+      "content": "# Written by the CaramOS App Center, which added Slack's repository itself.\n# Slack's daily cron job (/etc/cron.daily/slack) reads this file: it does not add a second copy of the repository.\nrepo_add_once=\"false\"\nrepo_reenable_on_distupgrade=\"false\"\n"
+    }
+  ],
+  "vendor_files": ["/etc/apt/sources.list.d/slack.list", "/etc/apt/trusted.gpg.d/packagecloud.gpg",
+                   "/etc/apt/trusted.gpg.d/slack-desktop.gpg"]
+}
