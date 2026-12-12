@@ -18,7 +18,7 @@ from unittest.mock import patch
 from caramos_app_center import account, applist
 from caramos_app_center.account import Account, AccountError, Backup
 from caramos_app_center.app_requests import OpenRequest
-from test_search_view import GtkCase, site_app, wait_for
+from test_search_view import NEEDS_DISPLAY, GtkCase, site_app, wait_for
 
 API = "https://apps-api.vietnamlinuxfamily.net/api"
 ID1 = "a" * 32
@@ -165,6 +165,7 @@ class SiteTests(TempHome):
             account.backup_text(member, "../x", http=site)
 
 
+@NEEDS_DISPLAY
 class AccountUiTests(GtkCase, TempHome):
     def setUp(self) -> None:
         GtkCase.setUp(self)
@@ -250,6 +251,7 @@ class AccountUiTests(GtkCase, TempHome):
         self.assertIsNone(account.load())
 
 
+@NEEDS_DISPLAY
 class HelpOthersFindTests(GtkCase, TempHome):
     def setUp(self) -> None:
         GtkCase.setUp(self)
@@ -335,6 +337,7 @@ class HelpOthersFindTests(GtkCase, TempHome):
 
 
 
+@NEEDS_DISPLAY
 class BackUpToAccountTests(GtkCase, TempHome):
     """Back up apps, In your account (owner 2026-12-12): the app list kept in the member's account."""
 
