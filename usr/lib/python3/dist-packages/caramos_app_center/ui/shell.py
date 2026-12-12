@@ -39,7 +39,10 @@ def about_dialog() -> Adw.AboutDialog:
 
 
 class Sidebar(Gtk.Box):
-    def __init__(self, *, on_section: Callable[[str], None], on_job_clicked: Callable[[], None]) -> None:
+    def __init__(self, *, on_section: Callable[[str], None], on_job_clicked: Callable[[], None],
+                 account: Gtk.Widget | None = None) -> None:
+        """account: the account button (ui/account.py), at the bottom, above the running job."""
+
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.on_section = on_section
         self.on_job_clicked = on_job_clicked
@@ -95,6 +98,9 @@ class Sidebar(Gtk.Box):
         view.add_top_bar(header)
         view.set_content(scrolled(self.listbox))
         self.append(view)
+        if account is not None:
+            self.append(Gtk.Separator())
+            self.append(account)
         # Below the toolbar view rather than one of its bottom bars: AdwToolbarView sizes those for one line, so the
         # second line of a waiting message was cut off.
         self.append(self._job_bar())

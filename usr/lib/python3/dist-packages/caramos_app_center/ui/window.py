@@ -31,6 +31,7 @@ from ..picker_memory import PickerMemory, memory_file
 from ..plan import suggested_ids
 from .common import (MORE_APPS_SITE, app_icon, boxed_list, clamp, default_window_size, label, monitor_size, open_uri,
                      secondary)
+from .account import AccountButton, AccountState
 from .applist_actions import AppListActions
 from .entry_actions import EntryActions
 from .install import InstallView, Results
@@ -120,7 +121,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.back_section = ""
         self.sections = Gtk.Stack()
         self.content = Adw.NavigationPage(title=section_title("suggest"), child=self.sections)
-        self.sidebar = Sidebar(on_section=self.show_section, on_job_clicked=self._on_job_clicked)
+        # The member's account on the apps site: suggesting apps for others, backups in the account (owner 2026-12-12).
+        self.account = AccountState()
+        self.sidebar = Sidebar(on_section=self.show_section, on_job_clicked=self._on_job_clicked,
+                               account=AccountButton(self.account))
         # 300 px from a 1000 px window: with the window buttons on the left (Xfce, some looks of Tùy biến), the
         # sidebar's header holds three of them and the menu, and at 260 px its title read "App Cen…".
         self.split = Adw.NavigationSplitView(min_sidebar_width=220, max_sidebar_width=300, sidebar_width_fraction=0.3,
@@ -218,6 +222,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.cleanup_view.refresh()   # measured again: other apps fill the disk too
         if name == "requests":
             self.requests_view.refresh()   # what the apps site answered meanwhile
+        if name == "lists":
+            self.lists_view.refresh()   # the account's backups, saved meanwhile on another computer too
         self.sections.set_visible_child(page)
         self.content.set_title(section_title(name))
         self.sidebar.select(name)
@@ -247,7 +253,9 @@ class MainWindow(Adw.ApplicationWindow):
         from .requests import RequestsView
 
         self.requests_view = RequestsView(on_install=lambda link: self.open_link(link, back="requests"),
-                                          on_seen=self.sidebar.set_request_count)
+                                          on_seen=self.sidebar.set_request_count, account_state=self.account,
+                                          search_apps=lambda query: self.apps_api.search(query).apps,
+                                          on_toast=lambda text: self.toasts.add_toast(Adw.Toast(title=text)))
         return self.requests_view
 
     def ask_for_app(self, name: str) -> None:
@@ -265,7 +273,10 @@ class MainWindow(Adw.ApplicationWindow):
     def _lists_page(self) -> Gtk.Widget:
         from .listspage import ListsView
 
-        return ListsView()
+        self.lists_view = ListsView(account_state=self.account,
+                                    on_back_up=lambda done: self.app_lists.export_to_account(self.account, done),
+                                    on_install=self.app_lists.open_text)
+        return self.lists_view
 
     def _cleanup_page(self) -> Gtk.Widget:
         from .cleanup import CleanupView

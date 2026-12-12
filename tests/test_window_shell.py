@@ -429,7 +429,8 @@ class WindowShellTests(unittest.TestCase):
         page = window.section_pages["lists"]
         buttons = {button.get_label(): button.get_action_name() for button in self.buttons(page)
                    if button.get_label()}
-        self.assertEqual({"Save…": "win.export-list", "Open…": "win.import-list"}, buttons)
+        # Signed out, the account part has only its Sign in button (test_account.py has the rest).
+        self.assertEqual({"Save…": "win.export-list", "Open…": "win.import-list", "Sign in": None}, buttons)
         window.activate_action("win.about", None)
         dialog = window.get_visible_dialog()
         self.assertIsInstance(dialog, self.Adw.AboutDialog)

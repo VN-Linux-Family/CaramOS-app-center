@@ -9,15 +9,17 @@ the one request is a "batch" (applist.import_step), so the password is asked onc
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import datetime
 
 from gi.repository import Adw
 
-from ..i18n import _
+from ..i18n import _, ngettext
 
-from .. import applist, applist_flow, problem, rowmodel
+from .. import account, applist, applist_flow, problem, rowmodel
 from ..flathub import FlathubApp, fetch_app
 from . import applist_page
 
@@ -57,9 +59,10 @@ class AppListActions:
         self.window = window
         # Each look at a file gets a number: only the newest one's answers are shown, and leaving the page ends them.
         self.token = 0
-        # A list waiting for the first scan of the computer; an export waiting for it.
+        # A list waiting for the first scan of the computer; an export waiting for it: "file" or "account".
         self.waiting: tuple[int, applist.AppList] | None = None
-        self.exporting = False
+        self.exporting = ""
+        self._to_account: tuple[object, Callable[[], None] | None] | None = None
         self.page: applist_page.ImportPage | None = None
 
     @staticmethod
@@ -71,13 +74,66 @@ class AppListActions:
     def export(self) -> None:
         """Export app list…: the scan says what is installed, so a scan that has not finished is waited for."""
 
+        self._export("file")
+
+    def export_to_account(self, state, on_done: Callable[[], None] | None = None) -> None:
+        """Back up to the account (owner 2026-12-12): the same list as the file, kept in the member's account on the apps
+        site (state: ui/account.AccountState). on_done() once the site answered, to show the account's backups again."""
+
+        self._to_account = (state, on_done)
+        self._export("account")
+
+    def _export(self, where: str) -> None:
         inventory = self.window.inventory
         if inventory.inventory is None:
-            self.exporting = True
+            self.exporting = where
             if not inventory.loading:
                 inventory.load()
             return
-        applist_page.export_dialog(self.window, list(inventory.inventory.entries))
+        self._export_now(where)
+
+    def _export_now(self, where: str) -> None:
+        entries = list(self.window.inventory.inventory.entries)
+        if where == "file":
+            applist_page.export_dialog(self.window, entries)
+            return
+        from .account import error_text
+        from .common import background
+
+        state, on_done = self._to_account
+        window = self.window
+
+        def finish() -> None:
+            if on_done is not None:
+                on_done()
+
+        def made(result, error) -> None:
+            if error is not None:
+                _toast(window, _("The backup could not be made."))
+                finish()
+                return
+            text, count = result
+            content = json.loads(text)
+            if not any(content.get(key) for key in ("catalog", "flathub", "apt")):
+                _toast(window, _("Nothing to back up yet: no app was installed from the App Center, Flathub or the "
+                                 "Ubuntu archive."))
+                finish()
+                return
+            state.run(lambda member: account.save_backup(member, account.computer_name(), content, app_count=count,
+                                                         http=state.http),
+                      lambda _backup, failed: saved(count, failed))
+
+        def saved(count: int, error) -> None:
+            if error is not None:
+                _toast(window, error_text(error))
+            else:
+                state.confirmed()
+                _toast(window, ngettext("Backed up %d app to your account.", "Backed up %d apps to your account.",
+                                        count) % count)
+            finish()
+
+        background(lambda: applist_flow.export_document(entries, now=datetime.now().astimezone(),
+                                                        environ=os.environ), made)
 
     def choose(self) -> None:
         """Install from a list…: ask for the file."""
@@ -96,6 +152,19 @@ class AppListActions:
                 _toast(window, _("The file opens once the installation is done."))
             window.pending_app_list = path
             return
+        self._look(lambda: applist_flow.read_file(path))
+
+    def open_text(self, text: str) -> None:
+        """A backup from the account, as the text of a file: the same page as a file. Nothing waits for an install."""
+
+        window = self.window
+        if not window.detected or (window.install_view is not None and window.install_view.running):
+            _toast(window, _("Open the backup again once the App Center has finished."))
+            return
+        self._look(lambda: applist.parse_list(text))
+
+    def _look(self, read: Callable[[], applist.AppList]) -> None:
+        window = self.window
         self.token += 1
         self.waiting = None
         token = self.token
@@ -103,7 +172,7 @@ class AppListActions:
         window.show_suggest_as("lists")
         from .common import background
 
-        background(lambda: applist_flow.read_file(path), lambda app_list, error: self._read(token, app_list, error))
+        background(read, lambda app_list, error: self._read(token, app_list, error))
 
     def back(self) -> None:
         """Leave the page: whatever is still being checked is dropped."""
@@ -139,11 +208,11 @@ class AppListActions:
         if inventory.loading:
             return
         if self.exporting:
-            self.exporting = False
+            where, self.exporting = self.exporting, ""
             if inventory.inventory is None:
                 _toast(window, applist_flow.scan_failed_text())
             else:
-                applist_page.export_dialog(window, list(inventory.inventory.entries))
+                self._export_now(where)
         if self.waiting is not None:
             token, app_list = self.waiting
             self.waiting = None
