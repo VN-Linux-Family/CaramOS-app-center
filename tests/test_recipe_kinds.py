@@ -182,14 +182,14 @@ class SpecTests(unittest.TestCase):
         catalog = load_catalog(CATALOG, recipe_dir=DATA / "recipes")
         names = sorted(p.stem for p in SPECS.glob("*.json"))
         self.assertEqual(["affine", "android-studio", "antigravity-cli", "antigravity-ide", "anythingllm",
-                          "beekeeper-studio", "chatgpt", "claude-code", "claude-desktop", "clickup", "cline", "codex",
-                          "copilot-cli", "crush", "cursor", "dbeaver", "devin-cli", "devin-desktop", "docker",
-                          "drawio", "dropbox", "element", "gitkraken", "goose", "heidisql", "hoppscotch", "insomnia",
-                          "kilo", "kiro", "lm-studio", "mattermost", "mega", "mongodb-compass",
-                          "navicat-premium-lite", "notion", "ollama", "onedrive", "opencode", "opencode-desktop",
-                          "pgadmin4", "pinokio", "postman", "rocketchat", "seafile", "signal", "slack",
-                          "sublime-merge", "sublime-text", "tabby", "tableplus", "teamviewer", "termius", "vibe",
-                          "vscode", "warp", "webex", "wechat", "zed"],
+                          "beekeeper-studio", "chatbox", "chatgpt", "cherry-studio", "claude-code", "claude-desktop",
+                          "clickup", "cline", "codex", "copilot-cli", "crush", "cursor", "dbeaver", "devin-cli",
+                          "devin-desktop", "docker", "drawio", "dropbox", "element", "gitkraken", "goose", "heidisql",
+                          "hoppscotch", "insomnia", "kilo", "kiro", "lm-studio", "mattermost", "mega",
+                          "mongodb-compass", "msty-studio", "navicat-premium-lite", "notion", "ollama", "onedrive",
+                          "open-webui", "opencode", "opencode-desktop", "pgadmin4", "pinokio", "postman",
+                          "rocketchat", "seafile", "signal", "slack", "sublime-merge", "sublime-text", "tabby",
+                          "tableplus", "teamviewer", "termius", "vibe", "vscode", "warp", "webex", "wechat", "zed"],
                          names)
         by_recipe = {app.recipe: app for app in catalog.apps.values() if app.method == "recipe"}
         for name in names:
@@ -221,7 +221,8 @@ class SpecTests(unittest.TestCase):
                                    ("chat.rocket.RocketChat", "rocketchat"), ("com.tencent.WeChat", "wechat"),
                                    ("com.google.AndroidStudio", "android-studio"),
                                    ("com.jgraph.drawio.desktop", "drawio"),
-                                   ("com.dropbox.Client", "dropbox"), ("com.seafile.Client", "seafile")):
+                                   ("com.dropbox.Client", "dropbox"), ("com.seafile.Client", "seafile"),
+                                   ("com.cherry_ai.CherryStudio", "cherry-studio"), ("com.openwebui.open-webui", "open-webui")):
             self.assertEqual(app_id, catalog.app_for_flathub_id(flathub_id).id)
             self.assertEqual(app_id, catalog.app_for_site(flathub_id, "x").id)
         self.assertEqual({"flatpak": "com.notion.app.desktop.notion"}, dict(catalog.app("notion").detect))
@@ -413,6 +414,7 @@ class LatestTests(unittest.TestCase):
         self.assertEqual(("1.5.30", "", "d" * 128), (release.version, release.sha256, release.sha512))
         with self.assertRaises(latest.ReleaseError):
             latest.newest(cli, FakeFetch(data={cli.page.url: text.replace("d" * 128, "d" * 64).encode()}, heads={}))
+
     def test_version_from_an_electron_builder_feed(self):
         # ClickUp's feed (latest-linux.yml) starts with "version: …" and has more lines after it.
         download = spec.load(SPECS / "clickup.json").download
@@ -420,6 +422,16 @@ class LatestTests(unittest.TestCase):
                 b"    sha512: abc==\n    size: 167016793\npath: desktop-3.5.452.AppImage\nreleaseDate: '2026-12-01'\n")
         fetch = FakeFetch(data={download.version.url: feed})
         self.assertEqual(latest.Release("3.5.452", download.url, ""), latest.newest(download, fetch))
+
+    def test_version_from_electron_builders_latest_file(self):
+        # Msty Studio and Chatbox keep their newest download at one address and say its version in latest-linux.yml.
+        for name in ("msty-studio", "chatbox"):
+            with self.subTest(spec=name):
+                download = spec.load(SPECS / f"{name}.json").download
+                yml = b"version: 3.0.2\nfiles:\n  - url: x\n    sha512: abc\nreleaseDate: '2026-12-01'\n"
+                release = latest.newest(download, FakeFetch(data={download.version.url: yml},
+                                                            heads={download.url: (download.url, 10)}))
+                self.assertEqual(("3.0.2", download.url), (release.version, release.url))
 
     def test_sha256_files(self):
         sha = "a" * 64

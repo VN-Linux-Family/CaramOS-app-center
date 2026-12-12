@@ -1,0 +1,25 @@
+{
+  "kind": "appimage",
+  "name": "Chatbox",
+  "download": {
+    "url": "https://chatboxai.app/install_chatbox/linux",
+    "hosts": ["chatboxai.app", "download.chatboxai.app"],
+    "version": {"from": "text", "url": "https://download.chatboxai.app/releases/latest-linux.yml",
+                "pattern": "^version: ([0-9]+\\.[0-9]+\\.[0-9]+)\\s"}
+  },
+  "file": "Chatbox-x86_64.AppImage",
+  "apparmor": true,
+  "needs": ["libfuse2t64"],
+  "launcher": {
+    "name": "Chatbox",
+    "icon": "chatbox.png",
+    "exec": "Chatbox-x86_64.AppImage",
+    "args": "%U",
+    "comment": {
+      "vi": "Trò chuyện với nhiều mô hình AI bằng khóa API của bạn",
+      "en": "Chat with many AI models using your own API keys"
+    },
+    "categories": ["Office", "Utility"],
+    "wm_class": "xyz.chatboxapp.app"
+  }
+}

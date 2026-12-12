@@ -1,0 +1,7 @@
+{
+  "kind": "vendor-deb",
+  "name": "Open WebUI",
+  "download": {"github": {"repo": "open-webui/desktop", "asset": "open-webui_amd64.deb",
+                          "tag": "^v([0-9]+\\.[0-9]+\\.[0-9]+)$"}},
+  "package": "open-webui"
+}

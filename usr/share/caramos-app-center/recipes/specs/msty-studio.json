@@ -1,0 +1,11 @@
+{
+  "kind": "vendor-deb",
+  "name": "Msty Studio",
+  "download": {
+    "url": "https://next-assets.msty.studio/app/latest/v3/linux/MstyStudio_amd64.deb",
+    "hosts": ["next-assets.msty.studio"],
+    "version": {"from": "text", "url": "https://next-assets.msty.studio/app/latest/v3/linux/latest-linux.yml",
+                "pattern": "^version: ([0-9]+\\.[0-9]+\\.[0-9]+)\\s"}
+  },
+  "package": "mstystudio"
+}
