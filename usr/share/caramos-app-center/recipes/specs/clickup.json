@@ -2,9 +2,9 @@
   "kind": "appimage",
   "name": "ClickUp",
   "download": {
-    "url": "https://desktop.clickup.com/linux",
-    "hosts": ["desktop.clickup.com", "download.todesktop.com"],
-    "version": {"from": "text", "url": "https://download.todesktop.com/221003ra4tebclw/latest-linux.yml", "pattern": "(?m)^version: ([0-9]+\\.[0-9]+\\.[0-9]+)$"}
+    "feed": {"url": "https://download.todesktop.com/221003ra4tebclw/latest-linux.yml",
+             "file": "desktop-[0-9.]+-build-[a-z0-9]+-x86_64\\.AppImage"},
+    "hosts": ["download.todesktop.com"]
   },
   "file": "ClickUp.AppImage",
   "apparmor": true,

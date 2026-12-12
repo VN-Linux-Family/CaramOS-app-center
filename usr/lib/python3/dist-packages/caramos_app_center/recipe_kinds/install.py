@@ -4,9 +4,10 @@ helper_actions.REINSTALL_STEPS). Every remove works on what a killed or failed i
 
 What each kind checks before anything it downloaded is used:
     vendor-apt      the key file holds exactly the pinned primary keys; apt then checks every package against it
-    vendor-deb      the sha256 when the developer publishes one; otherwise the .deb's own Package and Architecture,
-                    and that it came over https from the developer's host
-    appimage        the sha256 when published; an ELF file with the AppImage type 2 mark, from the developer's host
+    vendor-deb      the sha256 when the developer publishes one (or the sha512 of its update feed: Msty Studio); the
+                    .deb's own Package and Architecture, and that it came over https from the developer's host
+    appimage        the sha256 when published (or the sha512 of its update feed: Chatbox, ClickUp); an ELF file with the
+                    AppImage type 2 mark, from the developer's host
     archive, cli    the sha256 (GitHub's for a release asset, or the one on the developer's download page; the Antigravity
                     CLI's manifest gives a sha512); the archive is unpacked with tarfile's "data" filter or
                     a zip check: nothing outside the app's folder, no device files, no setuid
@@ -441,6 +442,17 @@ def unpack(archive: Path, destination: Path) -> None:
         raise RecipeError("the download is not an archive")
 
 
+def make_executable(folder: Path, paths: tuple[str, ...]) -> None:
+    """The files a spec names in "executable" get mode 0755: Stability Matrix's zip holds its AppImage as 0644.
+    Each must be a plain file of the archive, not a link (chmod would follow it)."""
+
+    for name in paths:
+        path = folder / name
+        if path.is_symlink() or not path.is_file():
+            raise RecipeError(f"the download has no file {name}")
+        os.chmod(path, 0o755)
+
+
 def _check_commands(ctx: Context, spec: Spec) -> None:
     for name in spec.commands:
         path = ctx.path(COMMAND_DIR / name)
@@ -573,6 +585,7 @@ def install_archive(ctx: Context, spec: Spec) -> None:
             ctx.progress(82)
             staging.mkdir(mode=0o755)
             unpack(path, staging)
+            make_executable(staging, spec.executable)
             sha256 = release.sha256
         except BaseException:
             remove_path(staging)

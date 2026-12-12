@@ -18,9 +18,9 @@ never both.
 | `vendor-flatpak` | the developer's own Flatpak repository | `vendor-flatpak` (Flatpak của hãng) | Flatpak, with the other apps |
 
 "App Center" updates: once every 6 hours, the Updates page asks the developer's server for the newest version. That is
-the address a "latest" URL redirects to, a version file, or GitHub's latest release. If the installed version is
-older, the page shows a row, and the Update button runs the recipe's install again. Every kind's install can run again
-over an installed app and takes the newest version.
+the address a "latest" URL redirects to, a version file, a download page or update feed, or GitHub's latest release.
+If the installed version is older, the page shows a row, and the Update button runs the recipe's install again. Every
+kind's install can run again over an installed app and takes the newest version.
 
 The pilots are working examples: `vscode`, `claude-code` (vendor-apt), `lm-studio` (vendor-deb), `anythingllm`
 (appimage), `zed` (archive), `codex` (cli), `notion` (vendor-flatpak).
@@ -149,9 +149,10 @@ lists is refused.
 - Find the redirect with `curl -sSI '<url>' | grep -i '^location'`. Make the pattern match the part that compares
   well with the package's `Version` (the check compares it with the installed package's version, as dpkg does).
 - Checks: `download.sha256: {"url": …}` when the developer publishes a checksum file (a line `<sha256>  <file name>`,
-  or one sum alone). Otherwise the recipe checks the .deb's own `Package` (must be `package`) and `Architecture`
-  (`amd64` or `all`), and that the file came over https from `hosts`. Look for a checksum file before you settle for
-  that: try `<url>.sha256`, `SHA256SUMS` next to the file, or the download page.
+  or one sum alone), or a `feed` (see archive) when the app is an Electron app with an update feed (Msty Studio). In
+  every case the recipe checks the .deb's own `Package` (must be `package`) and `Architecture` (`amd64` or `all`),
+  and that the file came over https from `hosts`. Look for a checksum before you settle for that last check alone:
+  try `<url>.sha256`, `SHA256SUMS` next to the file, `latest-linux.yml` (below), or the download page.
 - `debconf` and `vendor_files` work as in vendor-apt.
 
 ## appimage
@@ -183,7 +184,8 @@ lists is refused.
   recipe writes `/etc/apparmor.d/caramos-<id>` (`userns`, unconfined, for this one path) and loads it. Remove unloads
   and deletes it. Leave it out for apps that are not Electron or Chromium.
 - `launcher.exec` must be `file`.
-- `download` may also be `{"github": …}` (see archive).
+- `download` may also be `{"github": …}`, `{"page": …}` or `{"feed": …}` (see archive). Chatbox and ClickUp use
+  `feed`.
 
 ## archive
 
@@ -218,6 +220,35 @@ lists is refused.
   Studio (developer.android.com/studio: the link and the sha256 column), the Antigravity IDE (the JSON its own updater
   reads, with `sha256hash`), the Antigravity CLI (the manifest Google's install.sh reads, with `sha512`). Read the
   install script, if there is one: the page it downloads from is the one to use.
+- `{"feed": {url, file}, "hosts": […]}`: an Electron app's update feed, the `latest-linux.yml` its own updater reads
+  (electron-builder's format). It gives the `version`, and per file an address (usually relative to the feed) and a
+  `sha512` in base64:
+
+  ```yaml
+  version: 1.25.0
+  files:
+    - url: Chatbox-1.25.0-x86_64.AppImage
+      sha512: 5Xxuwlwc2gZHft8RGjwFwT14N8lyuQcCczQrpaZdcvKT1kVn59tJ8LDmRTcrQv2CEbjRAgASiGp8SVBPY4tMsw==
+      size: 199532659
+  ```
+
+  `file` is a regex the whole file name must match. ClickUp's names hold a build number:
+  `"file": "desktop-[0-9.]+-build-[a-z0-9]+-x86_64\\.AppImage"`. Exactly one file of the feed must match, the
+  version must be plain (`1.25.0`, not `1.26.0-beta.1`), and the file's address must be on `hosts`. The recipe
+  downloads that file and checks its sha512. Works for appimage, vendor-deb and archive. Examples: Chatbox, ClickUp
+  (AppImage), Msty Studio (.deb).
+  To find the feed, read `resources/app-update.yml` in the app: in an AppImage,
+  `unsquashfs -o <offset> -d x app.AppImage resources/app-update.yml` (the offset is where the ELF part ends); in a
+  .deb, `dpkg-deb -x`. A `generic` provider names the folder, and the feed is `<url>/latest-linux.yml`. Some apps set
+  the address in their code instead (Msty Studio's `/app/latest/v3/linux`): search `app.asar` for `setFeedURL`.
+  Before you rely on it, download the file and compare: `sha512sum <file> | cut -d' ' -f1 | xxd -r -p | base64 -w0`
+  must print the feed's `sha512`.
+- `executable`: files of the archive to make executable (mode 0755), for an archive that does not keep the bit.
+  Stability Matrix's zip holds `StabilityMatrix.AppImage` as 0644 (its install steps say `chmod +x`). Each must be a
+  plain file of the archive, not a link. An AppImage in an archive still needs FUSE: Stability Matrix's newer ones use
+  FUSE 3 (`"needs": ["fuse3"]`), older ones `libfuse2t64`. Test the first start too: Stability Matrix wants its data
+  next to the app (Portable Mode, which fails in `/opt`) and writes its own menu entry to
+  `~/.local/share/applications` every time it starts. Its catalog `warning` tells the user both before the install.
 - `commands`: links in `/usr/local/bin` (`name: path inside the folder`). With `env`, they are small wrapper scripts
   instead. A command file that is not the App Center's stops the install.
 - `.tar.zst` archives (Ollama's) are decompressed by `zstd` (put it in `needs`) and read by tarfile as a stream, with
@@ -233,7 +264,9 @@ lists is refused.
   right in `/usr/share/` or `/var/lib/`.
 - `env`: variables for the app, set in the menu entry and the command wrappers. Use it to switch off the app's own
   updater, which cannot write to `/opt` anyway (Zed: `ZED_UPDATE_EXPLANATION`). Find the variable or setting in the
-  developer's docs or source code. Then say in the catalog text that the App Center updates it.
+  developer's docs or source code. Then say in the catalog text that the App Center updates it. Some apps have no
+  documented switch (Postman, Stability Matrix): their updater then fails or offers an update it cannot install. Do not
+  use an undocumented trick; say it in the catalog's cons and that the App Center's Updates page updates the app.
 - `apparmor: true` for an Electron app in an archive (Postman), as for an AppImage. The profile covers every program
   in the folder (`/opt/caramos-apps/<id>/**`), since the launcher starts another binary that makes the sandbox.
 

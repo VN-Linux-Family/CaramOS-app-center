@@ -33,7 +33,7 @@ class ShippedCatalogTests(unittest.TestCase):
                           "kilo", "cline", "antigravity-cli", "antigravity-ide", "android-studio", "ollama", "drawio", "affine",
                           "clickup",
                           "webex", "dropbox", "mega", "seafile", "onedrive", "vibe", "pinokio",
-                          "cherry-studio", "chatbox", "open-webui", "msty-studio"},
+                          "cherry-studio", "chatbox", "open-webui", "msty-studio", "stability-matrix"},
                          recipes)
 
     def test_first_run_steps_offer_the_choices_from_issue_46(self) -> None:
