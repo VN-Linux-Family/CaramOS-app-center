@@ -35,7 +35,7 @@ def backup_about(backup: Backup) -> str:
     system = " ".join(part for part in ("CaramOS", backup.caramos, edition) if part) if backup.caramos else ""
     parts = [_("Automatic") if backup.auto else "",
              ngettext("%d app", "%d apps", backup.app_count) % backup.app_count, when_text(backup.created), system]
-    return " · ".join(part for part in parts if part)
+    return ", ".join(part for part in parts if part)   # DESIGN.md: words with commas, never joined with "·"
 
 
 def _fact(title: str, about: str, kept: bool) -> Adw.ActionRow:

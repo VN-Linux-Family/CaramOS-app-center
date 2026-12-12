@@ -18,7 +18,7 @@ from ..account import AccountError
 from ..app_reports import Draft, ReportStatus, ReportStore, Subject
 from ..app_requests import RequestError
 from ..i18n import _
-from .common import background, boxed_list, label, secondary
+from .common import background, boxed_list, label, secondary, source_label
 
 LOG_HEIGHT = 220
 
@@ -30,6 +30,24 @@ def kind_text(kind: str) -> str:
             "malware": _("Looks like malware or a scam"),
             "copyright": _("Breaks copyright, or content that does not belong"),
             "other": _("Something else")}.get(kind, kind)
+
+
+# Subject.source as a source label (common.source_label) where one says the same.
+_SAME_SOURCE = {"flatpak": "flathub", "apt": "ubuntu", "distro": "ubuntu", "caramos-repo": "caramos-package",
+                "preinstalled": "caramos", "update-added": "caramos"}
+
+
+def source_words(source: str) -> str:
+    """How the app is installed, in "What will be sent": words, not the code the site gets (a recipe app showed
+    "recipe", VM check 13/12)."""
+
+    try:
+        return source_label(_SAME_SOURCE.get(source, source))
+    except KeyError:
+        pass
+    return {"app-center": _("CaramOS App Center"), "catalog": _("CaramOS App Center"),
+            "other-repo": _("Another software archive"), "appimage": _("AppImage file"),
+            "site": _("Not installed by the App Center"), "updates": _("Updates"), "unknown": "—"}.get(source, source)
 
 
 def _edition(edition: str) -> str:
@@ -135,7 +153,8 @@ class ReportDialog(Adw.AlertDialog):
         self.expander = expander
         expander.set_subtitle(_("The app, the versions and the edition") if not draft.log else
                               _("The app, the versions, the edition and the log"))
-        facts = [(_("App"), f"{draft.app_name} ({draft.app_id})"), (_("Installed with"), draft.source or "—"),
+        facts = [(_("App"), f"{draft.app_name} ({draft.app_id})"),
+                 (_("Installed with"), source_words(draft.source) if draft.source else "—"),
                  (_("Problem"), kind_text(draft.kind))]
         if draft.error:
             facts.append((_("What the App Center said"), draft.error))

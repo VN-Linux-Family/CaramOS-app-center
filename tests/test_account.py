@@ -520,6 +520,12 @@ class AccountUiTests(GtkCase, TempHome):
         self.assertEqual("Sign in", button.title.get_label())
         state.set(signed_in(verified=False))
         self.assertEqual(("Lan Anh", "lan@example.com"), (button.title.get_label(), button.subtitle.get_label()))
+        self.assertEqual("Your VNLF account", button.get_tooltip_text())
+        # While its popover is open the button has no tooltip: it showed over Sign out (VM check 13/12).
+        button._clicked()
+        self.assertIsNone(button.get_tooltip_text())
+        button.popover.popdown()
+        self.assertEqual("Your VNLF account", button.get_tooltip_text())
         box = button._account_box(state.account)
         self.assertIn("Send the confirmation email again", self.buttons(box))
         self.assertIn("Manage the account", self.buttons(box))
@@ -663,7 +669,7 @@ class BackUpToAccountTests(GtkCase, TempHome):
         view = self.view(site, signed_in())
         wait_for(lambda: view.backups is not None)
         labels = self.labels(view)
-        self.assertTrue(any(t.startswith("3 apps · ") and t.endswith(" · CaramOS 1.5.4.7 Xfce") for t in labels),
+        self.assertTrue(any(t.startswith("3 apps, ") and t.endswith(", CaramOS 1.5.4.7 Xfce") for t in labels),
                         labels)
         self.assertTrue(any("lan@example.com, newest first" in t for t in labels))
         self.click(view, "Install…")
@@ -851,7 +857,7 @@ class AutoBackUpRunTests(GtkCase, TempHome):
         view.refresh()
         wait_for(lambda: view.backups is not None)
         self.assertFalse(view.auto_row.get_active())
-        self.assertTrue(any(t.startswith("Automatic · 2 apps · ") for t in self.labels(view)), self.labels(view))
+        self.assertTrue(any(t.startswith("Automatic, 2 apps, ") for t in self.labels(view)), self.labels(view))
         view.auto_row.set_active(True)
         self.assertEqual([True], turned)
         auto_backup.switched(True, signed_in())

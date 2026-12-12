@@ -211,6 +211,9 @@ class SourceTests(unittest.TestCase):
     def test_sizes_are_words_not_joined_with_dots(self) -> None:
         po = PO.read_text(encoding="utf-8")
         self.assertNotIn(" · ", po)
+        # Nor joined in the code: the backups in the account and the rows of Ask for an app were (VM check 13/12).
+        for path in sorted(UI.glob("*.py")):
+            self.assertNotIn('" · "', path.read_text(encoding="utf-8"), path.name)
         self.assertIn('msgstr "Từ Flathub, khoảng %s."', po)
 
     def test_words_the_owner_turned_down(self) -> None:
