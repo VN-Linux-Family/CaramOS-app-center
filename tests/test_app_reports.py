@@ -17,6 +17,7 @@ from caramos_app_center import app_logs, app_reports, app_requests
 from caramos_app_center.app_reports import Draft, ReportStatus, ReportStore, Subject
 from caramos_app_center.app_requests import RequestError
 from caramos_app_center.catalog import apt_app, flathub_app
+from test_search_view import NEEDS_GTK
 
 ID1 = "a" * 32
 ID2 = "b" * 32
@@ -436,6 +437,7 @@ class LoginTests(TempHome):
         popen.assert_called_once()
 
 
+@NEEDS_GTK   # ui/report.py imports libadwaita
 class SourceWordsTests(unittest.TestCase):
     def test_how_an_app_is_installed_reads_as_words(self) -> None:
         from caramos_app_center.ui.report import source_words
