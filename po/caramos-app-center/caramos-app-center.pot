@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-12 18:40+0700\n"
+"POT-Creation-Date: 2026-12-12 19:01+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -59,8 +59,8 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:149
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:167
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:243
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:338
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:246
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:341
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:203
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:262
 msgid "Sign in"
@@ -74,36 +74,28 @@ msgstr ""
 msgid "Password"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:179
-msgid "Sign in with the web browser"
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:181
-msgid "Uses the VNLF account you are signed in with in the web browser"
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:185
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:176
 msgid "Continue with Google"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:185
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:176
 msgid "Continue with Discord"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:190
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:181
 msgid "Opens the web browser to sign in"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:196
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:187
 msgid "Create an account"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:196
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:187
 msgid "Forgot the password?"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:200
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:365
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:191
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:368
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:70
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:354
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:265
@@ -112,15 +104,23 @@ msgstr ""
 msgid "Open %s in the web browser"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:204
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:195
 msgid "or"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:215
-msgid "Finish signing in in the web browser"
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:202
+msgid "Sign in with VNLF SSO"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:206
+msgid "Uses the VNLF account you are signed in with in the web browser"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:218
+msgid "Finish signing in in the web browser"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:221
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:156
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/cleanup.py:140
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:42
@@ -132,48 +132,48 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:243
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:246
 msgid "Signing in…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:339
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:342
 msgid "Suggest apps, back up to the account"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:340
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:343
 msgid "Sign in with your VNLF account"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:343
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:346
 msgid "Signed in"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:344
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:347
 msgid "Your VNLF account"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:360
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:363
 msgid "Email not confirmed yet: suggesting apps and backups need it."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:361
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:364
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:385
 msgid "Send the confirmation email again"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:364
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:367
 msgid "Manage the account"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:368
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:371
 msgid "Sign out"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:380
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:383
 msgid "Sent a moment ago. Check the mailbox."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:386
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:389
 msgid "Sent. Check the mailbox."
 msgstr ""
 
