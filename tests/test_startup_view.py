@@ -203,6 +203,18 @@ class GroupsByRoleTests(unittest.TestCase):
                           "xfce4-tips-autostart.desktop"], apps)
         self.assertIn("xfce4-screensaver.desktop", system)
 
+    def test_the_apps_are_what_installeds_filter_counts(self):
+        # Installed's "Starts at login" filter counts the apps of the page's first group that are on (owner 12/12).
+        self.load("cinnamon")
+        (self.user / "zalo.desktop").write_text("[Desktop Entry]\nType=Application\nName=Zalo\nExec=zalo\n",
+                                                encoding="utf-8")
+        items = self.scan(CINNAMON)
+        apps = sorted(i.file_name for i in items if df.is_app(i))
+        self.assertEqual(apps, self.groups(CINNAMON)[0])
+        self.assertEqual(["flameshot.desktop", "zalo.desktop"], apps)
+        self.assertFalse(df.is_app(self.item(CINNAMON, "blueman.desktop")))
+        self.assertFalse(df.is_app(self.item(CINNAMON, "sticky.desktop")))
+
     def test_a_file_that_runs_nothing_is_left_out(self):
         # Linux Mint's /etc/xdg/xdg-xfce/autostart/xfce4-tips-autostart.desktop says only Hidden=true, over a program
         # that CaramOS does not install: the page showed "xfce4-tips-autostart" with a switch (12/12).
