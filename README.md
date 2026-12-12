@@ -36,7 +36,7 @@ caramos-app-center --first-run           autostart: mở trình chọn lần đ�
 - `windows_files.py` đọc tên phần mềm ghi trong phần version information của file (ProductName, FileDescription, CompanyName), chỉ đọc, không chạy gì. Luật tạo khoá tên giống `backend/src/lib/names.ts` của trang apps; test giữ các ca của trang.
 - Danh sách phần mềm thay thế lấy từ `GET https://apps-api.vietnamlinuxfamily.net/api/alternatives/export` (cộng đồng bình chọn trên trang), lưu một ngày trong `~/.cache/caramos-app-center/alternatives.json`; không có mạng thì dùng bản cũ trong cache, rồi tới bản đóng kèm gói (`usr/share/caramos-app-center/alternatives.json`).
 - Trang (`ui/windowspage.py`) hiện ứng dụng của App Center trước (mở đúng thẻ của nó: Zalo, Cốc Cốc, bộ văn phòng...), rồi tới ứng dụng Flathub khác (mở trang như liên kết cài). Ứng dụng đã có trên máy ghi "Đã cài", có nút Mở. UniKey, EVKey và các bộ gõ khác: trang nói CaramOS gõ tiếng Việt sẵn và dẫn tới trang hướng dẫn gõ.
-- Chưa ai biết phần mềm đó: phần "Nhờ cộng đồng tìm giúp" gửi `POST /api/installers/report` với tên file, tên ghi trong file và câu người dùng tự gõ (không bắt buộc), chỉ khi người dùng bấm Gửi. Ô "Luôn gửi tên các file cài Windows được mở trên máy này" mặc định tắt (`~/.config/caramos-app-center/windows-files.json`).
+- Chưa ai biết phần mềm đó: phần "Nhờ cộng đồng tìm giúp" gửi `POST /api/installers/report` với tên file, tên ghi trong file và câu người dùng tự gõ (không bắt buộc), chỉ khi người dùng bấm Gửi. Ô "Luôn gửi tên các file cài Windows bạn mở" mặc định tắt (`~/.config/caramos-app-center/windows-files.json`).
 - File Windows không phải file cài (.dll...) chỉ có một câu: CaramOS không mở được.
 
 ## Liên kết cài ứng dụng từ trang apps.vietnamlinuxfamily.net
