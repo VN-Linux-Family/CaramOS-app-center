@@ -68,6 +68,7 @@ class Backup:
     edition: str
     caramos: str
     created: str          # "YYYY-MM-DD HH:MM:SS", UTC, as the site keeps it
+    auto: bool = False    # saved by "Back up automatically": the computer's one automatic backup
 
 
 # --- The file -------------------------------------------------------------------------------------------------------
@@ -218,7 +219,8 @@ def _backup(raw: object) -> Backup | None:
     text = lambda key, most=64: " ".join(str(raw.get(key) or "").split())[:most]
     count = raw.get("app_count")
     return Backup(id=raw["id"], label=text("label", LABEL_MAX), app_count=count if isinstance(count, int) else 0,
-                  edition=text("edition"), caramos=text("caramos"), created=text("created_at"))
+                  edition=text("edition"), caramos=text("caramos"), created=text("created_at"),
+                  auto=raw.get("auto") is True)
 
 
 def backups(account: Account, *, http: Http = _http) -> list[Backup]:
@@ -242,13 +244,18 @@ def backup_text(account: Account, backup_id: str, *, http: Http = _http) -> str:
     return json.dumps(content)
 
 
-def save_backup(account: Account, label: str, content: Mapping, *, app_count: int = 0, http: Http = _http) -> Backup:
+def save_backup(account: Account, label: str, content: Mapping, *, app_count: int = 0, device: str = "",
+                http: Http = _http) -> Backup:
     """app_count: the apps as the person sees them (applist.export_count: openssh-client and openssh-server are one),
-    so the account's list says what the toast said; the site counts the items of the lists without it."""
+    so the account's list says what the toast said; the site counts the items of the lists without it. device: for an
+    automatic backup, the computer's hash (auto_backup.device_id); the site keeps one automatic backup per computer."""
 
     body = {"label": " ".join(label.split())[:LABEL_MAX], "content": dict(content)}
     if app_count > 0:
         body["app_count"] = app_count
+    if device:
+        body["auto"] = True
+        body["device"] = device
     answer = http("POST", _url("/backups"), body, account.token)
     backup = _backup(answer.get("backup")) if isinstance(answer, Mapping) else None
     if backup is None:

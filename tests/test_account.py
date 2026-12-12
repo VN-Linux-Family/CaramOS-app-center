@@ -447,5 +447,139 @@ class BackUpToAccountTests(GtkCase, TempHome):
         self.assertEqual(2, len(done))   # the page's button is not left at Backing up…
 
 
+
+class AutoBackupTests(TempHome):
+    """Back up automatically (owner 2026-12-12): auto_backup.py."""
+
+    def test_the_switch_is_for_one_account_and_survives_a_new_token(self) -> None:
+        from caramos_app_center import auto_backup
+
+        self.assertFalse(auto_backup.is_on(auto_backup.load(), signed_in()))
+        auto_backup.switched(True, signed_in())
+        settings = auto_backup.load()
+        self.assertTrue(auto_backup.is_on(settings, replace(signed_in(), token="tok-2")))
+        self.assertFalse(auto_backup.is_on(settings, replace(signed_in(), email="khac@example.com")))
+        self.assertFalse(auto_backup.is_on(settings, None))
+        self.assertEqual(0o600, stat.S_IMODE(auto_backup.settings_file().stat().st_mode))
+        auto_backup.saved(settings, "abc")
+        self.assertEqual("abc", auto_backup.load().digest)
+        auto_backup.switched(False, signed_in())
+        self.assertEqual(auto_backup.Settings(False, "lan@example.com", ""), auto_backup.load())
+
+    def test_the_device_is_a_hash_of_the_machine_id_and_the_digest_ignores_order_and_time(self) -> None:
+        from caramos_app_center import auto_backup
+
+        device = auto_backup.device_id(lambda: "d41d8cd98f00b204e9800998ecf8427e\n")
+        self.assertRegex(device, "^[0-9a-f]{32}$")
+        self.assertNotIn("d41d8cd98f00b204e9800998ecf8427e", device)
+        self.assertEqual("", auto_backup.device_id(lambda: ""))
+        self.assertEqual("", auto_backup.device_id(lambda: (_ for _ in ()).throw(OSError("no file"))))
+        one = {"catalog": ["zalo", "ventoy"], "apt": ["gparted"], "exported": "2026-12-12T10:00", "caramos": "1.5.4"}
+        two = {"catalog": ["ventoy", "zalo"], "flathub": [], "apt": ["gparted"], "exported": "2026-12-13T08:00"}
+        self.assertEqual(auto_backup.digest(one), auto_backup.digest(two))
+        self.assertNotEqual(auto_backup.digest(one), auto_backup.digest({**two, "apt": []}))
+        self.assertFalse(auto_backup.has_apps({"catalog": [], "flathub": [], "apt": []}))
+
+    def test_an_automatic_backup_sends_the_device(self) -> None:
+        site = FakeSite({("POST", "/backups"): {"backup": {"id": ID1, "label": "may", "app_count": 1, "auto": True,
+                                                           "created_at": "2026-12-12 03:00:00"}}})
+        content = {"format": "caramos-apps", "version": 1, "catalog": ["ventoy"]}
+        backup = account.save_backup(signed_in(), "may", content, app_count=1, device="d" * 32, http=site)
+        self.assertTrue(backup.auto)
+        self.assertEqual({"label": "may", "content": content, "app_count": 1, "auto": True, "device": "d" * 32},
+                         site.calls[-1][2])
+
+
+@NEEDS_DISPLAY
+class AutoBackUpRunTests(GtkCase, TempHome):
+    """The window's side: AppListActions.auto_back_up after a scan, and the switch on Back up apps."""
+
+    CONTENT = {"format": "caramos-apps", "version": 1, "catalog": ["ventoy"], "flathub": [], "apt": []}
+
+    def setUp(self) -> None:
+        GtkCase.setUp(self)
+        TempHome.setUp(self)
+
+    def actions(self, site: FakeSite):
+        from caramos_app_center.ui.account import AccountState
+        from caramos_app_center.ui.applist_actions import AppListActions
+
+        account.save(signed_in())
+        self.state = AccountState(http=site)
+
+        class Inventory:
+            inventory = type("Scan", (), {"entries": ()})()
+            loading = False
+
+        window = type("Window", (), {"inventory": Inventory()})()
+        return AppListActions(window)
+
+    def run_once(self, actions, content) -> list:
+        saved = []
+        with patch("caramos_app_center.applist_flow.export_document",
+                   lambda entries, now, environ: (json.dumps(content), 1)), \
+                patch("caramos_app_center.auto_backup.device_id", lambda: "d" * 32), \
+                patch("caramos_app_center.account.computer_name", lambda: "may"):
+            actions.auto_back_up(self.state, on_saved=lambda: saved.append(True))
+            wait_for(lambda: not actions.auto_running)
+        return saved
+
+    def test_it_saves_once_per_change_and_only_with_the_switch_on(self) -> None:
+        from caramos_app_center import auto_backup
+
+        row = {"id": ID1, "label": "may", "app_count": 1, "auto": True, "created_at": "2026-12-12 03:00:00"}
+        site = FakeSite({("POST", "/backups"): {"backup": row}})
+        actions = self.actions(site)
+        self.assertEqual([], self.run_once(actions, self.CONTENT))   # the switch is off
+        self.assertEqual([], site.calls)
+        auto_backup.switched(True, signed_in())
+        self.assertEqual([True], self.run_once(actions, self.CONTENT))
+        self.assertEqual(("POST", "/backups"), site.calls[-1][:2])
+        self.assertEqual((True, "d" * 32), (site.calls[-1][2]["auto"], site.calls[-1][2]["device"]))
+        self.assertEqual([], self.run_once(actions, {**self.CONTENT, "exported": "later"}))   # the same apps
+        self.assertEqual(1, len(site.calls))
+        self.assertEqual([True], self.run_once(actions, {**self.CONTENT, "apt": ["gparted"]}))
+        self.assertEqual(2, len(site.calls))
+        self.assertEqual([], self.run_once(actions, {**self.CONTENT, "catalog": []}))   # nothing installed: kept
+        self.assertEqual(2, len(site.calls))
+
+    def test_a_failure_is_quiet_and_tried_again_next_time(self) -> None:
+        from caramos_app_center import auto_backup
+
+        site = FakeSite({("POST", "/backups"): AccountError("network")})
+        actions = self.actions(site)
+        auto_backup.switched(True, signed_in())
+        self.assertEqual([], self.run_once(actions, self.CONTENT))
+        self.assertEqual("", auto_backup.load().digest)
+        site.answers[("POST", "/backups")] = {"backup": {"id": ID1, "label": "may", "app_count": 1, "auto": True,
+                                                         "created_at": "2026-12-12 03:00:00"}}
+        self.assertEqual([True], self.run_once(actions, self.CONTENT))
+
+    def test_the_switch_on_back_up_apps(self) -> None:
+        from caramos_app_center import auto_backup
+        from caramos_app_center.ui.account import AccountState
+        from caramos_app_center.ui.listspage import ListsView
+
+        account.save(signed_in())
+        auto = {**{"id": ID2, "label": "may", "edition": "xfce", "caramos": "1.5.4.7", "app_count": 2,
+                   "created_at": "2026-12-12 03:00:00"}, "auto": True}
+        site = FakeSite({("GET", "/backups"): {"backups": [auto]}})
+        state = AccountState(http=site)
+        turned = []
+        view = ListsView(account_state=state, on_back_up=lambda done: None, on_install=lambda text: None,
+                         on_auto=turned.append)
+        window = self.Gtk.Window(child=view)
+        self.addCleanup(window.destroy)
+        view.refresh()
+        wait_for(lambda: view.backups is not None)
+        self.assertFalse(view.auto_row.get_active())
+        self.assertTrue(any(t.startswith("Automatic · 2 apps · ") for t in self.labels(view)), self.labels(view))
+        view.auto_row.set_active(True)
+        self.assertEqual([True], turned)
+        auto_backup.switched(True, signed_in())
+        view._draw()
+        self.assertTrue(view.auto_row.get_active())
+
+
 if __name__ == "__main__":
     unittest.main()

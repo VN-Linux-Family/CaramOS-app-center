@@ -112,6 +112,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.history_view = None
         self.cleanup_view = None
         self.requests_view = None
+        self.lists_view = None
 
         # Suggestions, one page at a time; the sections built so far, in the order they opened; the open one.
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=220)
@@ -275,7 +276,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         self.lists_view = ListsView(account_state=self.account,
                                     on_back_up=lambda done: self.app_lists.export_to_account(self.account, done),
-                                    on_install=self.app_lists.open_text)
+                                    on_install=self.app_lists.open_text, on_auto=self._auto_backup_switched)
         return self.lists_view
 
     def _cleanup_page(self) -> Gtk.Widget:
@@ -1388,6 +1389,20 @@ class MainWindow(Adw.ApplicationWindow):
         if self.history_view is not None:
             self.history_view.refresh()
         self.app_lists.on_inventory()
+        self.app_lists.auto_back_up(self.account, on_saved=self._auto_backed_up)
+
+    def _auto_backup_switched(self, on: bool) -> None:
+        from .. import auto_backup
+
+        if self.account.account is None:
+            return
+        auto_backup.switched(on, self.account.account)
+        if on:
+            self.app_lists.auto_back_up(self.account, on_saved=self._auto_backed_up)
+
+    def _auto_backed_up(self) -> None:
+        if self.lists_view is not None and self.section == "lists":
+            self.lists_view.refresh()   # the automatic backup shows with its new time
 
     def _on_map(self, _window) -> None:
         if self.hidden_install or self.hidden_job:
