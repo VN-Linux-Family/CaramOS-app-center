@@ -1,0 +1,16 @@
+{
+  "kind": "vendor-apt",
+  "name": "TablePlus",
+  "key": {
+    "url": "https://deb.tableplus.com/apt.tableplus.com.gpg.key",
+    "fingerprints": ["211438D2880D8D98E100B1412A17818B38772786"],
+    "path": "/etc/apt/keyrings/tableplus.asc"
+  },
+  "source": {
+    "path": "/etc/apt/sources.list.d/tableplus.list",
+    "uris": "https://deb.tableplus.com/debian",
+    "suites": "tableplus",
+    "components": "main"
+  },
+  "packages": ["tableplus"]
+}

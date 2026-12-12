@@ -164,7 +164,9 @@ class SpecTests(unittest.TestCase):
     def test_the_shipped_specs_load_and_match_the_catalog(self):
         catalog = load_catalog(CATALOG, recipe_dir=DATA / "recipes")
         names = sorted(p.stem for p in SPECS.glob("*.json"))
-        self.assertEqual(["anythingllm", "claude-code", "codex", "lm-studio", "notion", "vscode", "zed"], names)
+        self.assertEqual(["anythingllm", "beekeeper-studio", "claude-code", "codex", "dbeaver", "heidisql", "lm-studio",
+                          "mongodb-compass", "navicat-premium-lite", "notion", "pgadmin4", "tableplus", "vscode", "zed"],
+                         names)
         by_recipe = {app.recipe: app for app in catalog.apps.values() if app.method == "recipe"}
         for name in names:
             with self.subTest(spec=name):
@@ -180,7 +182,9 @@ class SpecTests(unittest.TestCase):
         # The owner's rule (12/12): the developer's own package wins, and its Flathub copy is not offered next to it.
         catalog = load_catalog(CATALOG, recipe_dir=DATA / "recipes")
         for flathub_id, app_id in (("com.visualstudio.code", "vscode"), ("ai.lmstudio.lm-studio", "lm-studio"),
-                                   ("dev.zed.Zed", "zed"), ("com.notion.app.desktop.notion", "notion")):
+                                   ("dev.zed.Zed", "zed"), ("com.notion.app.desktop.notion", "notion"),
+                                   ("io.dbeaver.DBeaverCommunity", "dbeaver"), ("io.beekeeperstudio.Studio", "beekeeper-studio"),
+                                   ("org.pgadmin.pgadmin4", "pgadmin4"), ("com.mongodb.Compass", "mongodb-compass")):
             self.assertEqual(app_id, catalog.app_for_flathub_id(flathub_id).id)
             self.assertEqual(app_id, catalog.app_for_site(flathub_id, "x").id)
         self.assertEqual({"flatpak": "com.notion.app.desktop.notion"}, dict(catalog.app("notion").detect))
@@ -232,6 +236,9 @@ class SpecTests(unittest.TestCase):
         self.broken("anythingllm", lambda r: r["launcher"].update(exec="other.AppImage"))
         self.broken("notion", lambda r: r.update(flatpakref="https://example.com/notion.flatpakref"))
         self.broken("notion", lambda r: r.update(app="notion"))
+        # A flat repository (suites ending in /) has no components; any other has them.
+        self.broken("dbeaver", lambda r: r["source"].update(components="main"))
+        self.broken("vscode", lambda r: r["source"].pop("components"))
 
     def test_an_npm_cli(self):
         raw = raw_spec("codex")
@@ -378,6 +385,36 @@ class VendorAptTests(KindCase):
         self.assertIn("Terminal=false\n", entry)
         install.remove(self.ctx, claude)
         self.assertFalse(self.file("/usr/share/applications/caramos-claude-code.desktop").exists())
+
+
+    def test_a_flat_repository_has_no_components(self):
+        dbeaver = spec.load(SPECS / "dbeaver.json")
+        self.assertTrue(dbeaver.source.flat)
+        key = b"-----BEGIN PGP PUBLIC KEY BLOCK-----\ndbeaver\n"
+        self.fetch.data_by_url[dbeaver.key.url] = key
+        self.keys[key] = list(dbeaver.key.fingerprints)
+        install.install(self.ctx, dbeaver)
+        self.assertIn("deb [arch=amd64 signed-by=/etc/apt/keyrings/dbeaver.asc] https://dbeaver.io/debs/dbeaver-ce /\n",
+                      self.file("/etc/apt/sources.list.d/dbeaver.list").read_text())
+        self.assertIn("dbeaver-ce", self.fake.installed)
+        source = replace(dbeaver.source, path="/etc/apt/sources.list.d/dbeaver.sources")
+        self.assertIn("Suites: /\nArchitectures: amd64\n", install._source_text(replace(dbeaver, source=source)))
+        install.remove(self.ctx, dbeaver)
+        self.assertFalse(self.file("/etc/apt/sources.list.d/dbeaver.list").exists())
+
+    def test_beekeepers_own_source_file_keeps_its_script_from_adding_another(self):
+        # Its postinst stops at once when /etc/apt/sources.list.d/beekeeper-studio-app.list is there; otherwise it adds
+        # its key to apt's old global keyring with apt-key and writes that file itself.
+        beekeeper = spec.load(SPECS / "beekeeper-studio.json")
+        self.assertEqual("/etc/apt/sources.list.d/beekeeper-studio-app.list", beekeeper.source.path)
+        key = b"-----BEGIN PGP PUBLIC KEY BLOCK-----\nbeekeeper\n"
+        self.fetch.data_by_url[beekeeper.key.url] = key
+        self.keys[key] = list(beekeeper.key.fingerprints)
+        self.write("/etc/apt/sources.list.d/beekeeper-studio.list", "deb https://deb.beekeeperstudio.io stable main\n")
+        install.install(self.ctx, beekeeper)
+        self.assertFalse(self.file("/etc/apt/sources.list.d/beekeeper-studio.list").exists())
+        self.assertIn("https://deb.beekeeperstudio.io stable main\n",
+                      self.file("/etc/apt/sources.list.d/beekeeper-studio-app.list").read_text())
 
 
 class VendorDebTests(KindCase):
