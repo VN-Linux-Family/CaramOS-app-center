@@ -1547,7 +1547,7 @@ class MainWindow(Adw.ApplicationWindow):
                                            failed) % failed)
         else:
             notification.set_body(_("Your apps are installed and ready in the menu."))
-        notification.set_icon(Gio.ThemedIcon.new("caramos-logo"))
+        notification.set_icon(Gio.ThemedIcon.new("caramos-app-center"))
         application.send_notification("installed", notification)
         application.release()
         self.close()
@@ -1565,7 +1565,7 @@ class MainWindow(Adw.ApplicationWindow):
         if self.jobs.last_result is not None:   # work with nothing to report (a removal's check) says nothing
             notification = Gio.Notification.new(_("CaramOS App Center"))
             notification.set_body(finished_text(self.jobs.last_result))
-            notification.set_icon(Gio.ThemedIcon.new("caramos-logo"))
+            notification.set_icon(Gio.ThemedIcon.new("caramos-app-center"))
             application.send_notification("finished", notification)
         application.release()
         self.close()

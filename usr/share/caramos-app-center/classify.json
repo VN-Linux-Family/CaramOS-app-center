@@ -667,6 +667,7 @@
     }
   },
   "icons": {
+    "caramos-ota": "caramos-logo",
     "cinnamon-settings-daemon": "preferences-desktop"
   },
   "sections": {

@@ -33,7 +33,7 @@ def section_title(section: str) -> str:
 
 
 def about_dialog() -> Adw.AboutDialog:
-    return Adw.AboutDialog(application_name=_("CaramOS App Center"), application_icon="caramos-logo",
+    return Adw.AboutDialog(application_name=_("CaramOS App Center"), application_icon="caramos-app-center",
                            version=problem._version(), developer_name="Vietnam Linux Family",
                            license_type=Gtk.License.GPL_3_0)
 

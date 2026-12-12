@@ -328,6 +328,16 @@ class GroupingTests(unittest.TestCase):
         self.assertEqual("preferences-desktop", e.icon)
         self.assertEqual(explained("cinnamon-settings-daemon"), e.explanation)
 
+    def test_caramos_updates_has_the_caramos_logo_not_a_terminal(self) -> None:
+        # caramos-ota's first launcher by name is caramos-audit (Icon=utilities-terminal): Startup apps showed
+        # "CaramOS updates" with a terminal (VM check 13/12). classify.json "icons" gives it the logo of the Update Center.
+        srcs = sources(packages={"caramos-ota": pkg("caramos-ota")}, baseline={"caramos-ota"},
+                       launchers=[launcher("caramos-audit.desktop", icon="utilities-terminal"),
+                                  launcher("caramos-update-center.desktop", icon="caramos-logo")],
+                       owners={"/usr/share/applications/caramos-audit.desktop": "caramos-ota",
+                               "/usr/share/applications/caramos-update-center.desktop": "caramos-ota"})
+        self.assertEqual("caramos-logo", entries(srcs)["deb:caramos-ota"].icon)
+
     def test_the_welcome_screen_says_caramos_not_linux_mint(self) -> None:
         # Mint's launcher comment is "Introduction to Linux Mint"; CaramOS rebrands the screen itself.
         srcs = sources(packages={"mintwelcome": pkg("mintwelcome")}, baseline={"mintwelcome"},
