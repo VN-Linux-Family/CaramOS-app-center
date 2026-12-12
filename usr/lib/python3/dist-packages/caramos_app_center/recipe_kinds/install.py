@@ -24,6 +24,7 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 import tarfile
 import zipfile
 from pathlib import Path
@@ -391,11 +392,49 @@ def _unpack_zip(archive: Path, destination: Path) -> None:
             os.chmod(target, 0o755 if mode & 0o111 else 0o644)
 
 
-def unpack(archive: Path, destination: Path) -> None:
-    """A .zip, or a tar archive in any compression tarfile reads (.tar.gz, .tar.xz)."""
+ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
 
+
+def _unpack_tar_zst(archive: Path, destination: Path) -> None:
+    """A .tar.zst (Ollama's): Python's tarfile has no zstd before 3.14, so zstd decompresses it into a stream that
+    tarfile reads member by member, with the same limits and the same "data" filter."""
+
+    if shutil.which("zstd") is None:
+        raise RecipeError("zstd is missing: it unpacks the download")
+    process = subprocess.Popen(["zstd", "-dc", "--", str(archive)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               stdin=subprocess.DEVNULL)
+    assert process.stdout is not None
+    count = size = 0
+    try:
+        with tarfile.open(fileobj=process.stdout, mode="r|") as tar:
+            for member in tar:
+                count += 1
+                size += member.size
+                if count > MAX_MEMBERS or size > MAX_UNPACKED:
+                    raise RecipeError("the archive is too large")
+                try:
+                    tar.extract(member, destination, filter="data")
+                except tarfile.FilterError as exc:
+                    raise RecipeError(f"the archive holds a file it may not: {exc}") from exc
+    except tarfile.TarError as exc:
+        raise RecipeError(f"the archive could not be read: {exc}") from exc
+    finally:
+        process.stdout.close()
+        process.kill()
+        returncode = process.wait()
+    if returncode not in (0, -9) or count == 0:
+        raise RecipeError("zstd could not unpack the download")
+
+
+def unpack(archive: Path, destination: Path) -> None:
+    """A .zip, a tar archive in any compression tarfile reads (.tar.gz, .tar.xz), or a .tar.zst."""
+
+    with archive.open("rb") as handle:
+        start = handle.read(4)
     if zipfile.is_zipfile(archive):
         _unpack_zip(archive, destination)
+    elif start == ZSTD_MAGIC:
+        _unpack_tar_zst(archive, destination)
     elif tarfile.is_tarfile(archive):
         _unpack_tar(archive, destination)
     else:
@@ -453,8 +492,73 @@ def _swap_in(ctx: Context, spec: Spec, staging: Path) -> None:
     remove_path(old)
 
 
+# --- a service (Ollama's server)
+
+def _check_service(ctx: Context, spec: Spec) -> None:
+    service = spec.service
+    if service is None:
+        return
+    unit = ctx.path(service.unit)
+    if (unit.exists() or unit.is_symlink()) and not (is_ours(unit) and f"{MARK}={spec.recipe}" in unit.read_text()):
+        raise RecipeError(f"{service.unit} is there already and is not the App Center's")
+    if not _user_exists(ctx, service.user) and ctx.path(service.home).exists():
+        raise RecipeError(f"{service.home} is there already, without its user {service.user}")
+
+
+def _user_exists(ctx: Context, user: str) -> bool:
+    return ctx.run(["getent", "passwd", user], capture=True).returncode == 0
+
+
+def _service_text(spec: Spec) -> str:
+    service = spec.service
+    assert service is not None
+    program = spec.app_dir / service.exec   # plain characters only (spec.py)
+    return (f"# {MARK}={spec.recipe}: {spec.name}, installed by the CaramOS App Center.\n"
+            f"[Unit]\nDescription={service.description}\nAfter=network-online.target\n\n"
+            f"[Service]\nExecStart={program}{' ' + service.args if service.args else ''}\n"
+            f"User={service.user}\nGroup={service.user}\nRestart=always\nRestartSec=3\n"
+            f'Environment="PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"\n\n'
+            f"[Install]\nWantedBy=multi-user.target\n")
+
+
+def _start_service(ctx: Context, spec: Spec, before: dict) -> bool:
+    """The user (made when missing, as the developer's docs make it), the unit, and the service (re)started. Returns
+    whether the App Center made the user, now or at an earlier install."""
+
+    service = spec.service
+    assert service is not None
+    made = bool(before.get("service_user"))
+    if not _user_exists(ctx, service.user):
+        ctx.must(["useradd", "-r", "-s", "/bin/false", "-U", "-m", "-d", service.home, service.user],
+                 f"useradd could not make the user {service.user}")
+        made = True
+    write_file(ctx.path(service.unit), _service_text(spec))
+    ctx.must(["systemctl", "daemon-reload"], "systemctl daemon-reload did not work")
+    ctx.must(["systemctl", "enable", f"{service.name}.service"], f"systemctl could not enable {service.name}")
+    ctx.must(["systemctl", "restart", f"{service.name}.service"], f"systemctl could not start {service.name}")
+    ctx.say(f"The {service.name} service runs as the user {service.user}")
+    return made
+
+
+def _stop_service(ctx: Context, spec: Spec, state: dict) -> None:
+    service = spec.service
+    assert service is not None
+    unit = ctx.path(service.unit)
+    if is_ours(unit) and f"{MARK}={spec.recipe}" in unit.read_text():
+        ctx.run(["systemctl", "disable", "--now", f"{service.name}.service"])
+        unit.unlink()
+        ctx.run(["systemctl", "daemon-reload"])
+    if state.get("service_user") and _user_exists(ctx, service.user):
+        ctx.run(["userdel", service.user])
+        if ctx.run(["getent", "group", service.user], capture=True).returncode == 0:   # userdel takes it on Ubuntu
+            ctx.run(["groupdel", service.user])
+        if remove_path(ctx.path(service.home)):
+            ctx.say(f"Deleted {service.home}")
+
+
 def install_archive(ctx: Context, spec: Spec) -> None:
     _check_commands(ctx, spec)
+    _check_service(ctx, spec)
     _real_dir(ctx, APPS_DIR)
     install_needs(ctx, spec)
     staging = ctx.path(APPS_DIR / f".{spec.recipe}.new")
@@ -483,7 +587,10 @@ def install_archive(ctx: Context, spec: Spec) -> None:
     _write_commands(ctx, spec)
     if spec.apparmor:
         write_apparmor(ctx, spec)
-    _finish(ctx, spec, version=release.version, url=release.url, host=latest.url_host(final), sha256=sha256)
+    extra = {}
+    if spec.service is not None:
+        extra["service_user"] = _start_service(ctx, spec, read_state(ctx, spec))
+    _finish(ctx, spec, version=release.version, url=release.url, host=latest.url_host(final), sha256=sha256, **extra)
 
 
 def _install_npm(ctx: Context, spec: Spec, staging: Path) -> tuple[latest.Release, str, str]:
@@ -507,6 +614,8 @@ def _install_npm(ctx: Context, spec: Spec, staging: Path) -> tuple[latest.Releas
 
 
 def remove_archive(ctx: Context, spec: Spec) -> None:
+    if spec.service is not None:
+        _stop_service(ctx, spec, read_state(ctx, spec))
     remove_apparmor(ctx, spec)
     _remove_commands(ctx, spec)
     for path in (spec.app_dir, spec.app_dir.with_name(f".{spec.recipe}.new"), spec.app_dir.with_name(f".{spec.recipe}.old")):

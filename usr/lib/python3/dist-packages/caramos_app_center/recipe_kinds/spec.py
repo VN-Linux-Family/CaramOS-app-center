@@ -41,8 +41,8 @@ KIND_KEYS = {
     "vendor-apt": {"key", "source", "packages", "debconf", "vendor_files"},
     "vendor-deb": {"download", "package", "debconf", "vendor_files"},
     "appimage": {"download", "file", "apparmor", "env"},
-    "archive": {"download", "check", "commands", "env", "apparmor"},
-    "cli": {"download", "npm", "check", "commands", "env"},
+    "archive": {"download", "check", "commands", "env", "apparmor", "service"},
+    "cli": {"download", "npm", "check", "commands", "env", "service"},
     "vendor-flatpak": {"flatpakref", "hosts", "fingerprints", "app", "branch", "remote"},
 }
 REQUIRED_KEYS = {
@@ -78,7 +78,7 @@ ICON_FILE_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{0,60}\.(png|svg)$")
 VERSION_FROM = ("url", "text")
 # A GitHub release asset is on github.com and redirects to GitHub's file servers.
 GITHUB_HOSTS = ("github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
-ARCHIVE_SUFFIXES = (".tar.gz", ".tgz", ".tar.xz", ".zip")
+ARCHIVE_SUFFIXES = (".tar.gz", ".tgz", ".tar.xz", ".tar.zst", ".zip")
 # Where a spec may write or delete. Every path is absolute and plain (no "..", no "//").
 APT_SOURCE_DIR = "/etc/apt/sources.list.d/"
 APT_KEY_DIRS = ("/etc/apt/keyrings/",)
@@ -86,6 +86,10 @@ VENDOR_FILE_DIRS = ("/etc/apt/sources.list.d/", "/etc/apt/keyrings/", "/usr/shar
                     "/etc/cron.daily/", "/etc/default/")
 PURGE_DIRS = ("/etc/", "/opt/", "/var/lib/", "/usr/share/applications/")
 FILE_DIRS = ("/etc/",)
+SERVICE_DIR = Path("/etc/systemd/system")
+# Where a service's system user may have its home (its data: Ollama's models). It is deleted with the user.
+SERVICE_HOME_DIRS = ("/usr/share/", "/var/lib/")
+SERVICE_ARGS_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._=:-]{0,40}( [A-Za-z0-9][A-Za-z0-9._=:-]{0,40}){0,5}$")
 
 
 class SpecError(ValueError):
@@ -203,6 +207,25 @@ class AptSource:
 
 
 @dataclass(frozen=True)
+class Service:
+    """A system service the app runs (Ollama's server), as its developer's manual install sets it up: a systemd unit
+    /etc/systemd/system/<name>.service that runs exec (a program in the app's folder) with args, as a system user of
+    its own whose home is its data. The unit, the user and the home go with the app; a user that was there before
+    stays."""
+
+    name: str
+    description: str
+    exec: str
+    args: str
+    user: str
+    home: str
+
+    @property
+    def unit(self) -> Path:
+        return SERVICE_DIR / f"{self.name}.service"
+
+
+@dataclass(frozen=True)
 class ConfigFile:
     """A setting the app reads from /etc (Codex: no update check of its own). Written only when there is no such file;
     removed with the app only when nobody changed it."""
@@ -235,6 +258,7 @@ class Spec:
     commands: Mapping[str, str] = field(default_factory=dict)
     env: Mapping[str, str] = field(default_factory=dict)
     npm: Npm | None = None
+    service: Service | None = None
     # vendor-flatpak
     flatpakref: str = ""
     hosts: tuple[str, ...] = ()
@@ -568,6 +592,22 @@ def parse(recipe: str, raw: object) -> Spec:
                               for name, target in commands.items()}
     if "env" in raw:
         values["env"] = _env(raw["env"], f"{where}.env")
+    if "service" in raw:
+        service = raw["service"]
+        _need(isinstance(service, Mapping), f"{where}.service must be an object")
+        assert isinstance(service, Mapping)
+        _keys(service, {"name", "description", "exec", "args", "user", "home"},
+              {"name", "description", "exec", "user", "home"}, f"{where}.service")
+        home = _abs_path(service["home"], f"{where}.service.home", SERVICE_HOME_DIRS)
+        _need(home.count("/") == 3 and not home.endswith("/"), f"{where}.service.home is a folder right in "
+                                                                 f"{' or '.join(SERVICE_HOME_DIRS)}")
+        values["service"] = Service(
+            _text(service["name"], f"{where}.service.name", NAME_RE),
+            _text(service["description"], f"{where}.service.description", DESKTOP_TEXT_RE),
+            _text(_rel_path(service["exec"], f"{where}.service.exec"), f"{where}.service.exec",
+                  re.compile(r"^[A-Za-z0-9._/-]{1,120}$")),
+            _text(service["args"], f"{where}.service.args", SERVICE_ARGS_RE) if "args" in service else "",
+            _text(service["user"], f"{where}.service.user", re.compile(r"^[a-z][a-z0-9-]{1,30}$")), home)
     if kind == "vendor-flatpak":
         values["flatpakref"] = https_url(raw["flatpakref"], f"{where}.flatpakref")
         values["hosts"] = hosts = _list(raw["hosts"], f"{where}.hosts", HOST_RE)

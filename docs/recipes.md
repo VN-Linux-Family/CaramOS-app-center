@@ -220,6 +220,17 @@ lists is refused.
   install script, if there is one: the page it downloads from is the one to use.
 - `commands`: links in `/usr/local/bin` (`name: path inside the folder`). With `env`, they are small wrapper scripts
   instead. A command file that is not the App Center's stops the install.
+- `.tar.zst` archives (Ollama's) are decompressed by `zstd` (put it in `needs`) and read by tarfile as a stream, with
+  the same limits and the same `data` filter.
+- `service` (archive or cli): a system service the app runs, as the developer's manual install sets it up (Ollama:
+  docs.ollama.com/linux). `{"name": "ollama", "description": "Ollama Service", "exec": "bin/ollama", "args": "serve",
+  "user": "ollama", "home": "/usr/share/ollama"}`: the user is made with `useradd -r -s /bin/false -U -m -d <home>`
+  when missing, the unit `/etc/systemd/system/<name>.service` runs `exec` from the app's folder as that user (After
+  network-online.target, Restart=always, WantedBy multi-user.target), and install enables and restarts it, so an update
+  restarts the service. Remove stops and deletes the unit; when the App Center made the user, it deletes the user, the
+  group and the home (the developer's uninstall steps do the same; say so in `remove_note`, since the home holds the
+  downloads). A unit that is not the App Center's, or a home without its user, stops the install. `home` is a folder
+  right in `/usr/share/` or `/var/lib/`.
 - `env`: variables for the app, set in the menu entry and the command wrappers. Use it to switch off the app's own
   updater, which cannot write to `/opt` anyway (Zed: `ZED_UPDATE_EXPLANATION`). Find the variable or setting in the
   developer's docs or source code. Then say in the catalog text that the App Center updates it.

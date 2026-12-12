@@ -30,7 +30,7 @@ class ShippedCatalogTests(unittest.TestCase):
                           "crush", "docker", "postman", "hoppscotch", "insomnia", "tabby", "termius", "devin-desktop",
                           "devin-cli", "kiro", "gitkraken", "goose", "opencode", "opencode-desktop", "signal",
                           "element", "mattermost", "slack", "rocketchat", "wechat", "teamviewer", "copilot-cli",
-                          "kilo", "cline", "antigravity-cli", "antigravity-ide", "android-studio"},
+                          "kilo", "cline", "antigravity-cli", "antigravity-ide", "android-studio", "ollama"},
                          recipes)
 
     def test_first_run_steps_offer_the_choices_from_issue_46(self) -> None:
