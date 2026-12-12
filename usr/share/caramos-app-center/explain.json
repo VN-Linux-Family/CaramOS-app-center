@@ -62,7 +62,7 @@
       "en": "Shows the password prompt when an app needs administrator rights."
     },
     "nvidia-prime-applet": {
-      "vi": "Biểu tượng ở khay hệ thống để chuyển giữa card NVIDIA và card đồ họa tích hợp.",
+      "vi": "Biểu tượng trên thanh tác vụ để chuyển giữa card NVIDIA và card đồ họa tích hợp.",
       "en": "A tray icon to switch between the NVIDIA card and the built-in graphics."
     },
     "xdg-user-dirs": {
@@ -74,7 +74,7 @@
       "en": "Asks whether to rename your personal folders when you change the language."
     },
     "xapp-sn-watcher.desktop": {
-      "vi": "Giúp biểu tượng của ứng dụng hiện đúng ở khay hệ thống.",
+      "vi": "Giúp biểu tượng của ứng dụng hiện đúng trên thanh tác vụ.",
       "en": "Helps app icons appear in the system tray."
     },
     "light-locker": {
@@ -86,11 +86,11 @@
       "en": "Applies colour profiles to the screen so colours look right."
     },
     "network-manager-applet": {
-      "vi": "Biểu tượng Wi-Fi và mạng ở khay hệ thống, kèm cài đặt mạng nâng cao.",
+      "vi": "Biểu tượng Wi-Fi và mạng trên thanh tác vụ, kèm cài đặt mạng nâng cao.",
       "en": "The Wi-Fi and network icon in the system tray, with advanced network settings."
     },
     "blueman": {
-      "vi": "Biểu tượng Bluetooth ở khay hệ thống để ghép và kết nối thiết bị.",
+      "vi": "Biểu tượng Bluetooth trên thanh tác vụ để ghép và kết nối thiết bị.",
       "en": "The Bluetooth icon in the system tray, to pair and connect devices."
     },
     "accountsservice": {
@@ -252,7 +252,7 @@
       "en": "Reads the screen rotation and light sensors on laptops and tablets."
     },
     "indicator-sound": {
-      "vi": "Biểu tượng âm lượng ở khay hệ thống.",
+      "vi": "Biểu tượng âm lượng trên thanh tác vụ.",
       "en": "The sound level icon in the system tray."
     },
     "ipp-usb": {
@@ -380,7 +380,7 @@
       "en": "Reads text aloud for the screen reader."
     },
     "ssl-cert": {
-      "vi": "Tạo chứng chỉ SSL tự ký cho các máy chủ trên máy này.",
+      "vi": "Tạo chứng chỉ SSL tự ký cho các dịch vụ máy chủ cài trên máy.",
       "en": "Creates a self-signed SSL certificate for servers on this computer."
     },
     "sudo": {
@@ -476,7 +476,7 @@
       "en": "Lets the virtualisation host manage this virtual machine, for example to shut it down."
     },
     "veyon.service": {
-      "vi": "Cho máy giáo viên trong phòng máy xem và điều khiển máy này.",
+      "vi": "Cho máy giáo viên trong phòng máy xem và điều khiển máy bạn.",
       "en": "Lets the teacher's computer in the computer lab see and control this one."
     },
     "cinnamon": {
@@ -520,7 +520,7 @@
       "en": "Draws the wallpaper and the icons on the Xfce desktop."
     },
     "xfce4-panel": {
-      "vi": "Thanh tác vụ của Xfce với menu, cửa sổ đang mở và khay hệ thống.",
+      "vi": "Thanh tác vụ của Xfce, có menu, các cửa sổ đang mở và biểu tượng của ứng dụng.",
       "en": "The Xfce panel with the menu, open windows and the system tray."
     },
     "gui-ufw": {
@@ -736,9 +736,9 @@
       "en": "Runs containers for Docker and other tools."
     },
     "ssh.service": {
-      "vi": "Cho phép máy khác đăng nhập vào máy này qua SSH.",
+      "vi": "Cho máy khác đăng nhập vào máy bạn qua SSH.",
       "en": "Lets other computers log in to this one over SSH.",
-      "use_vi": "Từ máy khác, gõ ssh <tài khoản>@<địa chỉ IP của máy này>. Tệp cấu hình là /etc/ssh/sshd_config.",
+      "use_vi": "Từ máy khác, gõ ssh <tài khoản>@<địa chỉ IP của máy bạn>. Tệp cấu hình là /etc/ssh/sshd_config.",
       "use_en": "From another computer, type ssh <account>@<this computer's IP address>. Its configuration file is /etc/ssh/sshd_config."
     },
     "openssh-client": {
@@ -752,7 +752,7 @@
       "use_en": "Right-click a folder in Files to share it, or edit /etc/samba/smb.conf."
     },
     "vsftpd": {
-      "vi": "Máy chủ FTP để máy khác tải tệp lên và xuống máy này.",
+      "vi": "Máy chủ FTP để máy khác gửi tệp lên máy bạn và tải tệp về.",
       "en": "An FTP server so other computers can upload and download files here.",
       "use_vi": "Tệp cấu hình là /etc/vsftpd.conf.",
       "use_en": "Its configuration file is /etc/vsftpd.conf."
@@ -874,7 +874,7 @@
       "en": "Mounts Windows shared folders on this computer like a disk."
     },
     "anydesk": {
-      "vi": "Điều khiển máy khác, hay cho người khác điều khiển máy này qua Internet.",
+      "vi": "Điều khiển máy khác, hay cho người khác điều khiển máy bạn qua Internet.",
       "en": "Controls another computer, or lets someone control this one, over the Internet."
     },
     "teamviewer": {

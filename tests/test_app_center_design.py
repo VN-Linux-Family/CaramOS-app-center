@@ -213,6 +213,16 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn(" · ", po)
         self.assertIn('msgstr "Từ Flathub, khoảng %s."', po)
 
+    def test_words_the_owner_turned_down(self) -> None:
+        # Owner 12/12: "máy này" says nothing (máy bạn, or just máy); the icons sit on the taskbar (thanh tác vụ), not
+        # in a "khay hệ thống".
+        banned = re.compile(r"(?i)\bmáy này\b|\bkhay hệ thống\b")
+        for msgid, translations, _files in po_messages(PO):
+            for text in translations:
+                self.assertNotRegex(unicodedata.normalize("NFC", text), banned, msgid)
+        for name in ("catalog.json", "classify.json", "explain.json"):
+            self.assertNotRegex(unicodedata.normalize("NFC", (DATA / name).read_text(encoding="utf-8")), banned, name)
+
     def test_new_strings_follow_design(self) -> None:
         messages = po_messages(PO)
         translated = {msgid: translations for msgid, translations, _files in messages}
