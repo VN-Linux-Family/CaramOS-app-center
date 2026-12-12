@@ -65,7 +65,9 @@ class MainWindow(Adw.ApplicationWindow):
         width, height = first_window_size()
         super().__init__(application=application, title=_("CaramOS App Center"), default_width=width,
                          default_height=height)
-        self.set_size_request(360, 480)
+        # The widest pages (the picker, Running now with its Sort button) need about 425 px: in a narrower window the
+        # window buttons and the right edge of the page are cut off. DESIGN.md: the smallest window shows every button.
+        self.set_size_request(440, 480)
         self.catalog = catalog
         self.first_run = first_run
         self.installed: set[str] = set()
