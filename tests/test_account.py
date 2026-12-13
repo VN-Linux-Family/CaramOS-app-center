@@ -817,10 +817,66 @@ class AutoBackupTests(TempHome):
         auto_backup.switched(False, signed_in())
         self.assertEqual(auto_backup.Settings(False, "lan@example.com", ""), auto_backup.load())
 
+    def test_computers_cloned_from_one_image_are_told_apart(self) -> None:
+        """Owner check 13/12: a lab's computers, cloned from one disk image, share /etc/machine-id (and often the name),
+        and each said "The computer you are using" of the others' backups."""
+
+        import hashlib
+
+        from caramos_app_center import auto_backup
+
+        machine = lambda: "d41d8cd98f00b204e9800998ecf8427e\n"
+        one = auto_backup.device_id(machine, lambda: "5c:60:ba:5a:6a:1c", lambda: "caramos-disk")
+        self.assertEqual(one, auto_backup.device_id(machine, lambda: "5c:60:ba:5a:6a:1c", lambda: "pc-01"))
+        self.assertNotEqual(one, auto_backup.device_id(machine, lambda: "5c:60:ba:5a:6a:1d", lambda: "caramos-disk"))
+        # No network card of its own: the computer's name tells them apart.
+        named = auto_backup.device_id(machine, lambda: "", lambda: "pc-01")
+        self.assertNotEqual(named, auto_backup.device_id(machine, lambda: "", lambda: "pc-02"))
+        # Not the key of App Center 1.4.0 (the machine id's hash alone), which every clone shared.
+        old = hashlib.sha256(b"caramos-app-center automatic backup\nd41d8cd98f00b204e9800998ecf8427e").hexdigest()[:32]
+        self.assertNotIn(old, (one, named))
+        self.assertEqual("", auto_backup.device_id(lambda: "", lambda: "5c:60:ba:5a:6a:1c"))
+
+    def test_the_network_card_is_the_computers_own(self) -> None:
+        from caramos_app_center import auto_backup
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            net = root / "class/net"
+
+            def card(name: str, address: str, kind: str = "0", device: str = "pci0000:00/0000:00:1f.6",
+                     wireless: bool = False) -> None:
+                (net / name).mkdir(parents=True)
+                (net / name / "address").write_text(address + "\n")
+                (net / name / "addr_assign_type").write_text(kind + "\n")
+                if device:
+                    (root / "devices" / device).mkdir(parents=True, exist_ok=True)
+                    (net / name / "device").symlink_to(root / "devices" / device)
+                if wireless:
+                    (net / name / "wireless").mkdir()
+
+            card("docker0", "02:f3:96:d8:b5:fa", "3", device="")
+            card("lo", "00:00:00:00:00:00", device="")
+            card("enx001122334455", "00:11:22:33:44:55", device="pci0000:00/0000:00:14.0/usb2/2-1")
+            card("wlp0s20f3", "f8:9e:94:29:a9:14", device="pci0000:00/0000:00:14.3", wireless=True)
+            self.assertEqual("f8:9e:94:29:a9:14", auto_backup.hardware_address(net, lambda name: ""))
+            card("enp0s31f6", "5C:60:BA:5A:6A:1C")
+            self.assertEqual("5c:60:ba:5a:6a:1c", auto_backup.hardware_address(net, lambda name: ""))
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            net = root / "class/net"
+            # A random Wi-Fi address (set, not the card's): the card's own address, read by ip.
+            card("wlp0s20f3", "3a:11:22:33:44:55", "3", device="pci0000:00/0000:00:14.3", wireless=True)
+            self.assertEqual("f8:9e:94:29:a9:14",
+                             auto_backup.hardware_address(net, {"wlp0s20f3": "f8:9e:94:29:a9:14"}.get))
+            self.assertEqual("", auto_backup.hardware_address(net, lambda name: ""))
+            self.assertEqual("", auto_backup.hardware_address(root / "nothing", lambda name: ""))
+
     def test_the_device_is_a_hash_of_the_machine_id_and_the_digest_ignores_order_and_time(self) -> None:
         from caramos_app_center import auto_backup
 
-        device = auto_backup.device_id(lambda: "d41d8cd98f00b204e9800998ecf8427e\n")
+        device = auto_backup.device_id(lambda: "d41d8cd98f00b204e9800998ecf8427e\n", lambda: "5c:60:ba:5a:6a:1c")
         self.assertRegex(device, "^[0-9a-f]{32}$")
         self.assertNotIn("d41d8cd98f00b204e9800998ecf8427e", device)
         self.assertEqual("", auto_backup.device_id(lambda: ""))
