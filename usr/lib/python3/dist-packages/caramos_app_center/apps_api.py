@@ -1041,21 +1041,6 @@ class AppsApi:
         return self._indexed(lambda index: index.picks(day), on_newer,
                              lambda: self._get_json("/api/apps/homepage", self._parse_home, on_newer=on_newer))
 
-    def prefetch(self) -> None:
-        """On the pool, warm the answers the Find apps page opens with; errors are ignored."""
-
-        def warm(call: Callable[[], object]) -> None:
-            try:
-                call()
-            except Exception:
-                pass
-
-        for call in (self.categories, self.featured_only, self.home_picks):
-            try:
-                self.pool.submit(warm, call)
-            except RuntimeError:
-                return
-
     def _parse_home(self, home: object) -> list[SiteApp]:
         if not isinstance(home, Mapping):
             raise ApiError("bad-answer", "no home page")

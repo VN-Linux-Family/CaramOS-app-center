@@ -122,9 +122,6 @@ class FakeApi:
 
         self.pool.submit(self.on_newer[name], value).result(10)
 
-    def prefetch(self) -> None:
-        self.calls.append(("prefetch",))
-
     def detail(self, slug, *, on_newer=None):
         self.calls.append(("detail", slug))
         self.on_newer[("detail", slug)] = on_newer

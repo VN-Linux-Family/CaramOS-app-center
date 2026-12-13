@@ -182,7 +182,6 @@ class MainWindow(Adw.ApplicationWindow):
 
         self.network = Gio.NetworkMonitor.get_default()
         self._offline_watched = False
-        self._prefetch_waiting = self._prefetched = False
         self._apps_api_cached = None
         self._show_loading()
         # The autostarted picker opens on the picker, whatever page was asked for.
@@ -405,7 +404,8 @@ class MainWindow(Adw.ApplicationWindow):
 
     @property
     def apps_api(self):
-        """The window's one AppsApi, made when first needed: the prefetch and Find apps share its pool and its answers."""
+        """The window's one AppsApi, made when first needed: Find apps, the install links and the other sections share
+        its pool and its answers."""
 
         if self._apps_api_cached is None:
             self._apps_api_cached = self._apps_api()
@@ -666,8 +666,6 @@ class MainWindow(Adw.ApplicationWindow):
             self.network.connect("network-changed", self._on_network_changed)
 
     def _on_network_changed(self, *_args) -> None:
-        if self._prefetch_waiting:
-            self._prefetch_when_online()
         if self._online() and self.stack.get_visible_child_name() == "offline":
             self.show_wizard()
 
@@ -680,18 +678,6 @@ class MainWindow(Adw.ApplicationWindow):
         loader = getattr(self, "icon_loader", None)
         if loader is not None:
             loader.close()
-
-    def _prefetch_when_online(self) -> None:
-        """Warm the Find apps answers once, as soon as the network is there (whichever section is open)."""
-
-        if self._prefetched:
-            return
-        if self._online():
-            self._prefetched, self._prefetch_waiting = True, False
-            self.apps_api.prefetch()
-        else:
-            self._prefetch_waiting = True
-            self._watch_network()
 
     # Install flow ----------------------------------------------------------------------------
 
@@ -1578,7 +1564,8 @@ class MainWindow(Adw.ApplicationWindow):
         if not self.scan_started:
             self.scan_started = True
             GLib.timeout_add_seconds(2, self._start_scan)
-        GLib.idle_add(lambda: self._prefetch_when_online() or False)   # after the first frame: it builds the API
+        # Find apps' answers are not fetched here (owner 13/12: nothing ahead of time): Find apps asks when it opens,
+        # with the answers of the disk cache first.
 
     def _start_scan(self) -> bool:
         self.inventory.load()
