@@ -28,7 +28,7 @@ from pathlib import Path
 
 from ..i18n import _
 
-from .. import app_requests, desktop_files, desktop_launcher, firstrun, gl_off, malloc_tuning, renderer
+from .. import app_requests, desktop_files, desktop_launcher, firstrun, gl_off, malloc_tuning, renderer, session_env
 from ..catalog import CatalogError, data_dir, load_catalog
 
 APP_ID = "net.vietnamlinuxfamily.CaramOSAppCenter"
@@ -82,6 +82,7 @@ def main(argv: list[str] | None = None) -> int:
         print(exc, file=sys.stderr)
         return 1
 
+    session_env.remember()  # the apps the App Center opens get the session's values back (session_env.py)
     renderer.apply()  # cairo where OpenGL would run on the CPU
     with gl_off.while_gtk_opens(os.environ):   # and then no OpenGL in memory either
         import gi
