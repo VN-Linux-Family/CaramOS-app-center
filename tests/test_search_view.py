@@ -2325,6 +2325,28 @@ class WindowSearchTests(GtkCase):
         keyboard.type_text("w")
         wait_for(lambda: self.window.section == "search" and self.window.search_view.entry.get_text() == "w")
 
+    def test_find_apps_clicked_in_the_sidebar_takes_the_typing_and_the_arrow_keys_stay_in_the_sidebar(self) -> None:
+        """A click on Find apps left the focus on its row, outside the search page: what the person typed then went
+        nowhere. The arrow keys only pass the row: the keys stay in the sidebar."""
+
+        keyboard = self.keyboard()
+        sidebar = self.window.sidebar
+        sidebar.rows["installed"].grab_focus()
+        sidebar.listbox.select_row(sidebar.rows["search"])   # as the arrow keys do
+        wait_for(lambda: self.window.section == "search")
+        self.assertFalse(self.window.search_view.entry.get_delegate().is_focus())
+        sidebar.rows["search"].grab_focus()   # where a click leaves it
+        sidebar.rows["search"].activate()
+        keyboard.type_text("word")
+        wait_for(lambda: self.window.search_view.entry.get_text() == "word")
+        # An app's page left open above the search page stays, its keys its own.
+        view = self.window.search_view
+        view.navigation.push(self.Adw.NavigationPage(title="Zed", child=self.Gtk.Button(label="Install")))
+        sidebar.rows["search"].grab_focus()
+        sidebar.rows["search"].activate()
+        self.assertIsNot(view.root_page, view.navigation.get_visible_page())
+        self.assertFalse(view.entry.get_delegate().is_focus())
+
     def test_a_site_app_installs_from_flathub(self) -> None:
         calls: list = []
         with patch.object(self.window, "_start_install", lambda *args, **kwargs: calls.append((args, kwargs))):

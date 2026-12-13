@@ -139,7 +139,7 @@ class MainWindow(Adw.ApplicationWindow):
                                  on_toast=lambda text: self.toasts.add_toast(Adw.Toast(title=text, timeout=6)),
                                  on_sent=self._report_sent)
         self.sidebar = Sidebar(on_section=self.show_section, on_job_clicked=self._on_job_clicked,
-                               account=AccountButton(self.account))
+                               account=AccountButton(self.account), on_chosen=self._section_chosen)
         # 300 px from a 1000 px window: with the window buttons on the left (Xfce, some looks of Tùy biến), the
         # sidebar's header holds three of them and the menu, and at 260 px its title read "App Cen…".
         self.split = Adw.NavigationSplitView(min_sidebar_width=220, max_sidebar_width=300, sidebar_width_fraction=0.3,
@@ -446,6 +446,13 @@ class MainWindow(Adw.ApplicationWindow):
 
         self.show_section("search")
         self.search_view.focus_search()
+
+    def _section_chosen(self, name: str) -> None:
+        """Find apps clicked in the sidebar: the cursor goes in its search box, so typing searches at once (it went
+        nowhere, the focus staying on the row). Not for a row the arrow keys only pass: they stay in the sidebar."""
+
+        if name == "search" and self.search_view is not None:
+            self.search_view.offer_box()
 
     def _search_for(self, text: str) -> None:
         """A search on Installed that found nothing: Find apps, searching every category for its words."""

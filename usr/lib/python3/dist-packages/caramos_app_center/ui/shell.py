@@ -75,11 +75,13 @@ def about_dialog() -> Adw.Dialog:
 
 class Sidebar(Gtk.Box):
     def __init__(self, *, on_section: Callable[[str], None], on_job_clicked: Callable[[], None],
-                 account: Gtk.Widget | None = None) -> None:
-        """account: the account button (ui/account.py), at the bottom, above the running job."""
+                 account: Gtk.Widget | None = None, on_chosen: Callable[[str], None] | None = None) -> None:
+        """account: the account button (ui/account.py), at the bottom, above the running job. on_chosen: a row clicked
+        or Enter pressed on it, after on_section; a row the arrow keys only pass is shown by on_section alone."""
 
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.on_section = on_section
+        self.on_chosen = on_chosen
         self.on_job_clicked = on_job_clicked
         # Set while the window selects a row itself, so it is not told about it again.
         self._selecting = False
@@ -120,7 +122,7 @@ class Sidebar(Gtk.Box):
             self.listbox.append(row)
         self.listbox.connect("row-selected", self._on_row_selected)
         # Choosing the section that is already chosen shows it again on a narrow window, where it is a page.
-        self.listbox.connect("row-activated", lambda _listbox, row: row.section and self.on_section(row.section))
+        self.listbox.connect("row-activated", self._on_row_activated)
 
         # Saving and installing app lists have their section (App lists); the menu keeps About.
         menu = Gio.Menu()
@@ -198,6 +200,12 @@ class Sidebar(Gtk.Box):
             self.job_percent.set_label(f"{state.percent}%")
         self.job_message.set_label(state.message)
         self.job_message.set_visible(bool(state.message))
+
+    def _on_row_activated(self, _listbox, row) -> None:
+        if row.section:
+            self.on_section(row.section)
+            if self.on_chosen is not None:
+                self.on_chosen(row.section)
 
     def _on_row_selected(self, _listbox, row) -> None:
         if row is not None and not self._selecting:

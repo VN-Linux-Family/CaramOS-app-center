@@ -322,6 +322,13 @@ class SearchView(Adw.Bin):
         self._show_root()
         self._take_focus()
 
+    def offer_box(self) -> None:
+        """The cursor in the search box, keeping what it says, when the search page is on screen: an app's page left
+        open above it stays."""
+
+        if self.navigation.get_visible_page() is self.root_page:
+            self._take_focus()
+
     def start_search(self, text: str) -> None:
         """Look for text in every category (the words of a search on Installed that found nothing, or none for a key
         typed on the picker): the box says it, with the cursor after it at once, so a key already on its way goes in
