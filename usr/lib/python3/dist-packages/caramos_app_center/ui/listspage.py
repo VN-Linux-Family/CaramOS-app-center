@@ -63,10 +63,11 @@ def _row(title: str, about: str, verb: str, action: str, icon: str) -> Adw.Actio
 class ListsView(Gtk.Box):
     def __init__(self, *, account_state: AccountState | None = None,
                  on_back_up: Callable[[Callable[[], None]], None] | None = None,
-                 on_install: Callable[[str], None] | None = None,
+                 on_install: Callable[[str, bool], None] | None = None,
                  on_auto: Callable[[bool], None] | None = None) -> None:
-        """account_state: the window's account; on_back_up(done): back up to the account, then done(); on_install(text):
-        install from a backup of the account (the text of its file); on_auto(on): the Back up automatically switch was
+        """account_state: the window's account; on_back_up(done): back up to the account, then done(); on_install(text,
+        this_computer): install from a backup of the account (the text of its file; whether the computer in use saved
+        it); on_auto(on): the Back up automatically switch was
         turned. Without them, the page has no account part."""
 
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
@@ -162,7 +163,8 @@ class ListsView(Gtk.Box):
                 self.backups_error = error
                 self._draw()
             elif self.on_install is not None:
-                self.on_install(text)
+                here = auto_backup.device_id()
+                self.on_install(text, bool(backup.device) and backup.device == here)
 
         state.run(lambda member: account.backup_text(member, backup.id, http=state.http), done)
 

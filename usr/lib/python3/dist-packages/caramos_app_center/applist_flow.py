@@ -100,11 +100,14 @@ def _date_text(exported: str) -> str:
     return f"{day.day}/{day.month}/{day.year}" if prefers_vietnamese() else day.isoformat()
 
 
-def intro_text(app_list: applist.AppList) -> str:
-    """Where the backup comes from. What the file does not say, or says in another form, is not guessed."""
+def intro_text(app_list: applist.AppList, *, this_computer: bool = False) -> str:
+    """Where the backup comes from. What the file does not say, or says in another form, is not guessed.
+    this_computer: the computer in use saved it (owner check 13/12: it looked like another computer's)."""
 
     edition = EDITIONS.get(app_list.edition, "")
     day = _date_text(app_list.exported)
+    if this_computer:
+        return _("A backup of this computer, made on %s.") % day if day else _("A backup of this computer.")
     if not (app_list.caramos and edition and day):
         return _("This backup comes from another CaramOS computer.")
     return _("This backup comes from a CaramOS %s computer (%s), made on %s.") % (app_list.caramos, edition, day)

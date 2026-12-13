@@ -110,11 +110,12 @@ class ImportPage(Adw.Bin):
     installed, and why. The button counts the ticked apps; with none ticked it is dimmed, so no empty request exists.
 
     plan: applist.plan_import's answer. names: what to call the apps already here (applist_flow.present_names).
-    on_install(plan) gets the plan of the ticked items; on_cancel() leaves the page."""
+    on_install(plan) gets the plan of the ticked items; on_cancel() leaves the page. this_computer: the computer in use
+    saved the backup. With nothing to install, the page says so in one line and has only Close."""
 
     def __init__(self, plan: applist.ImportPlan, app_list: applist.AppList, catalog: Catalog, *,
                  on_install: Callable[[applist.ImportPlan], None], on_cancel: Callable[[], None],
-                 names: Mapping[str, str] | None = None) -> None:
+                 names: Mapping[str, str] | None = None, this_computer: bool = False) -> None:
         super().__init__()
         self.plan = plan
         self.catalog = catalog
@@ -129,16 +130,18 @@ class ImportPage(Adw.Bin):
         column = page_box()
         head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         head.append(page_title(_("Install from a backup")))
-        head.append(paragraph(label(applist_flow.intro_text(app_list), "paragraph")))
+        head.append(paragraph(label(applist_flow.intro_text(app_list, this_computer=this_computer), "paragraph")))
         column.append(head)
         names = names or {}
         keys = [applist_flow.item_key(kind, name) for kind, name in applist_flow.item_pairs(plan)]
-        if not keys and not plan.impossible:
+        # Owner check 13/12: with everything here, one line says it; the list of what is here only repeated it.
+        everything_here = not keys and not plan.impossible
+        if everything_here:
             column.append(paragraph(label(_("Everything in this backup is already on this computer."), "paragraph")))
         self._hint: Gtk.Label | None = None
         if keys:
             column.append(self._install_section())
-        if plan.present:
+        if plan.present and not everything_here:
             # A few packages can belong to one app (nginx and nginx-common): it is listed once, by its name.
             present = {names.get(item) or item: item if item in catalog.apps else "" for item in reversed(plan.present)}
             column.append(section(_("Already on this computer"), self._plain_list(
@@ -153,11 +156,14 @@ class ImportPage(Adw.Bin):
         bar = Gtk.Box(spacing=12)
         bar.add_css_class("action-bar")
         bar.append(Gtk.Box(hexpand=True))
-        bar.append(_button(_("Cancel"), on_cancel))
-        self.install_button = Gtk.Button(valign=Gtk.Align.CENTER)
+        self.install_button = Gtk.Button(valign=Gtk.Align.CENTER, visible=bool(keys))
         self.install_button.add_css_class("suggested-action")
         self.install_button.connect("clicked", lambda _button: self._install())
-        bar.append(self.install_button)
+        if keys:
+            bar.append(_button(_("Cancel"), on_cancel))
+            bar.append(self.install_button)
+        else:   # nothing to install: no "Install 0 apps", only Close
+            bar.append(_button(_("Close"), on_cancel, suggested=True))
         view = Adw.ToolbarView(bottom_bar_style=Adw.ToolbarStyle.RAISED_BORDER)
         view.add_top_bar(Adw.HeaderBar(show_title=False))
         view.set_content(scrolled(clamp(column)))

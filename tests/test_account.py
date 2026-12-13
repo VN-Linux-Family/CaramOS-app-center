@@ -323,8 +323,15 @@ class SiteTests(TempHome):
         self.assertEqual(["chitup-office"], applist.parse_list(text).catalog)
         self.assertEqual(expected, account.save_backup(member, " May  ke toan ", content, http=site))
         self.assertEqual(("POST", "/backups", {"label": "May ke toan", "content": content}, "tok-1"), site.calls[2])
+        # The list says which computer saved each backup (owner check 13/12): a 32-hex hash, anything else is none.
+        site.answers[("GET", "/backups")] = {"backups": [{**row, "device": "d" * 32}, {**row, "id": ID2,
+                                                                                       "device": "../x"}]}
+        self.assertEqual(["d" * 32, ""], [b.device for b in account.backups(member, http=site)])
+        site.calls.clear()
+        account.save_backup(member, "may", content, device="d" * 32, http=site)
+        self.assertEqual({"label": "may", "content": content, "device": "d" * 32}, site.calls[-1][2])
         account.delete_backup(member, ID1, http=site)
-        self.assertEqual(("DELETE", f"/backups/{ID1}", None, "tok-1"), site.calls[3])
+        self.assertEqual(("DELETE", f"/backups/{ID1}", None, "tok-1"), site.calls[-1])
         with self.assertRaises(AccountError):
             account.backup_text(member, "../x", http=site)
 
@@ -641,7 +648,7 @@ class BackUpToAccountTests(GtkCase, TempHome):
         self.state = AccountState(http=site)
         self.backed_up, self.installed = [], []
         view = ListsView(account_state=self.state, on_back_up=lambda done: self.backed_up.append(done),
-                         on_install=self.installed.append)
+                         on_install=lambda text, this_computer: self.installed.append((text, this_computer)))
         window = self.Gtk.Window(child=view)
         self.addCleanup(window.destroy)
         view.refresh()
@@ -688,7 +695,15 @@ class BackUpToAccountTests(GtkCase, TempHome):
         self.assertTrue(any("lan@example.com, newest first" in t for t in labels))
         self.click(view, "Install…")
         wait_for(lambda: self.installed)
-        self.assertEqual(["chitup-office"], applist.parse_list(self.installed[0]).catalog)
+        text, this_computer = self.installed[0]
+        self.assertEqual(["chitup-office"], applist.parse_list(text).catalog)
+        self.assertFalse(this_computer)   # saved without a hash, or by another computer
+        self.installed.clear()
+        view.backups = [replace(view.backups[0], device="d" * 32)]
+        with patch("caramos_app_center.auto_backup.device_id", lambda: "d" * 32):
+            view._install(view.backups[0])
+            wait_for(lambda: self.installed)
+        self.assertEqual(True, self.installed[0][1])   # this computer's own backup
         view._really_delete(view.backups[0])
         wait_for(lambda: ("DELETE", f"/backups/{ID1}", None, "tok-1") in site.calls)
         wait_for(lambda: site.calls[-1] == ("GET", "/backups", None, "tok-1") and not view.loading)
@@ -726,11 +741,13 @@ class BackUpToAccountTests(GtkCase, TempHome):
         actions = AppListActions(window)
         with patch("caramos_app_center.applist_flow.export_document",
                    lambda entries, now, environ: (json.dumps(content), 1)), \
+                patch("caramos_app_center.auto_backup.device_id", lambda: "d" * 32), \
                 patch("caramos_app_center.account.computer_name", lambda: "may-ke-toan"):
             actions.export_to_account(state, lambda: done.append(True))
             wait_for(lambda: done)
-        self.assertEqual(("POST", "/backups", {"label": "may-ke-toan", "content": content, "app_count": 1}, "tok-1"),
-                         site.calls[-1])
+        # The computer's hash goes with it, so this computer knows its own backup again (owner check 13/12).
+        self.assertEqual(("POST", "/backups", {"label": "may-ke-toan", "content": content, "app_count": 1,
+                                               "device": "d" * 32}, "tok-1"), site.calls[-1])
         self.assertEqual(["Backed up 1 app to your account."], toasts)
 
         # Nothing installed by the person: nothing is sent.
@@ -782,7 +799,7 @@ class AutoBackupTests(TempHome):
         site = FakeSite({("POST", "/backups"): {"backup": {"id": ID1, "label": "may", "app_count": 1, "auto": True,
                                                            "created_at": "2026-12-12 03:00:00"}}})
         content = {"format": "caramos-apps", "version": 1, "catalog": ["ventoy"]}
-        backup = account.save_backup(signed_in(), "may", content, app_count=1, device="d" * 32, http=site)
+        backup = account.save_backup(signed_in(), "may", content, app_count=1, device="d" * 32, auto=True, http=site)
         self.assertTrue(backup.auto)
         self.assertEqual({"label": "may", "content": content, "app_count": 1, "auto": True, "device": "d" * 32},
                          site.calls[-1][2])

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-13 12:39+0700\n"
+"POT-Creation-Date: 2026-12-13 12:53+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -61,7 +61,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:169
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:248
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:344
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:199
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:201
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:537
 msgid "Sign in"
 msgstr ""
@@ -121,11 +121,11 @@ msgid "Finish signing in in the web browser"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:223
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:156
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:163
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/cleanup.py:143
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:42
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:62
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:174
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:176
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:120
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:320
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/warning.py:52
@@ -190,29 +190,29 @@ msgstr ""
 msgid "CaramOS App Center"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_actions.py:157
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_actions.py:159
 msgid "The backup could not be made."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_actions.py:163
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_actions.py:165
 msgid ""
 "Nothing to back up yet: no app was installed from the App Center, Flathub or "
 "the Ubuntu archive."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_actions.py:176
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_actions.py:179
 #, python-format
 msgid "Backed up %d app to your account."
 msgid_plural "Backed up %d apps to your account."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_actions.py:197
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_actions.py:200
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1289
 msgid "The file opens once the installation is done."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_actions.py:207
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_actions.py:211
 msgid "Open the backup again once the App Center has finished."
 msgstr ""
 
@@ -298,6 +298,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:102
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:166
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_actions.py:327
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:137
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:885
@@ -305,49 +306,49 @@ msgstr[1] ""
 msgid "Close"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:131
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:286
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:85
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:132
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:292
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:86
 msgid "Install from a backup"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:137
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:140
 msgid "Everything in this backup is already on this computer."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:144
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:147
 msgid "Already on this computer"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:148
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:151
 msgid "Cannot be installed"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:212
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:218
 msgid "Will be installed"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:260
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:266
 msgid "CaramOS app backups"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:270
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:82
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:276
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:83
 msgid "Back up your apps"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:318
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:324
 msgid "The backup could not be saved."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:320
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:326
 #, python-format
 msgid "Backed up %d app."
 msgid_plural "Backed up %d apps."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:326
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:332
 msgid "app-backup"
 msgstr ""
 
@@ -384,8 +385,8 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/cleanup.py:83
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/cleanup.py:87
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:175
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:251
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:177
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:253
 msgid "Delete"
 msgstr ""
 
@@ -1093,7 +1094,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:765
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:37
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:117
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:120
 #: usr/lib/python3/dist-packages/caramos_app_center/plan.py:70
 #, python-format
 msgid "%d app"
@@ -1238,175 +1239,175 @@ msgstr ""
 msgid "Automatic"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:83
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:84
 msgid "Saves the names of the apps you installed in one small file."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:83
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:84
 msgid "Save…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:86
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:87
 msgid ""
 "Open a backup made here or on another CaramOS computer, choose the apps, and "
 "install them at once."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:87
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:88
 msgid "Open…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:89
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:90
 msgid "Back up and install again"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:90
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:91
 msgid ""
 "Handy after installing CaramOS again, for a new computer, or for every "
 "computer of a school lab."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:97
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:98
 msgid "Apps you installed from the App Center"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:97
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:98
 msgid "Zalo, WPS Office, Google Chrome and the others you chose."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:99
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:100
 msgid "Apps you installed from Flathub"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:99
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:100
 msgid "Installed again from Flathub."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:100
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:101
 msgid "Apps you installed from the Ubuntu archive"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:100
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:101
 msgid "GParted and the others you added."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:101
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:102
 msgid "What the backup holds"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:102
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:103
 msgid "Only the names of the apps: the file is a few kilobytes."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:104
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:105
 msgid "Your files and the apps' data"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:105
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:106
 msgid ""
 "Documents, pictures, chats, settings and passwords. Copy your home folder to "
 "a USB drive to keep them."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:107
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:108
 msgid "Apps that come with CaramOS"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:108
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:109
 msgid ""
 "Firefox, Files, Notes and the other apps every CaramOS computer has already."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:109
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:110
 msgid "Not in the backup"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:170
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:172
 msgid "Delete this backup?"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:171
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:173
 #, python-format
 msgid ""
 "The backup of %(name)s from %(when)s leaves your account. The apps on this "
 "computer stay."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:172
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:174
 msgid "a computer"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:197
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:199
 msgid ""
 "Sign in with your VNLF account to keep the backup there: on another "
 "computer, sign in and install the same apps, no file to carry."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:203
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:211
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:205
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:213
 msgid "Back up to your account"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:212
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:214
 #, python-format
 msgid ""
 "Saves the apps of this computer (%s) in your account. Only you can see it."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:213
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:215
 msgid "Saves the apps of this computer in your account. Only you can see it."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:214
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:216
 msgid "Backing up…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:214
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:216
 msgid "Back up"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:220
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:222
 msgid "Back up automatically"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:221
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:223
 msgid ""
 "Each time the apps of this computer change, the App Center saves the list "
 "again. The account keeps one automatic backup per computer: the new one "
 "replaces the old."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:232
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:234
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:372
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:448
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:520
 msgid "Asking the apps site…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:236
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:238
 #, python-format
 msgid "No backup in the account %s yet."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:238
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:240
 #, python-format
 msgid ""
 "The backups of the account %s, newest first. The account keeps the last 10."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:240
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:242
 msgid "In your account"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:243
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:245
 msgid "A computer"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:247
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:249
 msgid "Install…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:248
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:250
 msgid "Choose apps of this backup and install them"
 msgstr ""
 
@@ -2711,7 +2712,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/wizard.py:222
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:122
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:125
 #, python-format
 msgid "Install %d app"
 msgid_plural "Install %d apps"
@@ -3481,23 +3482,32 @@ msgstr ""
 msgid "The App Center could not check whether it can be installed."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:109
-msgid "This backup comes from another CaramOS computer."
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:110
+#, python-format
+msgid "A backup of this computer, made on %s."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:110
+msgid "A backup of this computer."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:112
+msgid "This backup comes from another CaramOS computer."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:113
 #, python-format
 msgid "This backup comes from a CaramOS %s computer (%s), made on %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:118
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:121
 #, python-format
 msgid "%d app, about %s"
 msgid_plural "%d apps, about %s"
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:126
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:129
 msgid "Nothing was chosen to install."
 msgstr ""
 

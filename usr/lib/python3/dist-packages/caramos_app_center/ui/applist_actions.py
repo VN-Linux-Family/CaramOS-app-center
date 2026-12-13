@@ -64,6 +64,7 @@ class AppListActions:
         self.exporting = ""
         self._to_account: tuple[object, Callable[[], None] | None] | None = None
         self.auto_running = False
+        self.this_computer = False   # the list on the page is a backup the computer in use saved (open_text)
         self.page: applist_page.ImportPage | None = None
 
     @staticmethod
@@ -122,7 +123,8 @@ class AppListActions:
                 self.auto_running = False
                 return
             state.run(lambda signed_in: account.save_backup(signed_in, account.computer_name(), content,
-                                                            app_count=count, device=device, http=state.http),
+                                                            app_count=count, device=device, auto=True,
+                                                            http=state.http),
                       lambda _backup, failed: kept(now, failed))
 
         def kept(now: str, error) -> None:
@@ -164,8 +166,9 @@ class AppListActions:
                                  "Ubuntu archive."))
                 finish()
                 return
+            device = auto_backup.device_id()   # this computer knows its own backup in the list again
             state.run(lambda member: account.save_backup(member, account.computer_name(), content, app_count=count,
-                                                         http=state.http),
+                                                         device=device, http=state.http),
                       lambda _backup, failed: saved(count, failed))
 
         def saved(count: int, error) -> None:
@@ -199,17 +202,19 @@ class AppListActions:
             return
         self._look(lambda: applist_flow.read_file(path))
 
-    def open_text(self, text: str) -> None:
-        """A backup from the account, as the text of a file: the same page as a file. Nothing waits for an install."""
+    def open_text(self, text: str, this_computer: bool = False) -> None:
+        """A backup from the account, as the text of a file: the same page as a file. Nothing waits for an install.
+        this_computer: the computer in use saved it (account.Backup.device), and the page says so."""
 
         window = self.window
         if not window.detected or (window.install_view is not None and window.install_view.running):
             _toast(window, _("Open the backup again once the App Center has finished."))
             return
-        self._look(lambda: applist.parse_list(text))
+        self._look(lambda: applist.parse_list(text), this_computer=this_computer)
 
-    def _look(self, read: Callable[[], applist.AppList]) -> None:
+    def _look(self, read: Callable[[], applist.AppList], *, this_computer: bool = False) -> None:
         window = self.window
+        self.this_computer = this_computer
         self.token += 1
         self.waiting = None
         token = self.token
@@ -288,7 +293,7 @@ class AppListActions:
         window = self.window
         names = applist_flow.present_names(plan, entries, window.catalog)
         self.page = applist_page.ImportPage(plan, app_list, window.catalog, names=names, on_install=self.install,
-                                            on_cancel=self.back)
+                                            on_cancel=self.back, this_computer=self.this_computer)
         window._set_page(PAGE, self.page)
         if plan.flathub or plan.apt:
             self._fetch_sizes(token, plan, backend, self.page)
