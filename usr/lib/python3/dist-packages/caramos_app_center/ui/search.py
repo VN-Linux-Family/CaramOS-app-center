@@ -23,7 +23,8 @@ from ..apps_api import (ApiError, AppsApi, ResponseGate, SearchPage, SiteApp, Si
 from ..catalog import App, Catalog, flathub_app
 from ..flathub import fetch_app
 from .categories import CategoryGrid, shown_categories
-from .common import FIND_APPS_WIDTH, JobProgress, Preedit, background, clamp, page_box, scrolled, secondary, section
+from .common import (FIND_APPS_WIDTH, JobProgress, Preedit, background, clamp, page_box, paragraph, scrolled, secondary,
+                     section)
 from .icons import IconLoader
 from .detail import detail_content
 from .jobs import JobState
@@ -119,7 +120,8 @@ class SearchView(Adw.Bin):
                  on_flathub: Callable[[SiteApp, str], None], monitor=None,
                  online: Callable[[], bool] | None = None, icons: IconLoader | None = None,
                  load_apt_apps: Callable[[], list[apt_apps.AptApp]] | None = None,
-                 on_ask: Callable[[str], None] | None = None) -> None:
+                 on_ask: Callable[[str], None] | None = None, launcher_of: Callable[[App], str] | None = None,
+                 on_page_closed: Callable[[Adw.NavigationPage], None] | None = None) -> None:
         """installed: the catalog's installed app ids; installed_flatpaks: the Flatpak ids on this computer.
         on_catalog_action(app, "install" | "remove" | "report"); on_flathub(site app, "install" | "open" | "remove" |
         "report").
@@ -127,7 +129,10 @@ class SearchView(Adw.Bin):
         "No Internet connection", the network coming back asks the site again, as Try again does.
         icons: the window's icon loader; without one the view makes its own. load_apt_apps(): the Ubuntu archive's apps
         (apt_apps.load, blocking: it runs in a thread once); their matches show under the site's. on_ask(words): the
-        "Ask for an app" section with the words typed, for a search that finds nothing or not the app wanted."""
+        "Ask for an app" section with the words typed, for a search that finds nothing or not the app wanted.
+        launcher_of(app): the launcher that opens an installed catalog app ("" none known yet), for its Open button.
+        on_page_closed(page): an app's page was closed with Back (the window's install links go back where they came
+        from)."""
 
         super().__init__()
         self.catalog = catalog
@@ -138,6 +143,8 @@ class SearchView(Adw.Bin):
         self._desktops: set[str] | None = None   # the launchers on this computer, read when first needed
         self._on_catalog_action = on_catalog_action
         self._on_flathub = on_flathub
+        self._launcher_of = launcher_of or (lambda _app: "")
+        self._on_page_closed = on_page_closed
         self.query = ""
         self.category = ""
         self.categories: list[SiteCategory] | None = None
@@ -771,11 +778,27 @@ class SearchView(Adw.Bin):
         finally:
             self._replacing = False
 
-    def _on_popped(self, _view, _page) -> None:
+    def _on_popped(self, _view, page) -> None:
         if not self._replacing:
             self.detail_gate.next_token()
             self._detail_shown = False
             self._detail_apply = None
+            if self._on_page_closed is not None:
+                self._on_page_closed(page)
+
+    def show_page(self, page: Adw.NavigationPage) -> None:
+        """A page of the window's (an install link's), in place of the open app's page or above the search."""
+
+        self.detail_gate.next_token()
+        self._detail_shown = False
+        self._detail_apply = None
+        self._push_detail(page)
+
+    def launchers_changed(self) -> None:
+        """The scan of the computer was read again: an app installed a moment ago may have its launcher now (Open)."""
+
+        if self._detail_apply is not None:
+            self._detail_apply()
 
     def _push_detail(self, page: Adw.NavigationPage) -> None:
         if self.navigation.get_visible_page().get_tag() == "detail":
@@ -858,18 +881,23 @@ class SearchView(Adw.Bin):
         view.set_content(error_page(error, lambda: self.open_app(site)))
         return Adw.NavigationPage(title=site.name, tag="detail", child=view)
 
-    def open_catalog_app(self, app: App) -> None:
-        """The page of one of the App Center's own apps (the same page the picker shows)."""
+    def open_catalog_app(self, app: App, *, note: str = "") -> Adw.NavigationPage:
+        """The page of one of the App Center's own apps (the same page the picker shows). note: a sentence under it
+        (an install link's: Flathub is set up first)."""
 
         self.detail_gate.next_token()
         view = Adw.ToolbarView()
         view.add_top_bar(Adw.HeaderBar())
         action = self._catalog_action(app)
-        view.set_content(scrolled(clamp(detail_content(app, action,
-                                                       on_report=lambda: self._on_catalog_action(app, "report")))))
-        self._push_detail(Adw.NavigationPage(title=app.name, tag="detail", child=view))
+        column = detail_content(app, action, on_report=lambda: self._on_catalog_action(app, "report"))
+        if note:
+            column.append(paragraph(secondary(note, "paragraph")))
+        view.set_content(scrolled(clamp(column)))
+        page = Adw.NavigationPage(title=app.name, tag="detail", child=view)
+        self._push_detail(page)
         self._detail_shown = False   # no newer answers: the catalog's pages do not come from the site
         self._detail_apply = lambda: self._fill_catalog_action(action, app)
+        return page
 
     def _catalog_action(self, app: App) -> Gtk.Box:
         box = Gtk.Box(spacing=12, valign=Gtk.Align.CENTER)
@@ -882,7 +910,9 @@ class SearchView(Adw.Bin):
 
         current = box.get_first_child()
         job = self._job_for(app.id)
-        shown = (job, app.preinstalled or app.id in self._installed())
+        installed = app.preinstalled or app.id in self._installed()
+        launcher = self._launcher_of(app) if installed and job is None else ""
+        shown = (job, installed, launcher)
         if getattr(box, "shown", None) == shown:
             return
         box.shown = shown
@@ -896,10 +926,18 @@ class SearchView(Adw.Bin):
             progress = JobProgress()
             progress.set_job(*job)
             box.append(progress)
-        elif app.preinstalled or app.id in self._installed():
-            status = secondary(_("Included") if app.preinstalled else _("Installed"), wrap=False)
-            status.set_valign(Gtk.Align.CENTER)
-            box.append(status)
+        elif installed:
+            # Open, as on the pages of the site's apps (owner check 13/12); "Installed" says it until the launcher is
+            # known, "Included" always.
+            if app.preinstalled or not launcher:
+                status = secondary(_("Included") if app.preinstalled else _("Installed"), wrap=False)
+                status.set_valign(Gtk.Align.CENTER)
+                box.append(status)
+            if launcher:
+                open_button = Gtk.Button(label=_("Open"), valign=Gtk.Align.CENTER)
+                open_button.add_css_class("suggested-action")
+                open_button.connect("clicked", lambda _button: self._on_catalog_action(app, "open"))
+                box.append(open_button)
             if not app.preinstalled:
                 remove = Gtk.Button(label=_("Remove"), valign=Gtk.Align.CENTER)
                 remove.add_css_class("tinted")

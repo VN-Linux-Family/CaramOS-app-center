@@ -1,8 +1,9 @@
-"""The pages an install link of the VNLF app site opens (caramos-app://install/<Flathub app id>, links.py).
+"""The pages an install link of the VNLF app site opens (caramos-app://install/<Flathub app id>, links.py), as app pages
+of Find apps (ui/window.py _show_link_page): their header has the title and Back.
 
-An app the App Center suggests opens on its own card, with its Install or Remove button. Any other Flathub app opens on a
-page that says what Flathub says about it (developer, licence, size) and that it comes from Flathub, with Install and
-Later at the bottom, as the first-run picker has its buttons.
+An app the App Center suggests opens on its own card in Find apps (search.py), with its Install, Open or Remove buttons.
+Any other Flathub app opens on a page that says what Flathub says about it (developer, licence, size) and that it comes
+from Flathub, with Install and Later at the bottom, as the first-run picker has its buttons, or Remove and Open.
 """
 
 from __future__ import annotations
@@ -18,8 +19,7 @@ from ..catalog import App
 from ..flathub import FlathubApp
 from ..plan import format_size
 from .common import app_icon, boxed_list, clamp, label, page_box, page_title, paragraph, scrolled, secondary, section
-from .detail import detail_content, website_list
-from .rows import installed_controls
+from .detail import website_list
 
 MB = 1000 * 1000
 
@@ -65,16 +65,6 @@ def _info_row(title: str, text: str) -> Gtk.ListBoxRow:
     return row
 
 
-def _header(on_back: Callable[[], None] | None) -> Adw.HeaderBar:
-    header = Adw.HeaderBar(show_title=False)
-    if on_back is not None:
-        back = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=_("Back"))
-        back.update_property([Gtk.AccessibleProperty.LABEL], [_("Back")])
-        back.connect("clicked", lambda _button: on_back())
-        header.pack_start(back)
-    return header
-
-
 def _button(text: str, on_clicked: Callable[[], None], *css: str) -> Gtk.Button:
     button = Gtk.Button(label=text, valign=Gtk.Align.CENTER)
     for css_class in css:
@@ -85,32 +75,12 @@ def _button(text: str, on_clicked: Callable[[], None], *css: str) -> Gtk.Button:
     return button
 
 
-def catalog_page(app: App, *, installed: bool, setup: str, on_install: Callable[[App], None],
-                 on_remove: Callable[[App], None], on_back: Callable[[], None] | None,
-                 on_report: Callable[[], None] | None = None) -> Gtk.Widget:
-    """An app the App Center suggests: its own card, as the store shows it, with Install, or Installed and Remove."""
-
-    if app.preinstalled:
-        action = None
-    elif installed:
-        action = installed_controls(app, on_remove)
-    else:
-        action = _button(_("Install"), lambda: on_install(app), "suggested-action")
-    column = detail_content(app, action, on_report)
-    note = setup_note(setup) if app.method == "flatpak" and not installed else ""
-    if note:
-        column.append(paragraph(secondary(note, "paragraph")))
-    view = Adw.ToolbarView()
-    view.add_top_bar(_header(on_back))
-    view.set_content(scrolled(clamp(column)))
-    return view
-
-
 def flathub_page(info: FlathubApp, app: App, *, installed: bool, setup: str, runtime_missing: bool,
                  on_install: Callable[[App], None], on_remove: Callable[[App], None], on_later: Callable[[], None],
-                 on_back: Callable[[], None] | None,
+                 on_open: Callable[[], None] | None = None,
                  on_report: Callable[[], None] | None = None) -> Gtk.Widget:
-    """A Flathub app the App Center does not suggest: what Flathub says about it, and Install / Later."""
+    """A Flathub app the App Center does not suggest: what Flathub says about it, and Install / Later, or Remove / Open
+    once installed."""
 
     column = page_box()
     head = Gtk.Box(spacing=16)
@@ -161,7 +131,10 @@ def flathub_page(info: FlathubApp, app: App, *, installed: bool, setup: str, run
         hint.set_hexpand(True)
         bar.append(hint)
         bar.append(_button(_("Remove"), lambda: on_remove(app)))
-        bar.append(_button(_("Close"), on_later, "suggested-action"))
+        if on_open is not None:
+            bar.append(_button(_("Open"), on_open, "suggested-action"))
+        else:
+            bar.append(_button(_("Close"), on_later, "suggested-action"))
     else:
         hint = secondary(_("From Flathub, about %s.") % format_size(app.size_mb), lines=1)
         hint.set_hexpand(True)
@@ -170,7 +143,7 @@ def flathub_page(info: FlathubApp, app: App, *, installed: bool, setup: str, run
         bar.append(_button(_("Install"), lambda: on_install(app), "suggested-action"))
 
     view = Adw.ToolbarView(bottom_bar_style=Adw.ToolbarStyle.RAISED_BORDER)
-    view.add_top_bar(_header(on_back))
+    view.add_top_bar(Adw.HeaderBar())
     view.set_content(scrolled(clamp(column)))
     view.add_bottom_bar(clamp(bar))
     return view
@@ -181,6 +154,6 @@ def loading_page() -> Gtk.Widget:
     box.append(Gtk.Spinner(spinning=True, width_request=32, height_request=32))
     box.append(label(_("Getting the app's details from Flathub…"), "dim-label", xalign=0.5))
     view = Adw.ToolbarView()
-    view.add_top_bar(Adw.HeaderBar(show_title=False))
+    view.add_top_bar(Adw.HeaderBar())
     view.set_content(box)
     return view

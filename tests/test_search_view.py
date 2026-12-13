@@ -1516,6 +1516,23 @@ class SearchViewTests(GtkCase):
         self.assertIs(page, view.navigation.get_visible_page())
         self.assertEqual(1, len(shots))
 
+    def test_an_installed_catalog_app_has_open(self) -> None:
+        # Owner check 13/12: Flathub and Ubuntu pages had Open after the install, the catalog's (recipes) did not.
+        launchers = {}
+        view = self.view(launcher_of=lambda app: launchers.get(app.id, ""))
+        app = CATALOG.apps["telegram"]
+        self.installed_ids = {"telegram"}
+        view.open_catalog_app(app)
+        page = view.navigation.get_visible_page()
+        self.assertEqual(["Remove"], [b for b in self.buttons(page) if b in ("Install", "Open", "Remove")])
+        # The scan of the computer finds its launcher a few seconds after the install: Open comes then, in place.
+        launchers["telegram"] = "org.telegram.desktop.desktop"
+        view.launchers_changed()
+        self.assertIs(page, view.navigation.get_visible_page())
+        self.assertEqual(["Open", "Remove"], [b for b in self.buttons(page) if b in ("Install", "Open", "Remove")])
+        self.click(page, "Open")
+        self.assertEqual([("telegram", "open")], self.catalog_actions)
+
     def test_refresh_keeps_a_catalog_page(self) -> None:
         view = self.view()
         app = CATALOG.apps["telegram"]
@@ -1744,6 +1761,68 @@ class WindowSearchTests(GtkCase):
         window = window_module.MainWindow(self.application, CATALOG, first_run=False)
         self.addCleanup(window.destroy)
         self.window = window
+
+    def test_a_link_opens_the_app_s_page_in_find_apps(self) -> None:
+        # Owner check 13/12: a caramos-app:// link's page had no title and no back button, and the sidebar still said
+        # Suggestions. It is an app's page of Find apps now: the title, Back to Find apps, the sidebar on Find apps.
+        self.window._on_detected(set())
+        self.window.show_section("history")
+        self.window.open_link("caramos-app://install/telegram")
+        self.assertEqual("search", self.window.section)
+        self.assertEqual("search", self.window.sidebar.listbox.get_selected_row().section)
+        page = self.window.search_view.navigation.get_visible_page()
+        self.assertEqual(("detail", "Telegram"), (page.get_tag(), page.get_title()))
+        self.assertIn("Install", self.buttons(page))
+        self.window.search_view.navigation.pop()
+        self.assertEqual("search", self.window.search_view.navigation.get_visible_page().get_tag())
+        self.assertEqual("search", self.window.section)
+
+    def test_back_from_a_link_s_page_goes_where_the_link_came_from(self) -> None:
+        self.window._on_detected(set())
+        self.window.show_section("requests")
+        self.window.open_link("caramos-app://install/telegram", back="requests")
+        self.assertEqual("search", self.window.section)
+        self.window.search_view.navigation.pop()
+        self.assertEqual("requests", self.window.section)
+        # From the picker: back to the picker, with its choices.
+        self.window.show_section("suggest")
+        self.window.open_link("caramos-app://install/telegram")
+        self.window.search_view.navigation.pop()
+        self.assertEqual(("suggest", "wizard"), (self.window.section, self.window.stack.get_visible_child_name()))
+
+    def test_open_of_a_catalog_app_starts_its_launcher(self) -> None:
+        launched = []
+        self.window._launch = launched.append
+        app = CATALOG.apps["telegram"]
+        with patch.object(self.window, "catalog_launcher", lambda app_: "org.telegram.desktop.desktop"):
+            self.window._store_action(app, "open")
+        self.assertEqual(["org.telegram.desktop.desktop"], launched)
+
+    def test_the_toast_of_an_install_has_open(self) -> None:
+        app = CATALOG.apps["telegram"]
+        with patch.object(self.window, "catalog_launcher", lambda app_: "org.telegram.desktop.desktop"):
+            toast = self.window._result_toast(app, "install", {"telegram": (True, "")})
+        self.assertEqual("Open", toast.get_button_label())
+        with patch.object(self.window, "catalog_launcher", lambda app_: ""):
+            toast = self.window._result_toast(app, "install", {"telegram": (True, "")})
+        self.assertIsNone(toast.get_button_label())
+
+    def test_the_notification_after_a_closed_window_s_install_has_open(self) -> None:
+        # The window was closed while one app installed: the notification has Open, from a process of its own, since
+        # the App Center quits.
+        app = CATALOG.apps["telegram"]
+        self.window.last_apps = [app]
+        self.window.running_action = "install"
+        started = []
+        with patch.object(self.window, "catalog_launcher", lambda app_: "org.telegram.desktop.desktop"), \
+                patch.object(self.window_module.subprocess, "Popen", lambda args, **kw: started.append(args)), \
+                patch.object(self.application, "send_notification", lambda *a: self.fail("one app: notify-send")), \
+                patch.object(self.application, "release", lambda: None):
+            self.window._notify_and_quit({"telegram": (True, "")})
+        self.assertEqual(1, len(started))
+        self.assertIn("caramos_app_center.notify_open", started[0])
+        self.assertEqual("org.telegram.desktop.desktop", started[0][-1])
+        self.assertIn("Telegram is installed", started[0])
 
     def test_the_section_is_built_when_first_opened(self) -> None:
         self.assertIsNone(self.window.search_view)

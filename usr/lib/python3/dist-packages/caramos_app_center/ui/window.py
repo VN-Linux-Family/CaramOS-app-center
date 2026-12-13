@@ -1,9 +1,10 @@
 """Main window: a sidebar with four sections (shell.py) beside the open section (spec 7.1).
 
 Suggestions holds the flow the App Center had before the sidebar, one page at a time (self.stack): loading,
-offline, app picker, install (or remove) progress and done page, the pages an install link of the VNLF app site
-opens (caramos-app://install/<Flathub app id>, links.py and linkpage.py), and the page a Windows installer opens
-(windows_files.py and windowspage.py). Find apps, Installed and Updates are built the first time they open. One
+offline, app picker, install (or remove) progress and done page, and the page a Windows installer opens
+(windows_files.py and windowspage.py). The page an install link of the VNLF app site opens (caramos-app://install/<id>,
+links.py and linkpage.py) is an app's page of Find apps (owner check 13/12: in Suggestions it had no title and no back
+button, and the sidebar said Suggestions). Find apps, Installed and Updates are built the first time they open. One
 helper job runs at a time (jobs.py), and the scan of the computer starts in the background 2 s after the window
 shows (inventory_store.py). What the buttons of Installed do is entry_actions.py's.
 """
@@ -11,6 +12,8 @@ shows (inventory_store.py). What the buttons of Installed do is entry_actions.py
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -22,7 +25,8 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from ..i18n import _, ngettext
 
-from .. import app_logs, app_reports, apt_apps, firstrun, flatpak_ops, links, problem, updates, windows_files
+from .. import (app_launchers, app_logs, app_reports, apt_apps, firstrun, flatpak_ops, links, problem, updates,
+               windows_files)
 from ..catalog import App, Catalog, apt_app, data_dir, flathub_app
 from ..detect import flatpak_app_installed, flatpak_runtime_installed, installed_apps, installed_flatpaks
 from ..flathub import FlathubApp, FlathubError, fetch_app, fetch_icon
@@ -37,7 +41,7 @@ from .entry_actions import EntryActions
 from .install import InstallView, Results
 from .inventory_store import InventoryStore
 from .jobs import JobController, JobState, finished_text
-from .linkpage import catalog_page, flathub_page, loading_page
+from .linkpage import flathub_page, loading_page, setup_note
 from .report import Reporter
 from .shell import SECTIONS, Sidebar, about_dialog, section_title
 from .warning import ask_before_install
@@ -386,7 +390,8 @@ class MainWindow(Adw.ApplicationWindow):
                                       on_flathub=self._site_app_action, monitor=self.network,
                                       online=self._online, icons=self.icon_loader,
                                       load_apt_apps=lambda: apt_apps.load(updates.cache_dir(Path.home(), os.environ)),
-                                      on_ask=self.ask_for_app)
+                                      on_ask=self.ask_for_app, launcher_of=self.catalog_launcher,
+                                      on_page_closed=self._link_page_closed)
         self._refresh_flatpaks()
         return self.search_view
 
@@ -914,6 +919,9 @@ class MainWindow(Adw.ApplicationWindow):
         if action == "report":
             self.report_app(app_reports.subject_of_app(app))
             return
+        if action == "open":
+            self._launch(self.catalog_launcher(app))
+            return
 
         def after(results: Results | None) -> None:
             self.show_wizard(selection=self.wizard.selection if self.wizard is not None else None)
@@ -924,6 +932,20 @@ class MainWindow(Adw.ApplicationWindow):
             self._confirm_remove(app, lambda: self._start_install([app], action, after, stay=True))
         else:
             self._ask_then_install(app, lambda: self._start_install([app], action, after, stay=True))
+
+    def catalog_launcher(self, app: App) -> str:
+        """The launcher that opens a catalog app, "" when none is known: the one the scan found for its Installed
+        entry, else the first of the launchers its kind writes that is in the menu (app_launchers.py)."""
+
+        inventory = self.inventory.inventory
+        for entry in inventory.entries if inventory is not None else ():
+            if entry.catalog_id == app.id and entry.launchers:
+                return entry.launchers[0]
+        for desktop_id in app_launchers.candidates(app, arch=app_launchers.dpkg_arch()):
+            info = _desktop_app(desktop_id)
+            if info is not None and info.should_show():
+                return desktop_id
+        return ""
 
     def _site_app_action(self, site, action: str) -> None:
         """Install, Open or Remove of an app of the VNLF apps site (Find apps). The catalog's own app of its Flathub id,
@@ -1016,6 +1038,9 @@ class MainWindow(Adw.ApplicationWindow):
             toast.set_button_label(_("Report"))
             toast.set_timeout(0)   # the user may want the button: it stays until dismissed
             toast.connect("button-clicked", lambda _toast: self._report_failure(app, action, results))
+        elif action == "install" and (launcher := self.catalog_launcher(app)):
+            toast.set_button_label(_("Open"))
+            toast.connect("button-clicked", lambda _toast: self._launch(launcher))
         return toast
 
     def _report_failure(self, app: App, action: str, results: Results) -> None:
@@ -1063,26 +1088,25 @@ class MainWindow(Adw.ApplicationWindow):
     # Install links ---------------------------------------------------------------------------
 
     def open_link(self, raw: str, back: str = "") -> None:
-        """Show the page for an install link: the app's card when the App Center suggests it, else what Flathub says
-        about it. A link that comes while the apps are being checked or installed waits for that. back: the section
-        its Back button opens ("requests": an answer of "Ask for an app")."""
+        """Show the page for an install link, as an app's page of Find apps: the app's card when the App Center
+        suggests it, else what Flathub says about it. A link that comes while the apps are being checked or installed
+        waits for that. back: the section its Back button opens ("requests": an answer of "Ask for an app"); a link
+        that comes while the picker or a Windows file's page shows goes back there."""
 
         if not self.detected or (self.install_view is not None and self.install_view.running):
             if self.install_view is not None and self.install_view.running:
                 self.toasts.add_toast(Adw.Toast(title=_("The link opens once the installation is done."), timeout=6))
             self.pending_link = raw
             return
-        current = self.stack.get_visible_child_name()
+        current = self.stack.get_visible_child_name() if self.section == "suggest" else ""
         if back:
             self.link_back = back
         elif current in ("wizard", "windows"):
             self.link_back = current
-        elif self.link_back == "requests":
-            self.link_back = ""   # a link from elsewhere: not back to that section
+        else:
+            self.link_back = ""   # back to Find apps
         self.link_token += 1
         self._show_link(raw)
-        # After the link's page is in place: Suggestions shows it rather than making the picker first.
-        self.show_section("suggest")
 
     def _show_link(self, raw: str) -> None:
         try:
@@ -1105,32 +1129,51 @@ class MainWindow(Adw.ApplicationWindow):
             self._fetch_flathub(link.app_id)
 
     def _link_back_action(self):
+        """Where a link's page goes back to, when not to Find apps: the section or page the link came from."""
+
         if self.link_back == "requests":
             return lambda: self.show_section("requests")
         if self.link_back == "wizard" and self.wizard is not None:
-            return lambda: self.show_wizard(keep_choices=True)
+            return lambda: (self.show_section("suggest"), self.show_wizard(keep_choices=True))
         if self.link_back == "windows" and self.windows_state is not None:
-            return self._back_to_windows
+            return lambda: (self.show_section("suggest"), self._back_to_windows())
         return None
 
-    def _link_later(self) -> None:
-        back = self._link_back_action()
+    def _show_link_page(self, title: str, child: Gtk.Widget, *, show: bool = True) -> Adw.NavigationPage:
+        """A link's page, on Find apps' pages: its header has the title and Back. show: Find apps opens (not when an
+        answer from Flathub comes after the person went elsewhere)."""
+
+        if show or self.search_view is None:
+            self.show_section("search")
+        page = Adw.NavigationPage(title=title, tag="detail", child=child)
+        page.from_link = True
+        self.search_view.show_page(page)
+        return page
+
+    def _link_page_closed(self, page: Adw.NavigationPage) -> None:
+        """Back from a link's page: Find apps, or where the link came from."""
+
+        back = self._link_back_action() if getattr(page, "from_link", False) else None
+        self.link_back = ""
         if back is not None:
             back()
-        else:
-            self.close()
+
+    def _link_later(self) -> None:
+        """Later (or Back of a page that cannot show the app): back where the link came from, else to Find apps."""
+
+        if self.search_view is not None:
+            self.search_view.navigation.pop()
 
     def _show_catalog_link(self, app: App) -> None:
-        setup = flatpak_ops.flathub_state() if app.method == "flatpak" else flatpak_ops.READY
-        page = catalog_page(app, installed=app.id in self.installed, setup=setup,
-                            on_install=lambda app_: self._ask_then_install(app_, lambda: self._link_install(app_, None)),
-                            on_remove=lambda app_: self._link_remove(app_, None), on_back=self._link_back_action(),
-                            on_report=lambda: self.report_app(app_reports.subject_of_app(app)))
-        self._set_page("link", page)
+        installed = app.id in self.installed
+        setup = flatpak_ops.flathub_state() if app.method == "flatpak" and not installed else flatpak_ops.READY
+        self.show_section("search")
+        page = self.search_view.open_catalog_app(app, note=setup_note(setup))
+        page.from_link = True
 
-    def _fetch_flathub(self, app_id: str) -> None:
+    def _fetch_flathub(self, app_id: str, *, show: bool = True) -> None:
         token = self.link_token
-        self._set_page("link", loading_page())
+        self._show_link_page("Flathub", loading_page(), show=show)
 
         def work() -> None:
             try:
@@ -1160,9 +1203,9 @@ class MainWindow(Adw.ApplicationWindow):
         page = flathub_page(info, app, installed=installed, setup=setup, runtime_missing=runtime_missing,
                             on_install=lambda app_: self._link_install(app_, info, icon),
                             on_remove=lambda app_: self._link_remove(app_, info, icon), on_later=self._link_later,
-                            on_back=self._link_back_action(),
+                            on_open=lambda: self._launch(f"{info.id}.desktop"),
                             on_report=lambda: self.report_app(app_reports.subject_of_app(app)))
-        self._set_page("link", page)
+        self._show_link_page(info.name, page, show=False)
         return False
 
     def _show_flathub_error(self, token: int, app_id: str, kind: str) -> bool:
@@ -1189,12 +1232,11 @@ class MainWindow(Adw.ApplicationWindow):
             text = _("Flathub did not answer. Try again in a moment.")
         page = Adw.StatusPage(icon_name=icon, title=title, description=GLib.markup_escape_text(text))
         buttons = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
-        back = self._link_back_action()
-        buttons.append(_pill(_("Back") if back is not None else _("Close"), back or self.close, suggested=retry is None))
+        buttons.append(_pill(_("Back"), self._link_later, suggested=retry is None))
         if retry is not None:
             buttons.append(_pill(_("Try again"), retry, suggested=True))
         page.set_child(buttons)
-        self._set_page("link", self._with_header(page))
+        self._show_link_page(title, self._with_header(page), show=kind == "invalid")
 
     def _link_install(self, app: App, info: FlathubApp | None, icon: str = "") -> None:
         def after(results: Results | None) -> None:
@@ -1223,7 +1265,7 @@ class MainWindow(Adw.ApplicationWindow):
             return
         self.link_token += 1
         token = self.link_token
-        self._set_page("link", loading_page())
+        self._show_link_page(info.name, loading_page())
         threading.Thread(target=self._check_flathub, args=(token, info, icon), daemon=True).start()
 
     # Windows files -------------------------------------------------------------------------------
@@ -1240,7 +1282,7 @@ class MainWindow(Adw.ApplicationWindow):
         current = self.stack.get_visible_child_name()
         if current == "wizard":
             self.windows_back = current
-        elif current not in ("windows", "link"):
+        elif current != "windows":
             self.windows_back = ""
         self.windows_token += 1
         token = self.windows_token
@@ -1462,6 +1504,8 @@ class MainWindow(Adw.ApplicationWindow):
 
             self.sidebar.set_update_count(updates.updates_count(self.inventory.updates))
         self.entries.refresh_page()
+        if self.search_view is not None:
+            self.search_view.launchers_changed()   # an app installed a moment ago gets its Open button
         if self.startup_view is not None and self.inventory.inventory is not None:
             self.startup_view.refresh()   # the names and icons of Installed
         if self.history_view is not None:
@@ -1546,12 +1590,29 @@ class MainWindow(Adw.ApplicationWindow):
         elif failed:
             notification.set_body(ngettext("%d app could not be installed.", "%d apps could not be installed.",
                                            failed) % failed)
+        elif len(results) == 1 and (app := next((a for a in self.last_apps if a.id in results), None)) is not None \
+                and (launcher := self.catalog_launcher(app)) and self._notify_with_open(app, results, launcher):
+            notification = None   # one app: its notification has Open (notify_open.py)
         else:
             notification.set_body(_("Your apps are installed and ready in the menu."))
-        notification.set_icon(Gio.ThemedIcon.new("caramos-app-center"))
-        application.send_notification("installed", notification)
+        if notification is not None:
+            notification.set_icon(Gio.ThemedIcon.new("caramos-app-center"))
+            application.send_notification("installed", notification)
         application.release()
         self.close()
+
+    def _notify_with_open(self, app: App, results: Results, launcher: str) -> bool:
+        """The notification that one app is installed, with Open (owner check 13/12). The App Center quits now, so a
+        process of its own waits for the click (notify_open.py). Whether it started."""
+
+        try:
+            subprocess.Popen([sys.executable, "-m", "caramos_app_center.notify_open", _("CaramOS App Center"),
+                              _change_text(app, "install", results), launcher],
+                             start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+        except OSError:
+            return False
+        return True
 
     def _finish_hidden_job(self) -> bool:
         if not self.hidden_job:   # shown again meanwhile
