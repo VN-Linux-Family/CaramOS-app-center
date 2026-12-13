@@ -325,7 +325,7 @@ class MainWindow(Adw.ApplicationWindow):
         return self.cleanup_view
 
     def _run_cleanup_job(self, steps, title: str, on_done) -> bool:
-        """Cleanup's work with the password (pkg-remove, apt-clean), as Updates runs its own."""
+        """Cleanup's work with the password (pkg-remove, apt-clean, flatpak-unused), as Updates runs its own."""
 
         def done(result) -> None:
             if result.cancelled:

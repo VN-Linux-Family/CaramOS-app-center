@@ -8,6 +8,7 @@ the request, the commands, and reading their answers. helper.Helper runs them an
     service-log <unit>
     apt-refresh
     apt-clean                                                        the downloaded package files go (Cleanup page)
+    flatpak-unused <runtime ref>...                                  system Flatpak runtimes nothing uses (Cleanup page)
     batch <verb>=<value>...                                          several groups, one password
 
 The helper runs as root on the request of a program in the user's session, so the request is checked whole before any
@@ -27,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 # helper.py imports this module too: its names are only looked up when a function here runs, never at import.
-from . import helper
+from . import flatpak_ops, helper
 from .catalog import DEB_RE, ID_RE, App
 from .detect import Runner, parse_flatpak_list
 from .flatpak_ops import FLATPAK, REMOTE
@@ -77,7 +78,7 @@ _INST = re.compile(r"^Inst (\S+)", re.MULTILINE)
 USAGE = ("usage: caramos-app-center-helper install|remove <app-id>... | flathub-install|flathub-remove|flathub-update|"
          "flathub-reinstall <flathub-app-id>... | pkg-upgrade|pkg-reinstall|pkg-remove|pkg-install <package>... | "
          "recipe-reinstall <app-id> | service start|stop|restart|enable|disable <unit> | service-log <unit> | "
-         "apt-refresh | apt-clean | batch <verb>=<value>...")
+         "apt-refresh | apt-clean | flatpak-unused <runtime ref>... | batch <verb>=<value>...")
 # The English reason in the done event of an item refused with this code; the window words it from the code.
 ERRORS = {
     "locked": "this would remove something the system needs",
@@ -88,6 +89,7 @@ ERRORS = {
     "no-upgrade": "the Update Manager, Driver Check or the Update Center updates it",
     "not-available": "the software sources of this computer do not have it",
     "reinstall-unavailable": "the installed version can no longer be downloaded",
+    "in-use": "flatpak says something still uses it",
 }
 
 # recipe-reinstall runs a recipe's install again; a recipe whose install cannot run twice is removed first. What a
@@ -235,6 +237,10 @@ def parse_request(argv: list[str]) -> Request:
     elif action in ("apt-refresh", "apt-clean"):
         if args:
             raise helper.UsageError(f"{action} takes no arguments")
+    elif action == "flatpak-unused":
+        if not 1 <= len(args) <= helper.MAX_APPS or len(set(args)) != len(args) \
+                or not all(flatpak_ops.is_runtime_ref(arg) for arg in args):
+            raise helper.UsageError("usage: caramos-app-center-helper flatpak-unused <runtime ref>...")
     elif action == "batch":
         batch_groups(batch_items(args))
     else:

@@ -63,14 +63,24 @@ class MeasureTests(unittest.TestCase):
         write(self.home / ".var/app/org.videolan.VLC/config/x", 40)       # still installed
         (self.home / ".var/app/org.empty.App").mkdir(parents=True)          # nothing in it
         found = cleanup.measure(self.home, lambda args: "org.videolan.VLC\n" if args[0] == "flatpak" else "",
-                                self.archives)
+                                self.archives, unused=lambda: [])
         self.assertEqual(Cleanup(2, 150, 30, 75, [], [Leftover("org.gimp.GIMP",
                                                                  str(self.home / ".var/app/org.gimp.GIMP"), 40)]),
                          found)
         self.assertEqual(150 + 30 + 75 + 40, found.total)
 
     def test_nothing_there(self) -> None:
-        self.assertEqual(Cleanup(), cleanup.measure(self.home, lambda args: "", self.archives))
+        self.assertEqual(Cleanup(), cleanup.measure(self.home, lambda args: "", self.archives, unused=lambda: []))
+
+    def test_flatpak_runtimes_nothing_uses_are_measured(self) -> None:
+        # Round 2 (13/12): after RustDesk, the only Flathub app, went, 1.7 GB of its runtimes stayed and Cleanup said
+        # "About 35 MB can be freed".
+        runtimes = [("runtime/org.freedesktop.Platform/x86_64/26.08", 724 * 1024 * 1024),
+                    ("runtime/org.freedesktop.Platform.GL.default/x86_64/26.08", 470 * 1024 * 1024)]
+        found = cleanup.measure(self.home, lambda args: "", self.archives, unused=lambda: runtimes)
+        self.assertEqual(runtimes, found.runtimes)
+        self.assertEqual(1194 * 1024 * 1024, found.runtimes_bytes)
+        self.assertEqual(found.runtimes_bytes, found.total)
 
     def test_a_link_is_not_followed(self) -> None:
         write(Path(self.tmp.name) / "big/file", 1000)
@@ -92,6 +102,72 @@ class MeasureTests(unittest.TestCase):
         cleanup.clear_thumbnails(self.home)
         self.assertFalse((self.home / ".cache/thumbnails").exists())
         self.assertTrue((self.home / ".cache/other/keep").exists())
+
+
+class FakeRef:
+    def __init__(self, ref: str, size: int = 0, runtime: str = "") -> None:
+        self.ref, self.size, self.runtime = ref, size, runtime
+
+    def format_ref(self) -> str:
+        return self.ref
+
+    def get_installed_size(self) -> int:
+        return self.size
+
+    def load_metadata(self, _cancellable):
+        data = f"[Application]\nname=x\nruntime={self.runtime}\n".encode()
+        return type("Bytes", (), {"get_data": lambda _self: data})()
+
+
+class FakeInstallation:
+    def __init__(self, unused=(), apps=(), fail: bool = False) -> None:
+        self.unused, self.apps, self.fail = list(unused), list(apps), fail
+
+    def list_unused_refs(self, _arch, _cancellable):
+        if self.fail:
+            raise RuntimeError("no flatpak")
+        return self.unused
+
+    def list_installed_refs_by_kind(self, _kind, _cancellable):
+        return self.apps
+
+
+class UnusedRuntimeTests(unittest.TestCase):
+    PLATFORM = "runtime/org.freedesktop.Platform/x86_64/26.08"
+    GL = "runtime/org.freedesktop.Platform.GL.default/x86_64/26.08"
+    GNOME = "runtime/org.gnome.Platform/x86_64/48"
+
+    def test_the_system_runtimes_nothing_uses_biggest_first(self) -> None:
+        from caramos_app_center import flatpak_ops
+
+        system = FakeInstallation([FakeRef(self.GL, 470), FakeRef(self.PLATFORM, 724), FakeRef("app/x.y.Z/x86_64/stable", 9)])
+        self.assertEqual([(self.PLATFORM, 724), (self.GL, 470)],
+                         flatpak_ops.unused_runtimes(system=system, user=FakeInstallation()))
+
+    def test_runtimes_an_app_of_the_account_runs_on_stay(self) -> None:
+        # The helper runs as root and does not see the account's own Flatpak apps.
+        from caramos_app_center import flatpak_ops
+
+        system = FakeInstallation([FakeRef(self.PLATFORM, 724), FakeRef(self.GL, 470), FakeRef(self.GNOME, 900)])
+        user = FakeInstallation(apps=[FakeRef("app/org.gimp.GIMP/x86_64/stable", runtime="org.freedesktop.Platform/x86_64/26.08")])
+        self.assertEqual([(self.GNOME, 900)], flatpak_ops.unused_runtimes(system=system, user=user))
+
+    def test_nothing_without_libflatpak_or_when_it_fails(self) -> None:
+        from caramos_app_center import flatpak_ops
+
+        self.assertEqual([], flatpak_ops.unused_runtimes(system=FakeInstallation(fail=True), user=FakeInstallation()))
+        with patch.object(flatpak_ops, "_load_flatpak", return_value=(None, None)):
+            self.assertEqual([], flatpak_ops.unused_runtimes())
+
+    def test_a_runtime_ref_is_checked(self) -> None:
+        from caramos_app_center import flatpak_ops
+
+        self.assertTrue(flatpak_ops.is_runtime_ref(self.PLATFORM))
+        self.assertTrue(flatpak_ops.is_runtime_ref("runtime/org.freedesktop.Platform.GL.default/x86_64/26.08-extra"))
+        for bad in ("app/org.gimp.GIMP/x86_64/stable", "runtime/../x86_64/1", "runtime/a b/x86_64/1", "-runtime/x/y/z",
+                    "runtime/org.x/x86_64", "runtime/org.x/x86_64/1/2", "", 5):
+            with self.subTest(bad=bad):
+                self.assertFalse(flatpak_ops.is_runtime_ref(bad))
 
 
 FOUND = Cleanup(3, 300 * 1024 * 1024, 40 * 1024 * 1024, 0,
@@ -154,6 +230,29 @@ class CleanupViewTests(GtkCase):
                 view.ask_autoremove()
         self.assertEqual(["Remove 1 part nothing uses?"], asked)
         self.assertEqual([[("apt-clean", [])], [("pkg-remove", ["libfoo1"])]], [steps for steps, _ in self.jobs])
+
+    def test_flatpak_runtimes_nothing_uses_are_listed_and_removed_through_the_helper(self) -> None:
+        refs = [("runtime/org.freedesktop.Platform/x86_64/26.08", 700 * 1024 * 1024),
+                ("runtime/org.freedesktop.Platform.GL.default/x86_64/26.08-extra", 400 * 1024 * 1024)]
+        view = self.view(Cleanup(runtimes=refs))
+        rows = self.rows(view)
+        row = rows["Shared parts of removed Flathub apps"]
+        self.assertTrue(row.get_subtitle().startswith("2 parts. "))
+        self.assertIn("org.freedesktop.Platform 26.08", rows)
+        self.assertIn("org.freedesktop.Platform.GL.default 26.08-extra", rows)
+        labels = [label.get_label() for label in self.widgets(view, self.Gtk.Label)]
+        self.assertIn("About 1.1 GB can be freed", labels)
+        asked = []
+        with patch.object(view, "_ask", lambda heading, body, verb, then: (asked.append(heading), then())):
+            view.ask_remove_runtimes()
+        self.assertEqual(["Remove 2 shared parts nothing uses?"], asked)
+        self.assertEqual([[("flatpak-unused", [ref for ref, _size in refs])]], [steps for steps, _ in self.jobs])
+        view.found = Cleanup()
+        view._remove_runtimes([ref for ref, _size in refs])   # a dialog left open over a new measure
+        self.assertEqual(1, len(self.jobs))
+
+    def test_without_unused_runtimes_there_is_no_row_for_them(self) -> None:
+        self.assertNotIn("Shared parts of removed Flathub apps", self.rows(self.view()))
 
     def test_a_dialog_left_open_over_a_new_measure_removes_nothing(self) -> None:
         view = self.view(Cleanup(0, 0, 0, 0, [("libfoo1", 1024)], []))

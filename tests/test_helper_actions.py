@@ -158,13 +158,16 @@ class ParseTests(unittest.TestCase):
             ("service-log", "cups.service"): Request("service-log", ("cups.service",)),
             ("apt-refresh",): Request("apt-refresh", ()),
             ("apt-clean",): Request("apt-clean", ()),
+            ("flatpak-unused", "runtime/org.freedesktop.Platform/x86_64/26.08"):
+                Request("flatpak-unused", ("runtime/org.freedesktop.Platform/x86_64/26.08",)),
         }
         for argv, request in accepted.items():
             self.assertEqual(request, parse_request(list(argv)))
         rejected = (["pkg-remove", "-rf"], ["pkg-upgrade"], ["pkg-upgrade", *(f"pkg{n}" for n in range(2001))],
                     ["pkg-upgrade", "firefox", "firefox"], ["service", "stop", "../x.service"],
                     ["service", "poke", "x.service"], ["apt-refresh", "x"], ["flathub-update", "not_an_id"],
-                    ["apt-clean", "x"])
+                    ["apt-clean", "x"], ["flatpak-unused"], ["flatpak-unused", "app/org.gimp.GIMP/x86_64/stable"],
+                    ["flatpak-unused", "--force"])
         for argv in rejected:
             with self.assertRaises(helper.UsageError, msg=argv[:3]):
                 parse_request(argv)
@@ -1055,6 +1058,23 @@ class RefreshAndBatchTests(HelperCase):
         self.assertEqual("clean-errors", self.done("packages")["code"])
         self.assertEqual([{"action": "apt-clean", "items": [], "ok": True},
                           {"action": "apt-clean", "items": [], "ok": False}], self.records())
+
+    def test_flatpak_runtimes_nothing_uses_go(self) -> None:
+        platform, gl = "runtime/org.freedesktop.Platform/x86_64/26.08", "runtime/org.freedesktop.Platform.GL.default/x86_64/26.08"
+        with patch.object(helper.flatpak_ops, "unused_runtimes", return_value=[(platform, 7), (gl, 4)]):
+            self.assertEqual(helper.EXIT_OK, self.dispatch("flatpak-unused", platform, gl))
+        self.assertEqual([["/usr/bin/flatpak", "uninstall", "--system", "--noninteractive", "-y", "--", platform, gl]],
+                         self.commands)
+        self.assertEqual({"event": "done", "id": "flatpak-runtimes", "ok": True}, self.done("flatpak-runtimes"))
+        self.assertEqual([{"action": "flatpak-unused", "items": [platform, gl], "ok": True}], self.records())
+
+    def test_a_runtime_something_uses_is_not_removed(self) -> None:
+        # Checked again as root: only what flatpak itself calls unused goes, and nothing goes if one is not.
+        platform, gnome = "runtime/org.freedesktop.Platform/x86_64/26.08", "runtime/org.gnome.Platform/x86_64/48"
+        with patch.object(helper.flatpak_ops, "unused_runtimes", return_value=[(platform, 7)]):
+            self.assertEqual(helper.EXIT_FAILED, self.dispatch("flatpak-unused", platform, gnome))
+        self.assertEqual([], self.commands)
+        self.assertEqual("in-use", self.done("flatpak-runtimes")["code"])
 
     def test_batch_runs_groups_in_order_with_one_helper_run(self) -> None:
         self.query.answers[sim("install", "--only-upgrade", "--no-remove", "--", "htop")] = SIM_OK

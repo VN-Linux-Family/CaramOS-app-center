@@ -7,6 +7,8 @@ own cleaning. No GTK here.
 - Packages nothing needs any more (apt-get autoremove's list: old kernels, libraries of removed apps): removed by the
   helper's pkg-remove, which checks them again as root.
 - Downloaded package files (/var/cache/apt/archives): removed by the helper's apt-clean.
+- Flatpak runtimes nothing uses any more (flatpak_ops.unused_runtimes): removed by the helper's flatpak-unused, which
+  checks them again as root.
 """
 
 from __future__ import annotations
@@ -15,10 +17,11 @@ import os
 import re
 import shutil
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import flatpak_ops
 from .detect import Runner, parse_flatpak_list
 from .protected import APT_SIM
 
@@ -44,15 +47,20 @@ class Cleanup:
     apt_cache_bytes: int = 0
     autoremove: list[tuple[str, int]] = field(default_factory=list)   # (package, installed bytes)
     leftovers: list[Leftover] = field(default_factory=list)
+    runtimes: list[tuple[str, int]] = field(default_factory=list)   # (Flatpak runtime ref, installed bytes)
 
     @property
     def autoremove_bytes(self) -> int:
         return sum(size for _name, size in self.autoremove)
 
     @property
+    def runtimes_bytes(self) -> int:
+        return sum(size for _ref, size in self.runtimes)
+
+    @property
     def total(self) -> int:
         return (self.trash_bytes + self.thumbnails_bytes + self.apt_cache_bytes + self.autoremove_bytes
-                + sum(leftover.size for leftover in self.leftovers))
+                + sum(leftover.size for leftover in self.leftovers) + self.runtimes_bytes)
 
 
 def folder_bytes(path: Path) -> int:
@@ -131,13 +139,21 @@ def leftovers(home: Path, installed: set[str]) -> list[Leftover]:
     return sorted(found, key=lambda leftover: -leftover.size)
 
 
-def measure(home: Path, run: Runner, archives: Path = APT_ARCHIVES) -> Cleanup:
+def measure(home: Path, run: Runner, archives: Path = APT_ARCHIVES,
+            unused: Callable[[], list[tuple[str, int]]] = flatpak_ops.unused_runtimes) -> Cleanup:
     """Everything, in a worker thread: a few seconds on a full disk."""
 
     installed = parse_flatpak_list(run(["flatpak", "list", "--app", "--columns=application"]))
     items, trash = trash_size(home)
     return Cleanup(items, trash, folder_bytes(home / THUMBNAILS), apt_cache_bytes(archives), autoremovable(run),
-                   leftovers(home, installed))
+                   leftovers(home, installed), unused())
+
+
+def runtime_name(ref: str) -> str:
+    """"runtime/org.freedesktop.Platform/x86_64/26.08" as "org.freedesktop.Platform 26.08"."""
+
+    parts = ref.split("/")
+    return f"{parts[1]} {parts[3]}" if len(parts) == 4 else ref
 
 
 # The account's own cleaning (no password) ---------------------------------------------------------------------------
