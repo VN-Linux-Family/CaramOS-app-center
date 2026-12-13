@@ -121,7 +121,8 @@ class SearchView(Adw.Bin):
                  online: Callable[[], bool] | None = None, icons: IconLoader | None = None,
                  load_apt_apps: Callable[[], list[apt_apps.AptApp]] | None = None,
                  on_ask: Callable[[str], None] | None = None, launcher_of: Callable[[App], str] | None = None,
-                 on_page_closed: Callable[[Adw.NavigationPage], None] | None = None) -> None:
+                 on_page_closed: Callable[[Adw.NavigationPage], None] | None = None,
+                 wait_until_shown: bool = False) -> None:
         """installed: the catalog's installed app ids; installed_flatpaks: the Flatpak ids on this computer.
         on_catalog_action(app, "install" | "remove" | "report"); on_flathub(site app, "install" | "open" | "remove" |
         "report").
@@ -132,7 +133,8 @@ class SearchView(Adw.Bin):
         "Ask for an app" section with the words typed, for a search that finds nothing or not the app wanted.
         launcher_of(app): the launcher that opens an installed catalog app ("" none known yet), for its Open button.
         on_page_closed(page): an app's page was closed with Back (the window's install links go back where they came
-        from)."""
+        from). wait_until_shown: built before it is opened (behind the picker), the view asks the site for its start
+        page, and so loads its icons, only once it is on screen (owner 13/12: nothing is loaded ahead of time)."""
 
         super().__init__()
         self.catalog = catalog
@@ -184,6 +186,7 @@ class SearchView(Adw.Bin):
         self._load_apt_apps = load_apt_apps
         self._on_ask = on_ask
         self._apt_apps: list[apt_apps.AptApp] | None = None
+        self._apt_shown: dict[str, apt_apps.AptApp] = {}   # the archive apps of the results, by package
         self._apt_loading = False
         self._debs: set[str] = set()
         self._lang = "vi" if prefers_vietnamese() else "en"
@@ -222,7 +225,11 @@ class SearchView(Adw.Bin):
         self.set_child(self.navigation)
         if monitor is not None:
             monitor.connect("network-changed", self._on_network_changed)   # once for the view
-        GLib.idle_add(self._first_look)
+        self._first_map = 0
+        if wait_until_shown:
+            self._first_map = self.connect("map", self._on_first_map)
+        else:
+            GLib.idle_add(self._first_look)
 
     def _on_network_changed(self, *_args) -> None:
         """The network came back while the offline page shows: the same retry as its Try again button, once."""
@@ -234,14 +241,25 @@ class SearchView(Adw.Bin):
 
     # Asking the site -------------------------------------------------------------------------
 
+    def _on_first_map(self, _view) -> None:
+        self.shown()
+
+    def shown(self) -> None:
+        """The view is opened (the window's Find apps section): its start page comes, if it has not yet."""
+
+        if self._first_map:
+            self.disconnect(self._first_map)
+            self._first_map = 0
+            GLib.idle_add(self._first_look)
+
     def _first_look(self) -> bool:
         if not self._started:
             self._run()
-        self._read_apt_apps()
         return False
 
     def _read_apt_apps(self) -> None:
-        """The Ubuntu archive's apps, read once in a thread; a search already on the page gets them when they come."""
+        """The Ubuntu archive's apps, read once in a thread when the first search needs them (not for the start page or
+        a category: they show only the site's apps); a search already on the page gets them when they come."""
 
         if self._load_apt_apps is None or self._apt_loading or self._apt_apps is not None:
             return
@@ -267,8 +285,9 @@ class SearchView(Adw.Bin):
             + [app.detect["deb"] for app in self.catalog.apps.values() if app.detect and app.detect.get("deb")]
             + [p for app in self.catalog.apps.values() for p in app.archive_packages])
         shown = {apt_apps.fold(app.name) for app in catalog_apps} | {apt_apps.fold(site.name) for site in site_apps}
-        found = [site_app_of(app, self._lang) for app in
-                 apt_apps.matches(self._apt_apps, self.query, self._lang, skip=packages)]
+        matched = apt_apps.matches(self._apt_apps, self.query, self._lang, skip=packages)
+        self._apt_shown = {app.package: app for app in matched}
+        found = [site_app_of(app, self._lang) for app in matched]
         found = [site for site in found if apt_apps.fold(site.name) not in shown]
         self._debs = detect.installed_debs([site.apt_package for site in found]) if found else set()
         return found
@@ -485,6 +504,8 @@ class SearchView(Adw.Bin):
                            lambda result, error, name=name: self._browse_part(token, name, result, error), pool=pool)
             self._browse_refresh()   # the categories we already know draw at once
         else:
+            if query and not category:
+                self._read_apt_apps()
             newer = _on_main(lambda value: self._results_newer(token, query, category, value)) if page == 1 else None
             background(lambda: self.api.search(query, category, page, on_newer=newer),
                        lambda result, error: self._results_arrived(token, query, category, result, error), pool=pool)
@@ -814,6 +835,9 @@ class SearchView(Adw.Bin):
         self._detail_apply = None
         if site.apt_package:   # an app of the Ubuntu archive: its page is all on this computer
             self._push_detail(self._waiting_page(site.name))
+            known = self._apt_shown.get(site.apt_package)
+            if known is not None:   # its description, screenshots and links, from the cache file (apt_apps.details)
+                site = site_app_of(apt_apps.details(known), self._lang)
             self._show_detail(SiteAppDetail(app=site, screenshots=site.screenshots), site.apt_package)
             return
         self._push_detail(self._waiting_page(site.name))

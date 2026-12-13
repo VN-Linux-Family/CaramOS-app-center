@@ -7,27 +7,42 @@ the package that installs them. This is what Linux Mint's Software Manager searc
 VirtualBox are found here as there.
 
 Reading the files takes seconds (2400 apps), so the result is kept in the App Center's cache folder and read again only
-when apt changed a file. Matching is done on the computer, ignoring case and accents. Packages that only pull in a Snap
-on Ubuntu (Firefox, Chromium, Thunderbird) and packages the App Center catalog installs itself are left out.
+when apt changed a file. A short-lived process of its own reads them (python3 -m caramos_app_center.apt_apps): the
+process that parses them keeps tens of MB it no longer uses (measured 2026-12-13: 23-38 MB after the apps were let go).
+The cache is one file per language, and the App Center keeps in memory only what a search and a tile need, in that
+language (with C and English): 4 MB for 1979 apps instead of 25-29 MB with every language and description. An app's page
+reads its description, screenshots and links from the cache file when it opens (details).
+
+Matching is done on the computer, ignoring case and accents. Packages that only pull in a Snap on Ubuntu (Firefox,
+Chromium, Thunderbird) and packages the App Center catalog installs itself are left out.
 Without GTK, so the tests can use it.
 """
 
 from __future__ import annotations
 
+import fcntl
 import gzip
 import html
 import json
 import os
 import re
+import subprocess
+import sys
 import tempfile
 import unicodedata
 from collections.abc import Iterable, Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 YAML_DIRS = (Path("/var/lib/app-info/yaml"), Path("/var/lib/apt/lists"))
 YAML_GLOB = "*_dep11_Components-*.yml.gz"
-CACHE_NAME = "apt-apps-1.json"
+CACHE_FORMAT = 2
+OLD_CACHES = ("apt-apps-1.json",)
+LOCK_NAME = "apt-apps.lock"
+# The process that reads the archive's files: minutes at most, even on an old computer.
+BUILD_TIMEOUT = 600
+# What an app's page needs and the list kept for searching does not.
+DETAIL_FIELDS = ("descriptions", "homepage", "license", "developer", "screenshots")
 MEDIA_HOSTS = ("appstream.ubuntu.com",)
 # Ubuntu's packages that install a Snap instead of the app; CaramOS has no Snap.
 SNAP_STAND_INS = frozenset({"firefox", "chromium-browser", "chromium", "thunderbird"})
@@ -54,6 +69,9 @@ class AptApp:
     license: str
     developer: str
     screenshots: tuple[str, ...]
+    # Where details() reads the fields of DETAIL_FIELDS: the cache file and the place of this app's line in it.
+    source: str = field(default="", compare=False)
+    at: int = field(default=-1, compare=False)
 
     def text(self, field: Mapping[str, str], lang: str) -> str:
         lang = lang.split(".")[0].split("@")[0]
@@ -226,35 +244,166 @@ def _signature(files: list[Path]) -> list[list]:
     return signature
 
 
-def load(cache_dir: Path, dirs: Iterable[Path] = YAML_DIRS) -> list[AptApp]:
-    """Every application of the archive, one per package; from the cache while apt changed no file."""
+def cache_name(lang: str) -> str:
+    """The cache file of a language ("vi", "vi_VN.UTF-8" and "vi_VN" share one; "" keeps every language)."""
 
-    files = source_files(dirs)
-    signature = _signature(files)
-    cache = cache_dir / CACHE_NAME
+    return f"apt-apps-{CACHE_FORMAT}-{_base(lang) or 'all'}.jsonl"
+
+
+def _base(lang: str) -> str:
+    return lang.split(".")[0].split("@")[0].split("_")[0]
+
+
+def _texts_of(lang: str):
+    """The keys of names, summaries, descriptions and keywords that AptApp.text and matches read for lang."""
+
+    base = _base(lang)
+    if not base:
+        return lambda _key: True
+    return lambda key: key in ("C", "en") or _base(key) == base
+
+
+def _cut(app: AptApp, keep) -> AptApp:
+    return replace(app, names={k: v for k, v in app.names.items() if keep(k)},
+                   summaries={k: v for k, v in app.summaries.items() if keep(k)},
+                   descriptions={k: v for k, v in app.descriptions.items() if keep(k)},
+                   keywords={k: v for k, v in app.keywords.items() if keep(k)})
+
+
+def _read_cache(path: Path, signature: list[list]) -> list[AptApp] | None:
+    """The searching list of the cache file, without its details; None when it is missing, broken or out of date.
+
+    The file: a header line ({"format", "sources"}), a line with the list ({"apps": [...]}, each app with `at`, where
+    its details line starts), then one line of details per app."""
+
     try:
-        saved = json.loads(cache.read_text(encoding="utf-8"))
-        if saved.get("sources") == signature:
-            return [AptApp(**{**raw, "screenshots": tuple(raw["screenshots"])}) for raw in saved["apps"]]
-    except (OSError, ValueError, KeyError, TypeError):
-        pass
-    by_package: dict[str, AptApp] = {}
-    for path in files:
-        try:
-            for app in read_file(path):
-                by_package[app.package] = app
-        except Exception:  # noqa: BLE001 - one unreadable part must not hide the others
-            continue
-    apps = [by_package[name] for name in sorted(by_package)]
+        with path.open("rb") as handle:
+            header = json.loads(handle.readline())
+            if header.get("format") != CACHE_FORMAT or header.get("sources") != signature:
+                return None
+            listed = json.loads(handle.readline())
+        source = str(path)
+        return [AptApp(**{**raw, "descriptions": {}, "homepage": "", "license": "", "developer": "", "screenshots": (),
+                          "source": source}) for raw in listed["apps"]]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def build(cache_dir: Path, dirs: Iterable[Path] = YAML_DIRS, lang: str = "") -> None:
+    """Read the archive's files into the cache file of lang, unless it is up to date (another process may have just
+    written it: one at a time, by a lock in the cache folder). Called by the process load() starts."""
+
+    dirs = list(dirs)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    with open(cache_dir / LOCK_NAME, "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        files = source_files(dirs)
+        signature = _signature(files)
+        path = cache_dir / cache_name(lang)
+        if _read_cache(path, signature) is not None:
+            return
+        by_package: dict[str, AptApp] = {}
+        for part in files:
+            try:
+                for app in read_file(part):
+                    by_package[app.package] = app
+            except Exception:  # noqa: BLE001 - one unreadable part must not hide the others
+                continue
+        keep = _texts_of(lang)
+        apps = [_cut(by_package[name], keep) for name in sorted(by_package)]
+        _write_cache(path, signature, apps)
+        for old in OLD_CACHES:
+            try:
+                (cache_dir / old).unlink()
+            except OSError:
+                pass
+
+
+def _write_cache(path: Path, signature: list[list], apps: list[AptApp]) -> None:
+    head = json.dumps({"format": CACHE_FORMAT, "sources": signature}, ensure_ascii=False).encode() + b"\n"
+    details = [json.dumps({"package": app.package, **{name: getattr(app, name) for name in DETAIL_FIELDS}},
+                          ensure_ascii=False).encode() + b"\n" for app in apps]
+
+    def listed(at: list[int]) -> bytes:
+        return json.dumps({"apps": [{**{k: v for k, v in asdict(app).items()
+                                        if k not in DETAIL_FIELDS and k not in ("source", "at")}, "at": place}
+                                    for app, place in zip(apps, at)]}, ensure_ascii=False).encode() + b"\n"
+
+    # The list says where each details line starts, and its own length moves them: placed again until they stay
+    # (the second round has the numbers' real widths; a third only when a number got wider).
+    at = [0] * len(apps)
+    for _ in range(3):
+        start = len(head) + len(listed(at))
+        places = []
+        for line in details:
+            places.append(start)
+            start += len(line)
+        if places == at:
+            break
+        at = places
+    fd, staging = tempfile.mkstemp(prefix=".apt-apps.", dir=path.parent)
     try:
-        cache_dir.mkdir(parents=True, exist_ok=True)
-        fd, staging = tempfile.mkstemp(prefix=".apt-apps.", dir=cache_dir)
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump({"sources": signature, "apps": [asdict(app) for app in apps]}, handle, ensure_ascii=False)
-        os.replace(staging, cache)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(head + listed(at) + b"".join(details))
+        os.replace(staging, path)
     except OSError:
-        pass
-    return apps
+        try:
+            os.unlink(staging)
+        except OSError:
+            pass
+
+
+def _build_apart(cache_dir: Path, dirs: list[Path], lang: str) -> bool:
+    """build() in a process of its own; False when that process could not run or failed."""
+
+    package_root = str(Path(__file__).resolve().parent.parent)
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, [package_root, env.get("PYTHONPATH", "")]))
+    command = [sys.executable, "-m", "caramos_app_center.apt_apps", str(cache_dir), lang, *map(str, dirs)]
+    try:
+        return subprocess.run(command, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=BUILD_TIMEOUT, check=False).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def load(cache_dir: Path, dirs: Iterable[Path] = YAML_DIRS, lang: str = "") -> list[AptApp]:
+    """Every application of the archive, one per package, with the texts of lang only ("" for every language) and
+    without the fields an app's page reads with details(); from the cache while apt changed no file."""
+
+    dirs = list(dirs)
+    signature = _signature(source_files(dirs))
+    if not signature:
+        return []
+    path = cache_dir / cache_name(lang)
+    apps = _read_cache(path, signature)
+    if apps is None:
+        if not _build_apart(cache_dir, dirs, lang):
+            try:
+                build(cache_dir, dirs, lang)   # a process could not be started: here, then
+            except OSError:
+                pass
+        apps = _read_cache(path, signature)
+    return apps or []
+
+
+def details(app: AptApp) -> AptApp:
+    """The app with its description, screenshots and links, read from its line in the cache file; the app as it was
+    when the line cannot be read (the cache was written again meanwhile)."""
+
+    if not app.source or app.at < 0:
+        return app
+    try:
+        with open(app.source, "rb") as handle:
+            handle.seek(app.at)
+            raw = json.loads(handle.readline())
+        if raw.get("package") != app.package:
+            return app
+        return replace(app, descriptions=dict(raw["descriptions"]), homepage=str(raw["homepage"]),
+                       license=str(raw["license"]), developer=str(raw["developer"]),
+                       screenshots=tuple(raw["screenshots"]))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return app
 
 
 _WORD = re.compile(r"[a-z0-9]+")
@@ -297,3 +446,8 @@ def matches(apps: Iterable[AptApp], query: str, lang: str, *, skip: frozenset[st
         ranked.append((rank, len(name), app.package, app))
     ranked.sort(key=lambda item: item[:3])
     return [item[3] for item in ranked[:limit]]
+
+
+if __name__ == "__main__":
+    # python3 -m caramos_app_center.apt_apps CACHE_DIR LANG [DIR...]: what load() runs apart.
+    build(Path(sys.argv[1]), [Path(d) for d in sys.argv[3:]] or YAML_DIRS, sys.argv[2])

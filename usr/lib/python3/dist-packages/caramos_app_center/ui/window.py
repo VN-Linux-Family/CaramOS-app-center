@@ -24,7 +24,7 @@ from types import SimpleNamespace
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-from ..i18n import _, ngettext
+from ..i18n import _, ngettext, ui_language
 
 from .. import (app_launchers, app_logs, app_reports, apt_apps, firstrun, flatpak_ops, links, problem, updates,
                windows_files)
@@ -242,7 +242,9 @@ class MainWindow(Adw.ApplicationWindow):
         fresh = built not in self.section_pages
         page = self._built_section(built)
         self.section = name
-        if name == "search" and self.search_view is not None and not fresh:
+        if name == "search":
+            self.search_view.shown()   # built behind the picker, it asked the site for nothing yet
+        if name == "search" and not fresh:
             self._refresh_flatpaks()   # what was installed meanwhile
         if built == "installed":
             self.installed_view.set_mode(name)
@@ -394,9 +396,10 @@ class MainWindow(Adw.ApplicationWindow):
                                       installed_flatpaks=lambda: self.flatpaks, on_catalog_action=self._store_action,
                                       on_flathub=self._site_app_action, monitor=self.network,
                                       online=self._online, icons=self.icon_loader,
-                                      load_apt_apps=lambda: apt_apps.load(updates.cache_dir(Path.home(), os.environ)),
+                                      load_apt_apps=lambda: apt_apps.load(updates.cache_dir(Path.home(), os.environ),
+                                                                            lang=ui_language()),
                                       on_ask=self.ask_for_app, launcher_of=self.catalog_launcher,
-                                      on_page_closed=self._link_page_closed)
+                                      on_page_closed=self._link_page_closed, wait_until_shown=True)
         self._refresh_flatpaks()
         return self.search_view
 
@@ -411,7 +414,6 @@ class MainWindow(Adw.ApplicationWindow):
     def _apps_api(self):
         from .. import updates
         from ..apps_api import ApiCache, AppsApi
-        from ..i18n import ui_language
 
         # The version is asked (dpkg-query) by the first request, in the API's pool: this runs in the main loop.
         return AppsApi(ApiCache(updates.cache_dir(Path.home(), os.environ) / "api"), lang=ui_language(),
