@@ -33,6 +33,6 @@ if ! file "$WORK_DIR/wps-office.deb" | grep -qi "Debian binary package"; then
     exit 1
 fi
 progress 82
-"${APT_GET[@]}" "${REPAIRING_DPKG[@]}" install -y "$WORK_DIR/wps-office.deb"
+apt_retry "${APT_GET[@]}" "${REPAIRING_DPKG[@]}" install -y "$WORK_DIR/wps-office.deb"
 progress 100
 rm -rf /opt/kingsoft/wps-office/office6/mui/zh_CN /opt/kingsoft/wps-office/office6/wtool

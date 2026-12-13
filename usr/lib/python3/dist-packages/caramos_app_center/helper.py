@@ -29,7 +29,7 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
-from . import detect, flatpak_ops, helper_actions, history, package_scripts, pkgdb, protected, webapp
+from . import detect, flatpak_ops, helper_actions, history, package_scripts, pkgdb, protected, system_updates, webapp
 from .catalog import CATALOG_FILE, ID_RE, RECIPE_DIR, SPEC_SUBDIR, App, Catalog, CatalogError, flathub_app, load_catalog
 from .events import emit
 from .links import is_flathub_id
@@ -60,6 +60,12 @@ DPKG_FRONTEND_LOCK = Path("/var/lib/dpkg/lock-frontend")
 DPKG_LOCK_WAIT = 600
 DPKG_LOCK_POLL = 1
 DPKG_LOCK_WAITING = f"Waiting for cache lock: Could not get lock {DPKG_FRONTEND_LOCK}. It is held by another program."
+# CaramOS' background system updates (system_updates.py, caramos-ota 1.5.4.9) install the waiting Ubuntu updates once a
+# day; the App Center's apt runs wait for that run instead of installing the same packages beside it (ui/jobs.py
+# words the wait).
+SYSTEM_UPDATES_WAITING = "Waiting for CaramOS' background system updates (caramos-ota-system-update.service) to finish"
+SYSTEM_UPDATES_WAIT = 1800
+SYSTEM_UPDATES_POLL = 5
 APT_UPDATE = ["apt-get", *APT_LOCK_WAIT, "update"]
 APT_CLEAN = ["apt-get", *APT_LOCK_WAIT, "clean"]
 PROGRESS_RE = re.compile(r"^PROGRESS\s+(\d{1,3})\s*$")
@@ -285,6 +291,8 @@ class Helper:
         self.debconf_wait = DEBCONF_WAIT
         self.dpkg_locked = dpkg_locked
         self.dpkg_lock_wait = DPKG_LOCK_WAIT
+        self.system_updates_running = system_updates.running
+        self.system_updates_wait = SYSTEM_UPDATES_WAIT
         self.installed_apps = detect.installed_apps
         self.installed_debs = detect.installed_debs
         self.launcher_dir = webapp.LAUNCHER_DIR
@@ -332,6 +340,8 @@ class Helper:
 
     def _recipe(self, app: App, action: str) -> None:
         command = self.recipe_command(app, action)
+        # A recipe runs apt-get itself, which waits 10 minutes for the dpkg lock: less than a background run takes.
+        self._wait_for_system_updates(app)
 
         last_line = ""
 
@@ -369,8 +379,10 @@ class Helper:
         return True
 
     def _update_lists_once(self, app: App) -> None:
-        """apt-get update before the first apt-get run that downloads."""
+        """apt-get update before the first apt-get run that downloads; first, CaramOS' background system updates finish
+        (_wait_for_system_updates)."""
 
+        self._wait_for_system_updates(app)
         if self.apt_updated:
             return
         self._log(app, "apt-get update")
@@ -480,9 +492,25 @@ class Helper:
                 raise InstallError("another program is installing software and keeps debconf locked", code="busy")
             time.sleep(DEBCONF_POLL)
 
-    def _wait_for_dpkg_lock(self, job: App) -> None:
-        """Until no other program holds the dpkg lock, at most dpkg_lock_wait seconds; then "busy"."""
+    def _wait_for_system_updates(self, job: App) -> None:
+        """While caramos-ota's background run installs system updates, at most system_updates_wait seconds; then
+        "busy". The run holds the dpkg lock only while it installs, so the lock alone would let the App Center's
+        apt-get update and install slip in between its steps."""
 
+        if not self.system_updates_running():
+            return
+        self._log(job, SYSTEM_UPDATES_WAITING)
+        deadline = time.monotonic() + self.system_updates_wait
+        while self.system_updates_running():
+            if time.monotonic() > deadline:
+                raise InstallError("CaramOS is installing system updates in the background", code="busy")
+            time.sleep(SYSTEM_UPDATES_POLL)
+
+    def _wait_for_dpkg_lock(self, job: App) -> None:
+        """Until no other program holds the dpkg lock, at most dpkg_lock_wait seconds; then "busy". CaramOS'
+        background system updates first: a run of 150 packages holds the lock longer than that."""
+
+        self._wait_for_system_updates(job)
         if not self.dpkg_locked():
             return
         self._log(job, DPKG_LOCK_WAITING)

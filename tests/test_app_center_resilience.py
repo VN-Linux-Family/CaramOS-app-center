@@ -376,6 +376,41 @@ printf 'ta' >> "$out"
             self.assertIn("trying again (2/5)", result.stdout)
             self.assertEqual("dadata", (root / "file").read_text(encoding="utf-8"))
 
+    # Owner check 13/12: an install on a computer whose apt lists were a week old stopped at a 404.
+    APT = """#!/bin/sh
+echo "$*" >> "$LOG"
+case " $* " in *" update "*) touch "$FRESH"; exit 0 ;; esac
+[ -e "$FRESH" ] && [ -z "$BROKEN" ] && exit 0
+if [ -n "$BROKEN" ]; then echo "E: Sub-process /usr/bin/dpkg returned an error code (1)" >&2
+else echo "E: Failed to fetch http://archive.ubuntu.com/ubuntu/pool/main/x/x.deb  404  Not Found" >&2; fi
+exit 100
+"""
+
+    def run_install_deb(self, broken: bool) -> tuple[subprocess.CompletedProcess, list[str]]:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "apt-get").write_text(self.APT, encoding="utf-8")
+            (root / "apt-get").chmod(0o755)
+            script = (f". '{DATA}/recipes/lib/common.sh'\nAPT_GET=('{root}/apt-get' -o DPkg::Lock::Timeout=600)\n"
+                      "install_deb /tmp/x.deb\necho finished\n")
+            result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60,
+                                    env={**os.environ, "LOG": str(root / "log"), "FRESH": str(root / "fresh"),
+                                         "BROKEN": "1" if broken else ""})
+            return result, (root / "log").read_text(encoding="utf-8").splitlines()
+
+    def test_old_package_lists_are_read_again_once(self) -> None:
+        result, calls = self.run_install_deb(broken=False)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(["install", "update", "install"], [call.split()[2] for call in calls])
+        self.assertIn("reading them again (apt-get update)", result.stdout)
+        self.assertIn("finished", result.stdout)
+
+    def test_another_failure_does_not_update_the_lists(self) -> None:
+        result, calls = self.run_install_deb(broken=True)
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual(["install"], [call.split()[2] for call in calls])
+        self.assertNotIn("finished", result.stdout)
+
 
 APT_SIMULATION = """NOTE: This is only a simulation!
       apt-get needs root privileges for real execution.

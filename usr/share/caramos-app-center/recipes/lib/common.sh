@@ -52,10 +52,26 @@ download() {
     done
 }
 
+# apt_retry COMMAND...: an apt-get install. When it failed because apt's package lists are out of date (on a
+# computer whose lists are a week old, a version Ubuntu replaced is gone: 404), the lists are read again and it runs
+# once more. apt-get downloads everything before dpkg starts, so the failed run changed nothing.
+apt_retry() {
+    local log="$WORK_DIR/apt.log" code=0
+    "$@" 2>&1 | tee "$log" || code=$?
+    [ "$code" -eq 0 ] && return 0
+    if grep -qE 'Failed to fetch|Unable to fetch some archives|Unable to locate package|has no installation candidate|Hash Sum mismatch|File has unexpected size' "$log"; then
+        echo "apt's package lists are out of date; reading them again (apt-get update)"
+        "${APT_GET[@]}" update || echo "apt-get update reported errors; going on with the lists it has"
+        "$@"
+        return
+    fi
+    return "$code"
+}
+
 # install_deb FILE: install a downloaded package and its dependencies (80-100 %).
 install_deb() {
     progress 82
-    "${APT_GET[@]}" install -y "$1"
+    apt_retry "${APT_GET[@]}" install -y "$1"
     progress 100
 }
 

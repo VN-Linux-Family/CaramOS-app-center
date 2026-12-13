@@ -78,6 +78,10 @@ class FakeSystem:
         self.flatpaks = {}  # app -> origin
         self.node = "v18.19.1"
         self.users = set()
+        # apt's lists are a week old: apt-get install fails with a 404 until apt-get update ran (stale), or with a dpkg
+        # error whatever the lists (broken).
+        self.stale = False
+        self.broken = False
 
     def __call__(self, args, *, input=None, capture=False, on_line=None):
         self.calls.append(list(args))
@@ -90,6 +94,14 @@ class FakeSystem:
             return system.Done(0, "".join(f"{k}: {v}\n" for k, v in self.deb_fields.items()))
         if program == "apt-get":
             words = [a for a in args if not a.startswith("-") and "=" not in a and "::" not in a]
+            if "update" in words and not any(a.startswith("Dir::Etc::sourceparts=") for a in args):
+                self.stale = False
+            if "install" in words and (self.stale or self.broken):
+                if on_line:
+                    on_line("E: Failed to fetch http://archive.ubuntu.com/ubuntu/pool/main/p/postgresql-16/"
+                            "libpq5_16.10-0ubuntu0.24.04.1_amd64.deb  404  Not Found [IP: 91.189.91.83 80]"
+                            if self.stale else "E: Sub-process /usr/bin/dpkg returned an error code (1)")
+                return system.Done(100)
             if "install" in words:
                 names = [w for w in args[args.index("--") + 1:]]
                 for name in names:
@@ -553,6 +565,17 @@ class VendorAptTests(KindCase):
                      "/usr/share/keyrings/microsoft.gpg", "/var/lib/caramos-app-center/recipes/vscode.json"):
             self.assertFalse(self.file(path).exists(), path)
 
+    def test_old_ubuntu_lists_are_read_again_when_a_dependency_is_gone(self):
+        # Only the developer's repository is read before the install; its Ubuntu dependencies come from the lists the
+        # computer has, a week old on a computer that was off.
+        self.fake.stale = True
+        install.install(self.ctx, self.vscode)
+        vendor, everything = self.fake.ran("apt-get", "update")
+        self.assertTrue(any(a.startswith("Dir::Etc::sourceparts=") for a in vendor))
+        self.assertFalse(any(a.startswith("Dir::Etc::sourceparts=") for a in everything))
+        self.assertEqual(2, len(self.fake.ran("apt-get", "install")))
+        self.assertIn("code", self.fake.installed)
+
     def test_docker_keeps_images_and_takes_its_runtime_folder(self):
         # docs.docker.com/engine/install/ubuntu: these packages, and on uninstall /var/lib/docker and /var/lib/containerd
         # stay unless the person deletes them (the remove note says how). containerd makes /opt/containerd itself.
@@ -772,6 +795,13 @@ class VendorDebTests(KindCase):
         self.assertNotIn("lm-studio", self.fake.installed)
         self.assertFalse(self.file("/var/lib/caramos-app-center/recipes/lm-studio.json").exists())
 
+    def test_a_dependency_old_lists_no_longer_find_is_fetched_after_an_update(self):
+        self.fake.stale = True
+        install.install(self.ctx, self.lms)
+        self.assertEqual(2, len(self.fake.ran("apt-get", "install")))
+        self.assertEqual(1, len(self.fake.ran("apt-get", "update")))
+        self.assertIn("lm-studio", self.fake.installed)
+
     def test_the_source_termius_adds_later_goes_on_remove(self):
         # Termius' daily cron job adds its repository (deb.termius.com) and keys after the install; no package owns them.
         termius = spec.load(SPECS / "termius.json")
@@ -909,6 +939,45 @@ class AppImageTests(KindCase):
         self.fake.installed.discard("libfuse2t64")
         install.install(self.ctx, self.allm)
         self.assertTrue(self.fake.ran("apt-get", "install", "libfuse2t64"))
+
+    # Owner check 13/12: HeidiSQL needs libpq5; on a computer whose apt lists were a week old, apt-get asked for a
+    # version Ubuntu had replaced (404) and the install stopped. The lists are read again once, then it goes on.
+
+    def test_old_package_lists_are_read_again_once(self):
+        self.fake.installed.discard("libfuse2t64")
+        self.fake.stale = True
+        install.install(self.ctx, self.allm)
+        apt = [call for call in self.fake.calls if call[0] == "apt-get"]
+        self.assertEqual(["install", "update", "install"],
+                         [next(w for w in ("install", "update") if w in call) for call in apt])
+        self.assertIn("libfuse2t64", self.fake.installed)
+        self.assertEqual(["libfuse2t64"], self.state_of("anythingllm")["needs_added"])
+        self.assertIn("apt's package lists are out of date; reading them again (apt-get update)", self.lines)
+
+    def test_a_failure_that_is_not_the_lists_does_not_update_them(self):
+        self.fake.installed.discard("libfuse2t64")
+        self.fake.broken = True
+        with self.assertRaisesRegex(system.RecipeError, "could not install libfuse2t64"):
+            install.install(self.ctx, self.allm)
+        self.assertEqual([], self.fake.ran("apt-get", "update"))
+        self.assertEqual(1, len(self.fake.ran("apt-get", "install")))
+
+    def test_the_lists_are_read_again_only_once(self):
+        self.fake.installed.discard("libfuse2t64")
+        self.fake.stale = True
+        self.fake.on_install = None
+        original = self.fake.__call__
+
+        def still_stale(args, **kwargs):
+            done = original(args, **kwargs)
+            self.fake.stale = True   # a mirror that is still behind
+            return done
+
+        self.ctx.runner = still_stale
+        with self.assertRaisesRegex(system.RecipeError, "could not install libfuse2t64"):
+            install.install(self.ctx, self.allm)
+        self.assertEqual(1, len(self.fake.ran("apt-get", "update")))
+        self.assertEqual(2, len(self.fake.ran("apt-get", "install")))
 
     # Owner check 13/12: the libraries a recipe installed stayed after the app went, and Clean up could not take them.
     # They are given back to apt (marked automatic) when the app goes: not at install, where nothing depends on them

@@ -21,6 +21,8 @@ from ..problem import MAX_LINES
 
 # What apt prints while another program (Mint's Update Manager) holds the dpkg lock; the helper waits up to 600 s.
 LOCK_LINES = ("Waiting for cache lock", "Could not get lock")
+# What the helper prints while CaramOS' background system updates install (helper.SYSTEM_UPDATES_WAITING).
+SYSTEM_UPDATES_LINE = "Waiting for CaramOS' background system updates"
 
 Step = tuple[str, list[str]]
 
@@ -54,6 +56,8 @@ class JobResult:
 def waiting_message(line: str) -> str:
     """The sentence for a helper line that says it is waiting for the dpkg lock, else ""."""
 
+    if SYSTEM_UPDATES_LINE in line:
+        return _("Waiting for CaramOS to finish installing system updates…")
     if any(text in line for text in LOCK_LINES):
         return _("Waiting for another program that is installing updates to finish…")
     return ""

@@ -18,6 +18,20 @@ from caramos_app_center import problem, rowmodel
 from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo
 from caramos_app_center.protected import RemovalPlan
 
+
+# A computer with caramos-ota older than 1.5.4.9 (no background system updates), whatever the test machine has; the
+# tests of those updates set their own (system_updates.py).
+_UNIT_DIRS = patch("caramos_app_center.system_updates.UNIT_DIRS", ())
+
+
+def setUpModule() -> None:
+    _UNIT_DIRS.start()
+
+
+def tearDownModule() -> None:
+    _UNIT_DIRS.stop()
+
+
 PROTECTED_FILE = Path(__file__).resolve().parents[1] / "usr/share/caramos-app-center/protected.json"
 
 try:

@@ -12,7 +12,7 @@ fi
 echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true" | debconf-set-selections
 echo "ttf-mscorefonts-installer msttcorefonts/present-mscorefonts-eula note" | debconf-set-selections
 progress 10
-"${APT_GET[@]}" install -y ttf-mscorefonts-installer
+apt_retry "${APT_GET[@]}" install -y ttf-mscorefonts-installer
 progress 95
 fc-cache -f >/dev/null 2>&1 || true
 progress 100
