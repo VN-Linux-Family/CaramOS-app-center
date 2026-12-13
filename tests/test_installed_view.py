@@ -530,8 +530,8 @@ class InstalledViewTests(GtkCase):
         # Both tabs, the apps that start at login as the Startup apps page counts them (owner 12/12): not the parts of
         # the system that Linux Mint's Startup Applications shows with a switch (Bluetooth icon, tray, SSH agent,
         # Update Manager, System Reports, print queue, NVIDIA Prime), nor the NoDisplay files (Notes, Warpinator: their
-        # own setting decides).
-        self.assertEqual({"Flameshot"}, found)
+        # own setting decides). The Welcome Screen is an app a person may switch off (owner check 13/12).
+        self.assertEqual({"Flameshot", "Màn hình Chào mừng"}, found)
         self.assertEqual(found, {row.entry.name for rows in view.section_rows(Tab.SYSTEM).values() for row in rows})
 
     def test_running_now_lists_both_tabs_by_memory_and_only_sorts(self) -> None:
