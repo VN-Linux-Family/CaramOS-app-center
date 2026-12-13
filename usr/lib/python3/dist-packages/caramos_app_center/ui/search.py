@@ -17,7 +17,7 @@ from gi.repository import Adw, Gio, GLib, Gtk
 
 from ..i18n import _, prefers_vietnamese
 
-from .. import apt_apps, detect
+from .. import apt_apps, detect, malloc_tuning
 from ..apps_api import (ApiError, AppsApi, ResponseGate, SearchPage, SiteApp, SiteAppDetail, SiteCategory,
                         catalog_matches, site_app_of)
 from ..catalog import App, Catalog, flathub_app
@@ -614,6 +614,7 @@ class SearchView(Adw.Bin):
         old = self.stack.get_child_by_name(name)
         if old is not None:
             self.stack.remove(old)
+            malloc_tuning.release_soon()   # the tiles before, with their icons
         self.stack.add_named(widget, name)
         self.stack.set_visible_child_name(name)
 
@@ -800,6 +801,7 @@ class SearchView(Adw.Bin):
             self._replacing = False
 
     def _on_popped(self, _view, page) -> None:
+        malloc_tuning.release_soon()   # the app's page, with its screenshots
         if not self._replacing:
             self.detail_gate.next_token()
             self._detail_shown = False

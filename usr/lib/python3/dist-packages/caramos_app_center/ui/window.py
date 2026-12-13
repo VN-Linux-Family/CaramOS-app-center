@@ -26,8 +26,8 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from ..i18n import _, ngettext, ui_language
 
-from .. import (app_launchers, app_logs, app_reports, apt_apps, firstrun, flatpak_ops, links, problem, updates,
-               windows_files)
+from .. import (app_launchers, app_logs, app_reports, apt_apps, firstrun, flatpak_ops, links, malloc_tuning, problem,
+               updates, windows_files)
 from ..catalog import App, Catalog, apt_app, data_dir, flathub_app
 from ..detect import flatpak_app_installed, flatpak_runtime_installed, installed_apps, installed_flatpaks
 from ..flathub import FlathubApp, FlathubError, fetch_app, fetch_icon
@@ -259,6 +259,7 @@ class MainWindow(Adw.ApplicationWindow):
         if name == "lists":
             self.lists_view.refresh()   # the account's backups, saved meanwhile on another computer too
         self.sections.set_visible_child(page)
+        malloc_tuning.release_soon()   # what the section before let go (its rows and icons are off screen now)
         self.content.set_title(section_title(name))
         self.sidebar.select(name)
         self.split.set_show_content(True)

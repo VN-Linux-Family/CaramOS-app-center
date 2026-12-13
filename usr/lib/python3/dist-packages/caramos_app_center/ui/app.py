@@ -28,7 +28,7 @@ from pathlib import Path
 
 from ..i18n import _
 
-from .. import app_requests, desktop_files, desktop_launcher, firstrun, gl_off, renderer
+from .. import app_requests, desktop_files, desktop_launcher, firstrun, gl_off, malloc_tuning, renderer
 from ..catalog import CatalogError, data_dir, load_catalog
 
 APP_ID = "net.vietnamlinuxfamily.CaramOSAppCenter"
@@ -65,6 +65,7 @@ def _repair_autostart(system_dir: Path | None = None) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    malloc_tuning.tune()   # before any thread: freed memory goes back to the system
 
     if args.first_run:
         desktop_launcher.refresh()  # every login: the Desktop copy of the launcher gets the App Center's icon
