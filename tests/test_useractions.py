@@ -158,7 +158,13 @@ class FlatpakTests(unittest.TestCase):
         self.assertTrue(useractions.flatpak_user("update", app, run))
         self.assertEqual(run.calls, [
             ["flatpak", "uninstall", "--user", "-y", "--noninteractive", "--", app],
+            ["flatpak", "uninstall", "--user", "-y", "--noninteractive", "--unused"],
             ["flatpak", "update", "--user", "-y", "--noninteractive", "--", app]])
+
+    def test_user_runtimes_stay_when_the_app_could_not_go(self):
+        run = Fake(default=(1, ""))
+        self.assertFalse(useractions.flatpak_user("uninstall", "org.mozilla.firefox", run))
+        self.assertEqual(1, len(run.calls))
 
     def test_reinstall_uses_origin(self):
         app = "org.mozilla.firefox"

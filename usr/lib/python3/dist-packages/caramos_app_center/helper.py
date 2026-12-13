@@ -305,6 +305,7 @@ class Helper:
         self.load_protected = protected.load_protected
         self.kernel_release = lambda: os.uname().release
         self.flatpak_apps = lambda: helper_actions.installed_flatpaks(self.query)
+        self.unused_runtimes = lambda: flatpak_ops.unused_runtimes(every_account=True)
         self.history_file = history.HISTORY_FILE
         self.extended_states = helper_actions.EXTENDED_STATES
 
@@ -449,6 +450,25 @@ class Helper:
             self._ensure_flathub(app)
         operation = flatpak_ops.install if action == "install" else flatpak_ops.uninstall
         operation(app.flatpak_id, lambda percent, message: self._progress(app, percent, message), lambda line: self._log(app, line))
+        if action == "remove":
+            self._remove_unused_runtimes(app)
+
+    def _remove_unused_runtimes(self, app: App) -> None:
+        """After a Flathub app went: the runtimes nothing uses any more (often 1-2 GB once the last app is gone), with
+        the check of the Cleanup page (flatpak_ops.unused_runtimes, every account's own Flatpak apps kept). The app is
+        removed either way: a runtime that cannot go is only logged, and Cleanup still lists it."""
+
+        try:
+            refs = [ref for ref, _size in self.unused_runtimes()]
+        except Exception as exc:  # noqa: BLE001 - the removal of the app stands
+            self._log(app, f"Could not check for Flatpak runtimes nothing uses: {exc}")
+            return
+        if not refs:
+            return
+        self._log(app, "Removing Flatpak runtimes nothing uses any more: " + ", ".join(refs))
+        command = [str(flatpak_ops.FLATPAK), "uninstall", "--system", "--noninteractive", "-y", "--", *refs]
+        if _stream(command, lambda line: self._log(app, line), env=dict(RECIPE_ENV)) != 0:
+            self._log(app, "flatpak could not remove the runtimes; Cleanup lists them")
 
     def _wait_for_debconf(self, app: App) -> None:
         if not self.debconf_locked():
@@ -965,7 +985,7 @@ class Helper:
 
         job = helper_actions.stand_in("flatpak-runtimes")
         self.emit("start", id=job.id, index=1, total=1, action="flatpak-unused")
-        unused = {ref for ref, _size in flatpak_ops.unused_runtimes()}
+        unused = {ref for ref, _size in self.unused_runtimes()}
         if any(ref not in unused for ref in refs):
             self.emit("done", id=job.id, **helper_actions.refusal("in-use"))
             ok = False

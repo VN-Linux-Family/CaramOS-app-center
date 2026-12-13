@@ -248,6 +248,7 @@ class HelperFlathubTests(unittest.TestCase):
         run.dependencies_broken = lambda: False  # never the test machine's own apt-get check (helper.APT_CHECK)
         states = list(states)
         run.flathub_state = lambda: states.pop(0) if len(states) > 1 else states[0]
+        run.unused_runtimes = lambda: []
         apt_calls, commands, installs = [], [], []
         run._apt_packages = lambda app, verb, packages: apt_calls.append((verb, packages))
 

@@ -88,6 +88,7 @@ class HelperCase(unittest.TestCase):
         self.extended_states = self.tmp / "extended_states"  # missing: apt marks nothing automatic
         self.packages = dict(INSTALLED)
         self.flatpaks: set[str] = set()
+        self.unused: list[tuple[str, int]] = []
         self.query = FakeQuery()
         self.commands: list[list[str]] = []
         self.on_command = lambda args: ([], 0)
@@ -120,6 +121,7 @@ class HelperCase(unittest.TestCase):
         run.repair_scripts = lambda: []
         run.installed_apps = lambda catalog: set()
         run.flathub_state = lambda: flatpak_ops.READY
+        run.unused_runtimes = lambda: list(self.unused)
         return run
 
     def dispatch(self, *argv: str) -> int:
@@ -1061,18 +1063,53 @@ class RefreshAndBatchTests(HelperCase):
 
     def test_flatpak_runtimes_nothing_uses_go(self) -> None:
         platform, gl = "runtime/org.freedesktop.Platform/x86_64/26.08", "runtime/org.freedesktop.Platform.GL.default/x86_64/26.08"
-        with patch.object(helper.flatpak_ops, "unused_runtimes", return_value=[(platform, 7), (gl, 4)]):
-            self.assertEqual(helper.EXIT_OK, self.dispatch("flatpak-unused", platform, gl))
+        self.unused = [(platform, 7), (gl, 4)]
+        self.assertEqual(helper.EXIT_OK, self.dispatch("flatpak-unused", platform, gl))
         self.assertEqual([["/usr/bin/flatpak", "uninstall", "--system", "--noninteractive", "-y", "--", platform, gl]],
                          self.commands)
         self.assertEqual({"event": "done", "id": "flatpak-runtimes", "ok": True}, self.done("flatpak-runtimes"))
         self.assertEqual([{"action": "flatpak-unused", "items": [platform, gl], "ok": True}], self.records())
 
+    def test_removing_a_flathub_app_removes_the_runtimes_nothing_uses_then(self) -> None:
+        # Owner 13/12: removing the last Flathub app left 1.6 GB of runtimes until Cleanup.
+        platform, gl = "runtime/org.freedesktop.Platform/x86_64/26.08", "runtime/org.freedesktop.Platform.GL.default/x86_64/26.08"
+        self.unused = [(platform, 7), (gl, 4)]
+        with patch.object(helper.flatpak_ops, "uninstall") as uninstall:
+            self.assertEqual(helper.EXIT_OK, self.dispatch("flathub-remove", "org.gnome.Calculator"))
+        uninstall.assert_called_once()
+        self.assertEqual([["/usr/bin/flatpak", "uninstall", "--system", "--noninteractive", "-y", "--", platform, gl]],
+                         self.commands)
+        self.assertEqual({"event": "done", "id": "org.gnome.Calculator", "ok": True}, self.done("org.gnome.Calculator"))
+
+    def test_the_root_check_keeps_what_any_account_uses(self) -> None:
+        with patch.object(helper.flatpak_ops, "unused_runtimes", return_value=[]) as unused:
+            helper.Helper(CATALOG, DATA / "recipes", io.StringIO()).unused_runtimes()
+        unused.assert_called_once_with(every_account=True)
+
+    def test_no_runtime_command_when_every_runtime_is_still_used(self) -> None:
+        with patch.object(helper.flatpak_ops, "uninstall"):
+            self.assertEqual(helper.EXIT_OK, self.dispatch("flathub-remove", "org.gnome.Calculator"))
+        self.assertEqual([], self.commands)
+
+    def test_installing_never_removes_runtimes(self) -> None:
+        self.unused = [("runtime/org.gnome.Platform/x86_64/48", 9)]
+        with patch.object(helper.flatpak_ops, "install"):
+            self.assertEqual(helper.EXIT_OK, self.dispatch("flathub-install", "org.gnome.Calculator"))
+        self.assertEqual([], self.commands)
+
+    def test_the_app_is_removed_when_its_runtimes_cannot_go(self) -> None:
+        self.unused = [("runtime/org.gnome.Platform/x86_64/48", 9)]
+        self.on_command = lambda args: (["error: busy"], 1)
+        with patch.object(helper.flatpak_ops, "uninstall"):
+            self.assertEqual(helper.EXIT_OK, self.dispatch("flathub-remove", "org.gnome.Calculator"))
+        self.assertTrue(self.done("org.gnome.Calculator")["ok"])
+        self.assertTrue(any("Cleanup lists them" in line for line in self.logs("org.gnome.Calculator")))
+
     def test_a_runtime_something_uses_is_not_removed(self) -> None:
         # Checked again as root: only what flatpak itself calls unused goes, and nothing goes if one is not.
         platform, gnome = "runtime/org.freedesktop.Platform/x86_64/26.08", "runtime/org.gnome.Platform/x86_64/48"
-        with patch.object(helper.flatpak_ops, "unused_runtimes", return_value=[(platform, 7)]):
-            self.assertEqual(helper.EXIT_FAILED, self.dispatch("flatpak-unused", platform, gnome))
+        self.unused = [(platform, 7)]
+        self.assertEqual(helper.EXIT_FAILED, self.dispatch("flatpak-unused", platform, gnome))
         self.assertEqual([], self.commands)
         self.assertEqual("in-use", self.done("flatpak-runtimes")["code"])
 

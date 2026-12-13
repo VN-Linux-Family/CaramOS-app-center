@@ -164,12 +164,41 @@ def _runtime_of(ref) -> str:
         return "?"
 
 
-def unused_runtimes(*, system=None, user=None) -> list[tuple[str, int]]:
+def account_installation_dirs(passwd: Callable[[], list] | None = None) -> list[Path]:
+    """The per-user Flatpak installations of every account (~/.local/share/flatpak), root's included: the helper runs
+    as root and has to keep what any account's own Flatpak apps run on."""
+
+    if passwd is None:
+        import pwd
+
+        passwd = pwd.getpwall
+    found = []
+    for entry in passwd():
+        if entry.pw_uid != 0 and entry.pw_uid < 1000:
+            continue
+        folder = Path(entry.pw_dir) / ".local/share/flatpak"
+        try:
+            if folder.is_dir() and folder not in found:
+                found.append(folder)
+        except OSError:
+            continue
+    return found
+
+
+def _account_installations(Flatpak) -> list:
+    from gi.repository import Gio
+
+    return [Flatpak.Installation.new_for_path(Gio.File.new_for_path(str(folder)), True, None)
+            for folder in account_installation_dirs()]
+
+
+def unused_runtimes(*, system=None, user=None, every_account: bool = False) -> list[tuple[str, int]]:
     """The runtimes of the system installation that nothing installed uses any more, as `flatpak uninstall --unused`
     sees them, biggest first: (ref, installed bytes). Removing the last Flathub app leaves its runtimes (often 1-2 GB),
-    and an app's update to a newer runtime leaves the old one. Called in the session, it also keeps the runtimes the
-    account's own (per-user) Flatpak apps run on, and their extensions: root does not see those apps. Empty without
-    libflatpak or when it fails."""
+    and an app's update to a newer runtime leaves the old one. It also keeps the runtimes that per-user Flatpak apps
+    run on, and their extensions, which the system installation does not count: in the session those of the account
+    (user), as root with every_account those of every account (root does not see them otherwise). Empty without
+    libflatpak or when it fails, and when an app's runtime cannot be read."""
 
     Flatpak = None
     if system is None or user is None:
@@ -179,20 +208,24 @@ def unused_runtimes(*, system=None, user=None) -> list[tuple[str, int]]:
     try:
         system = system or Flatpak.Installation.new_system(None)
         unused = system.list_unused_refs(None, None)
-        if user is None:
-            try:
-                user = Flatpak.Installation.new_user(None)
-            except Exception:  # noqa: BLE001 - no per-user installation: nothing of the account's to keep
-                user = None
-        kept = []
         if user is not None:
-            for app in user.list_installed_refs_by_kind(Flatpak.RefKind.APP if Flatpak else None, None):
+            users = list(user) if isinstance(user, (list, tuple)) else [user]
+        elif every_account:
+            users = _account_installations(Flatpak)
+        else:
+            try:
+                users = [Flatpak.Installation.new_user(None)]
+            except Exception:  # noqa: BLE001 - no per-user installation: nothing of the account's to keep
+                users = []
+        kept = []
+        for installation in users:
+            for app in installation.list_installed_refs_by_kind(Flatpak.RefKind.APP if Flatpak else None, None):
                 runtime = _runtime_of(app)
                 if runtime == "?":
                     return []   # an app whose runtime is unknown: keep them all
                 if runtime:
                     kept.append(runtime.split("/")[0])
-    except Exception:  # noqa: BLE001 - libflatpak errors (GLib.Error) and odd bindings alike
+    except Exception:  # noqa: BLE001 - libflatpak errors (GLib.Error), an unreadable account, odd bindings alike
         return []
     found = []
     for ref in unused:

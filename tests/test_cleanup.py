@@ -152,6 +152,30 @@ class UnusedRuntimeTests(unittest.TestCase):
         user = FakeInstallation(apps=[FakeRef("app/org.gimp.GIMP/x86_64/stable", runtime="org.freedesktop.Platform/x86_64/26.08")])
         self.assertEqual([(self.GNOME, 900)], flatpak_ops.unused_runtimes(system=system, user=user))
 
+    def test_as_root_the_apps_of_every_account_keep_their_runtimes(self) -> None:
+        from caramos_app_center import flatpak_ops
+
+        system = FakeInstallation([FakeRef(self.PLATFORM, 724), FakeRef(self.GNOME, 900)])
+        accounts = [FakeInstallation(), FakeInstallation(apps=[FakeRef("app/org.gnome.Maps/x86_64/stable",
+                                                                           runtime="org.gnome.Platform/x86_64/48")])]
+        fake_flatpak = type("Flatpak", (), {"RefKind": type("RefKind", (), {"APP": 0})})
+        with patch.object(flatpak_ops, "_account_installations", return_value=accounts) as found, \
+                patch.object(flatpak_ops, "_load_flatpak", return_value=(fake_flatpak, None)):
+            self.assertEqual([(self.PLATFORM, 724)], flatpak_ops.unused_runtimes(system=system, every_account=True))
+        found.assert_called_once()
+
+    def test_every_account_folder_is_found(self) -> None:
+        from caramos_app_center import flatpak_ops
+
+        with tempfile.TemporaryDirectory() as tmp:
+            homes = {name: Path(tmp, name) for name in ("root", "a", "b", "daemon")}
+            for name in ("root", "a", "daemon"):
+                (homes[name] / ".local/share/flatpak").mkdir(parents=True)
+            entry = lambda uid, name: type("Pw", (), {"pw_uid": uid, "pw_dir": str(homes[name])})()
+            found = flatpak_ops.account_installation_dirs(
+                lambda: [entry(0, "root"), entry(1000, "a"), entry(1001, "b"), entry(1, "daemon"), entry(1002, "a")])
+        self.assertEqual([homes["root"] / ".local/share/flatpak", homes["a"] / ".local/share/flatpak"], found)
+
     def test_nothing_without_libflatpak_or_when_it_fails(self) -> None:
         from caramos_app_center import flatpak_ops
 
