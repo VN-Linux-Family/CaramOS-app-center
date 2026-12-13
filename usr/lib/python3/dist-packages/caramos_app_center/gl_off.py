@@ -1,9 +1,10 @@
 """Where the App Center draws with cairo (renderer.py), GTK does not load OpenGL at all.
 
 GTK 4.14 sets up OpenGL when it opens the display, even when cairo draws: on X11 it asks EGL for the window's visual,
-and EGL loads Mesa's driver and LLVM with it (libgallium, libLLVM). Nothing of that draws with cairo, yet it cost the
-App Center 40 MB of its own memory (PSS) on the 4 GB VM, about half of it memory no other program shares
-(2026-12-13). GDK_DEBUG=gl-disable makes GTK skip it.
+and EGL loads Mesa's driver and LLVM with it (libgallium, libLLVM, and llvmpipe's threads). Nothing of that draws with
+cairo. Measured 2026-12-13 (PSS): an empty libadwaita window took 74 MB with it and 31 MB without; on the 4 GB VM the
+App Center's first window took 108 MB before, 53 MB with this and the other changes of that day (37 MB less memory of
+its own, the rest Mesa's and LLVM's share). GDK_DEBUG=gl-disable makes GTK skip it.
 
 Only while GTK opens the display (the import of Gtk): GTK reads GDK_DEBUG then. The programs the App Center starts
 afterwards (an app's Open button, the helper) get the environment as it was, so a GTK 4 app that shows OpenGL content
