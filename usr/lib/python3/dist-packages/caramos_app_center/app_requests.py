@@ -61,7 +61,9 @@ MAX_OPEN_NOTES = 3
 MAX_OPEN_SUGGESTED = 5
 HELP_PAGE = f"{SITE}/community-help"
 ID_RE = re.compile(r"^[0-9a-f]{32}$")
-SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,99}$")
+# An app page of the site: most are named like their Flathub id (com.rustdesk.RustDesk), the others like catalog ids
+# (chitup-office). No slash, so it stays one part of the page's address.
+SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$")
 STATES = ("searching", "found", "no_linux", "closed")
 ANSWERED = ("found", "no_linux")
 LOGIN_EVERY = 3 * 60 * 60   # seconds between two status asks at login

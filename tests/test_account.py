@@ -302,10 +302,13 @@ class SiteTests(TempHome):
         account.suggest(signed_in(), ID1, "libreoffice", http=site)
         self.assertEqual([("POST", f"/installers/requests/{ID1}/suggest", {"app_id": "libreoffice"}, "tok-1")],
                          site.calls)
-        for request_id, slug in (("../x", "libreoffice"), (ID1, "Libre Office"), (ID1, "../x")):
+        # Most of the site's app pages are named like Flathub ids (round 2, 13/12).
+        account.suggest(signed_in(), ID1, "com.rustdesk.RustDesk", http=site)
+        self.assertEqual({"app_id": "com.rustdesk.RustDesk"}, site.calls[-1][2])
+        for request_id, slug in (("../x", "libreoffice"), (ID1, "Libre Office"), (ID1, "../x"), (ID1, "a/b")):
             with self.assertRaises(AccountError):
                 account.suggest(signed_in(), request_id, slug, http=site)
-        self.assertEqual(1, len(site.calls))
+        self.assertEqual(2, len(site.calls))
 
     def test_backups_list_read_save_and_delete(self) -> None:
         content = {"format": "caramos-apps", "version": 1, "exported": "2026-12-12T09:00:00", "caramos": "1.5.4.7",
