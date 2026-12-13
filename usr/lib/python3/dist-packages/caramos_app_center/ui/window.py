@@ -256,6 +256,7 @@ class MainWindow(Adw.ApplicationWindow):
             self.cleanup_view.refresh()   # measured again: other apps fill the disk too
         if name == "requests":
             self.requests_view.refresh()   # what the apps site answered meanwhile
+            self._refresh_flatpaks()   # a found Flathub app installed already shows Open
         if name == "lists":
             self.lists_view.refresh()   # the account's backups, saved meanwhile on another computer too
         self.sections.set_visible_child(page)
@@ -291,8 +292,28 @@ class MainWindow(Adw.ApplicationWindow):
                                           on_seen=self.sidebar.set_request_count, account_state=self.account,
                                           search_apps=lambda query: self.apps_api.search(query).apps,
                                           on_toast=lambda text: self.toasts.add_toast(Adw.Toast(title=text)),
-                                          add_toast=self.toasts.add_toast)
+                                          add_toast=self.toasts.add_toast, opener=self._installed_opener)
         return self.requests_view
+
+    def _installed_opener(self, install_id: str):
+        """What opens the app of an install link's id (a catalog id or a Flathub id) when it is installed, None when it
+        is not or nothing in the menu opens it: an answer of "Ask for an app" for an app installed already shows Open."""
+
+        app = self.catalog.apps.get(install_id) or self.catalog.app_for_flathub_id(install_id)
+        if app is not None:
+            if not (app.preinstalled or app.id in self.installed):
+                return None
+            launcher = self.catalog_launcher(app)
+            return (lambda: self._launch(launcher, app_reports.subject_of_app(app))) if launcher else None
+        # A Flathub id names the app's menu entry, from Flathub or from Ubuntu's package of the same app (Flameshot's
+        # org.flameshot.Flameshot.desktop): either way the app is here, and installing the other copy is not wanted.
+        launcher = f"{install_id}.desktop"
+        info = _desktop_app(launcher)
+        return (lambda: self._launch(launcher)) if info is not None and info.should_show() else None
+
+    def _installed_changed(self) -> None:
+        if self.requests_view is not None:
+            self.requests_view.installed_changed()
 
     def ask_for_app(self, name: str) -> None:
         """From Find apps, when a search finds nothing: the "Ask for an app" form with the words typed there."""
@@ -509,6 +530,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         def done(found: set[str]) -> bool:
             self.flatpaks = found
+            self._installed_changed()
             if self.search_view is not None:
                 # Only this list: the catalog's installed apps are read after a job (_detect_after), so the job's apps
                 # keep showing its end until then; Install would show for a moment.
@@ -541,6 +563,7 @@ class MainWindow(Adw.ApplicationWindow):
                 self.installed = installed
                 if self.search_view is not None:
                     self.search_view.refresh_installed()
+                self._installed_changed()
 
         background(lambda: installed_apps(self.catalog), done)
         self._refresh_flatpaks()
@@ -605,6 +628,7 @@ class MainWindow(Adw.ApplicationWindow):
     def _on_detected(self, installed: set[str]) -> bool:
         self.installed = installed
         self.detected = True
+        self._installed_changed()
         if self.pending_link is not None:
             link, self.pending_link = self.pending_link, None
             self.open_link(link)
@@ -742,6 +766,7 @@ class MainWindow(Adw.ApplicationWindow):
         def finish(installed: set[str], flatpaks: set[str]) -> bool:
             self.installed = installed
             self.flatpaks = flatpaks
+            self._installed_changed()
             if self.hidden_install:
                 self._notify_and_quit(results)
             else:

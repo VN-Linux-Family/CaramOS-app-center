@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+from types import SimpleNamespace
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -457,6 +458,19 @@ class WindowShellTests(unittest.TestCase):
         with patch.object(self.window_module, "_desktop_app", lambda desktop_id: asked.append(desktop_id)):
             window.updates_view._on_open_tool("update-center")
         self.assertEqual(["caramos-update-center.desktop"], asked)   # not installed here: a toast, no traceback
+
+    def test_an_answer_s_app_from_ubuntu_opens_rather_than_installing_flathub_s_copy(self) -> None:
+        # Round 2 final pass: Flameshot answered as org.flameshot.Flameshot, Ubuntu's flameshot installed already.
+        window = self.window()
+        launched: list[str] = []
+        shown = SimpleNamespace(should_show=lambda: True)
+        with patch.object(self.window_module, "_desktop_app",
+                          lambda desktop_id: shown if desktop_id == "org.flameshot.Flameshot.desktop" else None), \
+                patch.object(window, "_launch", lambda launcher, *subject: launched.append(launcher)):
+            opener = window._installed_opener("org.flameshot.Flameshot")
+            self.assertIsNone(window._installed_opener("com.example.NotHere"))
+            opener()
+        self.assertEqual(["org.flameshot.Flameshot.desktop"], launched)
 
     class FakeMonitor:
         def __init__(self) -> None:

@@ -74,14 +74,17 @@ class RequestsView(Gtk.Box):
                  open_requests=app_requests.open_requests, account_state: AccountState | None = None,
                  search_apps: Callable[[str], list] | None = None, on_toast: Callable[[str], None] | None = None,
                  reports: ReportStore | None = None, reports_mine=app_reports.mine,
-                 add_toast: Callable[[Adw.Toast], None] | None = None) -> None:
+                 add_toast: Callable[[Adw.Toast], None] | None = None,
+                 opener: Callable[[str], Callable[[], None] | None] | None = None) -> None:
         """on_install(link): open an install link (caramos-app://install/<id>) in the App Center. on_seen(n): the number
         of answers not seen yet, requests' and reports', for the sidebar (0 once this section showed them).
         reports_mine(device, token=, account=): the site's answers to the reports (app_reports.mine).
-        add_toast(toast): the window's toasts, for the Undo of a removed request."""
+        add_toast(toast): the window's toasts, for the Undo of a removed request. opener(install id): what opens the
+        found app when it is installed already (its row shows Open, not Install), None when it is not."""
 
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.on_install = on_install
+        self.opener = opener or (lambda _install_id: None)
         self.on_seen = on_seen
         self.store = store or Store.load()
         self._send = send
@@ -380,6 +383,11 @@ class RequestsView(Gtk.Box):
         title = _("Your requests") if signed_in else _("Asked from this computer")
         self.list_box.append(section(title, listbox, description=description))
 
+    def installed_changed(self) -> None:
+        """The App Center learned again which apps are installed: a found app's row shows Open or Install."""
+
+        self._draw()
+
     # The reports (Report this app) ----------------------------------------------------------------
 
     def reports_changed(self) -> None:
@@ -598,7 +606,13 @@ class RequestsView(Gtk.Box):
         row.add_suffix(state)
         app = request.app
         if request.state == "found" and app is not None:
-            if app.link:
+            open_app = self.opener(app.install_id) if app.install_id else None
+            if open_app is not None:
+                # Found and installed already (from Find apps, or before the answer came): Open, as its page shows.
+                button = Gtk.Button(label=_("Open"), valign=Gtk.Align.CENTER)
+                button.set_tooltip_text(_("Open %s") % app.name)
+                button.connect("clicked", lambda _button, run=open_app: run())
+            elif app.link:
                 button = Gtk.Button(label=_("Install"), valign=Gtk.Align.CENTER)
                 button.add_css_class("suggested-action")
                 button.set_tooltip_text(_("Install %s") % app.name)

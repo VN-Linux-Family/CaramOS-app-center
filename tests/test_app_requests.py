@@ -576,12 +576,12 @@ class RequestsViewTests(GtkCase, TempStore):
         GtkCase.setUp(self)
         TempStore.setUp(self)
 
-    def view(self, store=None, send=None, check=None, open_requests=None, account_state=None):
+    def view(self, store=None, send=None, check=None, open_requests=None, account_state=None, opener=None):
         from caramos_app_center.ui.requests import RequestsView
 
         self.installs, self.seen, self.toasts = [], [], []
         view = RequestsView(on_install=self.installs.append, on_seen=self.seen.append, store=store or Store(self.path),
-                            add_toast=self.toasts.append,
+                            add_toast=self.toasts.append, opener=opener,
                             send=send or (lambda name, note: AppRequest(id=ID1, name=name, note=note, asked=1.0)),
                             check=check or (lambda ids: Checked()),
                             open_requests=open_requests or (lambda skip=(): []), account_state=account_state,
@@ -643,6 +643,23 @@ class RequestsViewTests(GtkCase, TempStore):
         self.click(view, "Install")
         self.assertEqual(["caramos-app://install/chitup-office"], self.installs)
         self.assertIn("See the page", self.buttons(view))   # found, but nothing the App Center installs
+
+    def test_a_found_app_installed_already_opens(self) -> None:
+        # Round 2 (13/12): Zalo, found and installed meanwhile, still said Install.
+        store = Store(self.path, [AppRequest(id=ID1, name="Zalo", state="found",
+                                             app=FoundApp("zalo", "Zalo", "zalo-full"), seen=True)])
+        store.save()
+        opened, installed = [], set()
+        view = self.view(store=store, opener=lambda install_id: (lambda: opened.append(install_id))
+                         if install_id in installed else None)
+        self.assertIn("Install", self.buttons(view))
+        self.assertNotIn("Open", self.buttons(view))
+        installed.add("zalo-full")
+        view.installed_changed()
+        self.assertNotIn("Install", self.buttons(view))
+        self.click(view, "Open")
+        self.assertEqual(["zalo-full"], opened)
+        self.assertEqual([], self.installs)
 
     def test_an_answer_shows_once_the_site_says_it(self) -> None:
         Store(self.path, [AppRequest(id=ID1, name="Photoshop")]).save()
