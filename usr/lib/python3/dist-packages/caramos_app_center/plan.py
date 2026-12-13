@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from .i18n import _, ngettext, prefers_vietnamese
 
-from .catalog import App, Catalog
+from .catalog import App, Catalog, size_words
 
 # The Flathub runtime (org.freedesktop.Platform with its GL and codecs extensions) that the first
 # Flatpak app pulls in, measured on CaramOS 1.0.19 with ONLYOFFICE and LibreOffice.
@@ -76,7 +76,4 @@ def group_summary(total: int, selected: int, installed: int) -> str:
 
 
 def format_size(mb: int) -> str:
-    if mb < 1000:
-        return f"{mb} MB"
-    text = f"{mb / 1000:.1f}".removesuffix(".0")
-    return f"{text.replace('.', ',') if prefers_vietnamese() else text} GB"
+    return size_words(mb, prefers_vietnamese())

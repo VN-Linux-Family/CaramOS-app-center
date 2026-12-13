@@ -6,7 +6,7 @@ apt-clean), with the password.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from gi.repository import Adw, GLib, Gtk
@@ -28,9 +28,12 @@ def _button(text: str, on_clicked: Callable[[], None], sensitive: bool = True) -
 
 class CleanupView(Gtk.Box):
     def __init__(self, *, run_job: RunJob, on_toast: Callable[[str], None], home: Path | None = None,
-                 measure: Callable[[], Cleanup] | None = None) -> None:
+                 measure: Callable[[], Cleanup] | None = None, names: Mapping[str, str] | None = None) -> None:
+        """names: the catalog's apps by Flatpak id, the names of left data (cleanup.leftover_name)."""
+
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.home = home or Path.home()
+        self.names = names or {}
         self.run_job, self.on_toast = run_job, on_toast
         self._measure = measure or (lambda: cleanup.measure(self.home, _run))
         self.found: Cleanup | None = None
@@ -127,7 +130,7 @@ class CleanupView(Gtk.Box):
         return row
 
     def _leftover_row(self, leftover: Leftover) -> Adw.ActionRow:
-        name = leftover.app_id.rsplit(".", 1)[-1]
+        name = cleanup.leftover_name(leftover.app_id, self.names)
         row = Adw.ActionRow(title=GLib.markup_escape_text(name), subtitle=GLib.markup_escape_text(leftover.app_id))
         row.add_suffix(self._size(leftover.size))
         row.add_suffix(_button(_("Move to Trash"), lambda leftover=leftover: self.trash_leftover(leftover)))
@@ -169,7 +172,7 @@ class CleanupView(Gtk.Box):
                   _("The thumbnails could not be deleted."))
 
     def trash_leftover(self, leftover: Leftover) -> None:
-        name = leftover.app_id.rsplit(".", 1)[-1]
+        name = cleanup.leftover_name(leftover.app_id, self.names)
         self._own(lambda: cleanup.trash_leftover(leftover, self.home), _("The data of %s is in the Trash.") % name,
                   _("The data of %s could not be moved.") % name)
 

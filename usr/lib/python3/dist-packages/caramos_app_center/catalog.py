@@ -288,6 +288,26 @@ def _is_https_url(url: object) -> bool:
     return parts.scheme == "https" and bool(parts.hostname) and not parts.username and not parts.password
 
 
+def size_words(mb: int, vietnamese: bool) -> str:
+    """An app's size as its page says it: "185 MB", "1,6 GB" in Vietnamese, "1.6 GB" in English (plan.format_size)."""
+
+    if mb < 1000:
+        return f"{mb} MB"
+    text = f"{mb / 1000:.1f}".removesuffix(".0")
+    return f"{text.replace('.', ',') if vietnamese else text} GB"
+
+
+def _sized(value: dict, size: int) -> dict:
+    """The texts of an app with "{size}" said as its page says its size (owner check 13/12: Seafile's page said 185 MB
+    and its downsides 190 MB): the size is written in one place, size_mb."""
+
+    def fill(text: str, language: str) -> str:
+        return text.replace("{size}", size_words(size, language == "vi"))
+
+    return {language: [fill(text, language) for text in item] if isinstance(item, list) else fill(item, language)
+            for language, item in value.items()}
+
+
 def _bilingual_urls(raw: Mapping[str, object], key: str, where: str) -> dict:
     value = _bilingual(raw, key, where)
     for language in ("vi", "en"):
@@ -388,6 +408,9 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
     _require(isinstance(alias, str) and (not alias or bool(FLATPAK_RE.fullmatch(alias))), f"{where}: invalid flathub id")
     _require(not alias or method != "flatpak", f"{where}: a Flathub app is found by its own id")
     warning = _parse_warning(raw["warning"], where) if "warning" in raw else None
+    if warning is not None:
+        warning = InstallWarning(heading=warning.heading, body=_sized(warning.body, size),
+                                 points=_sized(warning.points, size), learn_more=warning.learn_more)
     remove_note = _bilingual(raw, "remove_note", where) if "remove_note" in raw else None
     recipe_source = str(raw.get("source", ""))
     _require(recipe_source in ("", *RECIPE_SOURCES), f"{where}: source is one of {', '.join(RECIPE_SOURCES)}")
@@ -412,8 +435,8 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
         method=method,
         targets=targets,
         summary=_bilingual(raw, "summary", where),
-        pros=_bilingual(raw, "pros", where, is_list=True),
-        cons=_bilingual(raw, "cons", where, is_list=True),
+        pros=_sized(_bilingual(raw, "pros", where, is_list=True), size),
+        cons=_sized(_bilingual(raw, "cons", where, is_list=True), size),
         size_mb=size,
         website=str(raw.get("website") or ""),
         icon=str(raw.get("icon") or ""),

@@ -53,8 +53,10 @@ class ImportPlan:
     impossible: list[tuple[str, str]]
 
 
-def file_name(today: date) -> str:
-    return f"sao-luu-ung-dung-{today.isoformat()}{EXTENSION}"
+def file_name(today: date, stem: str) -> str:
+    """The name an export offers: stem (in the App Center's language, ui/applist_page.py) and the day."""
+
+    return f"{stem}-{today.isoformat()}{EXTENSION}"
 
 
 def caramos_version(run: detect.Runner = detect._run) -> str:

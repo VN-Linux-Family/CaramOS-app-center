@@ -33,9 +33,10 @@ def section_title(section: str) -> str:
 
 
 def about_dialog() -> Adw.AboutDialog:
+    # No licence, comments or credits: libadwaita draws each as a row ("Legal", "Details") that has no Vietnamese
+    # (owner check 13/12). The licence is in /usr/share/doc/caramos-app-center/copyright.
     return Adw.AboutDialog(application_name=_("CaramOS App Center"), application_icon="caramos-app-center",
-                           version=problem._version(), developer_name="Vietnam Linux Family",
-                           license_type=Gtk.License.GPL_3_0)
+                           version=problem._version(), developer_name="Vietnam Linux Family")
 
 
 class Sidebar(Gtk.Box):

@@ -923,7 +923,8 @@ class WindowFlowTests(unittest.TestCase):
             window.inventory.loading = False
             window._on_inventory()
         self.assertEqual(1, len(asked))
-        self.assertRegex(asked[0], r"^sao-luu-ung-dung-\d{4}-\d\d-\d\d\.caramos-apps$")
+        # Owner check 13/12: the name is in the language of the App Center (English here).
+        self.assertRegex(asked[0], r"^app-backup-\d{4}-\d\d-\d\d\.caramos-apps$")
 
     def test_export_when_the_scan_fails_says_so(self) -> None:
         window = self.window()

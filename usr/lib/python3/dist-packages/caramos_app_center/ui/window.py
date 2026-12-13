@@ -313,8 +313,11 @@ class MainWindow(Adw.ApplicationWindow):
     def _cleanup_page(self) -> Gtk.Widget:
         from .cleanup import CleanupView
 
+        names = {flatpak: app.name for app in self.catalog.apps.values()
+                 for flatpak in (app.flatpak_id, app.flathub_alias, str((app.detect or {}).get("flatpak") or "")) if flatpak}
         self.cleanup_view = CleanupView(run_job=self._run_cleanup_job,
-                                        on_toast=lambda text: self.toasts.add_toast(Adw.Toast(title=text)))
+                                        on_toast=lambda text: self.toasts.add_toast(Adw.Toast(title=text)),
+                                        names=names)
         return self.cleanup_view
 
     def _run_cleanup_job(self, steps, title: str, on_done) -> bool:
