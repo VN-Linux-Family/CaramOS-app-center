@@ -38,6 +38,8 @@ class CleanupView(Gtk.Box):
         self._measure = measure or (lambda: cleanup.measure(self.home, _run))
         self.found: Cleanup | None = None
         self.measuring = False
+        # Something was cleaned while a measure ran: that measure is from before it, so one more follows.
+        self._measure_again = False
 
         again = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=_("Measure again"))
         again.update_property([Gtk.AccessibleProperty.LABEL], [_("Measure again")])
@@ -52,8 +54,14 @@ class CleanupView(Gtk.Box):
 
     # Measuring -----------------------------------------------------------------------------
 
-    def refresh(self) -> None:
+    def refresh(self, cleaned: bool = False) -> None:
+        """cleaned: something was just cleaned, so the sizes shown are old: the page waits, greyed, for the new ones
+        (they took 10 to 20 s, while Remove still asked to remove what was gone)."""
+
+        if cleaned and self.found is not None:
+            self.body.set_sensitive(False)
         if self.measuring:
+            self._measure_again = self._measure_again or cleaned
             return
         self.measuring = True
         if self.found is None:
@@ -64,7 +72,12 @@ class CleanupView(Gtk.Box):
     def _measured(self, found: Cleanup | None, error: Exception | None) -> None:
         self.measuring = False
         self.found = found if error is None else (self.found or Cleanup())
+        if self._measure_again:
+            self._measure_again = False
+            self.refresh()
+            return
         self._draw()
+        self.body.set_sensitive(True)
 
     # Drawing -------------------------------------------------------------------------------
 
@@ -171,7 +184,7 @@ class CleanupView(Gtk.Box):
 
         def finished(_result, error: Exception | None) -> None:
             self.on_toast(failed_text if error is not None else done_text)
-            self.refresh()
+            self.refresh(cleaned=True)
 
         background(work, finished)
 
@@ -233,7 +246,7 @@ class CleanupView(Gtk.Box):
     def _helper(self, steps: list[tuple[str, list[str]]], title: str) -> None:
         def done(ok: bool) -> None:
             self.on_toast(_("Done.") if ok else _("Not everything could be cleaned up."))
-            self.refresh()
+            self.refresh(cleaned=True)
 
         if not self.run_job(steps, title, done):
             self.on_toast(_("Wait until the App Center finishes what it is doing."))
