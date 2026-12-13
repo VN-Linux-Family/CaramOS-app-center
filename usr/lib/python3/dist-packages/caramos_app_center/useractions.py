@@ -95,6 +95,13 @@ def flatpak_user(verb: str, app_id: str, run: Run = run_command) -> bool:
     if verb not in FLATPAK_VERBS or not is_flathub_id(app_id):
         return False
     quiet = ["--user", "-y", "--noninteractive"]
+    if verb == "uninstall":
+        if run(["flatpak", verb, *quiet, "--", app_id])[0] != 0:
+            return False
+        # The account's runtimes no app of its own uses any more (flatpak's own check, only this account's
+        # installation): the last app leaves 1-2 GB of them otherwise. The app is gone either way.
+        run(["flatpak", "uninstall", *quiet, "--unused"])
+        return True
     if verb != "reinstall":
         return run(["flatpak", verb, *quiet, "--", app_id])[0] == 0
     code, origin = run(["flatpak", "info", "--user", "--show-origin", "--", app_id])
