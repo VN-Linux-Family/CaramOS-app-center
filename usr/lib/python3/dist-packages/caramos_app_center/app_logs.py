@@ -18,6 +18,7 @@ import contextlib
 import json
 import os
 import re
+import signal
 import tempfile
 import time
 from collections.abc import Iterable, Iterator
@@ -174,6 +175,28 @@ def launch_tail(desktop_ids: Iterable[str], where: Path | None = None) -> list[s
     if len(data) == RUN_BYTES and lines:
         lines = lines[1:]   # the first line was cut
     return _tail(line for line in lines if line.strip())
+
+
+# An app the App Center opened that stops with an error within this many seconds did not open (owner check 13/12:
+# WordGrinder's window build closed at once, and nothing said so).
+QUICK_EXIT_SECONDS = 10
+# Signals that a person or the session sends to close an app: not a failure of the app.
+_CLOSING_SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+
+
+def quick_failure(wait_status: int, seconds: float) -> str:
+    """How the app stopped (for the team, in English), when it stopped with an error within QUICK_EXIT_SECONDS of
+    its launch; "" when it ran longer, ended well (a launcher that hands over to a running copy exits 0), or was
+    closed (SIGTERM, SIGINT, SIGHUP)."""
+
+    if seconds > QUICK_EXIT_SECONDS:
+        return ""
+    code = os.waitstatus_to_exitcode(wait_status)
+    if code > 0:
+        return f"exited with code {code}"
+    if code < 0 and -code not in _CLOSING_SIGNALS:
+        return f"stopped by signal {-code}"
+    return ""
 
 
 def trim_launch_files(limit: int = LAUNCH_LIMIT, where: Path | None = None) -> None:

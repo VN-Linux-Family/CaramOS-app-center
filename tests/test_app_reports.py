@@ -185,6 +185,19 @@ class AppLogsTests(TempHome):
         self.assertEqual(0, app_logs.launch_file("chatty.desktop").stat().st_size)
 
 
+class QuickExitTests(unittest.TestCase):
+    """Owner check 13/12: an app that the App Center opened and that stops with an error at once (WordGrinder's window
+    build) gets a notice with Report; a launcher that hands over and exits 0 does not."""
+
+    def test_an_error_within_seconds_is_a_failure(self) -> None:
+        signal = lambda number: number   # a wait status of a process stopped by a signal is the signal's number
+        self.assertEqual("exited with code 1", app_logs.quick_failure(1 << 8, 2.0))
+        self.assertEqual("stopped by signal 11", app_logs.quick_failure(signal(11), 0.5))
+        self.assertEqual("", app_logs.quick_failure(0, 0.1))            # handed over to a running copy, or a script
+        self.assertEqual("", app_logs.quick_failure(1 << 8, 60.0))      # used for a minute, then failed: not "at once"
+        self.assertEqual("", app_logs.quick_failure(15, 3.0))           # closed by the person (SIGTERM at logout)
+
+
 class SubjectTests(unittest.TestCase):
     def test_from_an_app_of_the_catalog_flathub_and_ubuntu(self) -> None:
         from caramos_app_center.catalog import load_catalog
