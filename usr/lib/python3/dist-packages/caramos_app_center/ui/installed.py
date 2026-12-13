@@ -20,7 +20,7 @@ from ..i18n import _, ngettext
 from .. import desktop_files, rowmodel, texts
 from ..model import SECTIONS, Entry, Kind, Tab
 from .common import (Preedit, boxed_list, clamp, label, page_box, quiet_while_open, scrolled, secondary, section,
-                     theme_icon, themed_image)
+                     set_theme_icon, themed_image)
 
 ICON_SIZE = 40
 # Below this width of the page the buttons of a row fold into one menu button (spec 7.4).
@@ -64,7 +64,7 @@ def set_entry_icon(image: Gtk.Image, entry: Entry) -> None:
         return
     names = [entry.icon] if entry.icon and not entry.icon.startswith("/") else []
     names += [_KIND_ICONS.get(entry.kind, "application-x-executable"), "application-x-executable"]
-    image.set_from_gicon(theme_icon(*names))
+    set_theme_icon(image, *names)
 
 
 def _status_button(text: str, on_clicked: Callable[[], None]) -> Gtk.Button:
