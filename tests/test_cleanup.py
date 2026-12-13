@@ -284,6 +284,44 @@ class CleanupViewTests(GtkCase):
         view._remove_parts(["libfoo1"])
         self.assertEqual([], self.jobs)
 
+    def test_after_cleaning_the_page_waits_greyed_for_the_new_sizes(self) -> None:
+        """VM 13/12: "Done." came 10 to 20 s before the new sizes; meanwhile the page showed the Flathub parts just
+        removed, and their Remove still worked."""
+
+        refs = [("runtime/org.freedesktop.Platform.GL.default/x86_64/25.08", 441 * 1024 * 1024)]
+        found = [Cleanup(runtimes=refs)]
+        view = self.view()
+        view._measure = lambda: found[0]
+        measures = []
+        with patch.object(self.page, "background", lambda work, done: measures.append((work, done))):
+            view.refresh()   # the section opened again: what it shows stays usable while it is measured
+            self.assertTrue(view.body.get_sensitive())
+            measures.pop()[1](found[0], None)
+            with patch.object(view, "_ask", lambda heading, body, verb, then: then()):
+                view.ask_remove_runtimes()
+            self.assertEqual(["Done."], self.toasts)
+            self.assertFalse(view.body.get_sensitive())
+            found[0] = Cleanup()
+            work, done = measures.pop()
+            done(work(), None)
+        self.assertTrue(view.body.get_sensitive())
+        self.assertNotIn("Flathub parts nothing uses any more", self.rows(view))
+
+    def test_a_measure_from_before_the_cleaning_is_not_shown(self) -> None:
+        view = self.view(Cleanup(0, 0, 0, 5000, [], []))
+        measures = []
+        with patch.object(self.page, "background", lambda work, done: measures.append((work, done))):
+            view.refresh()   # running when the cleaning ends
+            view.refresh(cleaned=True)
+            self.assertEqual(1, len(measures))
+            measures.pop()[1](Cleanup(0, 0, 0, 5000, [], []), None)   # from before: one more measure
+            self.assertFalse(view.body.get_sensitive())
+            self.assertEqual(1, len(measures))
+            measures.pop()[1](Cleanup(), None)
+        self.assertTrue(view.body.get_sensitive())
+        labels = [label.get_label() for label in self.widgets(view, self.Gtk.Label)]
+        self.assertIn("Nothing to clean up", labels)
+
     def test_nothing_to_clean(self) -> None:
         view = self.view(Cleanup())
         labels = [label.get_label() for label in self.widgets(view, self.Gtk.Label)]
