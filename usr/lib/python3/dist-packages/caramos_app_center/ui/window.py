@@ -1703,13 +1703,13 @@ class MainWindow(Adw.ApplicationWindow):
 
 
 def _change_text(app: App, action: str, results: Results) -> str:
-    ok, error = results.get(app.id, (False, ""))
-    if ok:
+    if results.get(app.id, (False, ""))[0]:
         return _("%s is installed") % app.name if action == "install" else _("%s was removed") % app.name
-    values = {"app": app.name, "error": error or _("unknown error")}
+    # The reason is the installer's own last line, in English and often half-way ("trying again (3/5)"): it goes with
+    # Report (the report dialog and its log), as on the done page's Details; the toast says it in plain words.
     if action == "install":
-        return _("Could not install %(app)s: %(error)s") % values
-    return _("Could not remove %(app)s: %(error)s") % values
+        return _("%s was not installed") % app.name
+    return _("Could not remove %s") % app.name
 
 
 def _desktop_app(desktop_id: str) -> Gio.DesktopAppInfo | None:
