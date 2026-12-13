@@ -440,6 +440,8 @@ CATALOG_FOR_SOFTWARE = {
     "zalo": ("zalo-full",),
     "coc-coc": ("coccoc",),
 }
+# Catalog apps that do the program's job without being its Linux version: its Windows app through Wine, a community build.
+STAND_IN_SOURCES = ("wine", "community")
 # Vietnamese typing tools: CaramOS already types Vietnamese with Lotus (Fcitx5), so there is nothing to install.
 VIETNAMESE_INPUT = frozenset({"unikey", "evkey", "openkey", "vietkey", "gotiengviet"})
 
@@ -456,23 +458,35 @@ class Suggestion:
 
 
 def suggestions(software: Software, catalog_flatpaks: Mapping[str, str],
-                catalog_ids: Iterable[str]) -> list[Suggestion]:
-    """The App Center's own apps first (in the site's order), then other Flathub apps; one entry per app.
+                catalog_ids: Iterable[str] | Mapping[str, object]) -> list[Suggestion]:
+    """The program's own Linux version in the App Center first, then the App Center's other apps (in the site's order),
+    then other Flathub apps; one entry per app.
 
-    catalog_flatpaks: Flathub id -> catalog app id, for the apps the catalog installs (by Flatpak or its own way)."""
+    The own version: CATALOG_FOR_SOFTWARE, or the catalog app with the site's slug as its id (line, teamviewer,
+    notion...: the site lists only other programs for them, so LineInst.exe offered Telegram and Signal before the
+    App Center's own LINE). catalog_flatpaks: Flathub id -> catalog app id, for the apps the catalog installs (by
+    Flatpak or its own way); the site may write a Flathub id in other case (org.mozilla.thunderbird). catalog_ids: the
+    catalog's ids, or its apps by id (catalog.apps), which also tell a stand-in (STAND_IN_SOURCES)."""
 
     known = set(catalog_ids)
+    by_flatpak = {flatpak_id.lower(): catalog_id for flatpak_id, catalog_id in catalog_flatpaks.items()}
     result: list[Suggestion] = []
     seen: set[str] = set()
+    apps = catalog_ids if isinstance(catalog_ids, Mapping) else {}
     for catalog_id in CATALOG_FOR_SOFTWARE.get(software.slug, ()):
         if catalog_id in known and catalog_id not in seen:
             result.append(Suggestion(name="", catalog_id=catalog_id, same=True))
             seen.add(catalog_id)
+    if software.slug in known and software.slug not in seen:
+        # LINE's Windows app through Wine, a community OneDrive client: first, but not "made for Linux".
+        stand_in = getattr(apps.get(software.slug), "source", "") in STAND_IN_SOURCES
+        result.append(Suggestion(name="", catalog_id=software.slug, same=not stand_in))
+        seen.add(software.slug)
     others: list[Suggestion] = []
     for alt in software.alternatives:
         if not alt.flatpak_id:
             continue
-        catalog_id = catalog_flatpaks.get(alt.flatpak_id, "")
+        catalog_id = by_flatpak.get(alt.flatpak_id.lower(), "")
         if catalog_id:
             if catalog_id not in seen:
                 result.append(Suggestion(name=alt.name, catalog_id=catalog_id, flatpak_id=alt.flatpak_id,

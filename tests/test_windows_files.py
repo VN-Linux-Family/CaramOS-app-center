@@ -281,6 +281,43 @@ class SuggestionTests(unittest.TestCase):
         offer = self.offer("spotify")
         self.assertEqual(("spotify", True), (offer[0].catalog_id, offer[0].same))
 
+    # Owner check 13/12: LINE's installer (LineInst.exe, ProductName "LineInstaller") offered Telegram and Signal, not
+    # the App Center's own LINE. The site lists only other programs for LINE; the catalog app with the site's slug as its
+    # id is the program itself and comes first.
+
+    def site_list(self) -> wf.Alternatives:
+        def alt(flatpak_id: str, name: str) -> wf.Alternative:
+            return wf.Alternative(slug=flatpak_id, name=name, flatpak_id=flatpak_id, same=False)
+
+        software = {
+            "line": wf.Software("line", "Line", (alt("org.telegram.desktop", "Telegram"), alt("org.signal.Signal", "Signal"))),
+            "teamviewer": wf.Software("teamviewer", "TeamViewer", (alt("com.anydesk.Anydesk", "AnyDesk"),)),
+            "onedrive": wf.Software("onedrive", "OneDrive", (alt("com.nextcloud.desktopclient.nextcloud", "Nextcloud"),)),
+            "gmail": wf.Software("gmail", "Gmail", (alt("org.mozilla.thunderbird", "Thunderbird"),)),
+        }
+        return wf.Alternatives(software=software, keys={slug: slug for slug in software} | {"lineinst": "line"})
+
+    def test_the_programs_own_app_in_the_catalog_comes_first(self) -> None:
+        catalog = load_catalog(DATA / "catalog.json", recipe_dir=None)
+        site = self.site_list()
+        line = wf.suggestions(site.software["line"], self.flatpaks, catalog.apps)
+        self.assertEqual(["line", "telegram", "signal"], [item.catalog_id for item in line])
+        # LINE is its Windows app through Wine, the OneDrive client a community build: first, not "made for Linux".
+        self.assertFalse(line[0].same)
+        self.assertFalse(wf.suggestions(site.software["onedrive"], self.flatpaks, catalog.apps)[0].same)
+        teamviewer = wf.suggestions(site.software["teamviewer"], self.flatpaks, catalog.apps)
+        self.assertEqual(("teamviewer", True), (teamviewer[0].catalog_id, teamviewer[0].same))
+        # The ids alone (no apps to read the source from) still put it first.
+        self.assertEqual("line", wf.suggestions(site.software["line"], self.flatpaks, self.ids)[0].catalog_id)
+        look = wf.look_at(wf.WindowsFile(path="/tmp/LineInst.exe", file_name="LineInst.exe",
+                                         product_name="LineInstaller", vendor="LY Corporation"),
+                          site, self.flatpaks, catalog.apps)
+        self.assertEqual(("line", "line"), (look.software.slug, look.suggestions[0].catalog_id))
+
+    def test_a_flathub_id_in_other_case_is_the_catalogs_app(self) -> None:
+        offer = wf.suggestions(self.site_list().software["gmail"], self.flatpaks, self.ids)
+        self.assertEqual([("thunderbird", "org.mozilla.thunderbird")], [(o.catalog_id, o.flatpak_id) for o in offer])
+
     def test_vietnamese_typing(self) -> None:
         self.assertTrue(wf.types_vietnamese(self.alternatives.software["unikey"]))
         self.assertFalse(wf.types_vietnamese(self.alternatives.software["zalo"]))
