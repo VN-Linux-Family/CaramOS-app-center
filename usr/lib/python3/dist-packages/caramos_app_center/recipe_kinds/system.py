@@ -82,6 +82,8 @@ class Context:
     # The Ubuntu packages this run installed for the app that were not on the computer before (install_needs, the npm
     # kind's Node.js): the state keeps them, and remove marks them automatic (install.release_needs).
     needs_added: list[str] = field(default_factory=list)
+    # Whether this run has read apt's package lists again (refresh_lists): once is enough.
+    lists_refreshed: bool = False
 
     def path(self, absolute: str | Path) -> Path:
         text = str(absolute)
@@ -389,8 +391,48 @@ def install_needs(ctx: Context, spec: Spec) -> None:
     missing = [name for name in spec.needs if not apt_installed(ctx, name)]
     if missing:
         ctx.say(f"Installing what {spec.name} needs: {', '.join(missing)}")
-        ctx.must([*APT_GET, "install", "-y", "--", *missing], f"apt-get could not install {', '.join(missing)}")
+        if _run_apt(ctx, [*APT_GET, "install", "-y", "--", *missing], ctx.say) != 0:
+            raise RecipeError(f"apt-get could not install {', '.join(missing)}")
         ctx.needs_added.extend(missing)
+
+
+# What apt-get says when its package lists are older than the archive: the version they name was replaced and is gone
+# (404 on a computer whose lists are a week old, libpq5 for HeidiSQL), or the package is not in them yet.
+STALE_LISTS = ("Failed to fetch", "Unable to fetch some archives", "Unable to locate package",
+               "has no installation candidate", "Hash Sum mismatch", "File has unexpected size")
+
+
+def lists_too_old(lines: Sequence[str]) -> bool:
+    return any(mark in line for line in lines for mark in STALE_LISTS)
+
+
+def refresh_lists(ctx: Context) -> None:
+    """apt-get update of every source, once a run. A source that no longer works (another program's repository, the
+    CD-ROM line of a live USB) fails it as a whole though the other lists are fresh: the run goes on with them."""
+
+    if ctx.lists_refreshed:
+        return
+    ctx.lists_refreshed = True
+    ctx.say("apt's package lists are out of date; reading them again (apt-get update)")
+    if ctx.run([*APT_GET, "update"], on_line=lambda text: ctx.say(text) if text.strip() else None).returncode != 0:
+        ctx.say("apt-get update reported errors; going on with the lists it has")
+
+
+def _run_apt(ctx: Context, args: Sequence[str], on_line: Callable[[str], None]) -> int:
+    """An apt-get run; when it failed because the package lists are out of date, the lists are read again and it runs
+    once more. apt-get downloads everything before dpkg starts, so the failed run changed nothing."""
+
+    lines: list[str] = []
+
+    def line(text: str) -> None:
+        lines.append(text)
+        on_line(text)
+
+    code = ctx.run(args, on_line=line).returncode
+    if code != 0 and not ctx.lists_refreshed and "update" not in args and lists_too_old(lines):
+        refresh_lists(ctx)
+        code = ctx.run(args, on_line=on_line).returncode
+    return code
 
 
 def apt_get(ctx: Context, args: Sequence[str], what: str, start: int, end: int) -> None:
@@ -411,7 +453,7 @@ def apt_get(ctx: Context, args: Sequence[str], what: str, start: int, end: int) 
         elif text.strip():
             ctx.say(text)
 
-    if ctx.run([APT_GET[0], "-o", "APT::Status-Fd=1", *APT_GET[1:], *args], on_line=line).returncode != 0:
+    if _run_apt(ctx, [APT_GET[0], "-o", "APT::Status-Fd=1", *APT_GET[1:], *args], line) != 0:
         raise RecipeError(what)
 
 
