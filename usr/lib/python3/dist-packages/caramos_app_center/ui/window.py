@@ -27,7 +27,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from ..i18n import _, ngettext, ui_language
 
 from .. import (app_launchers, app_logs, app_reports, apt_apps, firstrun, flatpak_ops, links, malloc_tuning, problem,
-               updates, windows_files)
+               session_env, updates, windows_files)
 from ..catalog import App, Catalog, apt_app, data_dir, flathub_app
 from ..detect import flatpak_app_installed, flatpak_runtime_installed, installed_apps, installed_flatpaks
 from ..flathub import FlathubApp, FlathubError, fetch_app, fetch_icon
@@ -1448,13 +1448,13 @@ class MainWindow(Adw.ApplicationWindow):
                 with app_logs.launch_output(desktop_id) as fd:
                     # The child is not reaped by GLib, so the watch below learns how it ended.
                     launched = info.launch_uris_as_manager_with_fds(
-                        [], None, GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.DO_NOT_REAP_CHILD, None, None,
+                        [], session_env.launch_context(Gio.AppLaunchContext()), GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.DO_NOT_REAP_CHILD, None, None,
                         lambda _info, pid, *_data: pids.append(pid), None, -1, fd, fd)
                 for pid in pids:
                     self._watch_launch(pid, desktop_id, info.get_name() or desktop_id, subject)
             except OSError:   # no cache folder: opened as before, its output where the App Center's goes
                 try:
-                    launched = info.launch([], None)
+                    launched = info.launch([], session_env.launch_context(Gio.AppLaunchContext()))
                 except GLib.Error:
                     launched = False
             except GLib.Error:
@@ -1676,7 +1676,7 @@ class MainWindow(Adw.ApplicationWindow):
             subprocess.Popen([sys.executable, "-m", "caramos_app_center.notify_open", _("CaramOS App Center"),
                               _change_text(app, "install", results), launcher],
                              start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL)
+                             stderr=subprocess.DEVNULL, env=session_env.environ())   # it opens the app
         except OSError:
             return False
         return True
