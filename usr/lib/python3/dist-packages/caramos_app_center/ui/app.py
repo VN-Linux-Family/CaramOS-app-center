@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     session_env.remember()  # the apps the App Center opens get the session's values back (session_env.py)
-    renderer.apply()  # cairo: lists and text, no OpenGL needed
+    renderer.apply()  # cairo without a graphics card driver or with 8 GB of memory or less
     with gl_off.while_gtk_opens(os.environ):   # and then no OpenGL in memory either
         import gi
 
