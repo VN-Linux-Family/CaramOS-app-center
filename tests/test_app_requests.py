@@ -114,6 +114,22 @@ class SendTests(TempStore):
         self.assertEqual("https://apps.vietnamlinuxfamily.net/app/chitup-office", request.app.url)
         self.assertTrue(request.seen)
 
+    def test_a_found_app_of_flathub_keeps_its_page(self) -> None:
+        # Round 2 (13/12): 974 of the site's 978 app pages are named like Flathub ids; an answer pointing at one stayed
+        # "being looked for" in the App Center.
+        rustdesk = found(slug="com.rustdesk.RustDesk", name="RustDesk", install_id="com.rustdesk.RustDesk")
+        for answer in ({"request": {"id": ID1, "state": "found", "app": rustdesk}},):
+            request = app_requests.send("RustDesk", http=FakeSite(answer))
+            self.assertEqual("found", request.state)
+            self.assertEqual("https://apps.vietnamlinuxfamily.net/app/com.rustdesk.RustDesk", request.app.url)
+            self.assertEqual("caramos-app://install/com.rustdesk.RustDesk", request.app.link)
+        checked = app_requests.check([ID1], http=FakeSite({"requests": [{"id": ID1, "state": "found", "app": rustdesk}]}))
+        self.assertEqual("found", checked.answers[ID1][0])
+        for bad in ("../x", "a/b", "com.x Y", ".hidden", "x" * 121):
+            with self.subTest(bad=bad):
+                odd = {"request": {"id": ID1, "state": "found", "app": found(slug=bad)}}
+                self.assertEqual("searching", app_requests.send("Lark", http=FakeSite(odd)).state)
+
     def test_found_without_an_app_waits(self) -> None:
         site = FakeSite({"request": {"id": ID1, "state": "found", "app": None}})
         self.assertEqual("searching", app_requests.send("Lark", http=site).state)
