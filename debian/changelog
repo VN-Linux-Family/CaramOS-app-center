@@ -1,3 +1,105 @@
+caramos-app-center (1.4.0) noble; urgency=medium
+
+  * 64 new apps, most installed straight from their developers. Each app is
+    a small recipe spec (usr/share/caramos-app-center/recipes/specs, see
+    docs/recipes.md) of one of six kinds: the developer's apt repository
+    (signing key pinned by fingerprint), the developer's .deb, AppImage,
+    archive, command-line tool, or the developer's Flatpak. Downloads are
+    checked against the SHA-256 or SHA-512 the developer publishes where
+    there is one; the App Center offers their updates (#58, #62-#72).
+    - AI assistants: ChatGPT, Claude Desktop, LM Studio, AnythingLLM, Ollama
+      (its server as a system service), Cherry Studio, Chatbox, Open WebUI,
+      Msty Studio, Pinokio, Stability Matrix.
+    - Coding: Visual Studio Code, Zed, Grok Build (Cursor), Devin Desktop,
+      Kiro, Antigravity IDE, Android Studio, Sublime Text, Sublime Merge,
+      GitKraken, Warp, and the command-line Claude Code, Codex CLI,
+      GitHub Copilot CLI, Antigravity CLI, Devin CLI, Kilo Code CLI, Cline
+      CLI, Goose, Crush, OpenCode (and OpenCode Desktop).
+    - Databases: DBeaver Community, Beekeeper Studio, pgAdmin 4, MongoDB
+      Compass, HeidiSQL, Navicat Premium Lite, TablePlus.
+    - Docker, API testing and SSH: Docker Engine (it asks first, and never
+      adds anyone to the docker group), Postman, Hoppscotch, Insomnia,
+      Tabby, Termius.
+    - Chat, meetings, files and work: Slack, Signal, Element, Mattermost,
+      Rocket.Chat, WeChat, Webex, TeamViewer, Dropbox, MEGA, Seafile,
+      OneDrive (abraunegg/onedrive, a community build), Notion, draw.io,
+      AFFiNE, ClickUp, Vibe.
+    - Ventoy, for USB sticks that boot Windows and Linux installers (#25).
+    - The first-run picker gets the steps AI assistants, Coding, Databases
+      and Docker, API testing and SSH.
+    - Every app says where it installs from ("Nguồn cài": the developer's
+      apt repository, .deb, AppImage, archive, Ubuntu, CaramOS...). A
+      community build says who packages it and asks before it installs. When
+      a developer's own package is in the App Center, its Flathub copy is not
+      listed (#45, #46).
+    - Libraries a recipe installs for its app are marked automatic when the
+      app goes, so Cleanup can remove them (#86).
+  * Ask for an app: when search finds nothing, send the app's name (and a
+    note) to the Vietnam Linux Family; the Ask for an app section shows each
+    request as Đang tìm, Đã có or Chưa có bản Linux, and a notification at
+    login says when one is found, with Install or Open. Help others find
+    lists what other CaramOS users are looking for (#44, #50, #57, #79,
+    #88, #93).
+  * Report this app: tell the CaramOS team that an app does not install,
+    does not open, has wrong details or looks unsafe. The report carries
+    that app's install log with home folders, user and host names,
+    addresses, e-mails and tokens removed, and shows exactly what is sent;
+    the answer comes back in Ask for an app. A failed install or removal,
+    or an app that closes as soon as it opens, offers Report (#59, #87,
+    #97).
+  * Sign in with the VNLF account (VNLF ID, the account of
+    vietnamlinuxfamily.net and the apps site): password in the App Center,
+    Google and Discord in the web browser, or "Đăng nhập bằng VNLF SSO" for
+    a browser that is already signed in. The App Center keeps only a sign-in
+    token, readable by the user alone, never the password. Requests follow
+    the account (#51, #54-#57).
+  * New sections in the sidebar:
+    - Startup apps: everything that starts at login, grouped by what it is;
+      the apps a user or CaramOS added have switches that work as Linux
+      Mint's Startup Applications and Xfce's Session and Startup do. Entries
+      that App Center 1.0-1.3 had hidden come back, still off, at the next
+      login. The Welcome Screen has its own switch (#26, #28, #39, #47, #49,
+      #60, #61, #82).
+    - Running now, without "python3.12" rows for Python programs (#28, #43).
+    - System parts: what the system itself is made of, the old System tab
+      of Installed (#28, #84).
+    - History: what was installed, removed and updated in the last 90 days,
+      with Install again for a removed app (#30, #33, #38).
+    - Cleanup: Trash, thumbnails, data of removed Flatpak apps, unused
+      kernels and packages, downloaded installers, and Flathub runtimes no
+      app uses. Removing the last Flathub app removes its runtimes too
+      (#31, #90, #91, #100).
+    - Back up apps, out of the menu: save the list of apps to a file or to
+      the account, and install from a backup on another computer.
+      Automatic backup keeps this computer's list in the account up to date.
+      Backups name the computer, the edition and the time (#32, #41, #48,
+      #53, #75, #85, #92).
+  * Search finds apps by what they do ("quản lý học sinh", "chat công ty")
+    and lists apps from Ubuntu's archive, installed and removed with the
+    password like the others. Short words match word starts only. Apps that
+    come with CaramOS say Installed instead of offering a Flathub copy
+    (#24, #36, #37, #83). Find apps in the sidebar puts the cursor in the
+    search box (#98). Installed apps have Open on their page and in the
+    "installed" toast and notification (#80).
+  * The look of the system: the system accent colour, grey buttons and
+    sidebar icons; the App Center has its own icon, also on the desktop
+    launcher, the window, notifications and About (#20, #27, #34, #40, #42,
+    #76). One taskbar icon while it is open (#22). The window is at least
+    440 px wide, so every page fits with its buttons (#74); the sidebar is
+    300 px (#21).
+  * Less than half the memory: 62 MB instead of 150 MB when opened on a
+    4 GB computer, 180 MB instead of 366-419 MB after every section and 40
+    searches. cairo and no OpenGL without a graphics driver or with at most
+    8.5 GiB; GTK's own choice above with a graphics card. Apps opened from
+    the App Center get the session's renderer back (#89, #96, #99).
+  * Plain Vietnamese: no "máy này", "khay hệ thống" or package jargon, and
+    no codes or dots between facts (#23, #35, #73, #77, #81, #94, #95).
+  * New dependencies: python3-yaml (Ubuntu's app data and the update feeds
+    of some recipes) and libnotify-bin (the login notification of Ask for an
+    app).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 13 Dec 2026 20:00:29 +0700
+
 caramos-app-center (1.3.1) noble; urgency=medium
 
   * The first-run picker waits for CaramOS's look chooser. From CaramOS
