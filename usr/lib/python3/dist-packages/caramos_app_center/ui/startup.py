@@ -56,7 +56,8 @@ def startup_groups(home: Path, environ=os.environ,
     config = Path(environ.get("XDG_CONFIG_HOME") or home / ".config")
     system_dirs = [system_dir] if system_dir is not None else desktop_files.autostart_dirs(environ)
     desktop_files.repair_overrides(config / "autostart", system_dirs, names)   # also at each login (app.py --first-run)
-    items = desktop_files.scan_autostart(system_dirs, config / "autostart", names, i18n.ui_language(environ))
+    items = desktop_files.scan_autostart(system_dirs, config / "autostart", names, i18n.ui_language(environ),
+                                         home=home)
     groups = desktop_files.startup_groups(items, config, mint=not desktop_files.is_xfce(names))
     by_name = lambda found: sorted(found, key=lambda item: texts.fold(item.name))
     return desktop_files.StartupGroups(by_name(groups.apps), by_name(groups.settings), by_name(groups.system))
