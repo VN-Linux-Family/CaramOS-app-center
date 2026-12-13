@@ -1,4 +1,5 @@
-"""IconLoader: icons fetched on a pool, decoded at the size shown, kept in memory (ui/icons.py). Needs the display
+"""IconLoader: icons fetched on a pool, decoded at the size shown, kept in memory while the newest two draws of Find apps
+ask for them (ui/icons.py). Needs the display
 only for the main loop; pictures are written into a temporary folder."""
 
 from __future__ import annotations
@@ -76,20 +77,48 @@ class IconLoaderTests(unittest.TestCase):
         self.files[name] = path
         return path
 
-    def get(self, loader, url: str, size: int = 48, scale: int = 1):
+    def get(self, loader, url: str, size: int = 48, scale: int = 1, draw: int | None = None):
         got: list = []
-        loader.load(url, size, scale, got.append)
+        loader.load(url, size, scale, got.append, draw=draw)
         pump(lambda: got)
         return got
 
     def test_an_icon_is_decoded_once_per_size(self) -> None:
         self.picture("a")
         loader = self.loader()
-        self.assertEqual(1, len(self.get(loader, "a")))
+        draw = loader.new_draw()
+        self.assertEqual(1, len(self.get(loader, "a", draw=draw)))
         again: list = []
-        loader.load("a", 48, 1, again.append)
+        loader.load("a", 48, 1, again.append, draw=loader.new_draw())   # the list drawn again
         self.assertEqual(1, len(again))   # in the call
         self.assertEqual(["a"], self.fetched)
+
+    def test_icons_of_older_lists_are_let_go(self) -> None:
+        """Owner 13/12: RAM holds what is on screen. Once two newer lists were drawn without an icon, it is read again
+        from the disk cache when a list shows it."""
+
+        for name in "abc":
+            self.picture(name)
+        loader = self.loader()
+        first = loader.new_draw()
+        self.get(loader, "a", draw=first)
+        self.get(loader, "b", draw=first)
+        self.get(loader, "b", draw=loader.new_draw())   # the next list shows b again
+        self.get(loader, "c", draw=loader.new_draw())   # the list on screen: c
+        self.assertEqual(["a", "b", "c"], self.fetched)
+        again: list = []
+        loader.load("c", 48, 1, again.append, draw=loader.new_draw())
+        self.assertEqual(1, len(again))   # c: on the list before
+        self.get(loader, "b", draw=loader.new_draw())
+        self.get(loader, "a", draw=loader.new_draw())
+        self.assertEqual(["a", "b", "c", "b", "a"], self.fetched)   # older lists' icons: read again
+
+    def test_the_icon_of_an_app_page_is_not_kept(self) -> None:
+        self.picture("p")
+        loader = self.loader()
+        self.get(loader, "p")
+        self.get(loader, "p")
+        self.assertEqual(["p", "p"], self.fetched)
 
     def test_icons_are_decoded_at_the_size_shown(self) -> None:
         self.picture("a")
@@ -100,13 +129,14 @@ class IconLoaderTests(unittest.TestCase):
         for name in "abc":
             self.picture(name)
         loader = self.loader(keep=2)
+        draw = loader.new_draw()
         for name in "abac":
-            self.get(loader, name)
+            self.get(loader, name, draw=draw)
         self.assertEqual(["a", "b", "c"], self.fetched)
         again: list = []
-        loader.load("a", 48, 1, again.append)
+        loader.load("a", 48, 1, again.append, draw=draw)
         self.assertEqual(1, len(again))   # kept
-        self.get(loader, "b")
+        self.get(loader, "b", draw=draw)
         self.assertEqual(["a", "b", "c", "b"], self.fetched)   # dropped, fetched again
 
     def test_icons_are_fetched_in_the_order_asked(self) -> None:

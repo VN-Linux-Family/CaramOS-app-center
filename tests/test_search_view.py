@@ -122,9 +122,6 @@ class FakeApi:
 
         self.pool.submit(self.on_newer[name], value).result(10)
 
-    def prefetch(self) -> None:
-        self.calls.append(("prefetch",))
-
     def detail(self, slug, *, on_newer=None):
         self.calls.append(("detail", slug))
         self.on_newer[("detail", slug)] = on_newer
@@ -877,6 +874,56 @@ class SearchViewTests(GtkCase):
         self.assertIn(("search", "", "graphics", 1), api.calls)
         # The catalog's own apps are not mixed into a category of the site.
         self.assertNotIn("Available in App Center", self.labels(view))
+
+    def test_the_ubuntu_archive_list_is_read_for_the_first_search_only(self) -> None:
+        """Owner 13/12: nothing is loaded ahead of time. The start page needs no archive apps; the first search does,
+        and later searches reuse what it read."""
+
+        reads: list[int] = []
+        api = FakeApi()
+        view = self.view(api, load_apt_apps=lambda: reads.append(1) or [])
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        settle()
+        self.assertEqual([], reads)
+        view.search("krita")
+        wait_for(lambda: reads == [1])
+        view.search("zed")
+        settle()
+        self.assertEqual([1], reads)
+
+    def test_an_archive_apps_page_reads_its_description_when_it_opens(self) -> None:
+        """The archive's list kept for searching has no descriptions (apt_apps.details): the page reads its own."""
+
+        from caramos_app_center import apt_apps
+        from test_apt_apps import GPARTED, write_part
+
+        with tempfile.TemporaryDirectory() as tmp:
+            lists, cache = Path(tmp) / "lists", Path(tmp) / "cache"
+            lists.mkdir()
+            write_part(lists, "noble_universe", GPARTED)
+            view = self.view(FakeApi(), load_apt_apps=lambda: apt_apps.load(cache, [lists], lang="vi"))
+            view.search("gparted")
+
+            def archive_site():
+                return next((tile.site for tile, _id, _installed in view._tiles
+                             if getattr(tile, "site", None) is not None and tile.site.apt_package == "gparted"), None)
+
+            wait_for(archive_site)
+            self.assertEqual("", archive_site().description)
+            view.open_app(archive_site())
+            wait_for(lambda: any("GParted is a free partition manager." in text for text in self.labels(view)))
+
+    def test_built_unseen_it_asks_the_site_only_once_shown(self) -> None:
+        """Built behind the picker (its search box gets ready for the input method), Find apps asks the site for its
+        start page and loads its icons only when it is on screen."""
+
+        api = FakeApi()
+        view = self.view(api, wait_until_shown=True)
+        settle()
+        self.assertEqual([], api.calls)
+        view.get_root().present()
+        wait_for(lambda: "Do hoa" in self.labels(view))
+        self.assertIn(("featured",), api.calls)
 
     def test_open_category_before_the_first_look_does_not_load_the_start_page(self) -> None:
         api = FakeApi()
@@ -1707,18 +1754,22 @@ class SiteDetailTests(GtkCase):
     def test_page_title_is_the_app_name(self) -> None:
         self.assertEqual("Krita", self.page(KRITA).get_title())
 
-    def test_a_page_opened_again_shows_the_icon_the_window_keeps(self) -> None:
+    def test_a_page_opened_again_reads_its_icon_again(self) -> None:
+        """Owner 13/12: the page holds its icon while open; the window's loader does not keep it after."""
+
         from caramos_app_center.ui.icons import IconLoader
 
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "icon"
             path.write_bytes(png_bytes(128, 128))
-            icons = IconLoader(lambda url: path)
+            fetched: list[str] = []
+            icons = IconLoader(lambda url: fetched.append(url) or path)
             self.addCleanup(icons.close)
             first = self.page(KRITA, icons=icons)
             wait_for(lambda: first.icon.get_storage_type() == self.Gtk.ImageType.PAINTABLE)
-            again = self.page(KRITA, icons=icons)   # the loader keeps the icon: it comes while the page is made
-            self.assertEqual(self.Gtk.ImageType.PAINTABLE, again.icon.get_storage_type())
+            again = self.page(KRITA, icons=icons)
+            wait_for(lambda: again.icon.get_storage_type() == self.Gtk.ImageType.PAINTABLE)
+            self.assertEqual([KRITA.icon_url] * 2, fetched)
 
 
 @NEEDS_DISPLAY

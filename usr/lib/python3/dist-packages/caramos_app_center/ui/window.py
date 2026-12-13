@@ -24,10 +24,10 @@ from types import SimpleNamespace
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-from ..i18n import _, ngettext
+from ..i18n import _, ngettext, ui_language
 
-from .. import (app_launchers, app_logs, app_reports, apt_apps, firstrun, flatpak_ops, links, problem, updates,
-               windows_files)
+from .. import (app_launchers, app_logs, app_reports, apt_apps, firstrun, flatpak_ops, links, malloc_tuning, problem,
+               updates, windows_files)
 from ..catalog import App, Catalog, apt_app, data_dir, flathub_app
 from ..detect import flatpak_app_installed, flatpak_runtime_installed, installed_apps, installed_flatpaks
 from ..flathub import FlathubApp, FlathubError, fetch_app, fetch_icon
@@ -182,7 +182,6 @@ class MainWindow(Adw.ApplicationWindow):
 
         self.network = Gio.NetworkMonitor.get_default()
         self._offline_watched = False
-        self._prefetch_waiting = self._prefetched = False
         self._apps_api_cached = None
         self._show_loading()
         # The autostarted picker opens on the picker, whatever page was asked for.
@@ -242,7 +241,9 @@ class MainWindow(Adw.ApplicationWindow):
         fresh = built not in self.section_pages
         page = self._built_section(built)
         self.section = name
-        if name == "search" and self.search_view is not None and not fresh:
+        if name == "search":
+            self.search_view.shown()   # built behind the picker, it asked the site for nothing yet
+        if name == "search" and not fresh:
             self._refresh_flatpaks()   # what was installed meanwhile
         if built == "installed":
             self.installed_view.set_mode(name)
@@ -258,6 +259,7 @@ class MainWindow(Adw.ApplicationWindow):
         if name == "lists":
             self.lists_view.refresh()   # the account's backups, saved meanwhile on another computer too
         self.sections.set_visible_child(page)
+        malloc_tuning.release_soon()   # what the section before let go (its rows and icons are off screen now)
         self.content.set_title(section_title(name))
         self.sidebar.select(name)
         self.split.set_show_content(True)
@@ -394,15 +396,17 @@ class MainWindow(Adw.ApplicationWindow):
                                       installed_flatpaks=lambda: self.flatpaks, on_catalog_action=self._store_action,
                                       on_flathub=self._site_app_action, monitor=self.network,
                                       online=self._online, icons=self.icon_loader,
-                                      load_apt_apps=lambda: apt_apps.load(updates.cache_dir(Path.home(), os.environ)),
+                                      load_apt_apps=lambda: apt_apps.load(updates.cache_dir(Path.home(), os.environ),
+                                                                            lang=ui_language()),
                                       on_ask=self.ask_for_app, launcher_of=self.catalog_launcher,
-                                      on_page_closed=self._link_page_closed)
+                                      on_page_closed=self._link_page_closed, wait_until_shown=True)
         self._refresh_flatpaks()
         return self.search_view
 
     @property
     def apps_api(self):
-        """The window's one AppsApi, made when first needed: the prefetch and Find apps share its pool and its answers."""
+        """The window's one AppsApi, made when first needed: Find apps, the install links and the other sections share
+        its pool and its answers."""
 
         if self._apps_api_cached is None:
             self._apps_api_cached = self._apps_api()
@@ -411,7 +415,6 @@ class MainWindow(Adw.ApplicationWindow):
     def _apps_api(self):
         from .. import updates
         from ..apps_api import ApiCache, AppsApi
-        from ..i18n import ui_language
 
         # The version is asked (dpkg-query) by the first request, in the API's pool: this runs in the main loop.
         return AppsApi(ApiCache(updates.cache_dir(Path.home(), os.environ) / "api"), lang=ui_language(),
@@ -664,8 +667,6 @@ class MainWindow(Adw.ApplicationWindow):
             self.network.connect("network-changed", self._on_network_changed)
 
     def _on_network_changed(self, *_args) -> None:
-        if self._prefetch_waiting:
-            self._prefetch_when_online()
         if self._online() and self.stack.get_visible_child_name() == "offline":
             self.show_wizard()
 
@@ -678,18 +679,6 @@ class MainWindow(Adw.ApplicationWindow):
         loader = getattr(self, "icon_loader", None)
         if loader is not None:
             loader.close()
-
-    def _prefetch_when_online(self) -> None:
-        """Warm the Find apps answers once, as soon as the network is there (whichever section is open)."""
-
-        if self._prefetched:
-            return
-        if self._online():
-            self._prefetched, self._prefetch_waiting = True, False
-            self.apps_api.prefetch()
-        else:
-            self._prefetch_waiting = True
-            self._watch_network()
 
     # Install flow ----------------------------------------------------------------------------
 
@@ -1576,7 +1565,8 @@ class MainWindow(Adw.ApplicationWindow):
         if not self.scan_started:
             self.scan_started = True
             GLib.timeout_add_seconds(2, self._start_scan)
-        GLib.idle_add(lambda: self._prefetch_when_online() or False)   # after the first frame: it builds the API
+        # Find apps' answers are not fetched here (owner 13/12: nothing ahead of time): Find apps asks when it opens,
+        # with the answers of the disk cache first.
 
     def _start_scan(self) -> bool:
         self.inventory.load()

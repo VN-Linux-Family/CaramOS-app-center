@@ -585,13 +585,6 @@ class StaleTests(Base):
     def test_api_calls_share_a_pool_of_4(self):
         self.assertEqual(4, self.api({}).pool._max_workers)
 
-    def test_prefetch_warms_the_three_answers(self):
-        api = self.api({CATS: self.cats("a"), "/api/apps": fixture("featured.json"),
-                        "/api/apps/homepage": fixture("homepage.json")})
-        api.prefetch()
-        api.pool.shutdown(wait=True)
-        self.assertEqual(3, len(self.opener.requests))
-
 
 INDEX = urllib.parse.urlsplit(apps_api.INDEX_URL).path
 
@@ -748,12 +741,6 @@ class IndexTests(Base):
         api = self.api({INDEX: OFFICE}, index=True)
         self.assertEqual(7, api.search("").total)
         self.assertEqual(1, len(self.opener.requests))
-
-    def test_prefetch_downloads_the_list_once(self):
-        api = self.api({INDEX: OFFICE}, index=True)
-        api.prefetch()
-        api.pool.shutdown(wait=True)
-        self.assertEqual([apps_api.INDEX_URL], [r.full_url for r in self.opener.requests])
 
 
 class IndexStaleTests(Base):

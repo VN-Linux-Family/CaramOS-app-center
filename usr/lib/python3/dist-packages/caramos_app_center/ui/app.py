@@ -28,7 +28,7 @@ from pathlib import Path
 
 from ..i18n import _
 
-from .. import app_requests, desktop_files, desktop_launcher, firstrun, renderer
+from .. import app_requests, desktop_files, desktop_launcher, firstrun, gl_off, malloc_tuning, renderer
 from ..catalog import CatalogError, data_dir, load_catalog
 
 APP_ID = "net.vietnamlinuxfamily.CaramOSAppCenter"
@@ -65,6 +65,7 @@ def _repair_autostart(system_dir: Path | None = None) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    malloc_tuning.tune()   # before any thread: freed memory goes back to the system
 
     if args.first_run:
         desktop_launcher.refresh()  # every login: the Desktop copy of the launcher gets the App Center's icon
@@ -82,11 +83,12 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     renderer.apply()  # cairo where OpenGL would run on the CPU
-    import gi
+    with gl_off.while_gtk_opens(os.environ):   # and then no OpenGL in memory either
+        import gi
 
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Adw", "1")
-    from gi.repository import Adw, Gio, GLib, Gtk
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, Gio, GLib, Gtk
 
     from .common import load_css
     from .window import MainWindow

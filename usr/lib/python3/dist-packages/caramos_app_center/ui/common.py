@@ -188,9 +188,15 @@ def themed_image(*names: str, size: int = 16) -> Gtk.Image:
 
 
 def app_icon(app: App, size: int) -> Gtk.Image:
+    """The icon of a catalog app. Its file is read only while the image is on screen, at the size it is drawn, and let
+    go when it leaves (owner 13/12): a folded group of the picker or a section not open holds no picture. Kept as files
+    are, at 128 px, the catalog's icons took 24 MB."""
+
     path = app.icon_path(data_dir() / "icons")
     if path and path.is_file():
-        image = Gtk.Image.new_from_file(str(path))
+        image = Gtk.Image()
+        image.connect("map", _show_icon_file, path, size)
+        image.connect("unmap", lambda shown: shown.clear())
     else:
         # An icon of the theme; one that another theme lacks ("tangram" is Tela-circle's) falls back to a plain one.
         image = Gtk.Image.new_from_gicon(theme_icon(app.icon_name, "application-x-executable"))
@@ -198,6 +204,16 @@ def app_icon(app: App, size: int) -> Gtk.Image:
     image.set_valign(Gtk.Align.CENTER)
     image.add_css_class("app-icon")
     return image
+
+
+def _show_icon_file(image: Gtk.Image, path: Path, size: int) -> None:
+    pixels = size * image.get_scale_factor()
+    try:
+        pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), pixels, pixels, True)
+    except GLib.Error:
+        image.set_from_gicon(theme_icon("application-x-executable"))
+        return
+    image.set_from_paintable(Gdk.Texture.new_for_pixbuf(pixbuf))
 
 
 def generic_icon(size: int) -> Gtk.Image:

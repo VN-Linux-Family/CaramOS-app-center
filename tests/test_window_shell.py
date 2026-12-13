@@ -491,7 +491,7 @@ class WindowShellTests(unittest.TestCase):
         self.assertEqual("network-changed", window.network.handlers[0][0])
 
     def fake_api(self):
-        """A stand-in for the window's AppsApi that counts prefetches (the real one would ask the network)."""
+        """A stand-in for the window's AppsApi that records what is asked of it (the real one would ask the network)."""
 
         from unittest.mock import Mock
 
@@ -502,35 +502,19 @@ class WindowShellTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return api
 
-    def test_the_window_prefetches_find_apps_when_online(self) -> None:
+    def test_the_window_asks_the_apps_site_nothing_before_find_apps_opens(self) -> None:
+        """Owner 13/12: nothing is loaded ahead of time. The window used to download the site's app list (3 MB in
+        memory) as soon as it showed, whatever section the person opened."""
+
         api = self.fake_api()
         window = self.window()
         window.network = self.FakeMonitor()
         window._on_map(window)
-        api.prefetch.assert_not_called()   # not before the first frame: the idle runs after it
-        wait_for(lambda: api.prefetch.called)
-        window._on_map(window)   # mapped again after a hidden job: still once
         settle()
-        api.prefetch.assert_called_once_with()
-
-    def test_the_window_waits_for_the_network_to_prefetch(self) -> None:
-        api = self.fake_api()
-        online = [False]
-        window = self.window()
-        window.network = self.FakeMonitor()
-        with patch.object(self.window_module.MainWindow, "_online", lambda _window: online[0]):
-            window._on_map(window)
-            settle()
-            api.prefetch.assert_not_called()
-            window._on_network_changed()          # still offline
-            api.prefetch.assert_not_called()
-            online[0] = True
-            window._on_network_changed()
-            window._on_network_changed()
-            window._on_map(window)
-            settle()
-        api.prefetch.assert_called_once_with()
-        self.assertEqual(1, len(window.network.handlers))   # the one handler does both jobs
+        window._on_network_changed()
+        settle()
+        api.prefetch.assert_not_called()
+        self.assertEqual([], [call for call in api.mock_calls if not call[0].startswith("pool")])
 
     def test_closing_the_window_shuts_down_the_api_pool_and_the_icon_loader(self) -> None:
         from concurrent.futures import ThreadPoolExecutor

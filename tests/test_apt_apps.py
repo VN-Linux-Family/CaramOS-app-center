@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "usr/lib/python3/dist-packages"))
 
@@ -147,19 +148,61 @@ class LoadTests(unittest.TestCase):
 
     def test_kept_in_the_cache_until_apt_changes_a_file(self):
         part = write_part(self.lists, "noble_universe", GPARTED)
-        self.assertEqual([a.package for a in apt_apps.load(self.cache, [self.lists])], ["gparted"])
-        saved = json.loads((self.cache / apt_apps.CACHE_NAME).read_text())
-        self.assertEqual(saved["apps"][0]["package"], "gparted")
+        self.assertEqual([a.package for a in apt_apps.load(self.cache, [self.lists], lang="vi")], ["gparted"])
+        cache = self.cache / apt_apps.cache_name("vi")
+        lines = cache.read_bytes().split(b"\n")
+        listed = json.loads(lines[1])
+        self.assertEqual(listed["apps"][0]["package"], "gparted")
         # The cache answers while the file is the same: a changed cache entry shows it was read from there.
-        saved["apps"][0]["names"]["C"] = "From the cache"
-        (self.cache / apt_apps.CACHE_NAME).write_text(json.dumps(saved))
-        self.assertEqual(apt_apps.load(self.cache, [self.lists])[0].names["C"], "From the cache")
+        listed["apps"][0]["names"]["C"] = "From the cache"
+        cache.write_bytes(b"\n".join([lines[0], json.dumps(listed).encode()]))
+        self.assertEqual(apt_apps.load(self.cache, [self.lists], lang="vi")[0].names["C"], "From the cache")
         write_part(self.lists, "noble_universe", GPARTED, TIMESHIFT)
         os.utime(part, (1, 1))
-        self.assertEqual([a.package for a in apt_apps.load(self.cache, [self.lists])], ["gparted", "timeshift"])
+        self.assertEqual([a.package for a in apt_apps.load(self.cache, [self.lists], lang="vi")],
+                         ["gparted", "timeshift"])
+
+    def test_only_the_texts_of_the_language_stay_in_memory(self):
+        """Owner 13/12: the list kept for searching holds what a search and a tile need, in the person's language
+        (with the app's own name, C, and English); an app's page reads the rest from the cache when it opens."""
+
+        write_part(self.lists, "noble_universe", GPARTED.replace("  vi: Tạo", "  fr: Créer\n  vi: Tạo"))
+        gparted = apt_apps.load(self.cache, [self.lists], lang="vi")[0]
+        self.assertEqual({"C", "vi"}, set(gparted.names) | set(gparted.summaries))
+        self.assertEqual(gparted.name("vi_VN.UTF-8"), "Ứng dụng hiệu chỉnh phân vùng GParted")
+        self.assertEqual((gparted.descriptions, gparted.screenshots, gparted.homepage), ({}, (), ""))
+        full = apt_apps.details(gparted)
+        self.assertEqual(full.description("vi"), "GParted is a free partition manager.\n• Resize\n• Copy")
+        self.assertEqual(full.homepage, "https://gparted.org/")
+        self.assertEqual(len(full.screenshots), 1)
+        self.assertEqual(full.license, "GPL-2.0+")
+        english = apt_apps.load(self.cache, [self.lists], lang="en")[0]
+        self.assertEqual({"C"}, set(english.names))
+        self.assertEqual(english.name("en"), "GParted")
+
+    def test_the_archive_is_read_in_another_process(self):
+        """Reading the archive's files takes seconds and leaves tens of MB behind in the process that did it: the
+        App Center has a short-lived process do it and reads only the result."""
+
+        write_part(self.lists, "noble_universe", GPARTED)
+        with mock.patch.object(apt_apps, "read_file", side_effect=AssertionError("read in the App Center")):
+            self.assertEqual([a.package for a in apt_apps.load(self.cache, [self.lists], lang="vi")], ["gparted"])
+
+    def test_details_of_a_rewritten_cache_are_left_out(self):
+        write_part(self.lists, "noble_universe", GPARTED)
+        gparted = apt_apps.load(self.cache, [self.lists], lang="vi")[0]
+        (self.cache / apt_apps.cache_name("vi")).write_text("{}\n{}\n", encoding="utf-8")
+        self.assertEqual(apt_apps.details(gparted), gparted)
+
+    def test_the_old_cache_goes(self):
+        (self.cache).mkdir()
+        (self.cache / "apt-apps-1.json").write_text("{}", encoding="utf-8")
+        write_part(self.lists, "noble_universe", GPARTED)
+        apt_apps.load(self.cache, [self.lists], lang="vi")
+        self.assertFalse((self.cache / "apt-apps-1.json").exists())
 
     def test_no_files_no_apps(self):
-        self.assertEqual(apt_apps.load(self.cache, [self.lists]), [])
+        self.assertEqual(apt_apps.load(self.cache, [self.lists], lang="vi"), [])
 
 
 class MatchTests(unittest.TestCase):

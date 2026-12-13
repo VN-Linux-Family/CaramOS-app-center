@@ -406,7 +406,7 @@ def _archive_apps(cache_dir: Path | None, root: Path, lang: str) -> dict[str, tu
     if cache_dir is None:
         return {}
     dirs = [_rooted(root, folder) for folder in apt_apps.YAML_DIRS]
-    return {app.package: (app.name(lang), app.icon_name) for app in apt_apps.load(cache_dir, dirs)}
+    return {app.package: (app.name(lang), app.icon_name) for app in apt_apps.load(cache_dir, dirs, lang=lang)}
 
 
 def _unit_to_dict(unit: Unit) -> dict:
