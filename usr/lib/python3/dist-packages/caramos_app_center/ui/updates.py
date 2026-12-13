@@ -16,7 +16,7 @@ from gi.repository import Adw, GObject, Gtk
 
 from ..i18n import _
 
-from .. import problem, rowmodel, texts, updates, updates_text
+from .. import problem, rowmodel, system_updates, texts, updates, updates_text
 from ..model import Entry
 from .common import boxed_list, clamp, label, logo, page_box, paragraph, scrolled, secondary, section, themed_image
 from .entry_actions import run_external
@@ -114,9 +114,13 @@ class SystemUpdatesPage(Adw.NavigationPage):
     Update all. on_update(names): what to update."""
 
     def __init__(self, view: updates.UpdatesView, on_update: Callable[[list[str]], None], *,
-                 blocked: Collection[str] = (), compact: bool = False) -> None:
+                 blocked: Collection[str] = (), compact: bool = False,
+                 background: system_updates.BackgroundUpdates = system_updates.BackgroundUpdates(),
+                 installing: bool = False) -> None:
         super().__init__(title=_("System parts"), tag="system-updates")
         self._on_update = on_update
+        # CaramOS' background system updates (system_updates.py): on, and installing right now.
+        self.background, self.installing = background, installing
         self.view = view
         self.blocked = set(blocked)
         self.compact = compact
@@ -153,14 +157,20 @@ class SystemUpdatesPage(Adw.NavigationPage):
         self.buttons, self.rows = [], []
         page = page_box()
         page.set_spacing(16)
-        page.append(paragraph(secondary(updates_text.system_sentence(self.view))))
+        head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        head.append(paragraph(secondary(updates_text.system_sentence(self.view))))
+        if self.background.available:
+            head.append(paragraph(secondary(updates_text.intro_sentence(self.background))))
+        if self.installing:
+            head.append(paragraph(secondary(updates_text.running_sentence())))
+        page.append(head)
         listbox = boxed_list()
         names: list[str] = []
         for name, current, new in self.view.system:
             info = updates.UpdateInfo(current, new, 0, "apt")
             if name in self.blocked:
-                row = _Row(themed_image("package-x-generic", size=ICON_SIZE), name, updates_text.blocked_sentence(), [],
-                           compact=self.compact)
+                row = _Row(themed_image("package-x-generic", size=ICON_SIZE), name,
+                           updates_text.blocked_sentence(self.background), [], compact=self.compact)
             else:
                 names.append(name)
                 button = _button(_("Update"), "tinted", name, lambda name=name: self._on_update([name]))
@@ -196,6 +206,9 @@ class UpdatesPage(Adw.Bin):
         super().__init__()
         self.store = store
         self.jobs = jobs
+        # CaramOS' background system updates, read at each drawing (system_updates.py; the tests give their own).
+        self.background_state = system_updates.state
+        self.background_running = system_updates.running
         self._on_open_tool = on_open_tool
         self._on_failure = on_failure
         self._on_changed = on_changed or (lambda: None)
@@ -294,8 +307,11 @@ class UpdatesPage(Adw.Bin):
         self.update_all_button = None
         apt_updates = updates.upgrade_packages(view)
         page = page_box()
+        background = self.background_state()
         head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        head.append(paragraph(secondary(updates_text.intro_sentence())))
+        head.append(paragraph(secondary(updates_text.intro_sentence(background))))
+        if background.available and self.background_running():
+            head.append(paragraph(secondary(updates_text.running_sentence())))
         checked = updates_text.checked_sentence(view.checked_at, datetime.now())
         if checked:
             head.append(paragraph(secondary(checked)))
@@ -304,18 +320,19 @@ class UpdatesPage(Adw.Bin):
         if updates.refresh_needed(view.apt_lists_age_hours):
             head.append(paragraph(secondary(updates_text.stale_sentence())))
         page.append(head)
-        page.append(self._available(view, apt_updates))
+        page.append(self._available(view, apt_updates, background))
         page.append(self._recent())
         self.content.set_child(page)
         self._set_busy_state()
 
-    def _available(self, view: updates.UpdatesView, apt_updates: dict) -> Gtk.Widget:
+    def _available(self, view: updates.UpdatesView, apt_updates: dict,
+                   background: system_updates.BackgroundUpdates = system_updates.BackgroundUpdates()) -> Gtk.Widget:
         listbox = boxed_list()
         for entry, info in view.apps:
             blocked = updates_text.row_blocked(info, entry, apt_updates, self.blocked)
             buttons = [] if blocked else [self._track(_button(_("Update"), "tinted", entry.name,
                                                               lambda entry=entry: self.update_entry(entry)))]
-            sentence = updates_text.blocked_sentence() if blocked else updates_text.app_sentence(info)
+            sentence = updates_text.blocked_sentence(background) if blocked else updates_text.app_sentence(info)
             self._add(listbox, _Row(entry_icon(entry), entry.name, sentence, buttons, compact=self.compact))
         if view.system:
             sentence = updates_text.system_sentence(view)
@@ -335,7 +352,7 @@ class UpdatesPage(Adw.Bin):
             self.update_all_button = self._track(_button(_("Update all"), "suggested-action", "", self.update_all))
             _with_button(block, self.update_all_button)
         if view.excluded:
-            note = paragraph(secondary(updates_text.kernel_sentence()))
+            note = paragraph(secondary(updates_text.kernel_sentence(background)))
             note.set_margin_top(8)
             block.append(note)
         return block
@@ -365,7 +382,10 @@ class UpdatesPage(Adw.Bin):
         view = self.store.updates
         if view is None or not view.system:
             return
-        page = SystemUpdatesPage(view, self.update_packages, blocked=self.blocked, compact=self.compact)
+        background = self.background_state()
+        page = SystemUpdatesPage(view, self.update_packages, blocked=self.blocked, compact=self.compact,
+                                 background=background,
+                                 installing=background.available and self.background_running())
         page.set_busy(self._busy)
         self.system_page = page
         page.connect("hidden", lambda _page: setattr(self, "system_page", None)

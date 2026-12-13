@@ -15,6 +15,18 @@ from caramos_app_center.history import DayGroup
 from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo
 from test_search_view import NEEDS_DISPLAY, GtkCase, settle, wait_for
 
+# A computer with caramos-ota older than 1.5.4.9 (no background system updates), whatever the test machine has; the
+# tests of those updates set their own (system_updates.py).
+_UNIT_DIRS = patch("caramos_app_center.system_updates.UNIT_DIRS", ())
+
+
+def setUpModule() -> None:
+    _UNIT_DIRS.start()
+
+
+def tearDownModule() -> None:
+    _UNIT_DIRS.stop()
+
 
 class FakeRun:
     def __init__(self, action, ids, on_event, on_exit) -> None:
@@ -433,6 +445,40 @@ class UpdatesPageTests(GtkCase):
             self.finish(self.runs[0])
             wait_for(lambda: self.store.loads and not self.jobs.busy)
         self.assertEqual([{"ram": True, "updates": "network"}], self.store.loads)
+
+    def test_caramos_installs_system_updates_by_itself(self) -> None:
+        """caramos-ota 1.5.4.9 (CaramOS #176): it installs system updates and the kernel by itself, and Linux Mint's
+        Update Manager is hidden. The page says so, and that what is updated here waits while it installs."""
+
+        from caramos_app_center import system_updates
+
+        on = system_updates.BackgroundUpdates(available=True, enabled=True)
+        with patch.object(system_updates, "state", lambda: on), patch.object(system_updates, "running", lambda: True):
+            page = self.page(FakeStore(make_view(excluded=["linux-image-generic"])))
+            labels = self.labels(page)
+            self.click(page, "View")
+            system = self.labels(page.navigation.get_visible_page())
+        intro = ("CaramOS installs system updates by itself every day, the Linux kernel included. Here you update "
+                 "right away, without waiting.")
+        running = "CaramOS is installing system updates right now. What you update here waits until it is done."
+        for text in (intro, running, "CaramOS installs the Linux kernel by itself with the system updates. Graphics "
+                     "drivers update through Driver Check."):
+            self.assertIn(text, labels)
+        self.assertFalse([text for text in labels if "Update Manager" in text])
+        self.assertIn(intro, system)
+        self.assertIn(running, system)
+        self.assertIn("2 parts, about 310 MB to download.", system)
+
+    def test_the_switch_off_says_where_to_turn_it_on(self) -> None:
+        from caramos_app_center import system_updates
+
+        off = system_updates.BackgroundUpdates(available=True, enabled=False)
+        with patch.object(system_updates, "state", lambda: off), patch.object(system_updates, "running", lambda: False):
+            labels = self.labels(self.page(FakeStore(make_view(excluded=["linux-image-generic"]))))
+        self.assertIn("The Linux kernel installs with the automatic system updates: turn them on in the Update Center. "
+                      "Graphics drivers update through Driver Check.", labels)
+        self.assertNotIn("CaramOS is installing system updates right now. What you update here waits until it is "
+                         "done.", labels)
 
     def test_system_parts_page_lists_each_part_with_update(self) -> None:
         from caramos_app_center.ui.updates import SystemUpdatesPage

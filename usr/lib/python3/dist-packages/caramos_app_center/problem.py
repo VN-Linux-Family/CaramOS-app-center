@@ -18,6 +18,7 @@ from pathlib import Path
 
 from .catalog import App
 from .i18n import _
+from . import system_updates
 
 HELP_COMMAND = "/usr/bin/caramos-help"
 MAX_LINES = 400   # the end of each app's output
@@ -97,8 +98,20 @@ def failure_text(event: dict) -> str:
 
 def _code_sentences() -> dict[str, str]:
     """The codes of the helper's verbs besides install and remove (helper_actions.ERRORS, unknown-unit, refresh-errors),
-    as the person reads them."""
+    as the person reads them. With CaramOS' background system updates (system_updates.py) Linux Mint's Update Manager
+    is hidden, so the sentences do not send anyone there."""
 
+    sentences = _code_sentences_mint()
+    if system_updates.state().available:
+        sentences.update({
+            "would-remove": _("Updating it would remove other software, so the App Center left it as it is."),
+            "no-upgrade": _("The App Center does not update it: CaramOS installs it with the system updates, or Driver "
+                            "Check or the Update Center does."),
+        })
+    return sentences
+
+
+def _code_sentences_mint() -> dict[str, str]:
     return {
         "locked": _("The computer needs it as it is, so the App Center changed nothing."),
         "changed": _("The computer changed while the App Center was checking, so nothing was done. Try again."),
@@ -136,6 +149,9 @@ def explained_text(event: dict) -> str:
         if packages:
             return _("Other software on this computer needs it: %s. Remove that software first.") % packages
     if code == "busy":
+        if system_updates.state().available:
+            return _("Another program is installing software (CaramOS' system updates or the CaramOS installer). "
+                     "Wait until it is done, then try again.")
         return _("Another program is installing software (the CaramOS installer or the Update Manager). "
                  "Wait until it is done, then try again.")
     return _code_sentences().get(str(code or ""), "")

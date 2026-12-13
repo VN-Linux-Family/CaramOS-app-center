@@ -1,7 +1,8 @@
 """Which installed apps have a newer version, and how the Updates page groups them. No GTK here.
 
 apt candidates come from python3-apt (aptview), so apt's pins and holds already apply. Kernel and graphics drivers are
-never offered (Linux Mint's Update Manager and Driver Check handle them), and the CaramOS packages show as one row that
+never offered (CaramOS' background system updates install the kernel as one group, system_updates.py, or on an older
+caramos-ota Linux Mint's Update Manager; Driver Check the drivers), and the CaramOS packages show as one row that
 opens the Update Center. Flatpak and Zalo answers need the network; they are kept in a cache file so that the sidebar
 count (`--updates local`) never touches it. GitHub allows 60 requests an hour per address and a school lab shares one,
 so a computer asks about Zalo at most once every ZALO_CHECK_INTERVAL, whatever the answer was."""

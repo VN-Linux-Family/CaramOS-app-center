@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from . import history, rowmodel, texts, updates
+from .system_updates import BackgroundUpdates
 from .i18n import _, ngettext
 from .model import Entry, UpdateInfo
 
@@ -15,16 +16,35 @@ NEEDS_UPDATE_MANAGER_CODE = "would-remove"
 SOME = "some"
 
 
-def intro_sentence() -> str:
+# bg: CaramOS' own background system updates (system_updates.state()); BackgroundUpdates() on a computer whose
+# caramos-ota is older than 1.5.4.9, where Linux Mint's Update Manager still updates the system and the kernel.
+
+def intro_sentence(bg: BackgroundUpdates = BackgroundUpdates()) -> str:
+    if bg.on:
+        return _("CaramOS installs system updates by itself every day, the Linux kernel included. Here you update "
+                 "right away, without waiting.")
+    if bg.available:
+        return _("Automatic system updates are off in the Update Center, so the system updates only when you update "
+                 "it here.")
     return _("The computer still updates itself in the background, as before. Here you update right away, without "
              "waiting.")
+
+
+def running_sentence() -> str:
+    return _("CaramOS is installing system updates right now. What you update here waits until it is done.")
 
 
 def stale_sentence() -> str:
     return _("The software list is more than a day old. Refreshing it needs the administrator password.")
 
 
-def kernel_sentence() -> str:
+def kernel_sentence(bg: BackgroundUpdates = BackgroundUpdates()) -> str:
+    if bg.on:
+        return _("CaramOS installs the Linux kernel by itself with the system updates. Graphics drivers update "
+                 "through Driver Check.")
+    if bg.available:
+        return _("The Linux kernel installs with the automatic system updates: turn them on in the Update Center. "
+                 "Graphics drivers update through Driver Check.")
     return _("The Linux kernel and graphics drivers update through the Update Manager.")
 
 
@@ -55,7 +75,9 @@ def app_sentence(info: UpdateInfo) -> str:
     return _("A new version is out.")
 
 
-def blocked_sentence() -> str:
+def blocked_sentence(bg: BackgroundUpdates = BackgroundUpdates()) -> str:
+    if bg.available:
+        return _("Updating it would remove other software, so it stays as it is.")
     return _("Needs updating through the Update Manager.")
 
 
