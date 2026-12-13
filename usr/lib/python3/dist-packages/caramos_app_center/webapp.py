@@ -45,8 +45,8 @@ MENU_CATEGORIES = {"education": "Education;", "graphics": "Graphics;", "office":
 EXTERNAL_SCHEMES = ("https", "http", "mailto")
 
 STAY, BROWSER, DROP, HERE = "stay", "browser", "drop", "here"
-# WebKit draws pages with OpenGL. Where the App Center has GTK draw with cairo (renderer.py: no graphics card with a
-# driver, or 4 GiB of memory or less), the window turns WebKit's accelerated compositing off too. Measured on the 2 GB
+# WebKit draws pages with OpenGL. Where OpenGL is costly (renderer.opengl_costly: no graphics card with a driver, or
+# 4 GiB of memory or less), the window turns WebKit's accelerated compositing off. Measured on the 2 GB
 # Xfce VM (2026-11-25), TheColor.com's home page: 264 MB instead of 495 MB (PSS of the three processes), 9 % of the CPU
 # instead of 29 %. A WebKit variable the user set stays.
 WEBKIT_KEYS = ("WEBKIT_DISABLE_COMPOSITING_MODE", "WEBKIT_DISABLE_DMABUF_RENDERER", "WEBKIT_SKIA_ENABLE_CPU_RENDERING")
@@ -92,7 +92,7 @@ def webkit_environment(environ: Mapping[str, str], drivers: set[str], memory: in
 
     if any(environ.get(key) for key in WEBKIT_KEYS):
         return {}
-    return {"WEBKIT_DISABLE_COMPOSITING_MODE": "1"} if renderer.renderer({}, drivers, memory) == "cairo" else {}
+    return {"WEBKIT_DISABLE_COMPOSITING_MODE": "1"} if renderer.opengl_costly(drivers, memory) else {}
 
 
 # Launchers ---------------------------------------------------------------------------------------------------

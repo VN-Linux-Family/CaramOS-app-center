@@ -1,6 +1,6 @@
 """The apps the App Center opens get the session's environment, not the App Center's own drawing settings.
 
-renderer.apply() sets GSK_RENDERER=cairo for the App Center where OpenGL would run on the CPU or memory is short, and
+renderer.apply() sets GSK_RENDERER=cairo for the App Center (on every computer since 2026-12-13), and
 gl_off.py adds gl-disable to GDK_DEBUG while GTK opens the display. Before this, an app opened with Open (or with the
 notification's Open) inherited them: on a computer with 4 GiB of memory and a graphics card, a GTK 4 video player
 started with cairo, which copies each OpenGL frame back to memory. Where the session itself draws GTK 4 with cairo
