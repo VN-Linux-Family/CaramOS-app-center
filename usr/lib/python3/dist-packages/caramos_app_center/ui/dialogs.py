@@ -32,9 +32,40 @@ def details_list(text: str) -> Gtk.ListBox:
     return listbox
 
 
-def confirm_removal(parent: Gtk.Widget, text: DialogText, on_yes: Callable[[], None]) -> Adw.AlertDialog:
-    """The removal question, Cancel and a red Remove; a refusal has only OK. The package names are under Details."""
+def _root(parent):
+    get_root = getattr(parent, "get_root", None)
+    return get_root() if get_root is not None else None
 
+
+def asking_removal(parent) -> bool:
+    """Whether parent's window asks about a removal already, until it is answered: a double click on Remove asked twice
+    (round 2), one question over the other."""
+
+    return getattr(_root(parent), "_removal_question", None) is not None
+
+
+def asked_removal(parent, dialog: Adw.Dialog) -> None:
+    """dialog is parent's window's removal question until it is answered or closed (asking_removal)."""
+
+    root = _root(parent)
+    if root is None:
+        return
+
+    def answered(*_args) -> None:
+        if getattr(root, "_removal_question", None) is dialog:
+            root._removal_question = None
+
+    root._removal_question = dialog
+    dialog.connect("response", answered)
+    dialog.connect("closed", answered)
+
+
+def confirm_removal(parent: Gtk.Widget, text: DialogText, on_yes: Callable[[], None]) -> Adw.AlertDialog | None:
+    """The removal question, Cancel and a red Remove; a refusal has only OK. The package names are under Details. None,
+    and nothing asked, while the window shows a dialog already."""
+
+    if asking_removal(parent):
+        return None
     dialog = Adw.AlertDialog(heading=text.heading, body="\n".join(text.body))
     if text.details:
         dialog.set_extra_child(details_list(text.details))
@@ -49,6 +80,7 @@ def confirm_removal(parent: Gtk.Widget, text: DialogText, on_yes: Callable[[], N
         dialog.add_response("ok", _("OK"))
         dialog.set_default_response("ok")
         dialog.set_close_response("ok")
+    asked_removal(parent, dialog)
     dialog.present(parent)
     return dialog
 

@@ -10,7 +10,7 @@ from gi.repository import Adw, Gio, Gtk
 from ..i18n import _
 
 from .. import problem
-from .common import label, quiet_while_open, scrolled, secondary
+from .common import label, open_uri, quiet_while_open, scrolled, secondary
 from .jobs import JobState
 
 SECTIONS = ("suggest", "search", "requests", "installed", "updates", "history", "startup", "running", "system", "cleanup",
@@ -32,11 +32,45 @@ def section_title(section: str) -> str:
             "system": _("System parts"), "history": _("History"), "cleanup": _("Cleanup"), "lists": _("Back up apps")}[section]
 
 
-def about_dialog() -> Adw.AboutDialog:
-    # No licence, comments or credits: libadwaita draws each as a row ("Legal", "Details") that has no Vietnamese
-    # (owner check 13/12). The licence is in /usr/share/doc/caramos-app-center/copyright.
-    return Adw.AboutDialog(application_name=_("CaramOS App Center"), application_icon="caramos-app-center",
-                           version=problem._version(), developer_name="Vietnam Linux Family")
+SOURCE_URL = "https://github.com/VN-Linux-Family/CaramOS-app-center"
+LICENCE_FILE = "/usr/share/common-licenses/GPL-3"   # base-files
+
+
+def _open_licence(button: Gtk.Button) -> None:
+    """The GPL's text in the text editor (a file: Gtk.UriLauncher opens no file: URI)."""
+
+    root = button.get_root()
+    Gtk.FileLauncher.new(Gio.File.new_for_path(LICENCE_FILE)).launch(root if isinstance(root, Gtk.Window) else None,
+                                                                     None, None, None)
+
+
+def about_dialog() -> Adw.Dialog:
+    """Name, version, maker and the licence, in the App Center's own words. Not Adw.AboutDialog: libadwaita draws the
+    licence, links and comments as rows of its own ("Legal", "Details") that have no Vietnamese (owner check 13/12),
+    and without them it showed no licence (round 2)."""
+
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_start=24, margin_end=24, margin_bottom=24,
+                  halign=Gtk.Align.CENTER)
+    box.append(Gtk.Image(icon_name="caramos-app-center", pixel_size=96, margin_bottom=12))
+    box.append(label(_("CaramOS App Center"), "title-2", xalign=0.5, heading=True))
+    box.append(secondary("Vietnam Linux Family", wrap=False, xalign=0.5))
+    box.append(secondary(_("Version %s") % problem._version(), wrap=False, xalign=0.5))
+    licence = label(_("Free software: you may use, share and change it under the GNU General Public License, version 3 "
+                      "or later. It comes with no warranty."), xalign=0.5, lines=0)
+    licence.set_justify(Gtk.Justification.CENTER)
+    licence.set_max_width_chars(44)
+    licence.set_margin_top(12)
+    box.append(licence)
+    links = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER, margin_top=6)
+    for text, opener in ((_("Read the licence"), _open_licence), (_("Source code"), lambda b: open_uri(b, SOURCE_URL))):
+        button = Gtk.Button(label=text)
+        button.add_css_class("flat")
+        button.connect("clicked", opener)
+        links.append(button)
+    box.append(links)
+    view = Adw.ToolbarView(content=box)
+    view.add_top_bar(Adw.HeaderBar(show_title=False))
+    return Adw.Dialog(title=_("About"), child=view, content_width=420)
 
 
 class Sidebar(Gtk.Box):

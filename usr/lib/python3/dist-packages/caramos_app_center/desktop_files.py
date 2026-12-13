@@ -511,7 +511,7 @@ def set_autostart(item: AutostartItem, enabled: bool, user_dir: Path, names: lis
         flag = (home or user_dir.parent.parent) / OWN_FLAG[item.file_name]
         if not enabled:
             flag.parent.mkdir(parents=True, exist_ok=True)
-            flag.touch()
+            flag.touch(mode=0o644)   # an empty file of the account's: rw-r--r--, not the session umask's rw-rw-r--
             return
         flag.unlink(missing_ok=True)
         if item.flagged:

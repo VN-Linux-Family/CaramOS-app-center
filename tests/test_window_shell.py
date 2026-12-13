@@ -434,12 +434,15 @@ class WindowShellTests(unittest.TestCase):
         self.assertEqual({"Save…": "win.export-list", "Open…": "win.import-list", "Sign in": None}, buttons)
         window.activate_action("win.about", None)
         dialog = window.get_visible_dialog()
-        self.assertIsInstance(dialog, self.Adw.AboutDialog)
-        self.assertEqual(("CaramOS App Center", problem._version()), (dialog.get_application_name(),
-                                                                      dialog.get_version()))
-        # Owner check 13/12: libadwaita's "Legal" and "Details" rows have no Vietnamese: the dialog has neither.
-        self.assertEqual(self.Gtk.License.UNKNOWN, dialog.get_license_type())
-        self.assertEqual(("", ""), (dialog.get_comments(), dialog.get_copyright()))
+        # Owner check 13/12: libadwaita's "Legal" and "Details" rows have no Vietnamese, so not Adw.AboutDialog; the
+        # licence is said in the App Center's own words (round 2: it was missing).
+        self.assertNotIsInstance(dialog, self.Adw.AboutDialog)
+        labels = self.labels(dialog)
+        self.assertIn("CaramOS App Center", labels)
+        self.assertIn(f"Version {problem._version()}", labels)
+        self.assertTrue(any("GNU General Public License, version 3 or later" in text for text in labels), labels)
+        links = ("Read the licence", "Source code")
+        self.assertEqual(list(links), [b.get_label() for b in self.buttons(dialog) if b.get_label() in links])
         dialog.force_close()
 
     def test_updates_looks_for_updates_with_the_network_the_first_time_it_opens(self) -> None:
@@ -631,6 +634,23 @@ class WindowShellTests(unittest.TestCase):
             view._on_exit(0, False)
         self.assertFalse(window.jobs.busy)
         self.assertFalse(window.sidebar.job_button.get_visible())
+
+    def test_a_double_click_on_remove_asks_once(self) -> None:
+        # Round 2 (13/12): two clicks on Remove opened two questions, one over the other.
+        window = self.window()
+        removed, presented = [], []
+        real_present = self.Adw.Dialog.present
+        with patch.object(self.Adw.Dialog, "present", lambda dialog, parent: (presented.append(dialog),
+                                                                             real_present(dialog, parent))):
+            window._confirm_remove(CATALOG.app("firefox"), lambda: removed.append(True))
+            window._confirm_remove(CATALOG.app("firefox"), lambda: removed.append(True))
+            self.assertEqual(1, len(presented))
+            presented[0].emit("response", "cancel")   # answered: Remove asks again
+            window._confirm_remove(CATALOG.app("firefox"), lambda: removed.append(True))
+        self.assertEqual(2, len(presented))
+        for dialog in presented:
+            dialog.force_close()
+        self.assertEqual([], removed)
 
     def detect_after(self, window, results) -> list:
         """_detect_after with the installed state read as nothing; the results `after` was given."""
