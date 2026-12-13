@@ -295,10 +295,12 @@ class InstalledView(Adw.Bin):
 
     def __init__(self, store, jobs, *, on_open_entry: Callable[[Entry], None],
                  on_action: Callable[[Entry, str], None],
-                 on_search_site: Callable[[str], None] | None = None) -> None:
+                 on_search_site: Callable[[str], None] | None = None,
+                 on_open_system_updates: Callable[[], None] | None = None) -> None:
         """store: the InventoryStore; jobs: the JobController (only `busy` is read; the window calls on_job_change
         when it changes); on_open_entry(entry) for a click on a row; on_action(entry, action) for a button;
-        on_search_site(text) for the button of a search that found nothing here (Find apps looks for it)."""
+        on_search_site(text) for the button of a search that found nothing here (Find apps looks for it);
+        on_open_system_updates() for View on the System parts row of "Updates available" (the Updates page's)."""
 
         super().__init__()
         self.store = store
@@ -306,6 +308,7 @@ class InstalledView(Adw.Bin):
         self._on_open = on_open_entry
         self._on_action = on_action
         self._on_search_site = on_search_site
+        self._on_open_system_updates = on_open_system_updates
         self.filter_key = "all"
         self.sort_key = "name"
         self.query = ""
@@ -624,6 +627,9 @@ class InstalledView(Adw.Bin):
                     page.append(self._section(name, rows[name]))
         if folds is not None and folds.get_first_child() is not None:
             page.append(folds)
+        system_updates = self._system_updates(tab)
+        if system_updates is not None:
+            page.append(system_updates)
         self._rows[tab] = rows
         if page.get_first_child() is None:
             body: Gtk.Widget = self._nothing_matches()
@@ -631,6 +637,38 @@ class InstalledView(Adw.Bin):
             body = self._scroller(tab, clamp(page))
         if self.tabs[tab].get_child() is not body:
             self.tabs[tab].set_child(body)
+
+    def _system_updates(self, tab: Tab) -> Gtk.Widget | None:
+        """Under "Updates available" of the apps: the System parts row of the Updates page, which the sidebar's count
+        holds too (updates.updates_count), so the list and the count say the same (owner check 13/12)."""
+
+        view = getattr(self.store, "updates", None)
+        if self.filter_key != "updates" or tab is not Tab.YOURS or self.mode == "running" or view is None \
+                or not view.system or self.query.strip():
+            return None
+        from .. import updates_text
+
+        listbox = boxed_list()
+        row = Gtk.ListBoxRow(activatable=False)
+        row.add_css_class("app-row")
+        box = Gtk.Box(spacing=12)
+        icon = themed_image("package-x-generic", size=ICON_SIZE)
+        icon.add_css_class("app-icon")
+        box.append(icon)
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER, hexpand=True)
+        title, sentence = _("System parts"), updates_text.system_sentence(view)
+        column.append(label(title, "row-title", lines=1))
+        column.append(secondary(sentence, lines=2))
+        box.append(column)
+        if self._on_open_system_updates is not None:
+            button = Gtk.Button(label=_("View"), valign=Gtk.Align.CENTER, tooltip_text=_("System parts"))
+            button.add_css_class("tinted")
+            button.connect("clicked", lambda _button: self._on_open_system_updates())
+            box.append(button)
+        row.set_child(box)
+        row.update_property([Gtk.AccessibleProperty.LABEL], [f"{title}. {sentence}"])
+        listbox.append(row)
+        return listbox   # no title of its own: the row's name says it, as on the Updates page
 
     def _nothing_matches(self) -> Adw.StatusPage:
         page = Adw.StatusPage(icon_name="edit-find-symbolic", title=_("Nothing matches"),

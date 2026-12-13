@@ -517,7 +517,8 @@ class MainWindow(Adw.ApplicationWindow):
 
         self.installed_view = InstalledView(self.inventory, self.jobs, on_open_entry=self.entries.open_entry,
                                             on_action=self.entries.action,
-                                            on_search_site=self._search_for)
+                                            on_search_site=self._search_for,
+                                            on_open_system_updates=self._open_system_updates)
         self.installed_view.on_job_change(self.entries.row_running(self.jobs.state))
         self.installed_view.navigation.connect("popped", self._entry_page_closed)
         return self.installed_view
@@ -538,6 +539,12 @@ class MainWindow(Adw.ApplicationWindow):
 
         background(lambda: installed_apps(self.catalog), done)
         self._refresh_flatpaks()
+
+    def _open_system_updates(self) -> None:
+        """View on the System parts row of Installed's "Updates available": the Updates page's System parts page."""
+
+        self.show_section("updates")
+        self.updates_view.open_system_page()
 
     def _updates_page(self) -> Gtk.Widget:
         from .. import rowmodel
