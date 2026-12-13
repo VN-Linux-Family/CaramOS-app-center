@@ -1,8 +1,18 @@
 name: Test
 
+# Pull requests, and main after a merge. A branch push alone runs nothing: its pull request runs the same checks
+# (before, every push to a pull request's branch ran them twice). Release tags run release.yml, which tests and
+# builds again before it signs.
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+# A new push to the same pull request cancels the checks of the previous one.
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -16,7 +26,18 @@ jobs:
       - name: Unit tests
         run: make test
       - name: Build the package
-        run: make build
+        # The tests ran in the step above, so the package build skips them (nocheck). debian/rules is called
+        # directly: dpkg-buildpackage's .buildinfo step took 20 to 80 s on these runners and gives nothing here.
+        # `make build`, which release.yml and the CaramOS ISO build use, still runs the tests and dpkg-buildpackage.
+        env:
+          DEB_BUILD_OPTIONS: nocheck
+          DEB_RULES_REQUIRES_ROOT: 'no'
+        run: |
+          make clean compile
+          debian/rules binary
+          mkdir -p dist
+          cp ../caramos-app-center_"$(dpkg-parsechangelog -S Version)"_all.deb dist/
+          dpkg-deb --info dist/*.deb | head -n 12
       - uses: actions/upload-artifact@v5
         with:
           name: caramos-app-center-deb
