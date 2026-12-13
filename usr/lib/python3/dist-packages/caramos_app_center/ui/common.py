@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from html import escape
@@ -179,11 +180,75 @@ def theme_icon(*names: str) -> Gio.Icon:
     return Gio.ThemedIcon.new_from_names(names or ["application-x-executable"])
 
 
+# The most icons IconPins holds: about what the longest pages show at once (System parts, Installed), so the pages
+# never wait on it, and at most a few MB of icon pictures (an icon of 32 px is 4 KB).
+MAX_PINNED_ICONS = 400
+
+
+class IconPins:
+    """The icon theme's own pictures of the themed icons the App Center's images show, held while the theme lasts.
+
+    GTK 4.14 (and 4.16, 4.18, still on main) can crash in gtk_icon_theme_lookup_icon. Its icon cache keeps the
+    pictures it hands out without a reference of its own; a picture that nobody holds any more is dropped, and a
+    picture whose last holder was an icon-loading thread of GTK's is dropped in that thread. If the main thread finds
+    that same picture in the cache at that moment, it takes a picture that is already gone (GLib says "object_ref:
+    assertion '!object_already_finalized' failed") and the App Center dies with SIGSEGV. Seen in the VM test of 1.4.0
+    on System parts, where a page draws its rows again (the "caramos-logo" of the CaramOS parts, 32 px). A picture
+    held here is never dropped by one of GTK's threads, so the main thread never finds a dropped one of ours. The
+    pictures go when the icon theme changes (GTK empties its cache then) and the oldest go after MAX_PINNED_ICONS."""
+
+    def __init__(self, limit: int = MAX_PINNED_ICONS) -> None:
+        self.limit = limit
+        self._pins: OrderedDict[tuple, Gdk.Paintable] = OrderedDict()
+        self._themes: set[int] = set()
+
+    def __len__(self) -> int:
+        return len(self._pins)
+
+    def pin(self, image: Gtk.Image, icon: Gio.Icon) -> Gdk.Paintable | None:
+        """Hold the picture GTK draws for icon in image, at the image's pixel size; None when the image has no pixel
+        size or the icon is not a theme's (GTK then looks it up with other keys)."""
+
+        size = image.get_pixel_size()
+        if size <= 0 or not isinstance(icon, Gio.ThemedIcon):
+            return None
+        theme = Gtk.IconTheme.get_for_display(image.get_display())
+        if hash(theme) not in self._themes:
+            self._themes.add(hash(theme))
+            theme.connect("changed", lambda _theme: self._pins.clear())
+        scale, direction = image.get_scale_factor(), image.get_direction()
+        # GtkImage asks with these exact arguments (gtkiconhelper.c, ensure_paintable_for_gicon, with -gtk-icon-style
+        # left at "requested"): the same key in the cache, so the same picture.
+        key = (hash(theme), tuple(icon.get_names()), size, scale, int(direction))
+        paintable = self._pins.get(key)
+        if paintable is not None:
+            self._pins.move_to_end(key)
+            return paintable
+        paintable = theme.lookup_by_gicon(icon, size, scale, direction, Gtk.IconLookupFlags.PRELOAD)
+        self._pins[key] = paintable
+        while len(self._pins) > self.limit:
+            self._pins.popitem(last=False)
+        return paintable
+
+
+ICON_PINS = IconPins()
+
+
+def set_theme_icon(image: Gtk.Image, *names: str) -> None:
+    """Show the first of the names the icon theme has (theme_icon) in image, at the pixel size the image already has,
+    with its picture held (IconPins)."""
+
+    icon = theme_icon(*names)
+    image.set_from_gicon(icon)
+    ICON_PINS.pin(image, icon)
+
+
 def themed_image(*names: str, size: int = 16) -> Gtk.Image:
     """An icon from the icon theme, trying names in order (icon themes do not all have the newer names)."""
 
-    image = Gtk.Image.new_from_gicon(theme_icon(*names))
+    image = Gtk.Image()
     image.set_pixel_size(size)
+    set_theme_icon(image, *names)
     return image
 
 
@@ -199,7 +264,8 @@ def app_icon(app: App, size: int) -> Gtk.Image:
         image.connect("unmap", lambda shown: shown.clear())
     else:
         # An icon of the theme; one that another theme lacks ("tangram" is Tela-circle's) falls back to a plain one.
-        image = Gtk.Image.new_from_gicon(theme_icon(app.icon_name, "application-x-executable"))
+        image = Gtk.Image(pixel_size=size)
+        set_theme_icon(image, app.icon_name, "application-x-executable")
     image.set_pixel_size(size)
     image.set_valign(Gtk.Align.CENTER)
     image.add_css_class("app-icon")
@@ -211,7 +277,7 @@ def _show_icon_file(image: Gtk.Image, path: Path, size: int) -> None:
     try:
         pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), pixels, pixels, True)
     except GLib.Error:
-        image.set_from_gicon(theme_icon("application-x-executable"))
+        set_theme_icon(image, "application-x-executable")
         return
     image.set_from_paintable(Gdk.Texture.new_for_pixbuf(pixbuf))
 

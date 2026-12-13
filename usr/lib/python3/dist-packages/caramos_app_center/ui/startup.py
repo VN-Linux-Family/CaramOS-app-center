@@ -26,7 +26,7 @@ from ..i18n import _
 from .. import desktop_files, i18n, rowmodel, texts, useractions
 from ..desktop_files import AutostartItem, Launcher
 from ..protected import load_protected
-from .common import Preedit, boxed_list, clamp, page_box, scrolled, secondary, section, theme_icon
+from .common import Preedit, boxed_list, clamp, page_box, scrolled, secondary, section, set_theme_icon
 
 ICON_SIZE = 32
 
@@ -38,7 +38,7 @@ def _icon(name: str, size: int = ICON_SIZE) -> Gtk.Image:
         image.set_from_file(name)
     else:
         names = [name] if name and not name.startswith("/") else []
-        image.set_from_gicon(theme_icon(*names, "application-x-executable"))
+        set_theme_icon(image, *names, "application-x-executable")
     return image
 
 
