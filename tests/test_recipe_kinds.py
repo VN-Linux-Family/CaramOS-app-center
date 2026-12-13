@@ -910,6 +910,51 @@ class AppImageTests(KindCase):
         install.install(self.ctx, self.allm)
         self.assertTrue(self.fake.ran("apt-get", "install", "libfuse2t64"))
 
+    # Owner check 13/12: the libraries a recipe installed stayed after the app went, and Clean up could not take them.
+    # They are given back to apt (marked automatic) when the app goes: not at install, where nothing depends on them
+    # and autoremove would take them from the app still installed.
+
+    def state_of(self, recipe):
+        return json.loads(self.file(f"/var/lib/caramos-app-center/recipes/{recipe}.json").read_text())
+
+    def test_a_library_the_install_added_is_marked_automatic_when_the_app_goes(self):
+        self.fake.installed.discard("libfuse2t64")
+        install.install(self.ctx, self.allm)
+        self.assertEqual(["libfuse2t64"], self.state_of("anythingllm")["needs_added"])
+        self.assertEqual([], self.fake.ran("apt-mark"))   # not while the app is there
+        install.install(self.ctx, self.allm)   # an update: the library is there now, the state still says who added it
+        self.assertEqual(["libfuse2t64"], self.state_of("anythingllm")["needs_added"])
+        install.remove(self.ctx, self.allm)
+        self.assertEqual([["apt-mark", "auto", "libfuse2t64"]], self.fake.ran("apt-mark"))
+
+    def test_a_library_that_was_there_before_stays_as_it_was(self):
+        install.install(self.ctx, self.allm)   # libfuse2t64 was installed before (setUp)
+        self.assertEqual([], self.state_of("anythingllm")["needs_added"])
+        install.remove(self.ctx, self.allm)
+        self.assertEqual([], self.fake.ran("apt-mark"))
+
+    def test_a_library_another_installed_app_needs_stays(self):
+        self.fake.installed.discard("libfuse2t64")
+        install.install(self.ctx, self.allm)
+        # Tabby (an AppImage too) was installed after, with libfuse2t64 already there.
+        self.write("/var/lib/caramos-app-center/recipes/tabby.json", json.dumps({"recipe": "tabby"}))
+        install.remove(self.ctx, self.allm)
+        self.assertEqual([], self.fake.ran("apt-mark"))   # Tabby's spec cannot be read here: nothing is marked
+        self.fake.installed.discard("libfuse2t64")
+        install.install(self.ctx, self.allm)
+        self.file("/usr/share/caramos-app-center/recipes/specs").mkdir(parents=True)
+        shutil.copy(SPECS / "tabby.json", self.file("/usr/share/caramos-app-center/recipes/specs/tabby.json"))
+        install.remove(self.ctx, self.allm)
+        self.assertEqual([], self.fake.ran("apt-mark"))   # Tabby needs it
+        self.assertIn("libfuse2t64 stays: Tabby needs it", self.lines)
+
+    def test_a_library_removed_meanwhile_is_not_marked(self):
+        self.fake.installed.discard("libfuse2t64")
+        install.install(self.ctx, self.allm)
+        self.fake.installed.discard("libfuse2t64")
+        install.remove(self.ctx, self.allm)
+        self.assertEqual([], self.fake.ran("apt-mark"))
+
     def test_a_wrong_sum_or_not_an_appimage(self):
         self.downloads[self.allm.download.url] = (self.allm.download.url, appimage_bytes()[:-1])
         with self.assertRaises(system.RecipeError):
@@ -1273,6 +1318,9 @@ class CliTests(KindCase):
         self.assertIn("--ignore-scripts", npm)
         self.assertEqual("@scope/tool@1.2.3", npm[-1])
         self.assertTrue(self.fake.ran("apt-get", "install", "nodejs"))
+        # Node.js and npm were not there: they go back to apt when the app goes (owner check 13/12).
+        state = json.loads(self.file("/var/lib/caramos-app-center/recipes/tool.json").read_text())
+        self.assertEqual(["nodejs", "npm"], state["needs_added"])
         self.assertEqual("/opt/caramos-apps/tool/bin/tool", os.readlink(self.file("/usr/local/bin/tool")))
         self.fake.node = "v16.0.0"
         with self.assertRaises(system.RecipeError):
