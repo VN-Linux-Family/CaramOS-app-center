@@ -58,6 +58,13 @@ INDEX_RETRY = 300   # after the site answered but the file could not be read, th
 # finds RustDesk there, not in the list).
 TOP_UP_BELOW = 5
 HOME_PICKS = 8
+# Categories the browse page's featured row leaves out (owner check 13/12: Vintage Story and Parallel Launcher among a
+# few apps picked for everyone). Search and the category itself still find them.
+NOT_FEATURED = frozenset({"game"})
+
+
+def featurable(apps: list[SiteApp]) -> list[SiteApp]:
+    return [app for app in apps if app.category_slug not in NOT_FEATURED]
 MAX_ICON_BYTES = 1024 * 1024
 MAX_SHOT_BYTES = 10 * 1024 * 1024
 # The site's shell command for an app: taken out of every answer before it is parsed or cached.
@@ -560,13 +567,13 @@ class SiteIndex:
         return [e.app for _, e in ranked], len(ranked) - len(close)
 
     def featured(self) -> list[SiteApp]:
-        return [e.app for e in self._entries if e.app.featured][:PAGE_SIZE]
+        return featurable([e.app for e in self._entries if e.app.featured])[:PAGE_SIZE]
 
     def picks(self, day: str) -> list[SiteApp]:
         """HOME_PICKS verified apps with an icon, others each day (day: "2026-12-08"). Each app's place comes from a
         hash of the day and its slug, so an app added to the list changes one pick at most."""
 
-        apps = [e.app for e in self._entries if e.app.verified and e.app.icon_url]
+        apps = featurable([e.app for e in self._entries if e.app.verified and e.app.icon_url])
         apps.sort(key=lambda app: hashlib.sha256(f"{day}/{app.slug}".encode()).digest())
         return apps[:HOME_PICKS]
 
@@ -1030,7 +1037,7 @@ class AppsApi:
         """The apps the site features; empty when it features none."""
 
         return self._indexed(SiteIndex.featured, on_newer, lambda: self._get_json(
-            "/api/apps", lambda answer: self._parse_apps(answer)[0],
+            "/api/apps", lambda answer: featurable(self._parse_apps(answer)[0]),
             {"featured": 1, "limit": PAGE_SIZE, "lang": self.lang}, on_newer=on_newer))
 
     def home_picks(self, *, on_newer: Callable[[list[SiteApp]], None] | None = None) -> list[SiteApp]:
@@ -1046,8 +1053,9 @@ class AppsApi:
             raise ApiError("bad-answer", "no home page")
         for key in ("editors_picks", "popular"):
             picks = home.get(key)
-            if isinstance(picks, list) and picks:
-                return [_parse_app(raw, self.lang) for raw in picks]
+            apps = featurable([_parse_app(raw, self.lang) for raw in picks]) if isinstance(picks, list) else []
+            if apps:
+                return apps
         return []
 
     def detail(self, slug: str, *, on_newer: Callable[[SiteAppDetail], None] | None = None) -> SiteAppDetail:

@@ -181,9 +181,10 @@ class ParseTests(Base):
     def test_home_picks_are_the_editors_picks_then_the_popular_apps(self):
         home = fixture("homepage.json")
         apps = self.api({"/api/apps/homepage": home}).home_picks()
-        want = [a["slug"] for a in home["editors_picks"]] + [a["slug"] for a in home["popular"]]
-        self.assertEqual([a.slug for a in apps], want[:len(apps)])
-        self.assertEqual([a.slug for a in apps][:len(home["editors_picks"])], [a["slug"] for a in home["editors_picks"]])
+        # Games are left out (test_the_sites_picks_leave_games_out): Flycast is one of the editors' picks.
+        picks = [a["slug"] for a in home["editors_picks"] if a.get("category_slug") != "game"]
+        self.assertIn("org.flycast.Flycast", [a["slug"] for a in home["editors_picks"]])
+        self.assertEqual([a.slug for a in apps], picks)
         self.assertTrue(apps)
 
     def test_featured_only_asks_for_the_featured_apps_and_is_not_filled_from_home(self):
@@ -197,6 +198,16 @@ class ParseTests(Base):
         apps = self.api({"/api/apps": fixture("search-krita.json")}).featured_only()
         self.assertEqual(len(apps), 2)
         self.assertEqual(len(self.opener.requests), 1)
+
+    def test_the_sites_picks_leave_games_out(self):
+        home = fixture("homepage.json")
+        for raw in home["editors_picks"]:
+            raw["category_slug"] = "game"
+        apps = self.api({"/api/apps/homepage": home}).home_picks()
+        self.assertEqual([a.slug for a in apps], [a["slug"] for a in home["popular"] if a.get("category_slug") != "game"])
+        featured = fixture("search-krita.json")
+        featured["apps"][0]["category_slug"] = "game"
+        self.assertEqual(1, len(self.api({"/api/apps": featured}).featured_only()))
 
     def test_home_picks_use_popular_when_the_editors_picks_are_empty(self):
         home = fixture("homepage.json")
@@ -693,6 +704,23 @@ class IndexTests(Base):
         self.assertEqual(1, len(self.opener.requests))
         self.clock.now += 86400
         self.assertNotEqual(self.slugs(today), self.slugs(api.home_picks()))
+
+    def test_games_are_not_featured_but_still_found(self):
+        # Owner check 13/12: the featured row showed Vintage Story and Parallel Launcher.
+        apps = [site_app(f"app-{n:02}", f"App {n:02}", icon_url=f"https://dl.flathub.org/{n}.png") for n in range(4)]
+        apps += [site_app(f"game-{n:02}", f"Game {n:02}", category_slug="game", icon_url=f"https://dl.flathub.org/g{n}.png")
+                 for n in range(30)]
+        apps += [site_app("vintagestory", "Vintage Story", category_slug="game", is_featured=1),
+                 site_app("star", "Star", is_featured=1)]
+        api = self.api({INDEX: index_doc(*apps)}, index=True)
+        self.assertEqual(["star"], self.slugs(api.featured_only()))
+        for day in range(5):
+            with self.subTest(day=day):
+                self.assertEqual(4, len(api.home_picks()))
+                self.assertFalse([app for app in api.home_picks() if app.category_slug == "game"])
+                self.clock.now += 86400
+        self.assertEqual(["vintagestory"], self.slugs(api.search("vintage story").apps))
+        self.assertEqual(31, api.search("", "game").total)
 
     def test_without_the_list_the_api_answers_and_the_list_is_asked_again_5_minutes_later(self):
         missing = urllib.error.HTTPError(apps_api.INDEX_URL, 404, "Not Found", {}, None)
