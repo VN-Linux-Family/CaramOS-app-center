@@ -73,10 +73,12 @@ class RequestsView(Gtk.Box):
                  store: Store | None = None, send=app_requests.send, check=app_requests.check,
                  open_requests=app_requests.open_requests, account_state: AccountState | None = None,
                  search_apps: Callable[[str], list] | None = None, on_toast: Callable[[str], None] | None = None,
-                 reports: ReportStore | None = None, reports_mine=app_reports.mine) -> None:
+                 reports: ReportStore | None = None, reports_mine=app_reports.mine,
+                 add_toast: Callable[[Adw.Toast], None] | None = None) -> None:
         """on_install(link): open an install link (caramos-app://install/<id>) in the App Center. on_seen(n): the number
         of answers not seen yet, requests' and reports', for the sidebar (0 once this section showed them).
-        reports_mine(device, token=, account=): the site's answers to the reports (app_reports.mine)."""
+        reports_mine(device, token=, account=): the site's answers to the reports (app_reports.mine).
+        add_toast(toast): the window's toasts, for the Undo of a removed request."""
 
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.on_install = on_install
@@ -88,6 +90,9 @@ class RequestsView(Gtk.Box):
         self.account_state = account_state
         self.search_apps = search_apps
         self.on_toast = on_toast or (lambda _text: None)
+        self.add_toast = add_toast or (lambda _toast: None)
+        # Takes requests off the account (a thread): the ids it took off.
+        self._forget = lambda ids, token: app_requests.forget_all(ids, token=token)
         self.sending = False
         self.checking = False
         self.again = False      # the account changed while the site was being asked: ask again after
@@ -228,7 +233,8 @@ class RequestsView(Gtk.Box):
         if self._member() is None:
             background(lambda: self._send(name, note), done)
         else:
-            self.account_state.run(lambda member: self._send(name, note, token=member.token), signed_in)
+            self.account_state.run(lambda member: self._send(name, note, token=member.token, account=member.email),
+                                   signed_in)
 
     # The list --------------------------------------------------------------------------------
 
@@ -276,9 +282,24 @@ class RequestsView(Gtk.Box):
 
         if self._member() is None:
             background(lambda: self._check(ids), done)
-        else:
-            self.account_state.run(lambda member: self._check(ids, token=member.token, account=member.email),
-                                   signed_in)
+            return
+        # Removed here before (the window closed before its Undo went, or offline): off the account first.
+        pending = self.store.pending_unlink(self._email())
+
+        def work(member):
+            gone = self._forget(pending, member.token) if pending and member.email == self._email() else []
+            return self._check(ids, token=member.token, account=member.email), gone
+
+        def forgot(result, error) -> None:
+            if error is None:
+                checked, gone = result
+                if gone:
+                    self.store.forgotten(gone)
+                signed_in(checked, None)
+            else:
+                signed_in(None, error)
+
+        self.account_state.run(work, forgot)
 
     def _save(self) -> None:
         try:
@@ -297,9 +318,46 @@ class RequestsView(Gtk.Box):
         self.on_seen(0)
 
     def _remove(self, request: AppRequest) -> None:
-        self.store.remove(request.id)
+        """Off the list at once, with Undo in a toast instead of a question (owner check 13/12). One the account keeps
+        leaves the account too, on the other computers, once the toast is gone without Undo."""
+
+        index = next((i for i, r in enumerate(self.store.requests) if r.id == request.id), 0)
+        removed = self.store.remove(request.id)
         self._save()
         self._draw()
+        if removed is None:
+            return
+        email = self._email()
+        everywhere = bool(email) and email in (removed.account, removed.linked)
+        text = _("Removed %s from the list, on all your computers") if everywhere else _("Removed %s from the list")
+        toast = Adw.Toast(title=text % removed.name, button_label=_("Undo"), timeout=8, use_markup=False)
+        undone = []
+
+        def undo(_toast) -> None:
+            undone.append(True)
+            self.store.restore(removed, index)
+            self._save()
+            self._draw()
+
+        toast.connect("button-clicked", undo)
+        toast.connect("dismissed", lambda _toast: undone or self._forget_removed())
+        self.add_toast(toast)
+
+    def _forget_removed(self) -> None:
+        """Take the requests removed here off the signed-in account; the ones that cannot go now go at the next ask."""
+
+        email = self._email()
+        pending = self.store.pending_unlink(email)
+        if not pending:
+            return
+
+        def done(gone, error) -> None:
+            if error is None and gone:
+                self.store.forgotten(gone)
+                self._save()
+
+        self.account_state.run(lambda member: self._forget(pending, member.token) if member.email == email else [],
+                               done)
 
     def _draw(self) -> None:
         while (child := self.list_box.get_first_child()) is not None:

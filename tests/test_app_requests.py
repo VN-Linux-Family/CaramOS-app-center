@@ -41,8 +41,8 @@ class FakeSite:
         self.calls: list[tuple[str, dict | None]] = []
         self.tokens: list[str] = []      # the sign-in token of each call ("" signed out)
 
-    def __call__(self, url: str, body: dict | None, token: str = "") -> object:
-        self.calls.append((url, body))
+    def __call__(self, url: str, body: dict | None, token: str = "", method: str = "") -> object:
+        self.calls.append((url, body) if not method else (url, body, method))
         self.tokens.append(token)
         if self.error is not None:
             raise self.error
@@ -52,7 +52,7 @@ class FakeSite:
 def requests_tokens(site: FakeSite) -> list[str]:
     """The tokens of the calls about requests (signed in, the login check asks about install reports too)."""
 
-    return [token for (url, _body), token in zip(site.calls, site.tokens) if "/app-requests" in url]
+    return [token for (url, *_rest), token in zip(site.calls, site.tokens) if "/app-requests" in url]
 
 
 def found(slug="chitup-office", name="CHITUP Office", install_id="chitup-office") -> dict:
@@ -90,6 +90,13 @@ class SendTests(TempStore):
         self.assertEqual("", request.account)
         app_requests.send("Lark", http=site)
         self.assertEqual("", site.tokens[1])
+
+    def test_the_request_knows_whether_the_account_keeps_it(self) -> None:
+        answer = {"request": {"id": ID1, "state": "searching", "app": None}, "linked": True}
+        self.assertEqual(LAN, app_requests.send("Lark", http=FakeSite(answer), token="tok-1", account=LAN).linked)
+        unlinked = {**answer, "linked": False}   # a token the site could not use: signed out there
+        self.assertEqual("", app_requests.send("Lark", http=FakeSite(unlinked), token="tok-1", account=LAN).linked)
+        self.assertEqual("", app_requests.send("Lark", http=FakeSite(answer)).linked)
 
     def test_a_name_needs_two_letters_and_nothing_is_sent_without(self) -> None:
         site = FakeSite({})
@@ -244,6 +251,45 @@ class StoreTests(TempStore):
         self.assertEqual([(ID2, "")], [(r.id, r.account) for r in again.requests])
         self.assertEqual([], again.hidden)
 
+    def test_removing_a_request_the_account_keeps_takes_it_off_the_account_too(self) -> None:
+        # Owner check 13/12: the x took a request off one computer; the account brought it back on the others.
+        store = Store(self.path, [AppRequest(id=ID1, name="Lark", linked=LAN), AppRequest(id=ID2, name="Canva", account=LAN),
+                                  AppRequest(id=ID3, name="Zed")])
+        lark = store.remove(ID1)
+        canva = store.remove(ID2)
+        store.remove(ID3)                                     # asked signed out: this computer's only
+        self.assertEqual([(ID2, LAN), (ID1, LAN)], store.unlink)
+        self.assertEqual([ID2, ID1], store.pending_unlink(LAN))
+        self.assertEqual([], store.pending_unlink("binh@example.com"))
+        store.save()
+        self.assertEqual([(ID2, LAN), (ID1, LAN)], Store.load().unlink)
+        # Undo: back where it was, nothing to take off the account.
+        store.restore(canva, 1)
+        store.restore(lark, 0)
+        self.assertEqual([ID1, ID2], [r.id for r in store.requests])
+        self.assertEqual(([], [ID3]), (store.unlink, store.hidden))
+        store.remove(ID1)
+        store.forgotten([ID1])
+        self.assertEqual([], store.unlink)
+
+    def test_a_request_the_account_no_longer_has_leaves_the_list(self) -> None:
+        # Taken off the account on another computer: gone here too, whether this computer asked it or the account
+        # brought it. Not when the account's list may be cut short, nor for another account's.
+        def store() -> Store:
+            return Store(self.path, [AppRequest(id=ID1, name="Lark", linked=LAN), AppRequest(id=ID2, name="Canva", account=LAN),
+                                     AppRequest(id=ID3, name="Zed"), AppRequest(id=ID4, name="Figma", linked="binh@example.com")])
+
+        kept = (AppRequest(id=ID2, name="Canva", account=LAN),)
+        here = store()
+        here.take(Checked(account=kept, email=LAN, complete=True), now=5.0)
+        self.assertEqual([ID2, ID3, ID4], [r.id for r in here.requests])
+        here = store()
+        here.take(Checked(account=kept, email=LAN, complete=False), now=5.0)
+        self.assertEqual([ID1, ID2, ID3, ID4], [r.id for r in here.requests])
+        here = store()
+        here.take(Checked(answers={ID1: ("searching", None)}), now=5.0)   # signed out
+        self.assertEqual(4, len(here.requests))
+
     def test_asking_here_makes_an_account_request_this_computer_s(self) -> None:
         store = Store(self.path, [AppRequest(id=ID2, name="Canva", state="no_linux", account=LAN)])
         store.add(AppRequest(id=ID2, name="Canva", asked=9.0))
@@ -313,7 +359,8 @@ class StatusTests(TempStore):
 
     def test_signed_in_with_no_requests_here_the_account_is_still_asked(self) -> None:
         site = FakeSite({"requests": []})
-        self.assertEqual(Checked(), app_requests.check([], http=site, token="tok-1", account=LAN))
+        # The account has none: the whole list, so the ones it kept here and no longer has leave (Store.take).
+        self.assertEqual(Checked(email=LAN, complete=True), app_requests.check([], http=site, token="tok-1", account=LAN))
         self.assertEqual(["https://apps-api.vietnamlinuxfamily.net/api/app-requests/status?ids="],
                          [url for url, _body in site.calls])
         store = Store(self.path)
@@ -322,6 +369,41 @@ class StatusTests(TempStore):
         fresh = app_requests.refresh(store, http=site, now=70.0, token="tok-1", account=LAN)
         self.assertEqual([(ID2, "no_linux", LAN)], [(r.id, r.state, r.account) for r in fresh])
         self.assertEqual([ID2], [r.id for r in Store.load().requests])
+
+    def test_signed_in_the_answer_says_whether_it_holds_the_whole_account(self) -> None:
+        rows = [{"id": f"{i:032x}", "state": "searching", "app": None, "name": f"App {i}", "asked_at": ASKED_AT}
+                for i in range(3)]
+        checked = app_requests.check([], http=FakeSite({"requests": rows}), token="tok-1", account=LAN)
+        self.assertEqual((LAN, True), (checked.email, checked.complete))
+        many = [{**rows[0], "id": f"{i:032x}"} for i in range(app_requests.MAX_IDS)]
+        checked = app_requests.check([], http=FakeSite({"requests": many}), token="tok-1", account=LAN)
+        self.assertFalse(checked.complete)    # the site sends the newest 50: older ones may be missing
+        self.assertFalse(app_requests.check([ID1], http=FakeSite({"requests": []})).complete)
+
+    def test_forget_takes_requests_off_the_account(self) -> None:
+        site = FakeSite(lambda url, body: {"removed": True})
+        self.assertEqual([ID1, ID2], app_requests.forget_all([ID1, ID2], http=site, token="tok-1"))
+        self.assertEqual([(f"https://apps-api.vietnamlinuxfamily.net/api/app-requests/{ID1}/account", None, "DELETE"),
+                          (f"https://apps-api.vietnamlinuxfamily.net/api/app-requests/{ID2}/account", None, "DELETE")],
+                         site.calls)
+        self.assertEqual(["tok-1", "tok-1"], site.tokens)
+        # No network: kept for the next time. The site said no (a request it does not know): nothing more to do.
+        self.assertEqual([], app_requests.forget_all([ID1], http=FakeSite(error=RequestError("network")), token="t"))
+        self.assertEqual([ID1], app_requests.forget_all([ID1], http=FakeSite(error=RequestError("refused")), token="t"))
+        self.assertEqual([], app_requests.forget_all([ID1], http=site, token=""))
+
+    def test_refresh_signed_in_first_takes_the_removed_ones_off_the_account(self) -> None:
+        store = Store(self.path, [AppRequest(id=ID2, name="Canva", account=LAN)], unlink=[(ID1, LAN), (ID3, "binh@example.com")])
+
+        def answer(url, body):
+            return {"removed": True} if url.endswith("/account") else {"requests": []}
+
+        site = FakeSite(answer)
+        app_requests.refresh(store, http=site, token="tok-1", account=LAN, now=10.0)
+        self.assertEqual((f"https://apps-api.vietnamlinuxfamily.net/api/app-requests/{ID1}/account", None, "DELETE"),
+                         site.calls[0])
+        self.assertEqual([(ID3, "binh@example.com")], Store.load().unlink)
+        self.assertEqual([], Store.load().requests)   # the account has no Canva any more
 
     def test_nothing_to_ask_asks_nothing(self) -> None:
         site = FakeSite({})
@@ -481,8 +563,9 @@ class RequestsViewTests(GtkCase, TempStore):
     def view(self, store=None, send=None, check=None, open_requests=None, account_state=None):
         from caramos_app_center.ui.requests import RequestsView
 
-        self.installs, self.seen = [], []
+        self.installs, self.seen, self.toasts = [], [], []
         view = RequestsView(on_install=self.installs.append, on_seen=self.seen.append, store=store or Store(self.path),
+                            add_toast=self.toasts.append,
                             send=send or (lambda name, note: AppRequest(id=ID1, name=name, note=note, asked=1.0)),
                             check=check or (lambda ids: Checked()),
                             open_requests=open_requests or (lambda skip=(): []), account_state=account_state,
@@ -576,6 +659,19 @@ class RequestsViewTests(GtkCase, TempStore):
         self.assertNotIn("Lark", self.labels(view))
         self.assertEqual([], Store.load().requests)
 
+    def test_remove_says_so_with_undo(self) -> None:
+        store = Store(self.path, [AppRequest(id=ID1, name="Lark", state="no_linux"), AppRequest(id=ID2, name="Canva")])
+        view = self.view(store=store)
+        remove = [b for b in self.widgets(view, self.Gtk.Button) if b.get_tooltip_text() == "Remove from this list"]
+        remove[1].emit("clicked")
+        toast = self.toasts[-1]
+        self.assertEqual(("Removed Canva from the list", "Undo"), (toast.get_title(), toast.get_button_label()))
+        self.assertNotIn("Canva", self.labels(view))
+        toast.emit("button-clicked")
+        toast.emit("dismissed")
+        self.assertEqual(["Lark", "Canva"], [r.name for r in Store.load().requests])
+        self.assertIn("Canva", self.labels(view))
+
     def opened(self) -> list[str]:
         """Patch the web browser: the addresses the view opens."""
 
@@ -663,7 +759,7 @@ class AccountRequestsViewTests(GtkCase, TempStore):
     def test_signed_in_a_request_goes_with_the_token_and_the_page_says_so(self) -> None:
         sent = []
         view = RequestsViewTests.view(self, account_state=self.state(member()),
-                                      send=lambda name, note, token="": sent.append((name, token))
+                                      send=lambda name, note, token="", account="": sent.append((name, token))
                                       or AppRequest(id=ID1, name=name, note=note))
         self.assertIn("Sends the name and the note you type, and keeps the request in your VNLF account: your other "
                       "computers signed in to it show it too.", self.labels(view))
@@ -694,6 +790,21 @@ class AccountRequestsViewTests(GtkCase, TempStore):
         self.click(view, "Install")
         self.assertEqual(["caramos-app://install/chitup-office"], self.installs)
         self.assertEqual([], Store.load().unseen())     # the section is open: seen
+
+    def test_signed_in_remove_takes_it_off_the_account_once_the_undo_is_gone(self) -> None:
+        Store(self.path, [AppRequest(id=ID1, name="Lark", linked=LAN), AppRequest(id=ID2, name="Canva", account=LAN)]).save()
+        forgotten = []
+        view = RequestsViewTests.view(self, store=Store.load(), account_state=self.state(member()))
+        view._forget = lambda ids, token: forgotten.append((list(ids), token)) or list(ids)
+        remove = [b for b in self.widgets(view, self.Gtk.Button) if b.get_tooltip_text() == "Remove from this list"]
+        remove[1].emit("clicked")
+        toast = self.toasts[-1]
+        self.assertEqual("Removed Canva from the list, on all your computers", toast.get_title())
+        self.assertEqual([], forgotten)            # not yet: Undo is still there
+        toast.emit("dismissed")
+        wait_for(lambda: forgotten and not Store.load().unlink)
+        self.assertEqual([([ID2], "tok-1")], forgotten)
+        self.assertEqual(["Lark"], [r.name for r in Store.load().requests])
 
     def test_signing_in_asks_the_account_and_signing_out_drops_its_requests(self) -> None:
         Store(self.path, [AppRequest(id=ID1, name="Lark", state="no_linux")]).save()
