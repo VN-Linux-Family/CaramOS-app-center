@@ -436,9 +436,9 @@ class WindowShellTests(unittest.TestCase):
         self.assertIsInstance(dialog, self.Adw.AboutDialog)
         self.assertEqual(("CaramOS App Center", problem._version()), (dialog.get_application_name(),
                                                                       dialog.get_version()))
-        # Owner check 13/12: libadwaita's "Legal" row has no Vietnamese. The licence is a sentence of ours instead.
+        # Owner check 13/12: libadwaita's "Legal" and "Details" rows have no Vietnamese: the dialog has neither.
         self.assertEqual(self.Gtk.License.UNKNOWN, dialog.get_license_type())
-        self.assertIn("GPL", dialog.get_comments())
+        self.assertEqual(("", ""), (dialog.get_comments(), dialog.get_copyright()))
         dialog.force_close()
 
     def test_updates_looks_for_updates_with_the_network_the_first_time_it_opens(self) -> None:

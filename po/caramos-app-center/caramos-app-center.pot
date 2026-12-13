@@ -180,7 +180,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/app.py:106
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:48
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:37
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:38
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:70
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1588
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1612
@@ -1989,10 +1989,6 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:32
 msgid "Back up apps"
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:39
-msgid "Free software under the GNU GPL, version 3 or later."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:93

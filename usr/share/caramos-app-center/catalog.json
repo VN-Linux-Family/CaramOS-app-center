@@ -678,7 +678,7 @@
       "summary": {"vi": "Họp video và nhắn tin của Cisco, cho công ty dùng Webex", "en": "Cisco's video meetings and messaging, for companies on Webex"},
       "pros": {
         "vi": ["Vào cuộc họp Webex của công ty, đối tác bằng app, chia sẻ màn hình, nhắn tin", "Gói miễn phí cho họp không giới hạn số lần", "Bản chính hãng, Cisco làm sẵn cho Ubuntu 24.04"],
-        "en": ["Join your company's or partners' Webex meetings in the app, share your screen, send messages", "The free plan has unlimited meetings", "The official build: Cisco's .deb for Ubuntu 24.04"]
+        "en": ["Join your company's or partners' Webex meetings in the app, share your screen, send messages", "The free plan has unlimited meetings", "The official build, made by Cisco for Ubuntu 24.04"]
       },
       "cons": {
         "vi": ["Gói miễn phí: mỗi cuộc họp tối đa 40 phút và 100 người", "Bản Linux không cho người khác điều khiển máy từ xa", "App Center không tự cập nhật Webex", "Cài xong chiếm khoảng {size}; mã nguồn đóng"],
@@ -732,7 +732,7 @@
       "summary": {"vi": "Đồng bộ và sao lưu tệp với MEGA, mã hóa trên máy", "en": "Sync and back up files with MEGA, encrypted on your computer"},
       "pros": {
         "vi": ["Tệp được mã hóa ngay trên máy trước khi tải lên", "Đồng bộ thư mục, sao lưu máy, tải lên và tải xuống; có giao diện tiếng Việt", "Bản chính hãng của MEGA, tự lên bản mới cùng các bản cập nhật của máy"],
-        "en": ["Files are encrypted on your computer before they are uploaded", "Folder sync, computer backup, uploads and downloads; has a Vietnamese interface", "The official build: MEGA's package adds MEGA's software archive, updated with the system"]
+        "en": ["Files are encrypted on your computer before they are uploaded", "Folder sync, computer backup, uploads and downloads; has a Vietnamese interface", "The official build from MEGA, kept up to date with the computer's updates"]
       },
       "cons": {
         "vi": ["Gói miễn phí có giới hạn dung lượng; muốn nhiều hơn phải trả phí", "Chưa có biểu tượng trạng thái trong Nemo hay Thunar", "Cài xong chiếm khoảng {size}"],
@@ -804,7 +804,7 @@
         },
         "body": {
           "vi": "Microsoft không làm OneDrive cho Linux. App này là OneDrive Client for Linux của Alex Braunegg (dự án abraunegg/onedrive trên GitHub); bản cài cho Ubuntu do Norbert Preining làm. Microsoft không hỗ trợ app này: gặp lỗi thì báo cho dự án trên GitHub, đừng báo cho Microsoft.",
-          "en": "Microsoft makes no OneDrive app for Linux. This is Alex Braunegg's OneDrive Client for Linux (the abraunegg/onedrive project on GitHub); Norbert Preining packages it for Ubuntu on the OpenSUSE Build Service. Microsoft does not support it: report problems to the project on GitHub, not to Microsoft."
+          "en": "Microsoft makes no OneDrive app for Linux. This is Alex Braunegg's OneDrive Client for Linux (the abraunegg/onedrive project on GitHub); Norbert Preining makes the version for Ubuntu. Microsoft does not support it: report problems to the project on GitHub, not to Microsoft."
         },
         "points": {
           "vi": ["Đăng nhập: mở OneDrive trong menu. Một cửa sổ dòng lệnh hiện ra và trình duyệt mở trang đăng nhập của Microsoft. Đăng nhập xong thì app tự nhận, cửa sổ dòng lệnh tự đóng.", "Bật tự đồng bộ: mở Terminal, gõ systemctl --user enable --now onedrive. Lần đầu, app tải toàn bộ OneDrive về thư mục ~/OneDrive.", "Cài xong chiếm khoảng {size}."],
@@ -1139,7 +1139,7 @@
       },
       "cons": {
         "vi": ["Cần tài khoản Spotify; gói miễn phí có quảng cáo, nghe không cần mạng phải trả phí", "Cần mạng Internet", "Bản trên Flathub do cộng đồng làm, bên trong là app chính thức của Spotify"],
-        "en": ["Needs a Spotify account; the free plan has ads, and offline listening is paid", "Needs the Internet", "The Flathub package is made by the community from Spotify's official build"]
+        "en": ["Needs a Spotify account; the free plan has ads, and offline listening is paid", "Needs the Internet", "The Flathub version is made by the community, with Spotify's official app inside"]
       },
       "size_mb": 390,
       "website": "https://www.spotify.com/",
@@ -1687,7 +1687,7 @@
         },
         "learn_more": {"vi": "https://caramos.vietnamlinuxfamily.net/chu-ky-so/#vgca-xeonline", "en": "https://caramos.vietnamlinuxfamily.net/en/digital-signatures/#vgca-xeonline"}
       },
-      "licence": {"class": "unknown", "note": {"vi": "README ghi giấy phép MIT nhưng kho mã không có file giấy phép. Bản cài có kèm thư viện PyMuPDF (AGPL).", "en": "The README says MIT, but the repository has no licence file. The package bundles the PyMuPDF library (AGPL)."}}
+      "licence": {"class": "unknown", "note": {"vi": "README ghi giấy phép MIT nhưng kho mã không có file giấy phép. Bản cài có kèm thư viện PyMuPDF (AGPL).", "en": "The README says MIT, but the repository has no licence file. It comes with the PyMuPDF library (AGPL)."}}
     },
     {
       "id": "ky-so-da-nang",
@@ -2151,7 +2151,7 @@
       "detect": {"deb": "sublime-text"},
       "remove_note": {
         "vi": "Cài đặt và phần mở rộng của từng người dùng vẫn được giữ trong ~/.config/sublime-text. Muốn xóa hẳn thì xóa thư mục đó.",
-        "en": "Each user's settings and packages stay in ~/.config/sublime-text. Delete that folder to remove them too."
+        "en": "Each user's settings and add-ons stay in ~/.config/sublime-text. Delete that folder to remove them too."
       },
       "licence": {"class": "commercial", "note": {"vi": "Phần mềm trả phí: tải và dùng thử miễn phí, dùng lâu dài phải mua giấy phép (99 USD cá nhân, gồm 3 năm cập nhật).", "en": "Paid software: free to download and evaluate, continued use needs a licence (99 USD personal, with 3 years of updates)."}},
       "keywords": {"vi": ["trình soạn mã", "soạn thảo văn bản", "lập trình", "sửa code"], "en": ["code editor", "text editor", "programming", "sublime"]}
@@ -2562,7 +2562,7 @@
       },
       "cons": {
         "vi": ["Nặng: tải về 1,7 GB, cài xong khoảng {size}; mỗi mô hình tải thêm từ vài trăm MB tới vài chục GB", "Mô hình lớn cần nhiều RAM và card đồ họa NVIDIA; không có thì chỉ chạy được mô hình nhỏ, chậm. Card AMD cần thêm phần ROCm, App Center chưa cài được", "Dùng bằng dòng lệnh, giao diện tiếng Anh"],
-        "en": ["Heavy: a 1.7 GB download, about {size} installed; each model adds from a few hundred MB to tens of GB", "Big models need a lot of RAM and an NVIDIA graphics card; without one only small models run, slowly. AMD cards need the ROCm package, not included here", "Used from the command line, English interface"]
+        "en": ["Heavy: a 1.7 GB download, about {size} installed; each model adds from a few hundred MB to tens of GB", "Big models need a lot of RAM and an NVIDIA graphics card; without one only small models run, slowly. AMD cards also need ROCm, which the App Center cannot install yet", "Used from the command line, English interface"]
       },
       "size_mb": 2700,
       "website": "https://ollama.com/",
@@ -2669,7 +2669,7 @@
       },
       "cons": {
         "vi": ["Chỉ dùng cho PostgreSQL; lần mở đầu tiên phải chờ khoảng một phút", "Sao lưu và phục hồi cần cài thêm postgresql-client", "Kho của pgAdmin có thư viện PostgreSQL (libpq5) mới hơn của Ubuntu; cập nhật hệ thống sẽ lấy bản đó", "Nhóm pgAdmin không thử trên Linux Mint, nền của CaramOS"],
-        "en": ["For PostgreSQL only; the first start takes about a minute", "Backup and restore also need the postgresql-client package", "pgAdmin's archive has a newer PostgreSQL library (libpq5) than Ubuntu's; system updates take that one", "The pgAdmin team does not test on Linux Mint, which CaramOS is based on"]
+        "en": ["For PostgreSQL only; the first start takes about a minute", "Backup and restore also need postgresql-client installed", "pgAdmin's archive has a newer PostgreSQL library (libpq5) than Ubuntu's; system updates take that one", "The pgAdmin team does not test on Linux Mint, which CaramOS is based on"]
       },
       "size_mb": 640,
       "website": "https://www.pgadmin.org/",
@@ -2723,7 +2723,7 @@
       },
       "cons": {
         "vi": ["Bản cho Linux mới có từ năm 2025, hãng vẫn đang chuyển dần tính năng từ bản Windows sang", "Bản cài thông thường của hãng không chạy được trên CaramOS, nên App Center cài bản nén, cũng của hãng; dùng như nhau"],
-        "en": ["The Linux version is new since 2025; the developer is still moving features over from the Windows version", "The developer's .deb needs a library Ubuntu 24.04 lacks, so the App Center installs the developer's archive (Qt5) instead"]
+        "en": ["The Linux version is new since 2025; the developer is still moving features over from the Windows version", "The developer's usual installer does not run on CaramOS, so the App Center installs the developer's archive instead; it works the same"]
       },
       "size_mb": 40,
       "website": "https://www.heidisql.com/",
@@ -2797,7 +2797,7 @@
       "summary": {"vi": "Chạy phần mềm trong container: Docker Engine, lệnh docker và Docker Compose", "en": "Run software in containers: Docker Engine, the docker command and Docker Compose"},
       "pros": {
         "vi": ["Bản chính thức từ kho phần mềm của Docker cho Ubuntu 24.04, cập nhật cùng hệ thống", "Có sẵn docker compose và docker buildx: đúng những phần hướng dẫn của Docker cài", "Mã nguồn mở, miễn phí, kể cả trong công ty"],
-        "en": ["Docker's official build from its software archive for Ubuntu 24.04, updated with the system", "Comes with docker compose and docker buildx: the same packages as Docker's install guide", "Free and open source, also in companies"]
+        "en": ["Docker's official build from its software archive for Ubuntu 24.04, updated with the system", "Comes with docker compose and docker buildx: what Docker's install guide installs", "Free and open source, also in companies"]
       },
       "cons": {
         "vi": ["Chỉ có lệnh trong Terminal, không có cửa sổ hay biểu tượng trong menu", "Lúc đầu phải gõ sudo trước lệnh docker. Muốn bỏ sudo: mở Terminal, gõ sudo usermod -aG docker $USER, rồi đăng xuất và đăng nhập lại. Người trong nhóm docker có quyền ngang root trên máy", "Cổng mà container mở ra ngoài đi thẳng qua tường lửa ufw", "Docker không chính thức hỗ trợ các bản dựa trên Ubuntu như Linux Mint và CaramOS, dù thường vẫn chạy được"],
@@ -2809,7 +2809,7 @@
       "source": "vendor-apt",
       "archive_packages": ["docker.io"],
       "detect": {"deb": "docker-ce"},
-      "warning": {"heading": {"vi": "Cài Docker Engine?", "en": "Install Docker Engine?"}, "body": {"vi": "Docker chạy một dịch vụ nền với quyền root, tự bật cùng máy, và thêm luật tường lửa của riêng nó. App Center cài đúng những phần hướng dẫn của Docker cho Ubuntu cài và không thêm ai vào nhóm docker.", "en": "Docker runs a background service as root that starts with the computer, and adds firewall rules of its own. The App Center installs the packages from Docker's guide for Ubuntu and adds nobody to the docker group."}, "points": {"vi": ["Lúc đầu phải gõ sudo trước lệnh docker. Muốn bỏ sudo, mở Terminal, gõ sudo usermod -aG docker $USER, rồi đăng xuất và đăng nhập lại.", "Ai trong nhóm docker cũng có quyền ngang root trên máy. Chỉ thêm tài khoản của chính bạn, đừng thêm tài khoản dùng chung.", "Cổng mà container mở ra ngoài (docker run -p) đi thẳng qua tường lửa ufw, máy khác trong mạng vào được.", "Nếu máy bạn phát Wi-Fi hay chia sẻ mạng cho máy khác, Docker có thể chặn việc đó.", "Nếu máy đã có Docker của Ubuntu (docker.io), containerd, runc hoặc podman-docker, App Center dừng lại và không gỡ chúng. Gỡ chúng trước rồi cài lại."], "en": ["At first docker needs sudo. To drop sudo, open a terminal, type sudo usermod -aG docker $USER, then log out and back in.", "Everyone in the docker group has root-level power on this computer. Add only your own account, never a shared one.", "Ports that containers open to the outside (docker run -p) go straight past the ufw firewall; other computers on the network can reach them.", "If this computer shares Wi-Fi or its network with other computers, Docker may block that.", "If Ubuntu's Docker (docker.io), containerd, runc or podman-docker is installed, the App Center stops and does not remove them. Remove them first, then install again."]}, "learn_more": {"vi": "https://docs.docker.com/engine/install/linux-postinstall/", "en": "https://docs.docker.com/engine/install/linux-postinstall/"}},
+      "warning": {"heading": {"vi": "Cài Docker Engine?", "en": "Install Docker Engine?"}, "body": {"vi": "Docker chạy một dịch vụ nền với quyền root, tự bật cùng máy, và thêm luật tường lửa của riêng nó. App Center cài đúng những phần hướng dẫn của Docker cho Ubuntu cài và không thêm ai vào nhóm docker.", "en": "Docker runs a background service as root that starts with the computer, and adds firewall rules of its own. The App Center installs what Docker's guide for Ubuntu installs and adds nobody to the docker group."}, "points": {"vi": ["Lúc đầu phải gõ sudo trước lệnh docker. Muốn bỏ sudo, mở Terminal, gõ sudo usermod -aG docker $USER, rồi đăng xuất và đăng nhập lại.", "Ai trong nhóm docker cũng có quyền ngang root trên máy. Chỉ thêm tài khoản của chính bạn, đừng thêm tài khoản dùng chung.", "Cổng mà container mở ra ngoài (docker run -p) đi thẳng qua tường lửa ufw, máy khác trong mạng vào được.", "Nếu máy bạn phát Wi-Fi hay chia sẻ mạng cho máy khác, Docker có thể chặn việc đó.", "Nếu máy đã có Docker của Ubuntu (docker.io), containerd, runc hoặc podman-docker, App Center dừng lại và không gỡ chúng. Gỡ chúng trước rồi cài lại."], "en": ["At first docker needs sudo. To drop sudo, open a terminal, type sudo usermod -aG docker $USER, then log out and back in.", "Everyone in the docker group has root-level power on this computer. Add only your own account, never a shared one.", "Ports that containers open to the outside (docker run -p) go straight past the ufw firewall; other computers on the network can reach them.", "If this computer shares Wi-Fi or its network with other computers, Docker may block that.", "If Ubuntu's Docker (docker.io), containerd, runc or podman-docker is installed, the App Center stops and does not remove them. Remove them first, then install again."]}, "learn_more": {"vi": "https://docs.docker.com/engine/install/linux-postinstall/", "en": "https://docs.docker.com/engine/install/linux-postinstall/"}},
       "remove_note": {
         "vi": "Image, container và volume vẫn được giữ trong /var/lib/docker và /var/lib/containerd; nhóm docker cũng vẫn còn. Muốn xóa hẳn thì mở Terminal và gõ: sudo rm -rf /var/lib/docker /var/lib/containerd. Luật tường lửa của Docker hết hẳn sau khi khởi động lại máy.",
         "en": "Images, containers and volumes stay in /var/lib/docker and /var/lib/containerd; the docker group stays too. To delete them, open a terminal and type: sudo rm -rf /var/lib/docker /var/lib/containerd. Docker's firewall rules are gone after the next restart."

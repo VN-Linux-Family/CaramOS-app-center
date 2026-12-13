@@ -178,7 +178,7 @@ msgstr "Đã gửi. Bạn xem hộp thư nhé."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/app.py:106
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:48
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:37
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:38
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:70
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1588
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1612
@@ -1306,7 +1306,9 @@ msgstr "Tệp của bạn và dữ liệu của ứng dụng"
 msgid ""
 "Documents, pictures, chats, settings and passwords. Copy your home folder to "
 "a USB drive to keep them."
-msgstr "Tài liệu, ảnh, tin nhắn, cài đặt và mật khẩu. Muốn giữ chúng, hãy chép thư mục nhà ra USB."
+msgstr ""
+"Tài liệu, ảnh, tin nhắn, cài đặt và mật khẩu. Muốn giữ chúng, hãy chép thư "
+"mục nhà ra USB."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:107
 msgid "Apps that come with CaramOS"
@@ -2030,10 +2032,6 @@ msgstr "Dọn dẹp"
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:32
 msgid "Back up apps"
 msgstr "Sao lưu ứng dụng"
-
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:39
-msgid "Free software under the GNU GPL, version 3 or later."
-msgstr "Phần mềm tự do, theo giấy phép GNU GPL phiên bản 3 trở lên."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:93
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:132
