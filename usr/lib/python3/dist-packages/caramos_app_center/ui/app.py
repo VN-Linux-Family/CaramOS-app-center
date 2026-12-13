@@ -28,7 +28,7 @@ from pathlib import Path
 
 from ..i18n import _
 
-from .. import app_requests, desktop_files, desktop_launcher, firstrun, renderer
+from .. import app_requests, desktop_files, desktop_launcher, firstrun, gl_off, renderer
 from ..catalog import CatalogError, data_dir, load_catalog
 
 APP_ID = "net.vietnamlinuxfamily.CaramOSAppCenter"
@@ -82,11 +82,12 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     renderer.apply()  # cairo where OpenGL would run on the CPU
-    import gi
+    with gl_off.while_gtk_opens(os.environ):   # and then no OpenGL in memory either
+        import gi
 
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Adw", "1")
-    from gi.repository import Adw, Gio, GLib, Gtk
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, Gio, GLib, Gtk
 
     from .common import load_css
     from .window import MainWindow
