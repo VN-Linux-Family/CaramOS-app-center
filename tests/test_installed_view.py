@@ -250,6 +250,42 @@ class InstalledViewTests(GtkCase):
         self.assertEqual({}, view.section_rows(Tab.SYSTEM))
         self.assertIn("Nothing matches", self.labels(view))
 
+    def test_filter_updates_lists_the_system_parts_as_the_sidebar_counts_them(self) -> None:
+        # Owner check 13/12: "Updates available" listed 5 apps while the sidebar said 6: the sidebar counts the
+        # system parts as one more row (updates.updates_count). The filter shows that row too, with View.
+        from caramos_app_center.updates import UpdatesView, updates_count
+
+        store = FakeStore()
+        store.give_update("Firefox", "Zalo")
+        entries = [e for e in store.inventory.entries if e.update is not None and e.tab is Tab.YOURS]
+        store.updates = UpdatesView([(e, e.update) for e in entries], [("libc6", "2.39-0ubuntu8", "2.39-0ubuntu9")],
+                                    3_000_000, [], False, "", None)
+        opened: list[str] = []
+        from caramos_app_center.ui.installed import InstalledView
+
+        view = InstalledView(store, FakeJobs(), on_open_entry=lambda entry: None, on_action=lambda e, a: None,
+                             on_open_system_updates=lambda: opened.append("system"))
+        window = self.Gtk.Window()
+        window.set_child(view)
+        self.addCleanup(window.destroy)
+        view.set_filter("updates")
+        apps = [row.entry.name for rows in view.section_rows(Tab.YOURS).values() for row in rows]
+        labels = self.labels(view)
+        self.assertIn("System parts", labels)
+        self.assertIn("1 part, about 3 MB to download.", labels)
+        self.assertEqual(1, labels.count("System parts"))   # the row's name, no section title over it
+        self.assertEqual(updates_count(store.updates), len(apps) + 1)
+        view_button = next(b for b in self.widgets(view, self.Gtk.Button) if b.get_label() == "View")
+        view_button.emit("clicked")
+        self.assertEqual(["system"], opened)
+        # Without system parts to update, or with another filter, the row is not there.
+        store.updates = replace(store.updates, system=[])
+        store.change()
+        self.assertNotIn("System parts", self.labels(view))
+        store.updates = replace(store.updates, system=[("libc6", "1", "2")])
+        view.set_filter("all")
+        self.assertNotIn("System parts", self.labels(view))
+
     def test_an_appimage_outside_the_home_folder_has_no_remove_button(self) -> None:
         # Ruling R61: this account removes an AppImage that no catalog app owns only inside the home folder.
         home = tempfile.TemporaryDirectory()
