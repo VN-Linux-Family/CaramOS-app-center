@@ -1,7 +1,7 @@
 """Cleanup: what can go to give disk space back (cleanup.py measures it). The account's own things go without a
 password: the Trash is emptied, thumbnails are deleted (made again when needed), the data of Flatpak apps that were
-removed goes to the Trash. Packages nothing needs and downloaded package files go through the helper (pkg-remove,
-apt-clean), with the password.
+removed goes to the Trash. Packages nothing needs, downloaded package files and Flatpak runtimes nothing uses go
+through the helper (pkg-remove, apt-clean, flatpak-unused), with the password.
 """
 
 from __future__ import annotations
@@ -82,6 +82,8 @@ class CleanupView(Gtk.Box):
                                                     "is opened."), found.thumbnails_bytes,
                                  _("Delete"), self.clear_thumbnails))
         listbox.append(self._autoremove_row(found))
+        if found.runtimes:
+            listbox.append(self._runtimes_row(found))
         listbox.append(self._row(_("Downloaded install files"),
                                  _("Kept after each install and update; not needed any more."), found.apt_cache_bytes,
                                  _("Delete"), self.clean_apt_cache))
@@ -126,6 +128,22 @@ class CleanupView(Gtk.Box):
         for name, size in found.autoremove:
             inner = Adw.ActionRow(title=GLib.markup_escape_text(name))
             inner.add_suffix(secondary(texts.amount_text(size), wrap=False))   # an installed part is never "empty"
+            row.add_row(inner)
+        return row
+
+    def _runtimes_row(self, found: Cleanup) -> Gtk.Widget:
+        """Flatpak runtimes nothing uses: listed only when there are some (most computers have no Flathub app)."""
+
+        count = len(found.runtimes)
+        about = _("Flathub apps need them to run; the apps that used these were removed or moved to newer ones.")
+        row = Adw.ExpanderRow(title=GLib.markup_escape_text(_("Shared parts of removed Flathub apps")),
+                              subtitle=GLib.markup_escape_text(
+                                  (ngettext("%d part", "%d parts", count) % count) + ". " + about))
+        row.add_suffix(_button(_("Remove"), self.ask_remove_runtimes))
+        row.add_suffix(self._size(found.runtimes_bytes))
+        for ref, size in found.runtimes:
+            inner = Adw.ActionRow(title=GLib.markup_escape_text(cleanup.runtime_name(ref)))
+            inner.add_suffix(secondary(texts.amount_text(size), wrap=False))
             row.add_row(inner)
         return row
 
@@ -192,6 +210,22 @@ class CleanupView(Gtk.Box):
         if self.found is None or [name for name, _size in self.found.autoremove] != names:
             return
         self._helper([("pkg-remove", names)], _("Removing parts nothing uses"))
+
+    def ask_remove_runtimes(self) -> None:
+        refs = [ref for ref, _size in (self.found.runtimes if self.found else [])]
+        if not refs:
+            return
+        self._ask(ngettext("Remove %d shared part nothing uses?", "Remove %d shared parts nothing uses?", len(refs))
+                  % len(refs),
+                  _("No app on this computer needs them now. A Flathub app that needs one again downloads it again."),
+                  _("Remove"), lambda: self._remove_runtimes(refs))
+
+    def _remove_runtimes(self, refs: list[str]) -> None:
+        """Only while the page still shows these, as _remove_parts."""
+
+        if self.found is None or [ref for ref, _size in self.found.runtimes] != refs:
+            return
+        self._helper([("flatpak-unused", refs)], _("Removing shared parts nothing uses"))
 
     def clean_apt_cache(self) -> None:
         self._helper([("apt-clean", [])], _("Deleting downloaded install files"))

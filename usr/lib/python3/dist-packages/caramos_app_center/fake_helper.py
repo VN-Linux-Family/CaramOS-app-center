@@ -62,7 +62,11 @@ def _group(action: str, args: list[str], fail: set[str], step_delay: float) -> l
     """The events of one verb, without finished: the ids that failed."""
 
     failed: list[str] = []
-    if action in PACKAGE_VERBS or action in ("apt-refresh", "apt-clean"):
+    if action == "flatpak-unused":
+        emit("start", id="flatpak-runtimes", index=1, total=1, action=action)
+        _progress("flatpak-runtimes", step_delay)
+        _done("flatpak-runtimes", fail, failed)
+    elif action in PACKAGE_VERBS or action in ("apt-refresh", "apt-clean"):
         # One apt-get run: the events have the id "packages", each package its done.
         emit("start", id="packages", index=1, total=1, action=action)
         _progress("packages", step_delay)

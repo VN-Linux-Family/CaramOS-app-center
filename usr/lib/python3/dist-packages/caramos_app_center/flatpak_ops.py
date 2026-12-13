@@ -6,6 +6,7 @@ fallback when the bindings are missing.
 
 from __future__ import annotations
 
+import re
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -19,6 +20,9 @@ FLATPAK = Path("/usr/bin/flatpak")
 FLATHUB_REPO_FILE = Path("/usr/share/caramos-app-center/flathub.flatpakrepo")
 # What a computer has of Flatpak and Flathub: everything, no flatpak command, no system Flathub remote, or a disabled one.
 READY, NO_FLATPAK, NO_REMOTE, REMOTE_DISABLED = "ready", "no-flatpak", "no-remote", "remote-disabled"
+
+# A runtime of an installation, as libflatpak formats it: runtime/<id>/<arch>/<branch>.
+_RUNTIME_REF = re.compile(r"^runtime/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9_]+/[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 ProgressCallback = Callable[[int, str], None]
 LogCallback = Callable[[str], None]
@@ -139,6 +143,67 @@ def flathub_setup_commands(state: str) -> list[list[str]]:
     if state == REMOTE_DISABLED:
         return [[str(FLATPAK), "remote-modify", "--system", "--enable", REMOTE]]
     return []
+
+
+def is_runtime_ref(value: object) -> bool:
+    return isinstance(value, str) and _RUNTIME_REF.fullmatch(value) is not None and ".." not in value
+
+
+def _runtime_of(ref) -> str:
+    """The runtime an installed app runs on ("org.freedesktop.Platform/x86_64/26.08"), from its metadata; "" when
+    unreadable."""
+
+    try:
+        from gi.repository import GLib
+
+        keyfile = GLib.KeyFile()
+        data = ref.load_metadata(None).get_data()
+        keyfile.load_from_data(data.decode(), len(data), GLib.KeyFileFlags.NONE)
+        return keyfile.get_string("Application", "runtime")
+    except Exception:  # noqa: BLE001 - an app whose metadata cannot be read keeps every runtime
+        return "?"
+
+
+def unused_runtimes(*, system=None, user=None) -> list[tuple[str, int]]:
+    """The runtimes of the system installation that nothing installed uses any more, as `flatpak uninstall --unused`
+    sees them, biggest first: (ref, installed bytes). Removing the last Flathub app leaves its runtimes (often 1-2 GB),
+    and an app's update to a newer runtime leaves the old one. Called in the session, it also keeps the runtimes the
+    account's own (per-user) Flatpak apps run on, and their extensions: root does not see those apps. Empty without
+    libflatpak or when it fails."""
+
+    Flatpak = None
+    if system is None or user is None:
+        Flatpak, _GLib = _load_flatpak()
+        if Flatpak is None:
+            return []
+    try:
+        system = system or Flatpak.Installation.new_system(None)
+        unused = system.list_unused_refs(None, None)
+        if user is None:
+            try:
+                user = Flatpak.Installation.new_user(None)
+            except Exception:  # noqa: BLE001 - no per-user installation: nothing of the account's to keep
+                user = None
+        kept = []
+        if user is not None:
+            for app in user.list_installed_refs_by_kind(Flatpak.RefKind.APP if Flatpak else None, None):
+                runtime = _runtime_of(app)
+                if runtime == "?":
+                    return []   # an app whose runtime is unknown: keep them all
+                if runtime:
+                    kept.append(runtime.split("/")[0])
+    except Exception:  # noqa: BLE001 - libflatpak errors (GLib.Error) and odd bindings alike
+        return []
+    found = []
+    for ref in unused:
+        name = ref.format_ref()
+        if not is_runtime_ref(name):
+            continue
+        runtime_id = name.split("/")[1]
+        if any(runtime_id == base or runtime_id.startswith(base + ".") for base in kept):
+            continue   # the runtime itself, or one of its extensions (GL.default, Locale, codecs)
+        found.append((name, int(ref.get_installed_size())))
+    return sorted(found, key=lambda item: -item[1])
 
 
 def install(app_id: str, on_progress: ProgressCallback, on_log: LogCallback) -> None:

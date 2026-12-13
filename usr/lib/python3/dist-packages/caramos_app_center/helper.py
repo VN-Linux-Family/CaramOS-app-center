@@ -621,6 +621,8 @@ class Helper:
             return self.run_apt_refresh()
         if action == "apt-clean" and not args:
             return self.run_apt_clean()
+        if action == "flatpak-unused" and args:
+            return self.run_flatpak_unused(list(args))
         if action == "batch":
             return self.run_batch(helper_actions.batch_items(args))
         raise UsageError(helper_actions.USAGE)
@@ -954,6 +956,31 @@ class Helper:
     def _apt_clean(self, job: App) -> None:
         if _stream(list(APT_CLEAN), lambda line: self._log(job, line), env=dict(RECIPE_ENV)) != 0:
             raise InstallError("apt-get clean reported errors", code="clean-errors")
+
+    # flatpak-unused
+
+    def run_flatpak_unused(self, refs: list[str]) -> int:
+        """System Flatpak runtimes the Cleanup page found unused, in one flatpak run; the events have the id
+        "flatpak-runtimes". Checked again here: all of them must be unused for flatpak itself, or none goes."""
+
+        job = helper_actions.stand_in("flatpak-runtimes")
+        self.emit("start", id=job.id, index=1, total=1, action="flatpak-unused")
+        unused = {ref for ref, _size in flatpak_ops.unused_runtimes()}
+        if any(ref not in unused for ref in refs):
+            self.emit("done", id=job.id, **helper_actions.refusal("in-use"))
+            ok = False
+        else:
+            ok = self._attempt(job, lambda: self._flatpak_unused(job, refs))
+            if ok:
+                self.emit("done", id=job.id, ok=True)
+        self._record("flatpak-unused", refs, ok, job.id)
+        return self._finish([] if ok else [job.id])
+
+    def _flatpak_unused(self, job: App, refs: list[str]) -> None:
+        command = [str(flatpak_ops.FLATPAK), "uninstall", "--system", "--noninteractive", "-y", "--", *refs]
+        if _stream(command, lambda line: self._log(job, line), env=dict(RECIPE_ENV)) != 0:
+            raise InstallError("flatpak could not remove the runtimes", code="clean-errors")
+        self._progress(job, 100)
 
     # batch
 
