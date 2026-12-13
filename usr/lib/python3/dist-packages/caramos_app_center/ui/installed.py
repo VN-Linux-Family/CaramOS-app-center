@@ -19,7 +19,8 @@ from ..i18n import _, ngettext
 
 from .. import desktop_files, rowmodel, texts
 from ..model import SECTIONS, Entry, Kind, Tab
-from .common import Preedit, boxed_list, clamp, label, page_box, scrolled, secondary, section, theme_icon, themed_image
+from .common import (Preedit, boxed_list, clamp, label, page_box, quiet_while_open, scrolled, secondary, section,
+                     theme_icon, themed_image)
 
 ICON_SIZE = 40
 # Below this width of the page the buttons of a row fold into one menu button (spec 7.4).
@@ -156,7 +157,7 @@ class EntryRow(Gtk.ListBoxRow):
                               tooltip_text=_("Actions for %s") % self.entry.name)
         menu.add_css_class("flat")
         menu.update_property([Gtk.AccessibleProperty.LABEL], [_("Actions for %s") % self.entry.name])
-        return menu
+        return quiet_while_open(menu)
 
 
 class _LibraryItem(GObject.Object):

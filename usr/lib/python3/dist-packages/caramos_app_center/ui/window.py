@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime
@@ -125,6 +126,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=220)
         self.section_pages: dict[str, Gtk.Widget] = {}
         self.section = ""
+        self.launches_watched = 0   # launched apps whose end _watch_launch still waits for
         # The section an installed app's page was opened from (History, Find apps): its back button goes there.
         self.back_section = ""
         self.sections = Gtk.Stack()
@@ -930,7 +932,7 @@ class MainWindow(Adw.ApplicationWindow):
             self.report_app(app_reports.subject_of_app(app))
             return
         if action == "open":
-            self._launch(self.catalog_launcher(app))
+            self._launch(self.catalog_launcher(app), app_reports.subject_of_app(app))
             return
 
         def after(results: Results | None) -> None:
@@ -975,7 +977,7 @@ class MainWindow(Adw.ApplicationWindow):
                 self._store_action(app, action)
             return
         if action == "open":
-            self._launch(f"{site.flatpak_id}.desktop")
+            self._launch(f"{site.flatpak_id}.desktop", app_reports.subject_of_site(site))
             return
         if action == "remove" and self.search_view.installed_elsewhere(site):
             # Not the Flatpak: its page in Installed removes what is there, with that page's checks.
@@ -1004,7 +1006,7 @@ class MainWindow(Adw.ApplicationWindow):
         pkg-install or pkg-remove, which check it again as root (helper_actions.validate_packages)."""
 
         if action == "open":
-            self._launch(site.desktop_id)
+            self._launch(site.desktop_id, app_reports.subject_of_site(site))
             return
         app = apt_app(site.apt_package, name=site.name, summary=site.short_desc, website=site.website_url)
 
@@ -1050,7 +1052,7 @@ class MainWindow(Adw.ApplicationWindow):
             toast.connect("button-clicked", lambda _toast: self._report_failure(app, action, results))
         elif action == "install" and (launcher := self.catalog_launcher(app)):
             toast.set_button_label(_("Open"))
-            toast.connect("button-clicked", lambda _toast: self._launch(launcher))
+            toast.connect("button-clicked", lambda _toast: self._launch(launcher, app_reports.subject_of_app(app)))
         return toast
 
     def _report_failure(self, app: App, action: str, results: Results) -> None:
@@ -1213,7 +1215,7 @@ class MainWindow(Adw.ApplicationWindow):
         page = flathub_page(info, app, installed=installed, setup=setup, runtime_missing=runtime_missing,
                             on_install=lambda app_: self._link_install(app_, info, icon),
                             on_remove=lambda app_: self._link_remove(app_, info, icon), on_later=self._link_later,
-                            on_open=lambda: self._launch(f"{info.id}.desktop"),
+                            on_open=lambda: self._launch(f"{info.id}.desktop", app_reports.subject_of_app(app)),
                             on_report=lambda: self.report_app(app_reports.subject_of_app(app)))
         self._show_link_page(info.name, page, show=False)
         return False
@@ -1409,17 +1411,23 @@ class MainWindow(Adw.ApplicationWindow):
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _launch(self, desktop_id: str) -> None:
+    def _launch(self, desktop_id: str, subject=None) -> None:
         """Open an app. What it prints goes to a file of app_logs (started again at each launch), so Report this app can
-        say what it printed when it did not open."""
+        say what it printed when it did not open. An app that stops with an error within seconds gets a quiet notice
+        with Report (_watch_launch); subject: the app_reports.Subject to report, else one made of the launcher."""
 
         info = _desktop_app(desktop_id)
         launched = False
+        pids: list[int] = []
         if info is not None:
             try:
                 with app_logs.launch_output(desktop_id) as fd:
-                    launched = info.launch_uris_as_manager_with_fds([], None, GLib.SpawnFlags.SEARCH_PATH, None, None,
-                                                                    None, None, -1, fd, fd)
+                    # The child is not reaped by GLib, so the watch below learns how it ended.
+                    launched = info.launch_uris_as_manager_with_fds(
+                        [], None, GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.DO_NOT_REAP_CHILD, None, None,
+                        lambda _info, pid, *_data: pids.append(pid), None, -1, fd, fd)
+                for pid in pids:
+                    self._watch_launch(pid, desktop_id, info.get_name() or desktop_id, subject)
             except OSError:   # no cache folder: opened as before, its output where the App Center's goes
                 try:
                     launched = info.launch([], None)
@@ -1429,6 +1437,30 @@ class MainWindow(Adw.ApplicationWindow):
                 launched = False
         if not launched:
             self.toasts.add_toast(Adw.Toast(title=_("The app could not be opened."), timeout=6))
+
+    def _watch_launch(self, pid: int, desktop_id: str, name: str, subject) -> None:
+        """Owner check 13/12: an app that stops with an error within seconds of its launch (WordGrinder's window build)
+        gets a notice with Report, which opens Report this app with what it printed. One that ends well (a launcher
+        that hands over to a running copy exits 0) or runs longer gets none."""
+
+        started = time.monotonic()
+        self.launches_watched += 1
+
+        def ended(pid_: int, status: int, *_data) -> None:
+            GLib.spawn_close_pid(pid_)
+            self.launches_watched -= 1
+            error = app_logs.quick_failure(status, time.monotonic() - started)
+            if not error:
+                return
+            about = subject or app_reports.Subject(app_reports.clean_app_id(desktop_id.removesuffix(".desktop")),
+                                                   name, "launcher")
+            about = replace(about, desktop_ids=tuple(dict.fromkeys((desktop_id, *about.desktop_ids))))
+            toast = Adw.Toast(title=_("%s closed as soon as it opened.") % about.app_name, button_label=_("Report"),
+                              timeout=10)
+            toast.connect("button-clicked", lambda _toast: self.report_app(about, kind="broken", error=error))
+            self.toasts.add_toast(toast)
+
+        GLib.child_watch_add(GLib.PRIORITY_DEFAULT, pid, ended)
 
     def _windows_ask(self, use: str) -> None:
         if self.windows_state is None:

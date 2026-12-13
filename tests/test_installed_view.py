@@ -422,6 +422,11 @@ class InstalledViewTests(GtkCase):
         self.assertEqual([], self.widgets(zalo, self.Gtk.MenuButton))
         view.compact = True
         self.assertEqual(1, len(self.widgets(zalo, self.Gtk.MenuButton)))
+        menu, = self.widgets(zalo, self.Gtk.MenuButton)
+        menu.set_active(True)   # its tooltip would show over the menu's buttons (owner check 13/12)
+        self.assertIsNone(menu.get_tooltip_text())
+        menu.set_active(False)
+        self.assertEqual("Actions for Zalo", menu.get_tooltip_text())
         self.assertEqual([], [b for b in self.widgets(zalo, self.Gtk.Button) if b.get_label()
                               and b.get_ancestor(self.Gtk.Popover) is None])
         view.compact = False

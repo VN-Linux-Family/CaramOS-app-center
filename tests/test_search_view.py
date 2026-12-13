@@ -14,7 +14,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from caramos_app_center import apps_api
+from caramos_app_center import app_logs, app_reports, apps_api
 from caramos_app_center.apps_api import ApiError, SearchPage, SiteApp, SiteAppDetail, SiteCategory
 from caramos_app_center.catalog import load_catalog
 
@@ -1792,11 +1792,48 @@ class WindowSearchTests(GtkCase):
 
     def test_open_of_a_catalog_app_starts_its_launcher(self) -> None:
         launched = []
-        self.window._launch = launched.append
+        self.window._launch = lambda desktop_id, subject=None: launched.append((desktop_id, subject.app_id))
         app = CATALOG.apps["telegram"]
         with patch.object(self.window, "catalog_launcher", lambda app_: "org.telegram.desktop.desktop"):
             self.window._store_action(app, "open")
-        self.assertEqual(["org.telegram.desktop.desktop"], launched)
+        self.assertEqual([("org.telegram.desktop.desktop", "telegram")], launched)
+
+    def launcher(self, command: str):
+        from gi.repository import Gio, GLib
+
+        keyfile = GLib.KeyFile()
+        data = f"[Desktop Entry]\nType=Application\nName=WordGrinder\nExec={command}\n"
+        keyfile.load_from_data(data, len(data.encode()), GLib.KeyFileFlags.NONE)
+        return Gio.DesktopAppInfo.new_from_keyfile(keyfile)
+
+    def test_an_app_that_stops_with_an_error_at_once_gets_a_notice_with_report(self) -> None:
+        # Owner check 13/12: WordGrinder's window build closed as it opened, and nothing said so.
+        toasts, reports = [], []
+        app = CATALOG.apps["telegram"]
+        with patch.object(self.window_module, "_desktop_app", lambda desktop_id: self.launcher(
+                "sh -c 'echo cannot open display >&2; exit 3'")), \
+                patch.object(self.window.toasts, "add_toast", toasts.append), \
+                patch.object(self.window, "report_app", lambda subject, **failure: reports.append((subject, failure))):
+            self.window._launch("wordgrinder.desktop", app_reports.subject_of_app(app))
+            wait_for(lambda: toasts)
+            toast, = toasts
+            self.assertEqual("Telegram closed as soon as it opened.", toast.get_title())
+            self.assertEqual("Report", toast.get_button_label())
+            toast.emit("button-clicked")
+        (subject, failure), = reports
+        # The launcher opened first, then the app's own: Report this app reads what the newest of them printed.
+        self.assertEqual(("telegram", ("wordgrinder.desktop", "telegram.desktop")), (subject.app_id, subject.desktop_ids))
+        self.assertEqual({"kind": "broken", "error": "exited with code 3"}, failure)
+        self.assertEqual(["cannot open display"], app_logs.launch_tail(subject.desktop_ids))
+
+    def test_a_launcher_that_exits_0_at_once_gets_no_notice(self) -> None:
+        toasts = []
+        with patch.object(self.window_module, "_desktop_app", lambda desktop_id: self.launcher("true")), \
+                patch.object(self.window.toasts, "add_toast", toasts.append):
+            self.window._launch("handover.desktop")
+            self.assertEqual(1, self.window.launches_watched)
+            wait_for(lambda: self.window.launches_watched == 0)   # the watch saw it end
+        self.assertEqual([], toasts)
 
     def test_the_toast_of_an_install_has_open(self) -> None:
         app = CATALOG.apps["telegram"]
@@ -2418,7 +2455,7 @@ class WindowSearchTests(GtkCase):
     def test_open_never_launches_a_flathub_launcher_for_a_catalog_app(self) -> None:
         chrome = site_app("chrome", "Chrome", flatpak_id="com.google.Chrome")
         launched: list[str] = []
-        with patch.object(self.window, "_launch", launched.append):
+        with patch.object(self.window, "_launch", lambda desktop_id, subject=None: launched.append(desktop_id)):
             self.window._site_app_action(chrome, "open")
         self.assertEqual([], launched)
 
@@ -2445,7 +2482,7 @@ class WindowSearchTests(GtkCase):
 
     def test_open_launches_the_flatpak(self) -> None:
         launched: list[str] = []
-        with patch.object(self.window, "_launch", launched.append):
+        with patch.object(self.window, "_launch", lambda desktop_id, subject=None: launched.append(desktop_id)):
             self.window._site_app_action(KRITA, "open")
         self.assertEqual(["org.kde.krita.desktop"], launched)
 

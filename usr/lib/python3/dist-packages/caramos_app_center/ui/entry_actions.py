@@ -91,7 +91,7 @@ class EntryActions:
 
         if action == "open":
             if entry.launchers:
-                self.window._launch(entry.launchers[0])
+                self.window._launch(entry.launchers[0], app_reports.subject_of_entry(entry))
             return
         if action == "open-tool":
             self.window._launch(rowmodel.tool_desktop_id(entry.tool))

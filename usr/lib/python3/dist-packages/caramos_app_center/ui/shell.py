@@ -10,7 +10,7 @@ from gi.repository import Adw, Gio, Gtk
 from ..i18n import _
 
 from .. import problem
-from .common import label, scrolled, secondary
+from .common import label, quiet_while_open, scrolled, secondary
 from .jobs import JobState
 
 SECTIONS = ("suggest", "search", "requests", "installed", "updates", "history", "startup", "running", "system", "cleanup",
@@ -93,7 +93,8 @@ class Sidebar(Gtk.Box):
         menu.append(_("About"), "win.about")
         header = Adw.HeaderBar()
         header.set_title_widget(Adw.WindowTitle(title=_("App Center")))
-        header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=_("Menu")))
+        header.pack_end(quiet_while_open(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu,
+                                                        tooltip_text=_("Menu"))))
 
         view = Adw.ToolbarView(vexpand=True)
         view.add_top_bar(header)
