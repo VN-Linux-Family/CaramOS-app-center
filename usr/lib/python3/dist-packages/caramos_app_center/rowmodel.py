@@ -27,6 +27,11 @@ BOTH_TABS = ("autostart", "running")
 SORTS = ("name", "disk", "ram")
 _PREINSTALLED = (Origin.PREINSTALLED, Origin.UPDATE_ADDED)
 _NO_UPGRADE = (Kind.KERNEL, Kind.DRIVER)
+# Running now lists what the person runs: the apps, the desktop, the CaramOS tools and the services they installed
+# (Your apps). Round 2: it also listed the login screen ("Trình đăng nhập", lightdm with Xorg in its service), the
+# session's helpers and every background service of the system, which nobody starts or closes there; System parts
+# still shows them.
+_NOT_ON_RUNNING_NOW = (Kind.SERVICE, Kind.SESSION, Kind.LIBRARY)
 _RUNNING_UNIT_STATES = ("active", "reloading", "activating")
 _TOOL_DESKTOP_IDS = {"update-center": "caramos-update-center.desktop", "driver-check": "caramos-driver-check.desktop"}
 _LIST_CUT = 4
@@ -76,8 +81,18 @@ def _tool_label(tool: str) -> str:
     return _("Open Driver Check") if tool == "driver-check" else _("Open the Update Center")
 
 
+def is_web_app(entry: Entry) -> bool:
+    """A website of the catalog in a window of its own: only its launcher (webapp.py), no package, Flatpak or file."""
+
+    return bool(entry.catalog_id) and not (entry.packages or entry.flatpak_id or entry.appimage) \
+        and f"caramos-web-{entry.catalog_id}.desktop" in entry.launchers
+
+
 def _can_reinstall(entry: Entry) -> bool:
-    return entry.kind not in _NO_UPGRADE and bool(entry.catalog_id or entry.flatpak_id or entry.packages)
+    """Round 2: a web app (TheColor.com) offered Reinstall, which has nothing to put back: its launcher is all of it."""
+
+    return entry.kind not in _NO_UPGRADE and bool(entry.catalog_id or entry.flatpak_id or entry.packages) \
+        and not is_web_app(entry)
 
 
 def _inside(path: str, folder: str) -> bool:
@@ -110,7 +125,7 @@ def possible_actions(entry: Entry, *, home: str = "") -> set[str]:
     actions: set[str] = set()
     if entry.update is not None and entry.kind not in _NO_UPGRADE:  # never upgrade kernels or drivers here
         actions.add("update")
-    if entry.launchers and entry.kind is Kind.APP:
+    if entry.launchers and entry.kind in (Kind.APP, Kind.WEB):   # a website in its own window opens too (round 2)
         actions.add("open")
     if not entry.lock and _can_reinstall(entry):
         actions.add("reinstall")
@@ -171,7 +186,7 @@ def _matches(entry: Entry, filter_key: str, autostart_on: set[str], running: set
     if filter_key == "autostart":
         return entry.id in autostart_on
     if filter_key == "running":
-        return entry.id in running
+        return entry.id in running and not (entry.tab is Tab.SYSTEM and entry.kind in _NOT_ON_RUNNING_NOW)
     return True
 
 

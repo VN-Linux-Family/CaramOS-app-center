@@ -821,6 +821,10 @@ class MainWindow(Adw.ApplicationWindow):
 
         if self._busy():   # not asked, and not remembered as removed (H-1253), while it could not run
             return
+        from .dialogs import asked_removal, asking_removal
+
+        if asking_removal(self):   # a double click on Remove: asked once
+            return
         dialog = Adw.AlertDialog(heading=_("Remove %s?") % app.name,
                                  body=app.remove_note_text() or _("It is removed from this computer for every user. "
                                                                   "Your documents and other files stay."))
@@ -836,6 +840,7 @@ class MainWindow(Adw.ApplicationWindow):
                 remove()
 
         dialog.connect("response", answered)
+        asked_removal(self, dialog)
         dialog.present(self)
 
     def _remember_removed(self, app: App) -> None:
@@ -1066,6 +1071,11 @@ class MainWindow(Adw.ApplicationWindow):
             toast.connect("button-clicked", lambda _toast: self._report_failure(app, action, results))
         elif action == "install" and (launcher := self.catalog_launcher(app)):
             toast.set_button_label(_("Open"))
+            # Round 2: the desktop's notification may be gone in seconds (Xfce's after 5 s), so when the user was
+            # elsewhere this toast is the sure way to Open: it stays until dismissed or used. Seen as it came, it goes
+            # (the page beneath has Open too).
+            if not self.is_active():
+                toast.set_timeout(0)
             toast.connect("button-clicked", lambda _toast: self._launch(launcher, app_reports.subject_of_app(app)))
         return toast
 

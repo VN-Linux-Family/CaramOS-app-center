@@ -1,3 +1,4 @@
+import os
 import shutil
 import tempfile
 import unittest
@@ -305,8 +306,13 @@ class DesktopFilesTest(unittest.TestCase):
         self.assertTrue(item.enabled)
         self.assertTrue(df.is_app(item))
         self.assertEqual(["mintwelcome.desktop"], [i.file_name for i in df.startup_groups([item], self.tmp).apps])
-        df.set_autostart(item, False, self.user, CINNAMON, home=home)
+        old_umask = os.umask(0o002)   # a desktop session's
+        try:
+            df.set_autostart(item, False, self.user, CINNAMON, home=home)
+        finally:
+            os.umask(old_umask)
         self.assertTrue(flag.is_file())
+        self.assertEqual(0o644, flag.stat().st_mode & 0o777)   # round 2: it was 0664
         self.assertEqual([], list(self.user.iterdir()))   # no file of its own: the box's file says it
         (item,) = scan()
         self.assertFalse(item.enabled)

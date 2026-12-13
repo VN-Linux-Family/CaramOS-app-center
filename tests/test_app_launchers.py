@@ -59,6 +59,8 @@ class NotifyOpenTests(unittest.TestCase):
             self.assertIn("--wait", asked[0])
             self.assertEqual(["CaramOS App Center", "Telegram is installed"], asked[0][-2:])
             self.assertTrue(any(a.startswith("open=") for a in asked[0]))
+            # Round 2: Xfce's daemon hid it after 5 s; it takes the program's time.
+            self.assertEqual("60000", asked[0][asked[0].index("--expire-time") + 1])
         self.assertEqual(2, notify_open.main([]))
 
 

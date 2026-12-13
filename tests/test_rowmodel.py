@@ -124,6 +124,16 @@ class ButtonTest(unittest.TestCase):
         catalog = entry("catalog:zalo-full", "Zalo", origin=Origin.CATALOG, packages=(), appimage="/x", catalog_id="zalo-full")
         self.assertEqual({"reinstall", "remove"}, rowmodel.possible_actions(catalog, home="/home/a"))
 
+    def test_a_web_app_has_no_reinstall(self) -> None:
+        # Round 2: TheColor.com offered Reinstall; its launcher is all there is.
+        web = entry("catalog:thecolor", "TheColor.com", origin=Origin.CATALOG, packages=(), catalog_id="thecolor",
+                    kind=Kind.WEB, launchers=("caramos-web-thecolor.desktop",))
+        self.assertTrue(rowmodel.is_web_app(web))
+        self.assertEqual({"open", "remove"}, rowmodel.possible_actions(web, home="/home/a"))
+        recipe = entry("catalog:zed", "Zed", origin=Origin.CATALOG, packages=(), catalog_id="zed",
+                       launchers=("dev.zed.Zed.desktop",))
+        self.assertIn("reinstall", rowmodel.possible_actions(recipe, home="/home/a"))
+
     def test_an_appimage_the_catalog_does_not_own_is_removed_only_from_the_home_folder(self) -> None:
         # Ruling R61: useractions.remove_user_appimage removes only an AppImage inside the home folder, and no helper
         # verb removes one elsewhere, so no Remove button for it; its Details still show the file.
@@ -202,6 +212,17 @@ class ListTest(unittest.TestCase):
         self.assertEqual(["deb:firefox"], self.ids(filter_key="autostart", autostart_on={"deb:firefox"}))
         self.assertEqual(["deb:mystery"], self.ids(filter_key="running", running={"deb:mystery"}))
         self.assertEqual(["deb:firefox", "deb:mystery"], self.ids(hidden={"deb:nginx"}))
+
+    def test_running_now_leaves_out_the_system_s_services_and_session_parts(self) -> None:
+        # Round 2: "Trình đăng nhập" (lightdm, Xorg in its service) and Cinnamon's helpers were on Running now.
+        login = entry("deb:lightdm", "Login manager", kind=Kind.SERVICE, tab=Tab.SYSTEM, section="services")
+        helper = entry("deb:csd", "Cinnamon settings", kind=Kind.SESSION, tab=Tab.SYSTEM, section="session")
+        desktop = entry("deb:cinnamon", "Cinnamon", kind=Kind.SETTINGS, tab=Tab.SYSTEM, section="settings")
+        nginx = entry("deb:nginx", "nginx", kind=Kind.SERVICE, tab=Tab.YOURS, section="background")
+        found = rowmodel.filter_entries([login, helper, desktop, nginx, self.firefox], tab=Tab.YOURS,
+                                        filter_key="running", query="", autostart_on=set(), hidden=set(),
+                                        running={"deb:lightdm", "deb:csd", "deb:cinnamon", "deb:nginx", "deb:firefox"})
+        self.assertEqual({"deb:cinnamon", "deb:nginx", "deb:firefox"}, {e.id for e in found})
 
     def test_quiet_services_hidden(self) -> None:
         def service(id: str, units: tuple[str, ...]) -> Entry:

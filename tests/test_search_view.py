@@ -1891,6 +1891,11 @@ class WindowSearchTests(GtkCase):
         with patch.object(self.window, "catalog_launcher", lambda app_: "org.telegram.desktop.desktop"):
             toast = self.window._result_toast(app, "install", {"telegram": (True, "")})
         self.assertEqual("Open", toast.get_button_label())
+        self.assertEqual(0, toast.get_timeout())   # round 2: user elsewhere (the test window is not active), it stays
+        with patch.object(self.window, "catalog_launcher", lambda app_: "org.telegram.desktop.desktop"), \
+                patch.object(self.window, "is_active", lambda: True):
+            seen = self.window._result_toast(app, "install", {"telegram": (True, "")})
+        self.assertEqual(6, seen.get_timeout())   # seen as it came: it goes
         with patch.object(self.window, "catalog_launcher", lambda app_: ""):
             toast = self.window._result_toast(app, "install", {"telegram": (True, "")})
         self.assertIsNone(toast.get_button_label())

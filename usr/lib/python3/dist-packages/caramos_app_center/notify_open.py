@@ -12,6 +12,9 @@ import sys
 from collections.abc import Callable
 
 WAIT = 12 * 60 * 60   # notify-send waits until the notification is clicked or closed
+# How long the notification stays on screen, for the daemons that take the program's word (xfce4-notifyd lets it
+# override its own 5-10 s; round 2: Open was gone before it could be clicked). Cinnamon keeps it in its tray list.
+EXPIRE_MS = 60 * 1000
 
 
 def launch(desktop_id: str) -> bool:
@@ -53,6 +56,7 @@ def main(argv: list[str], *, run: Callable[..., subprocess.CompletedProcess] = s
 
     try:
         result = run([tool, "--app-name", _("CaramOS App Center"), "--icon", "caramos-app-center",
+                      "--urgency", "normal", "--expire-time", str(EXPIRE_MS),
                       "--action", "open=" + _("Open"), "--wait", title, body],
                      capture_output=True, text=True, timeout=WAIT)
     except (OSError, subprocess.SubprocessError):
