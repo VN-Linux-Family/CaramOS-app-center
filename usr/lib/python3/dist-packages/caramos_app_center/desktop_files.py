@@ -74,6 +74,9 @@ class AutostartItem:
     # The system's own file starts it, whatever this account's file says: False where the system ships it switched
     # off (CaramOS Xfce's colour profiles, in /etc/xdg/caramos-xfce/autostart) or has no file of that name.
     system_enabled: bool = True
+    # An app whose own window switches it at login with a file under the home folder (OWN_FLAG): whether only that
+    # file stops it (its autostart file starts it). enabled is False when either stops it.
+    flagged: bool = False
 
 
 def parse_desktop(text: str) -> dict[str, str]:
@@ -279,9 +282,11 @@ def _starts(fields: dict[str, str], names: list[str]) -> bool:
 
 
 def scan_autostart(system_dir: Path | Sequence[Path], user_dir: Path, names: list[str],
-                   lang: str) -> list[AutostartItem]:
-    """system_dir: the system's autostart folder, or its folders with the first one winning (autostart_dirs)."""
+                   lang: str, *, home: Path | None = None) -> list[AutostartItem]:
+    """system_dir: the system's autostart folder, or its folders with the first one winning (autostart_dirs). home: the
+    home folder of OWN_FLAG's files (the one of user_dir, ~/.config/autostart, when not given)."""
 
+    home = home or user_dir.parent.parent
     system_dirs = _system_dirs(system_dir)
     file_names: set[str] = set()
     for base in (*system_dirs, user_dir):
@@ -299,6 +304,7 @@ def scan_autostart(system_dir: Path | Sequence[Path], user_dir: Path, names: lis
             continue
         hidden = _true(fields.get("Hidden", ""))
         enabled = _starts(fields, names)
+        flagged = file_name in OWN_FLAG and enabled and (home / OWN_FLAG[file_name]).exists()
         items.append(
             AutostartItem(
                 file_name=file_name,
@@ -306,7 +312,7 @@ def scan_autostart(system_dir: Path | Sequence[Path], user_dir: Path, names: lis
                 comment=localized_value(fields, "Comment", lang),
                 icon=fields.get("Icon", ""),
                 exec=fields.get("Exec", ""),
-                enabled=enabled,
+                enabled=enabled and not flagged,
                 system_path=str(system_paths[0]) if system_paths else "",
                 user_path=str(user_dir / file_name) if in_user else "",
                 ours=in_user and _true(fields.get(OVERRIDE_KEY, "")),
@@ -315,6 +321,7 @@ def scan_autostart(system_dir: Path | Sequence[Path], user_dir: Path, names: lis
                 hidden=hidden,
                 hidden_system_paths=tuple(str(path) for path in system_paths[1:]),
                 system_enabled=system is not None and _starts(system, names),
+                flagged=flagged,
             )
         )
     return items
@@ -328,6 +335,13 @@ def is_xfce(names: list[str]) -> bool:
 # they quit at once otherwise. File name -> the GSettings schema and key of that setting.
 OWN_SETTING = {"sticky.desktop": ("org.x.sticky", "autostart"),
                "warpinator-autostart.desktop": ("org.x.warpinator.preferences", "autostart")}
+
+
+# Apps whose own window has a "show at startup" box that writes a file: their switch is that file, so the box and the
+# switch always agree. Linux Mint's Welcome Screen says NoDisplay=true, yet it is an app a person may switch off (owner
+# check 13/12, by the role rule of 12/12). File name -> the file under the home folder whose presence stops it
+# (mintwelcome-launcher runs mintwelcome only without it).
+OWN_FLAG = {"mintwelcome.desktop": ".linuxmint/mintwelcome/norun.flag"}
 
 
 def own_setting(item: AutostartItem) -> tuple[str, str, bool] | None:
@@ -406,6 +420,8 @@ def system_role(item: AutostartItem) -> str:
 def is_system_part(item: AutostartItem) -> bool:
     """A part of the system (it has no quick switch), not an app."""
 
+    if item.file_name in OWN_FLAG:
+        return False
     return item.no_display or bool(system_role(item))
 
 
@@ -483,10 +499,23 @@ def _write_atomic(path: Path, text: str) -> None:
         raise
 
 
-def set_autostart(item: AutostartItem, enabled: bool, user_dir: Path, names: list[str]) -> None:
+def set_autostart(item: AutostartItem, enabled: bool, user_dir: Path, names: list[str], *,
+                  home: Path | None = None) -> None:
     """Switch an item as the session's own Startup Applications would (the module's docstring). names: the session's
-    desktop names (desktop_names)."""
+    desktop names (desktop_names). home: the home folder of OWN_FLAG's files (user_dir's, ~/.config/autostart, when
+    not given)."""
 
+    if item.file_name in OWN_FLAG:
+        # The app's own box: off writes its file, on takes it away, and the autostart file's switch too when that
+        # also stops it (Mint's Startup Applications, App Center 1.0 to 1.3).
+        flag = (home or user_dir.parent.parent) / OWN_FLAG[item.file_name]
+        if not enabled:
+            flag.parent.mkdir(parents=True, exist_ok=True)
+            flag.touch()
+            return
+        flag.unlink(missing_ok=True)
+        if item.flagged:
+            return
     target = user_dir / item.file_name
     if enabled and item.ours:
         try:

@@ -150,7 +150,8 @@ class GroupsByRoleTests(unittest.TestCase):
     def test_cinnamon_only_the_persons_apps_have_a_switch(self):
         self.load("cinnamon")
         apps, settings, system = self.groups(CINNAMON)
-        self.assertEqual(["flameshot.desktop"], apps)
+        # The Welcome Screen says NoDisplay=true, yet a person may switch it off (owner check 13/12).
+        self.assertEqual(["flameshot.desktop", "mintwelcome.desktop"], apps)
         self.assertEqual(["orca-autostart.desktop", "sticky.desktop", "warpinator-autostart.desktop"], settings)
         # Mint's list shows these with a switch; switching one off loses the Bluetooth icon, the tray icons, the SSH
         # agent, the update notices, System Reports or the NVIDIA switch.
@@ -163,7 +164,8 @@ class GroupsByRoleTests(unittest.TestCase):
     def test_xfce_only_the_persons_apps_have_a_switch(self):
         self.load("xfce")
         apps, settings, system = self.groups(XFCE)
-        self.assertEqual(["flameshot.desktop"], apps)   # Hidden=true: listed, switched off, as in Session and Startup
+        # flameshot says Hidden=true: listed, switched off, as in Session and Startup.
+        self.assertEqual(["flameshot.desktop", "mintwelcome.desktop"], apps)
         self.assertEqual(["sticky.desktop", "warpinator-autostart.desktop"], settings)
         for name in ("xfsettingsd", "xiccd", "blueman", "print-applet", "xfce4-power-manager", "xfce4-notifyd",
                      "light-locker", "xscreensaver", "mintupdate", "mintreport", "xapp-sn-watcher", "nvidia-prime"):
@@ -190,7 +192,8 @@ class GroupsByRoleTests(unittest.TestCase):
         (self.user / "caramos-own.desktop").write_text("[Desktop Entry]\nType=Application\nName=Mine\nExec=mine\n",
                                                        encoding="utf-8")
         apps = self.groups(CINNAMON)[0]
-        self.assertEqual(["caramos-own.desktop", "dropbox.desktop", "flameshot.desktop", "zalo.desktop"], apps)
+        self.assertEqual(["caramos-own.desktop", "dropbox.desktop", "flameshot.desktop", "mintwelcome.desktop",
+                          "zalo.desktop"], apps)
         self.assertEqual("", df.system_role(self.item(CINNAMON, "dropbox.desktop")))
 
     def test_xfces_tips_and_clipboard_history_are_apps(self):
@@ -199,7 +202,7 @@ class GroupsByRoleTests(unittest.TestCase):
             (self.system / f"{name}.desktop").write_text(f"[Desktop Entry]\nType=Application\nName={name}\n"
                                                          f"Exec={name}\n", encoding="utf-8")
         apps, _settings, system = self.groups(XFCE)
-        self.assertEqual(["flameshot.desktop", "xfce4-clipman-plugin-autostart.desktop",
+        self.assertEqual(["flameshot.desktop", "mintwelcome.desktop", "xfce4-clipman-plugin-autostart.desktop",
                           "xfce4-tips-autostart.desktop"], apps)
         self.assertIn("xfce4-screensaver.desktop", system)
 
@@ -211,7 +214,7 @@ class GroupsByRoleTests(unittest.TestCase):
         items = self.scan(CINNAMON)
         apps = sorted(i.file_name for i in items if df.is_app(i))
         self.assertEqual(apps, self.groups(CINNAMON)[0])
-        self.assertEqual(["flameshot.desktop", "zalo.desktop"], apps)
+        self.assertEqual(["flameshot.desktop", "mintwelcome.desktop", "zalo.desktop"], apps)
         self.assertFalse(df.is_app(self.item(CINNAMON, "blueman.desktop")))
         self.assertFalse(df.is_app(self.item(CINNAMON, "sticky.desktop")))
 

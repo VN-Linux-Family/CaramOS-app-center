@@ -292,6 +292,40 @@ class DesktopFilesTest(unittest.TestCase):
         df.set_autostart(item, True, self.user, CINNAMON)   # and it can be switched on again
         self.assertTrue(next(i for i in self.autostart() if i.file_name == "autostart-sample.desktop").enabled)
 
+    def test_the_welcome_screen_is_an_app_switched_by_its_own_box(self):
+        # Owner check 13/12 (role rule of 12/12): Linux Mint's Welcome Screen sits among the parts of the system because
+        # its file says NoDisplay=true, yet a person may switch it off. Its switch is the file its own "Show this
+        # dialog at startup" box writes, so the two always agree.
+        self.put(self.system, "mintwelcome.desktop", "[Desktop Entry]\nType=Application\nName=mintwelcome\n"
+                                                     "Exec=mintwelcome-launcher\nNoDisplay=true\n")
+        home = self.tmp / "home"
+        flag = home / ".linuxmint/mintwelcome/norun.flag"
+        scan = lambda: df.scan_autostart(self.system, self.user, CINNAMON, "vi", home=home)
+        (item,) = scan()
+        self.assertTrue(item.enabled)
+        self.assertTrue(df.is_app(item))
+        self.assertEqual(["mintwelcome.desktop"], [i.file_name for i in df.startup_groups([item], self.tmp).apps])
+        df.set_autostart(item, False, self.user, CINNAMON, home=home)
+        self.assertTrue(flag.is_file())
+        self.assertEqual([], list(self.user.iterdir()))   # no file of its own: the box's file says it
+        (item,) = scan()
+        self.assertFalse(item.enabled)
+        self.assertEqual(["mintwelcome.desktop"], [i.file_name for i in df.startup_groups([item], self.tmp).apps])
+        df.set_autostart(item, True, self.user, CINNAMON, home=home)
+        self.assertFalse(flag.exists())
+        self.assertEqual([], list(self.user.iterdir()))
+        self.assertTrue(scan()[0].enabled)
+        # Switched off another way (Mint's Startup Applications, an old App Center): on takes both away.
+        self.put(self.user, "mintwelcome.desktop", "[Desktop Entry]\nType=Application\nName=mintwelcome\n"
+                                                   "Exec=mintwelcome-launcher\nNoDisplay=true\nHidden=true\n")
+        flag.parent.mkdir(parents=True, exist_ok=True)
+        flag.touch()
+        (item,) = scan()
+        self.assertFalse(item.enabled)
+        df.set_autostart(item, True, self.user, CINNAMON, home=home)
+        self.assertFalse(flag.exists())
+        self.assertTrue(scan()[0].enabled)
+
     def test_set_autostart_on_removes_only_our_override(self):
         self.put(self.system, "autostart-sample.desktop")
         (item,) = self.autostart()

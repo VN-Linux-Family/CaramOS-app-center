@@ -200,7 +200,7 @@ def _collect(*, catalog: Catalog, home: Path, environ: Mapping[str, str], run: R
     def autostart() -> list[AutostartItem]:
         config = Path(environ.get("XDG_CONFIG_HOME") or home / ".config")
         system = [_rooted(root, d) for d in desktop_files.autostart_dirs(environ)]
-        found = desktop_files.scan_autostart(system, config / "autostart", names, lang)
+        found = desktop_files.scan_autostart(system, config / "autostart", names, lang, home=home)
         return [replace(item, system_path=_unrooted(root, item.system_path),
                         hidden_system_paths=tuple(_unrooted(root, p) for p in item.hidden_system_paths),
                         user_path=_unrooted(root, item.user_path)) for item in found]
