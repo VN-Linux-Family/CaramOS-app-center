@@ -630,6 +630,39 @@ class HelpOthersFindTests(GtkCase, TempHome):
         self.assertEqual(("POST", "/api/resend-verify?lang=en", None, "tok-1"), site.calls[-1])
 
 
+@NEEDS_DISPLAY   # ui.listspage imports Adw, which CI's unit-test job has not
+class BackupNameTests(unittest.TestCase):
+    """Owner check 13/12: the lab's computers, made from one disk image, all saved as "caramos-disk"."""
+
+    def backup(self, **fields) -> Backup:
+        values = {"id": ID1, "label": "caramos-disk", "app_count": 4, "edition": "cinnamon", "caramos": "1.5.4",
+                  "created": "2026-12-13 07:05:00"}
+        return Backup(**{**values, **fields})
+
+    def test_the_name_says_edition_and_when(self) -> None:
+        from datetime import datetime, timedelta, timezone
+
+        from caramos_app_center.ui.listspage import backup_title, short_when
+
+        vn = timezone(timedelta(hours=7))
+        later = datetime(2026, 12, 20, 9, 0, tzinfo=vn)
+        self.addCleanup(time.tzset)
+        with patch.dict(os.environ, {"TZ": "Asia/Ho_Chi_Minh"}):
+            time.tzset()
+            self.assertEqual("caramos-disk, Cinnamon, 13/12 14:05", backup_title(self.backup(), later))
+            self.assertEqual("caramos-disk, Xfce, 14:05 today",
+                             backup_title(self.backup(edition="xfce"), datetime(2026, 12, 13, 20, 0, tzinfo=vn)))
+            self.assertEqual("13/12/2026 14:05", short_when("2026-12-13 07:05:00", datetime(2027, 1, 2, tzinfo=vn)))
+            self.assertEqual("A computer, 13/12 14:05", backup_title(self.backup(label="", edition=""), later))
+
+    def test_the_computer_in_use_says_so(self) -> None:
+        from caramos_app_center.ui.listspage import backup_about
+
+        mine = self.backup(device="d" * 32, auto=True)
+        self.assertEqual("The computer you are using, Automatic, 4 apps, CaramOS 1.5.4", backup_about(mine, "d" * 32))
+        self.assertEqual("Automatic, 4 apps, CaramOS 1.5.4", backup_about(mine, "e" * 32))
+        self.assertEqual("4 apps, CaramOS 1.5.4", backup_about(self.backup(), ""))
+
 
 @NEEDS_DISPLAY
 class BackUpToAccountTests(GtkCase, TempHome):
@@ -682,7 +715,7 @@ class BackUpToAccountTests(GtkCase, TempHome):
         self.state.set(signed_in())
         wait_for(lambda: view.backups is not None)
         self.assertNotIn("Sign in", self.buttons(view))
-        self.assertIn("may-ke-toan", self.labels(view))
+        self.assertTrue(any(t.startswith("may-ke-toan, Xfce, ") for t in self.labels(view)), self.labels(view))
 
     def test_the_backups_of_the_account_install_and_delete(self) -> None:
         content = {"format": "caramos-apps", "version": 1, "exported": "2026-12-12T09:00:00", "caramos": "1.5.4.7",
@@ -693,8 +726,8 @@ class BackUpToAccountTests(GtkCase, TempHome):
         view = self.view(site, signed_in())
         wait_for(lambda: view.backups is not None)
         labels = self.labels(view)
-        self.assertTrue(any(t.startswith("3 apps, ") and t.endswith(", CaramOS 1.5.4.7 Xfce") for t in labels),
-                        labels)
+        self.assertIn("3 apps, CaramOS 1.5.4.7", labels)
+        self.assertTrue(any(t.startswith("may-ke-toan, Xfce, 12/12") for t in labels), labels)
         self.assertTrue(any("lan@example.com, newest first" in t for t in labels))
         self.click(view, "Install…")
         wait_for(lambda: self.installed)
@@ -891,7 +924,7 @@ class AutoBackUpRunTests(GtkCase, TempHome):
         view.refresh()
         wait_for(lambda: view.backups is not None)
         self.assertFalse(view.auto_row.get_active())
-        self.assertTrue(any(t.startswith("Automatic, 2 apps, ") for t in self.labels(view)), self.labels(view))
+        self.assertIn("Automatic, 2 apps, CaramOS 1.5.4.7", self.labels(view))
         view.auto_row.set_active(True)
         self.assertEqual([True], turned)
         auto_backup.switched(True, signed_in())

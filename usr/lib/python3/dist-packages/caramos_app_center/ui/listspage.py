@@ -30,12 +30,39 @@ def when_text(created: str) -> str:
     return moment.astimezone().strftime("%d/%m/%Y %H:%M")
 
 
-def backup_about(backup: Backup) -> str:
+def short_when(created: str, now: datetime.datetime | None = None) -> str:
+    """The site's time in this computer's time, short: "13/12 14:05", "14:05 today", the year only when it is not
+    this one."""
+
+    try:
+        moment = datetime.datetime.strptime(created, "%Y-%m-%d %H:%M:%S").replace(tzinfo=datetime.timezone.utc)
+    except ValueError:
+        return created
+    moment = moment.astimezone()
+    now = (now or datetime.datetime.now().astimezone()).astimezone(moment.tzinfo)
+    clock = moment.strftime("%H:%M")
+    if moment.date() == now.date():
+        return _("%s today") % clock
+    return moment.strftime("%d/%m " if moment.year == now.year else "%d/%m/%Y ") + clock
+
+
+def backup_title(backup: Backup, now: datetime.datetime | None = None) -> str:
+    """The computer's name, its edition and when: computers made from one disk image (a school lab) all have the same
+    name, so the name alone does not tell their backups apart (owner check 13/12: every row said "caramos-disk")."""
+
     edition = {"cinnamon": "Cinnamon", "xfce": "Xfce"}.get(backup.edition, "")
-    system = " ".join(part for part in ("CaramOS", backup.caramos, edition) if part) if backup.caramos else ""
-    parts = [_("Automatic") if backup.auto else "",
-             ngettext("%d app", "%d apps", backup.app_count) % backup.app_count, when_text(backup.created), system]
+    parts = [backup.label or _("A computer"), edition, short_when(backup.created, now) if backup.created else ""]
     return ", ".join(part for part in parts if part)   # DESIGN.md: words with commas, never joined with "·"
+
+
+def backup_about(backup: Backup, here: str = "") -> str:
+    """here: this computer's device_id; its own backups say so."""
+
+    parts = [_("The computer you are using") if here and backup.device == here else "",
+             _("Automatic") if backup.auto else "",
+             ngettext("%d app", "%d apps", backup.app_count) % backup.app_count,
+             f"CaramOS {backup.caramos}" if backup.caramos else ""]
+    return ", ".join(part for part in parts if part)
 
 
 def _fact(title: str, about: str) -> Adw.ActionRow:
@@ -228,8 +255,9 @@ class ListsView(Gtk.Box):
             auto.connect("notify::active", lambda row, _spec: self.on_auto(row.get_active()))
             self.auto_row = auto
             listbox.append(auto)
+        here = auto_backup.device_id() if self.backups else ""
         for backup in self.backups or []:
-            listbox.append(self._backup_row(backup))
+            listbox.append(self._backup_row(backup, here))
         if self.loading and self.backups is None:
             description = _("Asking the apps site…")
         elif self.backups_error is not None:
@@ -241,9 +269,9 @@ class ListsView(Gtk.Box):
                 state.account.email
         self.account_box.append(section(_("In your account"), listbox, description=description))
 
-    def _backup_row(self, backup: Backup) -> Adw.ActionRow:
-        row = Adw.ActionRow(title=GLib.markup_escape_text(backup.label or _("A computer")),
-                            subtitle=GLib.markup_escape_text(backup_about(backup)), subtitle_lines=2)
+    def _backup_row(self, backup: Backup, here: str = "") -> Adw.ActionRow:
+        row = Adw.ActionRow(title=GLib.markup_escape_text(backup_title(backup)),
+                            subtitle=GLib.markup_escape_text(backup_about(backup, here)), subtitle_lines=2)
         row.add_prefix(Gtk.Image(icon_name="emblem-synchronizing-symbolic" if backup.auto else "computer-symbolic",
                                  pixel_size=24, valign=Gtk.Align.CENTER))
         install = Gtk.Button(label=_("Install…"), valign=Gtk.Align.CENTER)
