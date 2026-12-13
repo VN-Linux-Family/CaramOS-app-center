@@ -677,6 +677,24 @@ class WindowShellTests(unittest.TestCase):
         view._on_event({"event": "done", "id": "firefox", "ok": False, "error": "no space"})
         self.assertEqual([0, 25, 50, 75, 100], reported)
 
+    def test_the_menu_button_has_no_tooltip_while_its_menu_is_open(self) -> None:
+        # Owner check 13/12 (round 1): "Menu" showed over About, as the account button's over Sign out (#77).
+        sidebar = self.window().sidebar
+        menu, = [w for w in self.descendants(sidebar) if isinstance(w, self.Gtk.MenuButton)]
+        self.assertEqual("Menu", menu.get_tooltip_text())
+        menu.set_active(True)
+        self.assertIsNone(menu.get_tooltip_text())
+        menu.set_active(False)
+        self.assertEqual("Menu", menu.get_tooltip_text())
+
+    def descendants(self, widget) -> list:
+        found = [widget]
+        child = widget.get_first_child()
+        while child is not None:
+            found += self.descendants(child)
+            child = child.get_next_sibling()
+        return found
+
     def test_sidebar_job_bar_and_update_count(self) -> None:
         from caramos_app_center.ui.jobs import JobState
 

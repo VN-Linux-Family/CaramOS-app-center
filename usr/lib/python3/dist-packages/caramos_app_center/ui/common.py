@@ -154,6 +154,16 @@ def link_label(text: str, link_text: str, uri: str, *classes: str, tooltip: str 
     return widget
 
 
+def quiet_while_open(button: Gtk.MenuButton) -> Gtk.MenuButton:
+    """The button without its tooltip while its menu is open: the menu is the button's child, so the button's tooltip
+    showed over the menu's items (owner check 13/12: "Menu" over About, as the account button's over Sign out)."""
+
+    text = button.get_tooltip_text()
+    button.connect("notify::active", lambda button, _pspec: button.set_tooltip_text(
+        None if button.get_active() else text))
+    return button
+
+
 def theme_icon(*names: str) -> Gio.Icon:
     """The first of the names the icon theme has. GTK looks for every name in a theme before it looks in the themes
     that theme inherits, so with all the names at once a fallback the theme draws beats an app's own icon that only
