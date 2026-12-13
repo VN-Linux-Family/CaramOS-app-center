@@ -31,7 +31,7 @@ import zipfile
 from pathlib import Path
 
 from . import latest
-from .spec import APPS_DIR, COMMAND_DIR, STATE_DIR, VENDOR_FILE_DIRS, Spec
+from .spec import APPS_DIR, COMMAND_DIR, DEB_RE, SPEC_DIR, STATE_DIR, VENDOR_FILE_DIRS, Spec, SpecError, load
 from .system import (APT_GET, MARK, Context, RecipeError, apt_get, apt_installed, check_key, check_sha256, check_sha512,
                      forget_state, install_needs, is_ours, key_in_use, read_state, remove_config_files, remove_launcher,
                      remove_path, same_uri, set_debconf, sources_with, write_config_files, write_file, write_launcher,
@@ -41,6 +41,7 @@ APPIMAGE_MIN_BYTES = 1024 * 1024
 MAX_MEMBERS = 100_000
 MAX_UNPACKED = 8 * 1024 * 1024 * 1024
 FLATPAK = "flatpak"
+NPM_NEEDS = ("nodejs", "npm")   # what the npm kind installs when missing
 
 
 # --- the parts more than one kind uses
@@ -74,7 +75,10 @@ def _finish(ctx: Context, spec: Spec, **state: object) -> None:
     before = read_state(ctx, spec)
     files = write_config_files(ctx, spec, before)
     write_launcher(ctx, spec)
-    write_state(ctx, spec, files=files, **state)
+    # What an earlier install added stays the app's to give back (an update finds it installed already).
+    added = [name for name in before.get("needs_added", []) if isinstance(name, str)]
+    added += [name for name in ctx.needs_added if name not in added]
+    write_state(ctx, spec, files=files, needs_added=added, **state)
     ctx.progress(100)
     ctx.say(f"{spec.name} is installed.")
 
@@ -88,7 +92,52 @@ def _forget(ctx: Context, spec: Spec) -> None:
     for name in spec.purge:
         if remove_path(ctx.path(name)):
             ctx.say(f"Deleted {name}")
+    release_needs(ctx, spec, state)
     forget_state(ctx, spec)
+
+
+def _needs_of(other: Spec) -> tuple[str, ...]:
+    return (*other.needs, *(NPM_NEEDS if other.npm is not None else ()))
+
+
+def _other_needs(ctx: Context, spec: Spec) -> dict[str, str] | None:
+    """What the other installed recipes need: package -> the app's name; None when the spec of one cannot be read (it
+    may need anything)."""
+
+    directory = ctx.path(STATE_DIR)
+    found: dict[str, str] = {}
+    for path in sorted(directory.glob("*.json")) if directory.is_dir() else []:
+        if path.stem == spec.recipe:
+            continue
+        try:
+            other = load(ctx.path(SPEC_DIR / f"{path.stem}.json"))
+        except (SpecError, OSError, ValueError):
+            return None
+        for name in _needs_of(other):
+            found.setdefault(name, other.name)
+    return found
+
+
+def release_needs(ctx: Context, spec: Spec, state: dict) -> None:
+    """The Ubuntu packages the install added for the app (state needs_added) are marked automatic when it goes, as
+    apt marks what a package pulls in: Clean up (apt-get autoremove) can take them then, unless something still needs
+    them. Not at install, where nothing depends on them and autoremove would take them from the app. One that was on
+    the computer before the app stays as it was, so does one another installed recipe needs."""
+
+    added = [name for name in state.get("needs_added", []) if isinstance(name, str) and DEB_RE.match(name)]
+    added = [name for name in added if apt_installed(ctx, name)]
+    if not added:
+        return
+    others = _other_needs(ctx, spec)
+    if others is None:
+        ctx.say(f"{', '.join(added)} stay: an installed app's recipe could not be read")
+        return
+    for name in added:
+        if name in others:
+            ctx.say(f"{name} stays: {others[name]} needs it")
+    give = [name for name in added if name not in others]
+    if give and ctx.run(["apt-mark", "auto", *give], capture=True).returncode == 0:
+        ctx.say(f"Clean up can remove {', '.join(give)} now: no app of the App Center needs them")
 
 
 def _remove_vendor_files(ctx: Context, spec: Spec, uri: str = "") -> None:
@@ -609,9 +658,10 @@ def install_archive(ctx: Context, spec: Spec) -> None:
 def _install_npm(ctx: Context, spec: Spec, staging: Path) -> tuple[latest.Release, str, str]:
     npm = spec.npm
     assert npm is not None
-    for package in ("nodejs", "npm"):
+    for package in NPM_NEEDS:
         if not apt_installed(ctx, package):
             apt_get(ctx, ["install", "-y", "--", package], f"apt-get could not install {package}", 3, 30)
+            ctx.needs_added.append(package)
     found = re.match(r"v(\d+)\.", ctx.run(["node", "--version"], capture=True).stdout.strip())
     if found is None or int(found.group(1)) < npm.node:
         raise RecipeError(f"{spec.name} needs Node.js {npm.node} or newer; this computer has "

@@ -46,7 +46,7 @@ The pilots are working examples: `vscode`, `claude-code` (vendor-apt), `lm-studi
 | `launcher` | The menu entry the recipe writes, `/usr/share/applications/caramos-<id>.desktop`. Leave it out when the package has its own `.desktop` file (VS Code, LM Studio, a Flatpak). Fields: `name`, `icon` (a file in `icons/`), `exec` (a path inside the app's folder, or an absolute path under `/usr/bin` or `/opt`), `args` (`%U`, `%u`, `%F` or `%f`), `terminal` (`true`: opens `x-terminal-emulator -e <exec>`), `comment` `{vi, en}`, `categories`, `mime`, `wm_class` (the window's `StartupWMClass`, so the dock groups it). |
 | `purge` | Other paths remove deletes (under `/etc/`, `/opt/`, `/var/lib/` or `/usr/share/applications/`). Never a home folder: user data stays, and the catalog's `remove_note` says where. |
 | `files` | Config files under `/etc` (`path`, `content` ending in a newline). Written only when absent, and removed only if unchanged. |
-| `needs` | Ubuntu packages the app needs (`libfuse2t64` for an AppImage). They stay after remove. |
+| `needs` | Ubuntu packages the app needs (`libfuse2t64` for an AppImage). The ones the install added (not on the computer before) are noted in the state (`needs_added`) and marked automatic when the app goes, so Clean up (autoremove) can take them; one another installed recipe needs stays. Node.js and npm of the npm kind count the same way. |
 
 The spec is checked as a whole (`recipe_kinds/spec.py`). An unknown field, an `http://` address, a path outside the
 allowed folders, or a lowercase fingerprint fails `load()`. The unit tests catch this.

@@ -79,6 +79,9 @@ class Context:
     out: Callable[[str], None] = lambda line: print(line, flush=True)
     now: Callable[[], float] = time.time
     read_key: Callable[[bytes], list[str]] = field(default=lambda data: key_fingerprints(data))
+    # The Ubuntu packages this run installed for the app that were not on the computer before (install_needs, the npm
+    # kind's Node.js): the state keeps them, and remove marks them automatic (install.release_needs).
+    needs_added: list[str] = field(default_factory=list)
 
     def path(self, absolute: str | Path) -> Path:
         text = str(absolute)
@@ -380,12 +383,14 @@ def apt_installed(ctx: Context, package: str) -> bool:
 
 
 def install_needs(ctx: Context, spec: Spec) -> None:
-    """The Ubuntu packages the app needs (libfuse2t64 for an AppImage, nodejs for npm); they stay when it goes."""
+    """The Ubuntu packages the app needs (libfuse2t64 for an AppImage). The ones that were not there are noted in
+    ctx.needs_added; apt marks them automatic when the app goes, so Clean up can take them then."""
 
     missing = [name for name in spec.needs if not apt_installed(ctx, name)]
     if missing:
         ctx.say(f"Installing what {spec.name} needs: {', '.join(missing)}")
         ctx.must([*APT_GET, "install", "-y", "--", *missing], f"apt-get could not install {', '.join(missing)}")
+        ctx.needs_added.extend(missing)
 
 
 def apt_get(ctx: Context, args: Sequence[str], what: str, start: int, end: int) -> None:
