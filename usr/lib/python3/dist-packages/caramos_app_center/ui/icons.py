@@ -1,5 +1,7 @@
-"""Icons of the apps site: fetched and decoded on a small pool of threads, at the size they are shown, and kept in
-memory, so a list draws again without decoding anything.
+"""Icons of the apps site: fetched and decoded on a small pool of threads, at the size they are shown. The pictures live
+in the disk cache (AppsApi.icon_file); in memory stay only the icons of the newest two draws of Find apps, so the list on
+screen draws again without decoding anything, and nothing of the lists before (owner 13/12: RAM holds what is on screen).
+An app's page holds its own icon while it is open.
 
 Each time Find apps draws its tiles it starts a new draw (new_draw), and its tiles ask for their icons with that draw's
 number. An icon that only older draws asked for, and that has not started, is not fetched: a new search or category
@@ -27,12 +29,15 @@ class IconLoader:
     pool."""
 
     def __init__(self, fetch: Callable[[str], Path | None], *, workers: int = 6, keep: int = 500) -> None:
-        """fetch: AppsApi.icon_file (it blocks: the download into the disk cache, or the cached file)."""
+        """fetch: AppsApi.icon_file (it blocks: the download into the disk cache, or the cached file). keep: the most
+        icons kept, whatever the draws."""
 
         self._fetch = fetch
         self._keep = keep
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="icons")
         self._textures: OrderedDict[tuple[str, int], Gdk.Texture] = OrderedDict()
+        # For each icon a draw asked for, the newest draw that did: kept while that draw is one of the newest two.
+        self._drawn: dict[tuple[str, int], int] = {}
         self._waiting: dict[tuple[str, int], list[Callable[[Gdk.Texture], None]]] = {}
         # For each waiting icon, the newest draw that asked for it (math.inf when something outside the draws did).
         # The pool reads it when an icon's turn comes; only the main loop changes it.
@@ -43,6 +48,9 @@ class IconLoader:
         """A list of icons is drawn again: the number its loads give (load's draw)."""
 
         self._draw += 1
+        for key in [key for key, drawn in self._drawn.items() if drawn < self._draw - 1]:
+            del self._drawn[key]
+            self._textures.pop(key, None)
         return self._draw
 
     def load(self, url: str, size: int, scale: int, on_ready: Callable[[Gdk.Texture], None], *,
@@ -54,6 +62,8 @@ class IconLoader:
 
         pixels = max(1, size * scale)
         key = (url, pixels)
+        if draw is not None:
+            self._drawn[key] = max(draw, self._drawn.get(key, draw))
         texture = self._textures.get(key)
         if texture is not None:
             self._textures.move_to_end(key)
@@ -110,9 +120,10 @@ class IconLoader:
         if pixbuf is None:
             return False
         texture = Gdk.Texture.new_for_pixbuf(pixbuf)
-        self._textures[key] = texture
-        while len(self._textures) > self._keep:
-            self._textures.popitem(last=False)
+        if key in self._drawn and self._drawn[key] >= self._draw - 1:   # a tile of the newest two draws: kept
+            self._textures[key] = texture
+            while len(self._textures) > self._keep:
+                self._drawn.pop(self._textures.popitem(last=False)[0], None)
         for on_ready in callbacks:
             on_ready(texture)
         return False
