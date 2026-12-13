@@ -361,12 +361,30 @@ def _parse_categories(raw: object, lang: str) -> list[SiteCategory]:
 
 
 _TOKEN = re.compile(r"\w+[+#]*")   # a word; "c++" and "c#" stay words
+# The parts of a name written in one: "WeChat", "1Password", "RustDesk", "qBittorrent" (a capital after a small
+# letter, or letters after digits, start a part).
+_PARTS = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+")
+# A query word this long or longer may also match inside a word of a name ("torrent" in qBittorrent); a shorter one
+# matches the start of a word only (owner check 13/12: "word" listed 1Password).
+INSIDE_MIN = 5
 
 
 def _tokens(text: str) -> tuple[tuple[str, str], ...]:
     """The words of text, each as (folded, in lower case with its accents). _fold drops case and accents, đ as d."""
 
     return tuple((_fold(word), word) for word in _TOKEN.findall(unicodedata.normalize("NFC", text.casefold())))
+
+
+def name_parts(name: str) -> list[str]:
+    """The parts of the words of a name written in one, folded, when a word has more than one ("WeChat": we, chat);
+    the words themselves are _tokens'."""
+
+    found = []
+    for word in _TOKEN.findall(unicodedata.normalize("NFC", name)):
+        parts = _PARTS.findall(word)
+        if len(parts) > 1:
+            found += [_fold(part) for part in parts]
+    return found
 
 
 def _page(apps: list[SiteApp], page: int) -> SearchPage:
@@ -383,16 +401,18 @@ class _Entry:
     name: str                                # the name's folded words, joined by spaces
     words: str                               # " " + the folded words of all the texts, joined by spaces
     name_words: tuple[tuple[str, str], ...]  # _tokens of the name
-    texts: tuple[tuple[str, str], ...]       # _tokens of the name, then of the other texts
+    texts: tuple[tuple[str, str], ...]       # _tokens of the name, its name_parts, then the other texts' _tokens
+    name_all: tuple[tuple[str, str], ...] = ()   # name_words and the name's parts (name_parts)
 
     @classmethod
     def of(cls, app: SiteApp, texts: tuple[str, ...]) -> _Entry:
         """app, searched in its name, texts (its descriptions), its developer and its Flathub id."""
 
         name_words = _tokens(app.name)
-        words = name_words + _tokens(" ".join([*texts, app.developer, app.flatpak_id]))
+        parts = tuple((part, part) for part in name_parts(app.name))
+        words = name_words + parts + _tokens(" ".join([*texts, app.developer, app.flatpak_id]))
         return cls(app, " ".join(folded for folded, _ in name_words), " " + " ".join(folded for folded, _ in words),
-                   name_words, words)
+                   name_words, words, name_words + parts)
 
     def rank(self, query: tuple[tuple[str, str, bool], ...],
              phrase: str) -> tuple[bool, int, int, int, int] | None:
@@ -403,15 +423,18 @@ class _Entry:
         A word of the query matches a word of the texts that starts with it, accents ignored ("phon" finds "phòng").
         The accents typed only order the matches: "nhắn" lists "nhắn" first, then "nhận", and the apps that only
         have words written without accents ("nhanh") last. Telex shows such words while an English name is typed:
-        "zô" for "zoom", "fỉ" for "firefox". A word of 4 letters or more typed without accents also matches inside a
-        word of the name ("torrent" finds "qBittorrent", "van" does not find "Advanced"). Tiers: 0 the name, 1 the
+        "zô" for "zoom", "fỉ" for "firefox". The parts of a name written in one are words too ("chat" starts a word of
+        "WeChat"). A word of INSIDE_MIN letters or more typed without accents also matches inside a word of the name
+        ("torrent" finds "qBittorrent"; "word" does not find "1Password", "van" does not find "Advanced"). Tiers: 0 the name, 1 the
         name's start, 2 every word in the name, 3 the words together in the texts, 4 the words apart, 5 a Vietnamese
         word (one the list writes with accents somewhere) only inside a word of the name: "nhan" in "Enhancer"."""
 
         # Most apps miss a word of the query: two substring tests turn them away before the word by word walk.
-        if not all(" " + folded in self.words or (len(folded) >= 4 and folded in self.name) for folded, _, _ in query):
+        if not all(" " + folded in self.words or (len(folded) >= INSIDE_MIN and folded in self.name)
+                   for folded, _, _ in query):
             return None
         names = self.name_words
+        name_all = self.name_all or names
         whole = exact = conflicts = 0
         in_name, chance = True, False
         for folded, typed, vietnamese in query:
@@ -424,7 +447,7 @@ class _Entry:
                         best = found
                         if found == (True, True, accents):   # nothing matches better
                             break
-            inside = not accents and len(folded) >= 4 and any(folded in word for word, _ in names)
+            inside = not accents and len(folded) >= INSIDE_MIN and any(folded in word for word, _ in names)
             if best is None:
                 if not inside:
                     return None
@@ -433,7 +456,7 @@ class _Entry:
                 conflicts += not best[0]
                 whole += best[1]
                 exact += best[2]
-            if not ((inside and not vietnamese) or any(word.startswith(folded) for word, _ in names)):
+            if not ((inside and not vietnamese) or any(word.startswith(folded) for word, _ in name_all)):
                 in_name = False
         last = len(query) - 1
         if chance:
@@ -1106,21 +1129,22 @@ _WORDS = re.compile(r"[a-z0-9]+")
 
 
 def catalog_matches(catalog: Catalog, query: str) -> list[App]:
-    """The catalog's apps whose name, id or summary holds the query, ignoring case and accents, or whose name, id,
-    summary or keywords have a word starting with each word of the query ("quan ly hoc sinh" finds Veyon)."""
+    """The catalog's apps whose name, id or summary holds the query (INSIDE_MIN letters or more), ignoring case and
+    accents, or whose name (its parts too: "WeChat"), id, summary or keywords have a word starting with each word of the
+    query ("quan ly hoc sinh" finds Veyon; "word" does not find inside "1Password")."""
 
-    needle = _fold(query.strip())
+    needle = " ".join(_fold(query.strip()).split())
     words = _WORDS.findall(needle)
     if not needle:
         return []
     found = []
     for app in catalog.apps.values():
         haystack = _fold(" ".join([app.name, app.id, *(str(v) for v in app.summary.values())]))
-        if needle in haystack:
+        if len(needle) >= INSIDE_MIN and needle in haystack:
             found.append(app)
             continue
         more = [" ".join(v) for v in (app.keywords or {}).values()]
-        have = _WORDS.findall(_fold(" ".join([haystack, *more])))
+        have = _WORDS.findall(_fold(" ".join([haystack, *name_parts(app.name), *more])))
         if words and all(any(word_of.startswith(word) for word_of in have) for word in words):
             found.append(app)
     return found
