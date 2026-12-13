@@ -875,8 +875,9 @@ class RankingTests(unittest.TestCase):
                        ("signal", "Signal", "Nhắn tin bảo mật"))
         # "nhanh" is written without accents: last.
         self.assertEqual(["signal", "telegram", "alien-arena"], self.slugs(index, "nhắn"))
-        # Without accents: whole words first, a Vietnamese word only inside a name last.
-        self.assertEqual(["signal", "telegram", "alien-arena", "enhancer"], self.slugs(index, "nhan"))
+        # Without accents: whole words first. A word of 4 letters is not looked for inside a name (owner check 13/12),
+        # so "Enhancer" is not listed.
+        self.assertEqual(["signal", "telegram", "alien-arena"], self.slugs(index, "nhan"))
 
     def test_tien_and_lien_do_not_match_inside_english_names(self):
         index = ranked(("kpatience", "KPatience", "Trò chơi bài"), ("mmex", "MMEX", "Quản lý tiền"),
@@ -884,8 +885,9 @@ class RankingTests(unittest.TestCase):
                        ("contacts", "Contacts", "Danh bạ, liên lạc"))
         self.assertEqual(["mmex", "apps"], self.slugs(index, "tiền"))   # "tiền" first, then "tiện", against A to Z
         self.assertEqual(["contacts"], self.slugs(index, "liên"))
-        self.assertEqual(["apps", "mmex", "kpatience"], self.slugs(index, "tien"))
-        self.assertEqual(["contacts", "nextcloud"], self.slugs(index, "lien"))
+        # 4 letters: not inside a word ("KPatience"), owner check 13/12.
+        self.assertEqual(["apps", "mmex"], self.slugs(index, "tien"))
+        self.assertEqual(["contacts"], self.slugs(index, "lien"))   # not inside "Client"
 
     def test_words_written_with_the_accents_typed_come_first_and_the_others_last(self):
         index = ranked(("cockpit", "Cockpit Client", "Quản lý máy chủ"), ("coc", "Coc", "Trò chơi"),
@@ -910,6 +912,20 @@ class RankingTests(unittest.TestCase):
         self.assertEqual(["rustdesk", "notes"], self.slugs(index, "desk"))   # "desktop" in both, "desk" in one name
         # A Vietnamese word inside "Enhancer" does not count as in its name: "nhanh" matches, "nhắn" whole first.
         self.assertEqual(["telegram", "enhancer"], self.slugs(index, "nhan"))
+
+    def test_a_short_query_is_not_found_inside_a_word(self):
+        # Owner check 13/12: "word" listed 1Password. 4 letters or fewer: the start of a word only, the parts of a name
+        # written in one (WeChat, 1Password, RustDesk) counting as words.
+        index = ranked(("1password", "1Password", "Trình quản lý mật khẩu"),
+                       ("wordgrinder", "WordGrinder", "Soạn thảo văn bản"), ("rustdesk", "RustDesk", "Điều khiển từ xa"),
+                       ("wechat", "WeChat", "Nhắn tin"), ("qbittorrent", "qBittorrent", "Tải tệp"))
+        self.assertEqual(["wordgrinder"], self.slugs(index, "word"))
+        self.assertEqual(["1password"], self.slugs(index, "pass"))
+        self.assertEqual(["1password"], self.slugs(index, "password"))
+        self.assertEqual(["rustdesk"], self.slugs(index, "desk"))
+        self.assertEqual(["wechat"], self.slugs(index, "chat"))
+        self.assertEqual(["qbittorrent"], self.slugs(index, "torrent"))
+        self.assertEqual([], self.slugs(index, "rent"))
 
     def test_the_accents_typed_order_the_whole_words_then_other_accents_then_none(self):
         # Against A to Z: "Nhắn" as typed, then "Nhận" (other accents), then "nhanh" (written without accents).
@@ -1454,6 +1470,33 @@ class MergeTests(Base):
         self.assertEqual(found("oan thao"), [])   # a word's middle is not its start
         self.assertEqual(found("usb boot"), ["ventoy"])
         self.assertEqual(found("rufus"), ["ventoy"])
+
+
+    def test_a_short_query_matches_word_starts_only(self):
+        # Owner check 13/12: "word" listed 1Password. A query of 4 letters or fewer matches the start of a word; a
+        # longer one may be inside a name ("torrent" in qBittorrent).
+        found = lambda query: [a.id for a in apps_api.catalog_matches(CATALOG, query)]
+        self.assertNotIn("mongodb-compass", found("pass"))   # "compass"
+        self.assertIn("onlyoffice", found("word"))           # its keyword "word"
+        self.assertNotIn("chatbox", found("box"))
+        self.assertIn("libreoffice", found("office"))        # 6 letters: inside "LibreOffice"
+
+    def test_obvious_searches_find_the_apps(self):
+        # Owner check 13/12: "chat công ty" found Slack and Mattermost, not Zalo nor Teams; some apps had no words
+        # for what they are for.
+        found = lambda query: {a.id for a in apps_api.catalog_matches(CATALOG, query)}
+        self.assertLessEqual({"zalo-full", "teams", "slack", "mattermost", "rocketchat", "element", "webex"},
+                             found("chat công ty"))
+        self.assertLessEqual({"zalo-full", "teams", "slack"}, found("chat cong ty"))
+        for query, app in (("nghe nhạc", "spotify"), ("vpn", "openconnect"), ("anyconnect", "openconnect"),
+                           ("ghi chú", "obsidian"), ("chữ ký số", "caramos-ky-so"), ("ky so", "vgca-xeonline"),
+                           ("hóa đơn điện tử", "ky-so-da-nang"), ("scratch", "turbowarp"), ("python", "thonny"),
+                           ("toán", "geogebra"), ("tô màu", "thecolor"), ("lego", "leocad"), ("tập vẽ", "tuxpaint"),
+                           ("bài giảng điện tử", "exelearning"), ("học lập trình", "kturtle"), ("paint", "kolourpaint"),
+                           ("tập dùng chuột", "minimouse"), ("xếp hình", "polypad-tangram"), ("trò chơi", "klickety"),
+                           ("trò chơi học tập", "gcompris"), ("nhắn tin", "line"), ("gọi thoại", "discord")):
+            with self.subTest(query=query):
+                self.assertIn(app, found(query))
 
 
 class RedirectTests(unittest.TestCase):

@@ -351,7 +351,7 @@
       },
       "detect": {"zalo_flavour": "full"},
       "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Zalo.", "en": "Free of charge but closed source, under Zalo's terms."}},
-      "keywords": {"vi": ["nhắn tin", "gọi điện", "chat"], "en": ["messaging", "chat", "video call"]}
+      "keywords": {"vi": ["nhắn tin", "gọi điện", "chat", "chat công ty", "nhắn tin công việc", "zalo pc"], "en": ["messaging", "chat", "video call", "work chat", "team chat"]}
     },
     {
       "id": "line",
@@ -369,6 +369,7 @@
       },
       "size_mb": 1500,
       "website": "https://line.me/",
+      "keywords": {"vi": ["nhắn tin", "chat", "gọi điện", "line"], "en": ["messaging", "chat", "calls", "line"]},
       "install": {"recipe": "line"},
       "source": "wine",
       "detect": {"deb": "caramos-line"},
@@ -418,7 +419,7 @@
       "website": "https://telegram.org/",
       "install": {"flatpak": "org.telegram.desktop"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
-      "keywords": {"vi": ["nhắn tin", "chat"], "en": ["messaging", "chat"]}
+      "keywords": {"vi": ["nhắn tin", "chat", "chat nhóm", "kênh"], "en": ["messaging", "chat", "group chat", "channels"]}
     },
     {
       "id": "zoom",
@@ -461,7 +462,7 @@
       "website": "https://github.com/IsmaelMartinez/teams-for-linux",
       "install": {"flatpak": "com.github.IsmaelMartinez.teams_for_linux"},
       "licence": {"class": "free", "note": {"vi": "Ứng dụng mã nguồn mở, dùng miễn phí; tài khoản Microsoft Teams theo điều khoản của Microsoft.", "en": "Open source app, free to use; the Microsoft Teams account is under Microsoft's terms."}},
-      "keywords": {"vi": ["họp trực tuyến", "họp online", "microsoft teams"], "en": ["video meeting", "microsoft teams"]}
+      "keywords": {"vi": ["họp trực tuyến", "họp online", "microsoft teams", "chat công ty", "nhắn tin công việc", "teams"], "en": ["video meeting", "microsoft teams", "work chat", "team chat", "teams"]}
     },
     {
       "id": "discord",
@@ -479,6 +480,7 @@
       },
       "size_mb": 300,
       "website": "https://discord.com/",
+      "keywords": {"vi": ["nhắn tin", "chat nhóm", "gọi thoại", "cộng đồng", "game"], "en": ["chat", "voice chat", "community", "gaming"]},
       "install": {"flatpak": "com.discordapp.Discord"},
       "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Discord.", "en": "Free of charge but closed source, under Discord's terms."}}
     },
@@ -1020,6 +1022,7 @@
       },
       "size_mb": 11,
       "website": "https://www.infradead.org/openconnect/",
+      "keywords": {"vi": ["vpn", "vpn công ty", "anyconnect", "cisco", "mạng nội bộ công ty"], "en": ["vpn", "company vpn", "anyconnect", "cisco secure client"]},
       "install": {"apt": ["openconnect", "network-manager-openconnect-gnome"]},
       "detect": {"deb": "network-manager-openconnect-gnome"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
@@ -1143,6 +1146,7 @@
       },
       "size_mb": 390,
       "website": "https://www.spotify.com/",
+      "keywords": {"vi": ["nghe nhạc", "nhạc trực tuyến", "podcast", "spotify"], "en": ["music", "music streaming", "podcast", "spotify"]},
       "install": {"flatpak": "com.spotify.Client"},
       "licence": {"class": "commercial", "note": {"vi": "Miễn phí có quảng cáo, cho cá nhân nghe; gói Premium trả phí. Mã nguồn đóng. Mở nhạc cho khách ở cửa hàng, quán cà phê cần dịch vụ nhạc cho doanh nghiệp.", "en": "Free with ads for personal listening; Premium is paid. Closed source. Playing music to customers in a shop or café needs a music service for businesses."}}
     },
@@ -1162,6 +1166,7 @@
       },
       "size_mb": 670,
       "website": "https://obsidian.md/",
+      "keywords": {"vi": ["ghi chú", "sổ tay", "markdown", "quản lý kiến thức"], "en": ["notes", "markdown", "knowledge base", "obsidian"]},
       "install": {"flatpak": "md.obsidian.Obsidian"},
       "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Obsidian. Từ năm 2025 công ty dùng cũng không cần mua giấy phép.", "en": "Free of charge but closed source, under Obsidian's terms. Since 2025 companies need no licence for it either."}}
     },
@@ -1182,6 +1187,7 @@
       },
       "size_mb": 98,
       "website": "https://gcompris.net/",
+      "keywords": {"vi": ["trò chơi học tập", "học cho bé", "mầm non", "tiểu học"], "en": ["learning games", "kids", "preschool", "primary school"]},
       "install": {"apt": ["gcompris-qt"]},
       "flathub": "org.kde.gcompris",
       "detect": {"deb": "gcompris-qt"},
@@ -1203,6 +1209,7 @@
       },
       "size_mb": 276,
       "website": "https://tuxpaint.org/",
+      "keywords": {"vi": ["tập vẽ", "vẽ cho bé", "trẻ em", "tô màu"], "en": ["drawing for kids", "paint", "children"]},
       "install": {"apt": ["tuxpaint"]},
       "flathub": "org.tuxpaint.Tuxpaint",
       "detect": {"deb": "tuxpaint"},
@@ -1246,6 +1253,7 @@
       },
       "size_mb": 82,
       "website": "https://apps.kde.org/kturtle/",
+      "keywords": {"vi": ["học lập trình", "lập trình cho trẻ em", "con rùa", "logo"], "en": ["learn programming", "programming for kids", "turtle", "logo"]},
       "install": {"apt": ["kturtle"]},
       "flathub": "org.kde.kturtle",
       "detect": {"deb": "kturtle"},
@@ -1268,6 +1276,7 @@
       },
       "size_mb": 400,
       "website": "https://turbowarp.org/",
+      "keywords": {"vi": ["scratch", "học lập trình", "lập trình kéo thả", "lập trình cho trẻ em"], "en": ["scratch", "learn programming", "block programming", "programming for kids"]},
       "install": {"flatpak": "org.turbowarp.TurboWarp"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
     },
@@ -1287,6 +1296,7 @@
       },
       "size_mb": 88,
       "website": "https://thonny.org/",
+      "keywords": {"vi": ["python", "học lập trình", "lập trình python"], "en": ["python", "learn programming", "python ide"]},
       "install": {"apt": ["thonny"]},
       "flathub": "org.thonny.Thonny",
       "detect": {"deb": "thonny"},
@@ -1308,6 +1318,7 @@
       },
       "size_mb": 350,
       "website": "https://www.geogebra.org/",
+      "keywords": {"vi": ["toán", "toán học", "hình học", "vẽ đồ thị", "đại số"], "en": ["math", "maths", "geometry", "graphing", "algebra"]},
       "install": {"flatpak": "org.geogebra.GeoGebra"},
       "licence": {"class": "commercial", "note": {"vi": "Miễn phí cho học tập và dùng phi thương mại; dùng trong công ty cần mua giấy phép của GeoGebra.", "en": "Free for learning and non-commercial use; companies need a licence from GeoGebra."}}
     },
@@ -1349,6 +1360,7 @@
       },
       "size_mb": 170,
       "website": "https://apps.kde.org/klickety/",
+      "keywords": {"vi": ["trò chơi", "xếp khối", "giải đố"], "en": ["game", "puzzle", "clickomania"]},
       "install": {"apt": ["klickety"]},
       "flathub": "org.kde.klickety",
       "detect": {"deb": "klickety"},
@@ -1392,6 +1404,7 @@
       },
       "size_mb": 82,
       "website": "https://apps.kde.org/kolourpaint/",
+      "keywords": {"vi": ["tập vẽ", "vẽ tranh", "paint", "sửa ảnh"], "en": ["paint", "drawing", "image editor"]},
       "install": {"apt": ["kolourpaint"]},
       "flathub": "org.kde.kolourpaint",
       "detect": {"deb": "kolourpaint"},
@@ -1434,6 +1447,7 @@
       },
       "size_mb": 1,
       "website": "https://www.minimouse.us/",
+      "keywords": {"vi": ["tập dùng chuột", "học dùng máy tính", "trẻ em", "trò chơi"], "en": ["mouse practice", "kids", "games"]},
       "install": {"web": {"url": "https://www.minimouse.us/", "hosts": ["minimouse.us"], "block_ads": true}},
       "licence": {"class": "freeware", "note": {"vi": "Trang web miễn phí, theo điều khoản của MiniMouse.", "en": "A free website, under MiniMouse's terms."}}
     },
@@ -1453,6 +1467,7 @@
       },
       "size_mb": 1,
       "website": "https://www.thecolor.com/",
+      "keywords": {"vi": ["tô màu", "tranh tô màu", "trẻ em"], "en": ["coloring pages", "colouring", "kids"]},
       "install": {"web": {"url": "https://www.thecolor.com/", "hosts": ["thecolor.com"], "block_ads": true}},
       "licence": {"class": "freeware", "note": {"vi": "Trang web miễn phí, theo điều khoản của TheColor.com.", "en": "A free website, under TheColor.com's terms."}}
     },
@@ -1472,6 +1487,7 @@
       },
       "size_mb": 1,
       "website": "https://polypad.amplify.com/tangram",
+      "keywords": {"vi": ["tangram", "xếp hình", "toán", "giải đố"], "en": ["tangram", "puzzle", "math"]},
       "install": {"web": {"url": "https://polypad.amplify.com/tangram", "hosts": ["polypad.amplify.com"], "open": "browser"}},
       "licence": {"class": "commercial", "note": {"vi": "Miễn phí cho cá nhân, học tập và dùng phi thương mại, theo điều khoản của Amplify.", "en": "Free for personal, educational and non-commercial use, under Amplify's terms."}}
     },
@@ -1491,6 +1507,7 @@
       },
       "size_mb": 1000,
       "website": "https://www.leocad.org/",
+      "keywords": {"vi": ["lego", "lắp ghép", "stem", "robotics", "mô hình 3d"], "en": ["lego", "bricks", "stem", "robotics", "3d model"]},
       "install": {"flatpak": "org.leocad.LeoCAD"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty. Thư viện chi tiết LDraw dùng giấy phép CC BY.", "en": "Open source, free to use, also in companies. The LDraw parts library is under CC BY."}}
     },
@@ -1510,6 +1527,7 @@
       },
       "size_mb": 340,
       "website": "https://exelearning.net/",
+      "keywords": {"vi": ["bài giảng điện tử", "soạn bài giảng", "e-learning", "scorm", "ispring"], "en": ["e-learning", "lessons", "scorm", "ispring"]},
       "install": {"recipe": "exelearning"},
       "source": "vendor-deb",
       "detect": {"deb": "exelearning"},
@@ -1648,6 +1666,7 @@
       },
       "size_mb": 12,
       "website": "https://caramos.vietnamlinuxfamily.net/chu-ky-so/#ky-so-caramos",
+      "keywords": {"vi": ["chữ ký số", "ký số", "ký pdf", "usb token", "token"], "en": ["digital signature", "sign pdf", "usb token"]},
       "install": {"apt": ["caramos-ky-so"]},
       "detect": {"deb": "caramos-ky-so"},
       "caramos": true,
@@ -1672,6 +1691,7 @@
       },
       "size_mb": 170,
       "website": "https://github.com/TranManhHungDNO/VGCA_XeOnline",
+      "keywords": {"vi": ["chữ ký số", "ký số", "ký pdf", "usb token", "ban cơ yếu"], "en": ["digital signature", "sign pdf", "usb token", "vgca"]},
       "install": {"recipe": "vgca-xeonline"},
       "source": "vendor-deb",
       "detect": {"deb": "vgca-signer"},
@@ -1708,6 +1728,7 @@
       },
       "size_mb": 30,
       "website": "https://signer.flygo.vn/",
+      "keywords": {"vi": ["chữ ký số", "ký số", "hóa đơn điện tử", "thuế", "bảo hiểm xã hội", "hải quan", "usb token"], "en": ["digital signature", "e-invoice", "tax", "social insurance", "customs", "usb token"]},
       "install": {"recipe": "ky-so-da-nang"},
       "source": "vendor-deb",
       "detect": {"deb": "ky-so-da-nang"},
