@@ -88,6 +88,7 @@ class WiringTests(unittest.TestCase):
         source = (PACKAGE / "ui/window.py").read_text(encoding="utf-8")
         launch = source[source.index("    def _launch("):source.index("    def _watch_launch(")]
         self.assertEqual(2, launch.count("session_env.launch_context(Gio.AppLaunchContext())"))
+        self.assertIn("launch_uris_as_manager_with_fds(\n                        [], context,", launch)
         self.assertNotIn("launch([], None)", launch)
         notify = source[source.index("    def _notify_with_open("):source.index("    def _finish_hidden_job(")]
         self.assertIn("env=session_env.environ()", notify)

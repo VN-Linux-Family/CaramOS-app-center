@@ -1446,9 +1446,10 @@ class MainWindow(Adw.ApplicationWindow):
         if info is not None:
             try:
                 with app_logs.launch_output(desktop_id) as fd:
+                    context = session_env.launch_context(Gio.AppLaunchContext())   # not the App Center's renderer
                     # The child is not reaped by GLib, so the watch below learns how it ended.
                     launched = info.launch_uris_as_manager_with_fds(
-                        [], session_env.launch_context(Gio.AppLaunchContext()), GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.DO_NOT_REAP_CHILD, None, None,
+                        [], context, GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.DO_NOT_REAP_CHILD, None, None,
                         lambda _info, pid, *_data: pids.append(pid), None, -1, fd, fd)
                 for pid in pids:
                     self._watch_launch(pid, desktop_id, info.get_name() or desktop_id, subject)
