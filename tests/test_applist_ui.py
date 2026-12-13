@@ -154,6 +154,14 @@ class TextTests(unittest.TestCase):
                 self.assertEqual("This backup comes from another CaramOS computer.",
                                  applist_flow.intro_text(applist.parse_list(document(**odd))))
 
+    def test_a_backup_of_this_computer_says_so(self) -> None:
+        # Owner check 13/12: a backup made on the computer in use looked like one from another computer.
+        lst = applist.parse_list(document())
+        self.assertEqual("A backup of this computer, made on 2026-12-05.",
+                         applist_flow.intro_text(lst, this_computer=True))
+        self.assertEqual("A backup of this computer.",
+                         applist_flow.intro_text(applist.parse_list(document(exported="")), this_computer=True))
+
     def test_hint_and_button_count_the_checked_apps(self) -> None:
         self.assertEqual("1 app", applist_flow.hint_text(1, None))
         self.assertEqual("12 apps", applist_flow.hint_text(12, None))
@@ -503,21 +511,40 @@ class PageTests(unittest.TestCase):
         self.assertIn("4 apps", self.labels(page))
 
     def test_an_app_that_is_several_packages_is_listed_once(self) -> None:
-        plan = applist.ImportPlan([], [], [], present=["nginx", "nginx-common", "firefox"], impossible=[])
+        plan = applist.ImportPlan(["vlc"], [], [], present=["nginx", "nginx-common", "firefox"], impossible=[])
         page = self.page(plan, names={"nginx": "nginx", "nginx-common": "nginx", "firefox": "Firefox"})
         labels = self.labels(page)
         self.assertEqual(1, labels.count("nginx"))
         self.assertEqual(["nginx", "Firefox"], [l for l in labels if l in ("nginx", "Firefox")])
         self.assertIn("2 apps", labels)
 
-    def test_only_the_install_section_when_everything_is_installed_or_impossible(self) -> None:
-        page = self.page(applist.ImportPlan([], [], [], present=["firefox"], impossible=[]))
+    def test_nothing_to_install_is_one_line_and_close(self) -> None:
+        # Owner check 13/12: the page said everything was here, listed it again under "Already on this computer" and
+        # still showed a dimmed "Install 0 apps". One line and Close now.
+        page = self.page(applist.ImportPlan([], [], [], present=["firefox", "gimp"], impossible=[]),
+                         this_computer=True)
         labels = self.labels(page)
-        self.assertNotIn("Will be installed", labels)
-        self.assertNotIn("Cannot be installed", labels)
-        self.assertIn("Already on this computer", labels)
+        self.assertIn("A backup of this computer, made on 2026-12-05.", labels)
         self.assertIn("Everything in this backup is already on this computer.", labels)
-        self.assertFalse(self.button(page, "Install 0 apps").get_sensitive())
+        for gone in ("Will be installed", "Already on this computer", "Cannot be installed", "Cancel"):
+            self.assertNotIn(gone, labels)
+        visible = [b.get_label() for b in self.all(page, self.Gtk.Button) if b.get_label() and b.get_visible()]
+        self.assertEqual([], [text for text in visible if text.startswith("Install")])
+        close = self.button(page, "Close")
+        self.assertIn("suggested-action", close.get_css_classes())
+        close.emit("clicked")
+        self.assertEqual([True], self.cancelled)
+        self.assertEqual([], self.installed)
+
+    def test_nothing_installable_lists_why_and_closes(self) -> None:
+        page = self.page(applist.ImportPlan([], [], [], present=["firefox"], impossible=[("foo", "not-in-archive")]))
+        labels = self.labels(page)
+        self.assertIn("Cannot be installed", labels)
+        self.assertIn("Already on this computer", labels)
+        self.assertNotIn("Everything in this backup is already on this computer.", labels)
+        visible = [b.get_label() for b in self.all(page, self.Gtk.Button) if b.get_label() and b.get_visible()]
+        self.assertEqual(["Close"], [text for text in visible if text in ("Close", "Cancel") or
+                                     text.startswith("Install")])
 
     def test_hostile_names_are_shown_as_plain_text(self) -> None:
         # Names passed the file's pattern, but the page never reads markup in them either.
@@ -701,6 +728,14 @@ class WindowFlowTests(unittest.TestCase):
         window.app_lists.back()
         self.assertEqual("lists", window.section)
         self.assertIs(window.sidebar.rows["lists"], window.sidebar.listbox.get_selected_row())
+
+    def test_a_backup_of_this_computer_from_the_account_says_so(self) -> None:
+        window = self.window([entry("deb:firefox", Origin.PREINSTALLED, packages=("firefox",), name="Firefox")])
+        window.app_lists.backend = lambda: self.actions_module.Backend(
+            simulate=lambda packages: {}, flathub=lambda app_id: None, apt_sizes=lambda names: {})
+        window.app_lists.open_text(document(catalog=["vlc"]), this_computer=True)
+        self.wait(lambda: "Will be installed" in self.labels(window.stack.get_visible_child()))
+        self.assertIn("A backup of this computer, made on 2026-12-05.", self.labels(self.page(window)))
 
     def test_a_page_the_person_left_gets_no_answer(self) -> None:
         window = self.window([])
