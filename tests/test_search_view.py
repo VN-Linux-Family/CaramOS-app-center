@@ -1886,6 +1886,19 @@ class WindowSearchTests(GtkCase):
             wait_for(lambda: self.window.launches_watched == 0)   # the watch saw it end
         self.assertEqual([], toasts)
 
+    def test_a_failure_s_toast_says_it_plainly_and_keeps_the_reason_for_report(self) -> None:
+        # Final pass 13/12: "Could not install OpenCode: Download interrupted (curl exit -15), trying again (3/5)".
+        app = CATALOG.apps["telegram"]
+        results = {"telegram": (False, "Download interrupted (curl exit -15), trying again (3/5)")}
+        toast = self.window._result_toast(app, "install", results)
+        self.assertEqual("Telegram was not installed", toast.get_title())
+        self.assertEqual("Report", toast.get_button_label())
+        self.assertEqual("Could not remove Telegram", self.window._result_toast(app, "remove", results).get_title())
+        reported = []
+        with patch.object(self.window, "report_app", lambda subject, **failure: reported.append(failure["error"])):
+            toast.emit("button-clicked")
+        self.assertEqual(["Download interrupted (curl exit -15), trying again (3/5)"], reported)
+
     def test_the_toast_of_an_install_has_open(self) -> None:
         app = CATALOG.apps["telegram"]
         with patch.object(self.window, "catalog_launcher", lambda app_: "org.telegram.desktop.desktop"):
