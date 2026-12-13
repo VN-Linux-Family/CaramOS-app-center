@@ -136,7 +136,7 @@ class CleanupView(Gtk.Box):
 
         count = len(found.runtimes)
         about = _("Flathub apps need them to run; the apps that used these were removed or moved to newer ones.")
-        row = Adw.ExpanderRow(title=GLib.markup_escape_text(_("Shared parts of removed Flathub apps")),
+        row = Adw.ExpanderRow(title=GLib.markup_escape_text(_("Flathub parts nothing uses any more")),
                               subtitle=GLib.markup_escape_text(
                                   (ngettext("%d part", "%d parts", count) % count) + ". " + about))
         row.add_suffix(_button(_("Remove"), self.ask_remove_runtimes))
@@ -215,8 +215,8 @@ class CleanupView(Gtk.Box):
         refs = [ref for ref, _size in (self.found.runtimes if self.found else [])]
         if not refs:
             return
-        self._ask(ngettext("Remove %d shared part nothing uses?", "Remove %d shared parts nothing uses?", len(refs))
-                  % len(refs),
+        self._ask(ngettext("Remove %d Flathub part no app uses any more?",
+                           "Remove %d Flathub parts no app uses any more?", len(refs)) % len(refs),
                   _("No app on this computer needs them now. A Flathub app that needs one again downloads it again."),
                   _("Remove"), lambda: self._remove_runtimes(refs))
 
@@ -225,7 +225,7 @@ class CleanupView(Gtk.Box):
 
         if self.found is None or [ref for ref, _size in self.found.runtimes] != refs:
             return
-        self._helper([("flatpak-unused", refs)], _("Removing shared parts nothing uses"))
+        self._helper([("flatpak-unused", refs)], _("Removing Flathub parts nothing uses"))
 
     def clean_apt_cache(self) -> None:
         self._helper([("apt-clean", [])], _("Deleting downloaded install files"))

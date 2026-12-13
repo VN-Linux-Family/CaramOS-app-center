@@ -260,7 +260,7 @@ class CleanupViewTests(GtkCase):
                 ("runtime/org.freedesktop.Platform.GL.default/x86_64/26.08-extra", 400 * 1024 * 1024)]
         view = self.view(Cleanup(runtimes=refs))
         rows = self.rows(view)
-        row = rows["Shared parts of removed Flathub apps"]
+        row = rows["Flathub parts nothing uses any more"]
         self.assertTrue(row.get_subtitle().startswith("2 parts. "))
         self.assertIn("org.freedesktop.Platform 26.08", rows)
         self.assertIn("org.freedesktop.Platform.GL.default 26.08-extra", rows)
@@ -269,14 +269,14 @@ class CleanupViewTests(GtkCase):
         asked = []
         with patch.object(view, "_ask", lambda heading, body, verb, then: (asked.append(heading), then())):
             view.ask_remove_runtimes()
-        self.assertEqual(["Remove 2 shared parts nothing uses?"], asked)
+        self.assertEqual(["Remove 2 Flathub parts no app uses any more?"], asked)
         self.assertEqual([[("flatpak-unused", [ref for ref, _size in refs])]], [steps for steps, _ in self.jobs])
         view.found = Cleanup()
         view._remove_runtimes([ref for ref, _size in refs])   # a dialog left open over a new measure
         self.assertEqual(1, len(self.jobs))
 
     def test_without_unused_runtimes_there_is_no_row_for_them(self) -> None:
-        self.assertNotIn("Shared parts of removed Flathub apps", self.rows(self.view()))
+        self.assertNotIn("Flathub parts nothing uses any more", self.rows(self.view()))
 
     def test_a_dialog_left_open_over_a_new_measure_removes_nothing(self) -> None:
         view = self.view(Cleanup(0, 0, 0, 0, [("libfoo1", 1024)], []))
