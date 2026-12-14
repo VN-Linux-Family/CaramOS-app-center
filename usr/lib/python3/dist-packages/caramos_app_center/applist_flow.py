@@ -17,6 +17,7 @@ from pathlib import Path
 
 from . import applist, detect, pkgdb
 from .catalog import App, Catalog, flathub_app
+from . import sources as srcs
 from .flathub import FlathubApp, fetch_app
 from .i18n import _, ngettext, prefers_vietnamese
 from .model import Entry
@@ -168,10 +169,12 @@ def present_names(plan: applist.ImportPlan, entries: list[Entry], catalog: Catal
     by_package = {package: e.name for e in entries for package in e.packages}
     names = {}
     for item in plan.present:
+        twin = srcs.app_of_source(catalog, flatpak_id=item) or srcs.app_of_source(catalog, package=item)
         if item in catalog.apps:
             names[item] = catalog.apps[item].name
         else:
-            names[item] = by_flathub.get(item) or by_package.get(item) or item
+            # Another source of a catalog app (sources.py): its name, as its page says it.
+            names[item] = by_flathub.get(item) or by_package.get(item) or (twin[0].name if twin else item)
     return names
 
 

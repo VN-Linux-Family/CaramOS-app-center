@@ -144,8 +144,8 @@ class App:
     web_hosts: tuple[str, ...] = ()
     block_ads: bool = False
     web_window: bool = True
-    # The same app's Flathub id, for an app the App Center installs another way (Ubuntu's VLC, Google's Chrome): an
-    # install link for that id opens this app's card (links.py).
+    # The same app's Flathub id, for an app the App Center installs another way (Ubuntu's VLC, Google's Chrome): its
+    # page offers it as another source (sources.py), and an install link for that id opens this app's page (links.py).
     flathub_alias: str = ""
     # Asked before every install the user starts (ticking it in the picker, an Install button).
     warning: InstallWarning | None = None
@@ -160,6 +160,9 @@ class App:
     # Ubuntu packages this app stands for: search does not offer them from Ubuntu's archive next to it (Veyon Master
     # from Ubuntu would replace the Veyon the App Center installs).
     archive_packages: tuple[str, ...] = ()
+    # The same app in Ubuntu's archive, for an app the App Center installs another way (GIMP from Flathub): its page
+    # offers it as another source (sources.py), and search does not list it again.
+    ubuntu_packages: tuple[str, ...] = ()
 
     def remove_note_text(self, environ: Mapping[str, str] | None = None) -> str:
         return localized(self.remove_note, environ) if self.remove_note else ""
@@ -427,6 +430,12 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
     archive_packages = raw.get("archive_packages", [])
     _require(isinstance(archive_packages, list) and all(isinstance(p, str) and DEB_RE.fullmatch(p) for p in archive_packages),
              f"{where}: archive_packages needs package names")
+    ubuntu = raw.get("ubuntu", [])
+    _require(isinstance(ubuntu, list) and all(isinstance(p, str) and DEB_RE.fullmatch(p) for p in ubuntu),
+             f"{where}: ubuntu needs package names")
+    _require(not ubuntu or method in ("flatpak", "recipe"),
+             f"{where}: ubuntu is for an app installed from Flathub or by a recipe")
+    _require(not set(ubuntu) & set(archive_packages), f"{where}: a package is in ubuntu and archive_packages")
     return App(
         id=app_id,
         # "name_en": the name in English sessions, for the few apps whose name is Vietnamese (CaramOS Doanh nghiệp).
@@ -455,6 +464,7 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
         recipe_source=recipe_source,
         keywords={language: tuple(words) for language, words in keywords.items()} if keywords else None,
         archive_packages=tuple(archive_packages),
+        ubuntu_packages=tuple(ubuntu),
     )
 
 
@@ -477,6 +487,8 @@ def parse_catalog(data: Mapping[str, object], recipe_dir: Path | None = None) ->
         _require(app.category in known, f"app {app.id}: unknown category {app.category}")
     flathub_ids = [app.flatpak_id or app.flathub_alias for app in apps.values() if app.flatpak_id or app.flathub_alias]
     _require(len(flathub_ids) == len(set(flathub_ids)), "two apps for the same Flathub id")
+    ubuntu_ids = [package for app in apps.values() for package in app.ubuntu_packages[:1]]
+    _require(len(ubuntu_ids) == len(set(ubuntu_ids)), "two apps for the same Ubuntu package")
 
     steps = []
     for raw in data.get("steps") or []:

@@ -3,7 +3,7 @@ import unittest
 from datetime import date, datetime, timezone
 
 from caramos_app_center import applist
-from caramos_app_center.catalog import Catalog
+from caramos_app_center.catalog import App, Catalog
 from caramos_app_center.model import Entry, Kind, Origin, Tab
 
 
@@ -121,7 +121,14 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(len(parsed.catalog), 200)
 
 
-CATALOG = Catalog(apps={"zalo-full": object(), "onlyoffice": object(), "gimp": object()}, steps=(), categories=())
+def _catalog_app(app_id: str) -> App:
+    return App(id=app_id, name=app_id, category="", method="recipe", targets=(app_id,), summary={"vi": "", "en": ""},
+               pros={"vi": [], "en": []}, cons={"vi": [], "en": []}, size_mb=1, detect={"deb": app_id},
+               recipe_source="vendor-deb")
+
+
+CATALOG = Catalog(apps={app_id: _catalog_app(app_id) for app_id in ("zalo-full", "onlyoffice", "gimp")}, steps=(),
+                  categories=())
 
 
 def app_list(**kw):

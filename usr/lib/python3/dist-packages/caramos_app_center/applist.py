@@ -1,7 +1,13 @@
 """Export the apps installed on this computer to a small file, and plan an import of such a file on another one.
 
 No GTK here. The file comes from outside, so parse_list trusts nothing in it; the plan only ever hands the helper ids
-that passed the catalog's own patterns."""
+that passed the catalog's own patterns.
+
+The list keeps the source each app was installed from (owner 14/12, sources.py) by where it puts it: a catalog app
+installed its own way under "catalog", the same app from Flathub under "flathub" (its Flathub id), from Ubuntu's archive
+under "apt". An import installs each from there again. A catalog id is installed from the source its page recommends
+when nothing more is known (the catalog's own way for every app today), so a list written before keeps working. An
+app that is here from any of its sources counts as here: never a second copy."""
 
 from __future__ import annotations
 
@@ -13,6 +19,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from . import detect, links
+from . import sources as srcs
 from .catalog import DEB_RE, ID_RE, Catalog
 from .model import Entry, Kind, Origin
 
@@ -195,6 +202,13 @@ def plan_import(app_list: AppList, entries: list[Entry], catalog: Catalog, *,
     have_catalog = {e.catalog_id for e in entries if e.origin is Origin.CATALOG and e.catalog_id}
     have_flathub = {e.flatpak_id for e in entries if e.flatpak_id}
     have_packages = {p for e in entries for p in e.packages}
+
+    def app_here(app) -> bool:
+        """Installed from any of its sources (its own way, Flathub, Ubuntu's archive)."""
+
+        return bool(srcs.installed_sources(srcs.sources_of(app), installed_ids=have_catalog, flatpaks=have_flathub,
+                                           debs=have_packages))
+
     present: list[str] = []
     impossible: list[tuple[str, str]] = []
     to_catalog, to_flathub, candidates = [], [], []
@@ -203,12 +217,24 @@ def plan_import(app_list: AppList, entries: list[Entry], catalog: Catalog, *,
             present.append(app_id)
         elif app_id not in catalog.apps:
             impossible.append((app_id, "unknown-app"))
+        elif app_here(catalog.apps[app_id]):
+            present.append(app_id)
         else:
-            to_catalog.append(app_id)
+            source = srcs.recommended(catalog.apps[app_id])
+            if source.own:
+                to_catalog.append(app_id)
+            elif source.key == srcs.FLATHUB_KEY:
+                to_flathub.append(source.app.flatpak_id)
+            else:
+                candidates.extend(source.app.targets)
     for flathub_id in app_list.flathub:
-        (present if flathub_id in have_flathub else to_flathub).append(flathub_id)
+        twin = srcs.app_of_source(catalog, flatpak_id=flathub_id)
+        here = flathub_id in have_flathub or (twin is not None and app_here(twin[0]))
+        (present if here else to_flathub).append(flathub_id)
     for package in app_list.apt:
-        (present if package in have_packages else candidates).append(package)
+        twin = srcs.app_of_source(catalog, package=package)
+        here = package in have_packages or (twin is not None and app_here(twin[0]))
+        (present if here else candidates).append(package)
     reasons = simulate(candidates) if candidates else {}
     apt = [p for p in candidates if p not in reasons]
     impossible.extend((p, reasons[p]) for p in candidates if p in reasons)

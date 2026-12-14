@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-14 11:59+0700\n"
+"POT-Creation-Date: 2026-12-14 13:02+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -96,7 +96,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:193
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:373
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:83
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:88
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:647
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:276
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/wizard.py:142
@@ -132,8 +132,9 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:764
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:320
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/warning.py:52
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:856
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1705
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:860
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1083
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1843
 msgid "Cancel"
 msgstr ""
 
@@ -185,10 +186,10 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/app.py:120
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:48
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:55
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:74
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1926
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1950
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1969
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:76
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:2064
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:2088
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:2107
 #: usr/lib/python3/dist-packages/caramos_app_center/app_requests.py:656
 #: usr/lib/python3/dist-packages/caramos_app_center/notify_open.py:58
 msgid "CaramOS App Center"
@@ -212,8 +213,8 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_actions.py:200
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1343
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1564
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1479
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1702
 msgid "The file opens once the installation is done."
 msgstr ""
 
@@ -226,7 +227,7 @@ msgid "Checking the backup…"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:64
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1299
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1435
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:50
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:51
 #: usr/lib/python3/dist-packages/caramos_app_center/webview.py:313
@@ -234,7 +235,7 @@ msgid "Back"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:77
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:907
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:939
 #, python-format
 msgid "%d app was not installed"
 msgid_plural "%d apps were not installed"
@@ -242,7 +243,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:80
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:910
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:942
 #, python-format
 msgid "%d other app is installed."
 msgid_plural "%d other apps are installed."
@@ -250,14 +251,14 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:82
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:912
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:944
 msgid ""
 "Try again now or later. If it still fails, press Ask for help to send VNLF "
 "what the installer logged."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:85
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:915
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:947
 msgid ""
 "Try again now or later. If it still fails, send the details below from "
 "Feedback & Help."
@@ -266,7 +267,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:93
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_actions.py:327
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:123
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:922
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:954
 msgid "Ask for help"
 msgstr ""
 
@@ -274,18 +275,18 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:379
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:559
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:254
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:56
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:58
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:238
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:301
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:704
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:923
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1301
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:708
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:955
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1437
 #: usr/lib/python3/dist-packages/caramos_app_center/webview.py:337
 msgid "Try again"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:98
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:926
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:958
 #, python-format
 msgid "Installed %d app"
 msgid_plural "Installed %d apps"
@@ -297,7 +298,7 @@ msgid "Apps with a window are in the Start menu."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:100
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:927
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:959
 msgid "You can find it in the Start menu."
 msgid_plural "You can find them in the Start menu."
 msgstr[0] ""
@@ -309,8 +310,8 @@ msgstr[1] ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/filepage.py:282
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/filepage.py:334
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:137
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:931
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1083
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:963
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1219
 msgid "Close"
 msgstr ""
 
@@ -465,9 +466,10 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/filepage.py:285
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:133
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:60
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:982
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:1066
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:1112
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:211
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:857
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:861
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:158
 msgid "Remove"
 msgstr ""
@@ -650,13 +652,15 @@ msgid "The Windows version through Wine"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:431
+#: usr/lib/python3/dist-packages/caramos_app_center/sources.py:233
 msgid "Community build, not the developer's"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:432
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/common.py:461
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:76
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:81
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:257
+#: usr/lib/python3/dist-packages/caramos_app_center/sources.py:234
 msgid "Website"
 msgstr ""
 
@@ -687,17 +691,17 @@ msgstr ""
 msgid "Source: %(source)s, about %(size)s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:41
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:46
 msgid "Strengths"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:42
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/detail.py:47
 msgid "Good to know"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:24
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:437
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:961
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:993
 msgid "Details"
 msgstr ""
 
@@ -722,7 +726,7 @@ msgid "View as administrator"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_actions.py:135
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1554
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1692
 msgid "The setting could not be saved."
 msgstr ""
 
@@ -746,8 +750,8 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/jobs.py:70
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:505
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:545
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:361
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:751
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:363
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:755
 msgid "Authentication was cancelled. Nothing was changed."
 msgstr ""
 
@@ -768,7 +772,7 @@ msgid "Removed %s."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_actions.py:325
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:953
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:985
 msgid "Report to the CaramOS team"
 msgstr ""
 
@@ -826,7 +830,7 @@ msgstr[1] ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/entry_detail.py:347
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:28
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:735
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:739
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:176
 msgid "Wait until the current job is done"
 msgstr ""
@@ -876,7 +880,7 @@ msgid "Upgrade"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/filepage.py:86
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1706
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1844
 msgid "Downgrade"
 msgstr ""
 
@@ -884,9 +888,10 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/filepage.py:292
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:143
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:616
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:987
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:1071
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:1125
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:213
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:91
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:100
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/warning.py:54
 msgid "Install"
 msgstr ""
@@ -1016,9 +1021,11 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:57
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:59
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:116
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:973
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:1057
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:1104
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:30
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:87
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/source_choice.py:49
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:96
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:108
 msgid "Installed"
 msgstr ""
@@ -1103,7 +1110,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/filepage.py:287
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:142
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:703
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:707
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/wizard.py:79
 msgid "Later"
 msgstr ""
@@ -1115,9 +1122,10 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/filepage.py:295
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:135
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:612
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:977
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:1061
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:1108
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:210
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1098
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1234
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:112
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:158
 #: usr/lib/python3/dist-packages/caramos_app_center/app_requests.py:657
@@ -1415,7 +1423,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:766
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:63
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:120
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:121
 #: usr/lib/python3/dist-packages/caramos_app_center/plan.py:70
 #, python-format
 msgid "%d app"
@@ -1755,7 +1763,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:51
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:31
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:253
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:611
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:614
 msgid "Updates"
 msgstr ""
 
@@ -1937,7 +1945,7 @@ msgid "Note (optional): what you use it for, its Windows name…"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:127
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:748
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:786
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:29
 msgid "Ask for an app"
 msgstr ""
@@ -2116,7 +2124,7 @@ msgid "Open %s"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:618
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:91
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:100
 #, python-format
 msgid "Install %s"
 msgstr ""
@@ -2404,7 +2412,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:57
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/rows.py:116
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:973
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:1057
 msgid "Included"
 msgstr ""
 
@@ -2419,94 +2427,103 @@ msgstr ""
 msgid "More about %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:50
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:699
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1292
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:52
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:703
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1428
 #: usr/lib/python3/dist-packages/caramos_app_center/webview.py:296
 msgid "No Internet connection"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:51
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1293
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:53
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1429
 #: usr/lib/python3/dist-packages/caramos_app_center/webview.py:296
 msgid "Connect to Wi-Fi or a network cable, then try again."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:54
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:56
 msgid "The apps site is not answering"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:55
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:75
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:57
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:76
 msgid "Try again in a moment."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:197
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:206
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:368
 msgid "Search apps, accents are optional"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:198
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:207
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:369
 msgid "Search apps"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:204
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:472
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:213
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:483
 msgid "All categories"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:205
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:214
 msgid "Choose a category"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:222
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:231
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:29
 msgid "Find apps"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:687
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:723
 msgid "Nothing found"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:689
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:725
 msgid "Try other words, or ask the Vietnam Linux Family to look for this app."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:690
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:726
 msgid "Try other words, or pick a category."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:692
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:728
 msgid "Ask for this app"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:707
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:743
 msgid "Categories"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:710
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:746
 msgid "Featured apps"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:726
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:764
 msgid "Available in App Center"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:728
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:766
 msgid "On the VNLF apps site"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:730
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:768
 msgid "In the Ubuntu software archive"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:732
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:770
 msgid "See more"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:747
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:785
 msgid "Not the app you need?"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:1118
+msgid "Switch to this source"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:1120
+#, python-format
+msgid "Install it from here, then remove the one from %s"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:29
@@ -2557,7 +2574,7 @@ msgid "About"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/shell.py:131
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:155
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:157
 msgid "App Center"
 msgstr ""
 
@@ -2606,12 +2623,25 @@ msgid ""
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:216
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:93
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:102
 msgid "Open the download page"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:259
 msgid "See it on the VNLF apps site"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/source_choice.py:41
+#, python-format
+msgid "%s (recommended)"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/source_choice.py:72
+msgid "Where to install from"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/source_choice.py:73
+msgid "The same app comes from more than one place. Pick one."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:70
@@ -2838,7 +2868,7 @@ msgstr ""
 msgid "%s will start when you log in."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:94
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:103
 #, python-format
 msgid "Open the page of %s where it is downloaded"
 msgstr ""
@@ -2907,208 +2937,230 @@ msgstr ""
 msgid "Learn more"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:637
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:640
 msgid "Checking installed apps…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:695
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:699
 msgid ""
 "Connect to Wi-Fi or a network cable to download apps. CaramOS asks again at "
 "the next login."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:698
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:702
 msgid "Connect to Wi-Fi or a network cable to download apps."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:853
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:857
 #: usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py:614
 #, python-format
 msgid "Remove %s?"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:854
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:858
 msgid ""
 "It is removed from this computer for every user. Your documents and other "
 "files stay."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:905
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1984
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:937
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:2122
 #, python-format
 msgid "%s was not installed"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:930
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:962
 msgid "Choose more apps"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:952
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1094
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1511
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:984
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1230
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1649
 msgid "Report"
 msgstr ""
 
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1080
+#, python-format
+msgid ""
+"%(app)s is installed from %(new)s first, then the one from %(old)s is "
+"removed. Your documents stay. The app's own settings may need to be set "
+"again."
+msgstr ""
+
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1082
+#, python-format
+msgid "Switch %(app)s to %(new)s?"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1084
+msgid "Switch"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1109
+#, python-format
+msgid "%(app)s now comes from %(new)s"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1218
 #: usr/lib/python3/dist-packages/caramos_app_center/problem.py:176
 #, python-format
 msgid "%s was not removed"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1136
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1272
 #, python-format
 msgid "The App Center could not change the service of %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1138
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1274
 msgid "The App Center could not install some updates."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1140
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1276
 #, python-format
 msgid "The App Center could not remove %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1141
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1277
 #, python-format
 msgid "The App Center could not update %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1142
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1278
 #, python-format
 msgid "The App Center could not reinstall %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1143
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1279
 #, python-format
 msgid "The App Center could not read the logs of %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1144
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1280
 #, python-format
 msgid "The App Center could not install %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1147
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1283
 msgid "Feedback & Help could not be opened."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1159
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1295
 msgid "The link opens once the installation is done."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1284
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1420
 msgid "This link cannot be opened"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1285
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1421
 #, python-format
 msgid "The App Center opens only the app install links of %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1288
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1424
 msgid "App not found"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1289
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1425
 #, python-format
 msgid "Flathub has no app %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1295
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1431
 msgid "Could not get the app's details"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1296
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1432
 msgid "Flathub did not answer. Try again in a moment."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1492
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1776
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1786
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1630
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1914
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1924
 msgid "The app could not be opened."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1511
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1797
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1649
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1935
 #, python-format
 msgid "%s closed as soon as it opened."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1540
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1678
 msgid ""
 "Not sent: there is no Internet connection. Try again once the computer is "
 "online."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1542
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1680
 msgid ""
 "The VNLF app site takes no more requests from this computer today. Try again "
 "tomorrow."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1544
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1682
 msgid "The VNLF app site did not take the request. Try again later."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1701
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1839
 #, python-format
 msgid "Go back to version %s?"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1702
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1840
 #, python-format
 msgid ""
 "Version %s is installed. An older version may not read what the newer one "
 "saved, or may not work."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1749
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1887
 #, python-format
 msgid "Find %s in the list to remove it."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1789
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1927
 #, python-format
 msgid "Opening %s…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1911
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:2049
 msgid "Open the App Center again any time"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1912
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:2050
 msgid ""
 "Double-click App Center on the Desktop, or look for “App Center” in the "
 "Start menu."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1914
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:2052
 msgid "Got it"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1932
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:2070
 #, python-format
 msgid "%d app could not be installed."
 msgid_plural "%d apps could not be installed."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1938
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:2076
 msgid "Your apps are installed and ready in the menu."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1980
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:2118
 #, python-format
 msgid "%s is installed"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1980
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:2118
 #, python-format
 msgid "%s was removed"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:1985
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:2123
 #, python-format
 msgid "Could not remove %s"
 msgstr ""
@@ -3281,7 +3333,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/wizard.py:222
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:125
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:126
 #, python-format
 msgid "Install %d app"
 msgid_plural "Install %d apps"
@@ -3959,6 +4011,56 @@ msgid_plural "Menu launchers: %s"
 msgstr[0] ""
 msgstr[1] ""
 
+#: usr/lib/python3/dist-packages/caramos_app_center/sources.py:219
+msgid "The developer's own version, updates itself"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/sources.py:221
+msgid "Made by CaramOS, updated with the system"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/sources.py:224
+msgid "Ubuntu software archive, an older version"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/sources.py:225
+msgid "Ubuntu software archive, updated with the system"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/sources.py:228
+msgid "Flathub, verified by the developer, runs apart from the system"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/sources.py:230
+msgid "Flathub, runs apart from the system, not made by the developer"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/sources.py:231
+msgid "Flathub, runs apart from the system"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/sources.py:244
+#, python-format
+msgid "Version %(version)s, about %(size)s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/sources.py:247
+#, python-format
+msgid "Version %s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/sources.py:249
+#, python-format
+msgid "About %s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_app_center/sources.py:263
+#, python-format
+msgid "%d source"
+msgid_plural "%d sources"
+msgstr[0] ""
+msgstr[1] ""
+
 #: usr/lib/python3/dist-packages/caramos_app_center/updates_text.py:24
 msgid ""
 "CaramOS installs system updates by itself every day, the Linux kernel "
@@ -4079,72 +4181,72 @@ msgstr ""
 msgid "Nothing was updated in the last 30 days."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:71
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:72
 msgid "This file is not a CaramOS app backup"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:72
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:73
 msgid "Open a file saved with Save… on the Back up apps page."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:74
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:75
 msgid "The file could not be read"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:74
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:75
 msgid "Check that the file is still there, then try again."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:75
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:76
 msgid "The backup could not be checked"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:79
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:80
 msgid "The App Center could not read the apps on this computer."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:86
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:87
 msgid "Not in this computer's software sources."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:88
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:89
 msgid "Installing it would remove part of the system."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:90
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:91
 msgid "The App Center does not know this app."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:91
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:92
 msgid "The App Center could not check whether it can be installed."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:110
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:111
 #, python-format
 msgid "A backup of this computer, made on %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:110
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:111
 msgid "A backup of this computer."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:112
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:113
 msgid "This backup comes from another CaramOS computer."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:113
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:114
 #, python-format
 msgid "This backup comes from a CaramOS %s computer (%s), made on %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:121
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:122
 #, python-format
 msgid "%d app, about %s"
 msgid_plural "%d apps, about %s"
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:129
+#: usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py:130
 msgid "Nothing was chosen to install."
 msgstr ""
 

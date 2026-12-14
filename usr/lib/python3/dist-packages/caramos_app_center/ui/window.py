@@ -27,9 +27,11 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from ..i18n import _, ngettext, ui_language
 
+from .. import sources as srcs
 from .. import (app_launchers, app_logs, app_reports, apt_apps, firstrun, flatpak_ops, links, local_files,
                local_install, malloc_tuning, problem, session_env, updates, windows_files)
 from ..catalog import App, Catalog, apt_app, data_dir, flathub_app
+from .. import detect
 from ..detect import flatpak_app_installed, flatpak_runtime_installed, installed_apps, installed_flatpaks
 from ..flathub import FlathubApp, FlathubError, fetch_app, fetch_icon
 from ..model import Tab
@@ -429,7 +431,8 @@ class MainWindow(Adw.ApplicationWindow):
                                       load_apt_apps=lambda: apt_apps.load(updates.cache_dir(Path.home(), os.environ),
                                                                             lang=ui_language()),
                                       on_ask=self.ask_for_app, launcher_of=self.catalog_launcher,
-                                      on_page_closed=self._link_page_closed, wait_until_shown=True)
+                                      on_page_closed=self._link_page_closed, wait_until_shown=True,
+                                      on_source_action=self._source_action)
         # Reviews on the pages of apps (ui/reviews.py), with the window's account and Report this app.
         self.search_view.reviews = ReviewsHub(account=self.account, catalog=self.catalog, api=api,
                                               reporter=self.reporter)
@@ -682,7 +685,8 @@ class MainWindow(Adw.ApplicationWindow):
             return
         # A page built again with the same choices keeps the groups that were open.
         expanded = self.wizard.expanded_steps() if selection is not None and self.wizard is not None else None
-        self.wizard = WizardView(self.catalog, self.installed, on_install=self._install_from_wizard,
+        # An app installed from another of its sources (Chrome from Flathub) is installed too: never offered twice.
+        self.wizard = WizardView(self.catalog, self.installed_any(), on_install=self._install_from_wizard,
                                  on_remove=self._remove_from_wizard, on_finish=self._finish_wizard,
                                  on_later=self.close if self.first_run else None, selection=selection,
                                  agreed=self.agreed, memory=self.picker_memory, on_find=self._find_apps,
@@ -874,7 +878,35 @@ class MainWindow(Adw.ApplicationWindow):
         if app.id in suggested_ids(self.catalog):
             self.picker_memory.untick(app.id)
 
+    def installed_any(self) -> set[str]:
+        """The catalog apps installed from any of their sources: their own way (self.installed), their Flathub source
+        (a system Flatpak) or their Ubuntu packages (sources.py)."""
+
+        packages = [p for app in self.catalog.apps.values() if app.method != "apt" for p in app.ubuntu_packages]
+        debs = detect.installed_debs(packages) if packages else set()
+        found = set(self.installed)
+        for app in self.catalog.apps.values():
+            if app.id not in found and self._installed_twins(app, debs):
+                found.add(app.id)
+        return found
+
+    def _installed_twins(self, app: App, debs: set[str] | None = None) -> list[srcs.Source]:
+        """The sources of app other than its own way that are installed. debs: the installed packages of the Ubuntu
+        sources, when read already."""
+
+        twins = srcs.sources_of(app)[1:]
+        if not twins:
+            return []
+        if debs is None:
+            packages = [p for twin in twins if twin.key == srcs.UBUNTU_KEY for p in twin.app.targets]
+            debs = detect.installed_debs(packages) if packages else set()
+        return srcs.installed_sources(twins, installed_ids=set(), flatpaks=self.flatpaks, debs=debs)
+
     def _remove_from_wizard(self, app: App) -> None:
+        if app.id not in self.installed and (twins := self._installed_twins(app)):
+            self._source_action(app, twins[0], "remove", None)   # installed from Flathub or Ubuntu's archive
+            return
+
         def remove() -> None:
             selection = self.wizard.selection if self.wizard is not None else None
 
@@ -986,8 +1018,112 @@ class MainWindow(Adw.ApplicationWindow):
 
         if action == "remove":
             self._confirm_remove(app, lambda: self._start_install([app], action, after, stay=True))
+            return
+        recommended = srcs.recommended(app)
+        if not recommended.own:   # a tile's Install: the source its page recommends when nothing more is known
+            self._source_action(app, recommended, "install", None)
+            return
+        self._ask_then_install(app, lambda: self._start_install([app], action, after, stay=True))
+
+    def _source_action(self, app: App, source: srcs.Source, action: str, old: srcs.Source | None) -> None:
+        """Install, Open or Remove of one source of a catalog app (its page's "Where to install from"), or "switch":
+        the app from the installed source old to source, asked first. The catalog's own way goes through
+        _store_action; the Flathub source like an app of Flathub, the Ubuntu one like an app of Ubuntu's archive."""
+
+        if action == "switch" and old is not None:
+            self._confirm_switch(app, source, old)
+            return
+        if source.own:
+            self._store_action(app, action)
+            return
+        twin = source.app
+        if action == "open":
+            from .search import twin_launcher
+
+            self._launch(twin_launcher(twin), app_reports.subject_of_app(app))
+            return
+
+        def after(results: Results | None) -> None:
+            self.show_wizard(selection=self.wizard.selection if self.wizard is not None else None)
+            if results is not None:
+                self._report_change(twin, action, results)
+
+        run = self._source_runner(app, source, action, after)
+        if action == "remove":
+            self._confirm_remove(twin, run)
         else:
-            self._ask_then_install(app, lambda: self._start_install([app], action, after, stay=True))
+            run()
+
+    def _source_runner(self, app: App, source: srcs.Source, action: str, after):
+        """What starts the install or removal of one source, without asking: the catalog's way with its own steps,
+        the Flathub source with flathub-install or flathub-remove, the Ubuntu one with pkg-install or pkg-remove."""
+
+        if source.own:
+            return lambda: self._start_install([app], action, after, stay=True)
+        twin = source.app
+        if source.key == srcs.FLATHUB_KEY:
+            verb = "flathub-remove" if action == "remove" else "flathub-install"
+            return lambda: self._start_install([twin], action, after, helper_action=verb, stay=True)
+        verb = "pkg-remove" if action == "remove" else "pkg-install"
+        return lambda: self._start_install([twin], action, after, helper_action=verb, helper_args=list(twin.targets),
+                                           groups={"packages": [twin.id]}, stay=True)
+
+    def _confirm_switch(self, app: App, new: srcs.Source, old: srcs.Source) -> None:
+        """Ask, then install the app from new and, once that worked, remove the one from old (one app at a time: never
+        two copies left half done). The settings of a Flatpak app live apart from the others'."""
+
+        if self._busy():
+            return
+        from .source_choice import source_title
+
+        names = {"app": app.name, "new": source_title(new), "old": source_title(old)}
+        body = _("%(app)s is installed from %(new)s first, then the one from %(old)s is removed. Your documents stay. "
+                 "The app's own settings may need to be set again.") % names
+        dialog = Adw.AlertDialog(heading=_("Switch %(app)s to %(new)s?") % names, body=body)
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("switch", _("Switch"))
+        dialog.set_response_appearance("switch", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("switch")
+        dialog.set_close_response("cancel")
+
+        def answered(_dialog, response: str) -> None:
+            if response == "switch":
+                self._switch_source(app, new, old)
+
+        dialog.connect("response", answered)
+        dialog.present(self)
+
+    def _switch_source(self, app: App, new: srcs.Source, old: srcs.Source) -> None:
+        """Install the app from new; once that worked, remove the one from old. A failed install leaves old as it was:
+        the app is never left without a copy that works."""
+
+        from .source_choice import source_title
+
+        names = {"app": app.name, "new": source_title(new)}
+
+        def removed(results: Results | None) -> None:
+            self.show_wizard(selection=self.wizard.selection if self.wizard is not None else None)
+            if results is None:
+                return
+            if results.get(old.app.id, (False, ""))[0]:
+                self.toasts.add_toast(Adw.Toast(title=_("%(app)s now comes from %(new)s") % names, timeout=6))
+            else:
+                self._report_change(old.app, "remove", results)
+
+        def installed(results: Results | None) -> None:
+            if results is None or not results.get(new.app.id, (False, ""))[0]:
+                self.show_wizard(selection=self.wizard.selection if self.wizard is not None else None)
+                if results is not None:
+                    self._report_change(new.app, "install", results)
+                return
+            self._remember_removed(old.app)
+            self._source_runner(app, old, "remove", removed)()
+
+        start = self._source_runner(app, new, "install", installed)
+        if new.own:
+            self._ask_then_install(app, start)
+        else:
+            start()
 
     def catalog_launcher(self, app: App) -> str:
         """The launcher that opens a catalog app, "" when none is known: the one the scan found for its Installed
@@ -1391,11 +1527,12 @@ class MainWindow(Adw.ApplicationWindow):
 
         with ThreadPoolExecutor(max_workers=4) as pool:
             answers = dict(zip(flathub_ids, pool.map(ask, flathub_ids)))
+        installed_any = self.installed_any()
         choices = []
         for item in look.suggestions:
             if item.catalog_id:
                 app = self.catalog.app(item.catalog_id)
-                choices.append(Choice(item, app, installed=app.preinstalled or app.id in self.installed))
+                choices.append(Choice(item, app, installed=app.preinstalled or app.id in installed_any))
                 continue
             if item.flatpak_id not in answers or answers[item.flatpak_id] is None:
                 continue
@@ -1457,7 +1594,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.stack.set_visible_child_name("windows")
 
         def work() -> None:
-            now = [replace(choice, installed=choice.app.preinstalled or choice.app.id in self.installed)
+            installed_any = self.installed_any()
+            now = [replace(choice, installed=choice.app.preinstalled or choice.app.id in installed_any)
                    if choice.suggestion.catalog_id else self._flathub_choice(choice) for choice in choices]
             GLib.idle_add(self._show_windows_page, token, look, now, windows_files.always_send(), asking)
 

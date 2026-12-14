@@ -28,10 +28,11 @@ class AppTile(Gtk.FlowBoxChild):
 
     def __init__(self, name: str, summary: str, *, on_open: Callable[[], None], on_install: Callable[[], None],
                  installed: bool, job: tuple[str, int] | None = None, installable: bool = True, url: str = "",
-                 icon: Gtk.Image | None = None, source: str = "") -> None:
+                 icon: Gtk.Image | None = None, source: str = "", hint: str = "") -> None:
         """installable: the app can be installed from here; else url, when there is one, is its download page.
         job: (action, percent) while the app is being installed or removed. source: where it is installed from
-        (common.source_label), when known."""
+        (common.source_label), when known. hint: a few words at the right of the source line ("3 sources": the app's
+        page offers more than one, sources.count_hint)."""
 
         super().__init__(width_request=TILE_WIDTH, valign=Gtk.Align.START)
         self.add_css_class("app-tile")
@@ -55,7 +56,15 @@ class AppTile(Gtk.FlowBoxChild):
         self.source = source
         if source:
             texts.append(secondary(source_caption(source), "caption", lines=1))
-            column.append(texts[-1])
+            if hint:
+                line = Gtk.Box(spacing=6)
+                texts[-1].set_hexpand(True)
+                line.append(texts[-1])
+                self.hint = secondary(hint, "caption", wrap=False, xalign=1.0)
+                line.append(self.hint)
+                column.append(line)
+            else:
+                column.append(texts[-1])
         for text in texts:
             text.set_max_width_chars(1)
         box.append(column)
@@ -121,11 +130,13 @@ def site_tile(site: SiteApp, *, installed: bool, job: tuple[str, int] | None, on
 
 
 def catalog_tile(app: App, *, installed: bool, job: tuple[str, int] | None, on_open: Callable[[App], None],
-                 on_install: Callable[[App], None]) -> AppTile:
-    """One of the App Center's own apps; the ones CaramOS comes with say Installed too."""
+                 on_install: Callable[[App], None], hint: str = "") -> AppTile:
+    """One of the App Center's own apps; the ones CaramOS comes with say Installed too. hint: how many sources its page
+    offers, when more than one ("3 sources")."""
 
     tile = AppTile(app.name, app.summary_text(), on_open=lambda: on_open(app), installed=installed or app.preinstalled,
-                   job=job, on_install=lambda: on_install(app), icon=app_icon(app, TILE_ICON_SIZE), source=app.source)
+                   job=job, on_install=lambda: on_install(app), icon=app_icon(app, TILE_ICON_SIZE), source=app.source,
+                   hint=hint)
     tile.app = app
     return tile
 
