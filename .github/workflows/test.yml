@@ -20,11 +20,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install build tools
+        # xvfb, PyGObject, GTK 4 and libadwaita: the tests that show windows run too.
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential debhelper dpkg-dev gettext python3 squashfs-tools
+          sudo apt-get install -y build-essential debhelper dpkg-dev gettext python3 squashfs-tools \
+            xvfb dbus python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 libxtst6
+      - name: Start a headless X server
+        run: tools/ci-display.sh
       - name: Unit tests
-        run: make test
+        run: dbus-run-session -- make test
       - name: Build the package
         # The tests ran in the step above, so the package build skips them (nocheck). debian/rules is called
         # directly: dpkg-buildpackage's .buildinfo step took 20 to 80 s on these runners and gives nothing here.
