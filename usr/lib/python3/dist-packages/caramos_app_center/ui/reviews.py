@@ -450,8 +450,11 @@ class ReviewsSection(Gtk.Box):
         actions = Gtk.Box(spacing=6, margin_top=2)
         if mine:
             if review.helpful_count:
-                actions.append(secondary(ngettext("%d person found it helpful.", "%d people found it helpful.",
-                                                  review.helpful_count) % review.helpful_count))
+                count = secondary(ngettext("%d person found it helpful.", "%d people found it helpful.",
+                                           review.helpful_count) % review.helpful_count, wrap=False)
+                count.set_valign(Gtk.Align.CENTER)
+                count.set_margin_end(6)
+                actions.append(count)
             for text_, action in ((_("Change"), lambda: self._write()), (_("Delete"), lambda: self._delete(review))):
                 actions.append(self._flat(text_, action))
         else:
