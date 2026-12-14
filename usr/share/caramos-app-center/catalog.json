@@ -1186,14 +1186,16 @@
         "en": ["Mouse and keyboard practice for primary school computer lessons", "Maths, reading, science and geography as games", "Free and open source"]
       },
       "cons": {
-        "vi": ["Một số hoạt động dùng tiếng Anh", "Lần đầu tải thêm bộ chạy KDE (khoảng 410 MB), các ứng dụng KDE dùng chung"],
-        "en": ["Some activities are in English", "Downloads the KDE runtime the first time (about 410 MB), shared by KDE apps"]
+        "vi": ["Một số hoạt động dùng tiếng Anh"],
+        "en": ["Some activities are in English"]
       },
-      "size_mb": 96,
+      "size_mb": 98,
       "website": "https://gcompris.net/",
       "keywords": {"vi": ["trò chơi học tập", "học cho bé", "mầm non", "tiểu học"], "en": ["learning games", "kids", "preschool", "primary school"]},
-      "install": {"flatpak": "org.kde.gcompris"},
-      "ubuntu": ["gcompris-qt"],
+      "install": {"apt": ["gcompris-qt"]},
+      "flathub": "org.kde.gcompris",
+      "keep_source": {"vi": "Phòng máy: bản Ubuntu nhẹ, không kéo bộ chạy KDE/GNOME khoảng 1–2 GB; máy yếu và mạng trường chậm.", "en": "School labs: Ubuntu's version is light and does not bring a KDE/GNOME runtime of about 1–2 GB; lab computers are weak and school networks slow."},
+      "detect": {"deb": "gcompris-qt"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
     },
     {
@@ -1252,14 +1254,16 @@
         "en": ["Simple Logo-like commands with instant results", "A gentle start with commands and loops", "Free and open source"]
       },
       "cons": {
-        "vi": ["Giao diện tiếng Anh", "Lần đầu tải thêm bộ chạy KDE (khoảng 410 MB), các ứng dụng KDE dùng chung"],
-        "en": ["English interface", "Downloads the KDE runtime the first time (about 410 MB), shared by KDE apps"]
+        "vi": ["Giao diện tiếng Anh", "Cài thêm vài thư viện của KDE"],
+        "en": ["English interface", "Installs some KDE libraries"]
       },
-      "size_mb": 2,
+      "size_mb": 82,
       "website": "https://apps.kde.org/kturtle/",
       "keywords": {"vi": ["học lập trình", "lập trình cho trẻ em", "con rùa", "logo"], "en": ["learn programming", "programming for kids", "turtle", "logo"]},
-      "install": {"flatpak": "org.kde.kturtle"},
-      "ubuntu": ["kturtle"],
+      "install": {"apt": ["kturtle"]},
+      "flathub": "org.kde.kturtle",
+      "keep_source": {"vi": "Phòng máy: bản Ubuntu nhẹ, không kéo bộ chạy KDE/GNOME khoảng 1–2 GB; máy yếu và mạng trường chậm.", "en": "School labs: Ubuntu's version is light and does not bring a KDE/GNOME runtime of about 1–2 GB; lab computers are weak and school networks slow."},
+      "detect": {"deb": "kturtle"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
     },
     {
@@ -1290,18 +1294,20 @@
       "icon": "thonny.png",
       "summary": {"vi": "Viết Python cho người mới học", "en": "Python for beginners"},
       "pros": {
-        "vi": ["Có sẵn Python, mở là viết được", "Chạy từng dòng để xem biến thay đổi", "Giao diện gọn, hợp Tin học THCS, THPT"],
-        "en": ["Python included: open it and start writing", "Run line by line and watch the variables", "A simple window, fits secondary school lessons"]
+        "vi": ["Có sẵn Python, mở là viết được", "Chạy từng dòng để xem biến thay đổi", "Gọn nhẹ, hợp Tin học THCS, THPT"],
+        "en": ["Python included: open it and start writing", "Run line by line and watch the variables", "Light, fits secondary school lessons"]
       },
       "cons": {
-        "vi": ["Giao diện tiếng Anh", "Lần đầu tải thêm bộ chạy Flatpak có công cụ lập trình (khoảng 660 MB)"],
-        "en": ["English interface", "Downloads a Flatpak runtime with programming tools the first time (about 660 MB)"]
+        "vi": ["Giao diện tiếng Anh"],
+        "en": ["English interface"]
       },
-      "size_mb": 125,
+      "size_mb": 88,
       "website": "https://thonny.org/",
       "keywords": {"vi": ["python", "học lập trình", "lập trình python"], "en": ["python", "learn programming", "python ide"]},
-      "install": {"flatpak": "org.thonny.Thonny"},
-      "ubuntu": ["thonny"],
+      "install": {"apt": ["thonny"]},
+      "flathub": "org.thonny.Thonny",
+      "keep_source": {"vi": "Phòng máy: bản Ubuntu nhẹ, không kéo bộ chạy Flatpak có công cụ lập trình khoảng 1,8 GB; máy yếu và mạng trường chậm.", "en": "School labs: Ubuntu's version is light and does not bring a Flatpak runtime with programming tools of about 1.8 GB; lab computers are weak and school networks slow."},
+      "detect": {"deb": "thonny"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
     },
     {
@@ -1335,13 +1341,15 @@
         "en": ["Vietnamese interface", "Fits science and geography lessons", "Free and open source"]
       },
       "cons": {
-        "vi": ["Cần card đồ hoạ khá, tải khoảng 480 MB", "Lần đầu tải thêm bộ chạy KDE (khoảng 410 MB), các ứng dụng KDE dùng chung"],
-        "en": ["Needs decent graphics, about 480 MB to download", "Downloads the KDE runtime the first time (about 410 MB), shared by KDE apps"]
+        "vi": ["Cần card đồ hoạ khá, tải khoảng 300 MB"],
+        "en": ["Needs decent graphics, about 300 MB to download"]
       },
-      "size_mb": 724,
+      "size_mb": 575,
       "website": "https://stellarium.org/",
-      "install": {"flatpak": "org.stellarium.Stellarium"},
-      "ubuntu": ["stellarium"],
+      "install": {"apt": ["stellarium"]},
+      "flathub": "org.stellarium.Stellarium",
+      "keep_source": {"vi": "Phòng máy: bản Ubuntu nhẹ, không kéo bộ chạy KDE/GNOME khoảng 1–2 GB; máy yếu và mạng trường chậm.", "en": "School labs: Ubuntu's version is light and does not bring a KDE/GNOME runtime of about 1–2 GB; lab computers are weak and school networks slow."},
+      "detect": {"deb": "stellarium"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
       "keywords": {"vi": ["thiên văn", "bầu trời", "sao"], "en": ["astronomy", "planetarium"]}
     },
@@ -1356,14 +1364,16 @@
         "en": ["Replaces Clickomania in the mouse exercises of primary school computer lessons", "Simple rules, a game takes a few minutes", "Free and open source"]
       },
       "cons": {
-        "vi": ["Giao diện tiếng Anh", "Lần đầu tải thêm bộ chạy KDE (khoảng 410 MB), các ứng dụng KDE dùng chung"],
-        "en": ["English interface", "Downloads the KDE runtime the first time (about 410 MB), shared by KDE apps"]
+        "vi": ["Giao diện tiếng Anh", "Cài thêm vài thư viện của KDE"],
+        "en": ["English interface", "Installs some KDE libraries"]
       },
-      "size_mb": 2,
+      "size_mb": 170,
       "website": "https://apps.kde.org/klickety/",
       "keywords": {"vi": ["trò chơi", "xếp khối", "giải đố"], "en": ["game", "puzzle", "clickomania"]},
-      "install": {"flatpak": "org.kde.klickety"},
-      "ubuntu": ["klickety"],
+      "install": {"apt": ["klickety"]},
+      "flathub": "org.kde.klickety",
+      "keep_source": {"vi": "Phòng máy: bản Ubuntu nhẹ, không kéo bộ chạy KDE/GNOME khoảng 1–2 GB; máy yếu và mạng trường chậm.", "en": "School labs: Ubuntu's version is light and does not bring a KDE/GNOME runtime of about 1–2 GB; lab computers are weak and school networks slow."},
+      "detect": {"deb": "klickety"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
     },
     {
@@ -1377,13 +1387,15 @@
         "en": ["An on-screen keyboard shows which finger types each key", "Lessons go from the home row to the whole keyboard", "Speed and mistakes after each lesson"]
       },
       "cons": {
-        "vi": ["Giao diện và bài học tiếng Anh", "Lần đầu tải thêm bộ chạy KDE (khoảng 410 MB), các ứng dụng KDE dùng chung"],
-        "en": ["English interface and lessons", "Downloads the KDE runtime the first time (about 410 MB), shared by KDE apps"]
+        "vi": ["Giao diện và bài học tiếng Anh", "Cài thêm vài thư viện của KDE"],
+        "en": ["English interface and lessons", "Installs some KDE libraries"]
       },
-      "size_mb": 6,
+      "size_mb": 90,
       "website": "https://apps.kde.org/ktouch/",
-      "install": {"flatpak": "org.kde.ktouch"},
-      "ubuntu": ["ktouch"],
+      "install": {"apt": ["ktouch"]},
+      "flathub": "org.kde.ktouch",
+      "keep_source": {"vi": "Phòng máy: bản Ubuntu nhẹ, không kéo bộ chạy KDE/GNOME khoảng 1–2 GB; máy yếu và mạng trường chậm.", "en": "School labs: Ubuntu's version is light and does not bring a KDE/GNOME runtime of about 1–2 GB; lab computers are weak and school networks slow."},
+      "detect": {"deb": "ktouch"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
       "keywords": {"vi": ["luyện gõ phím", "gõ 10 ngón", "học đánh máy"], "en": ["typing tutor"]}
     },
@@ -1398,14 +1410,16 @@
         "en": ["Familiar Paint tools: pencil, brush, fill, shapes, text", "Fits the drawing lessons of computer classes", "Free and open source"]
       },
       "cons": {
-        "vi": ["Không có lớp vẽ (layer) như các phần mềm chỉnh ảnh lớn", "Lần đầu tải thêm bộ chạy KDE (khoảng 410 MB), các ứng dụng KDE dùng chung"],
-        "en": ["No layers, unlike bigger image editors", "Downloads the KDE runtime the first time (about 410 MB), shared by KDE apps"]
+        "vi": ["Không có lớp vẽ (layer) như các phần mềm chỉnh ảnh lớn", "Cài thêm vài thư viện của KDE"],
+        "en": ["No layers, unlike bigger image editors", "Installs some KDE libraries"]
       },
-      "size_mb": 3,
+      "size_mb": 82,
       "website": "https://apps.kde.org/kolourpaint/",
       "keywords": {"vi": ["tập vẽ", "vẽ tranh", "paint", "sửa ảnh"], "en": ["paint", "drawing", "image editor"]},
-      "install": {"flatpak": "org.kde.kolourpaint"},
-      "ubuntu": ["kolourpaint"],
+      "install": {"apt": ["kolourpaint"]},
+      "flathub": "org.kde.kolourpaint",
+      "keep_source": {"vi": "Phòng máy: bản Ubuntu nhẹ, không kéo bộ chạy KDE/GNOME khoảng 1–2 GB; máy yếu và mạng trường chậm.", "en": "School labs: Ubuntu's version is light and does not bring a KDE/GNOME runtime of about 1–2 GB; lab computers are weak and school networks slow."},
+      "detect": {"deb": "kolourpaint"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
     },
     {

@@ -347,8 +347,9 @@ emoji. Then write the English ones.
   `tests/data/source_facts.json` (`apt-cache madison <package>` on Ubuntu 24.04, and Flathub's
   `https://flathub.org/api/v2/appstream/<id>` and `/verification/<id>/status`); `tests/test_source_rule.py` fails
   when the catalog installs the other one. When there is a good reason to keep the catalog's way anyway (Klavaro: an
-  unverified Flathub build that brings a 280 MB runtime for a 3 MB app), say it in `keep_source` (`{vi, en}`); the
-  page then recommends the catalog's way too.
+  unverified Flathub build that brings a 280 MB runtime for a 3 MB app; the school lab apps, whose Flathub builds bring a
+  1–2 GB runtime to weak lab computers on slow networks), say it in `keep_source` (`{vi, en}`); the page then
+  recommends the catalog's way too, and lists Flathub second.
 - Installed and Updates show one row per catalog app, whichever source its copy came from, with the source named
   (`Entry.catalog_sources`, classify.py).
 - `community: true` (and no `source`) when the build is not the developer's. It also needs a `warning` that says who

@@ -93,10 +93,11 @@ class RuleTests(unittest.TestCase):
 
     def test_another_version_scheme_is_not_the_same(self) -> None:
         # Klickety: Ubuntu numbers it as KDE Gear (23.08), Flathub as the app (2.1): not the same, and not "older".
-        found = with_versions(CATALOG.app("klickety"), "4:23.08.5-0ubuntu3", "2.1.26120")
-        ubuntu = srcs.by_key(found, srcs.UBUNTU_KEY)
-        self.assertEqual((False, False), (ubuntu.same, ubuntu.older))
-        self.assertEqual(srcs.OWN, srcs.rank(found)[0].key)
+        app = replace(CATALOG.app("klickety"), keep_source=None)   # the rule alone, without the school labs' reason
+        found = with_versions(app, "4:23.08.5-0ubuntu3", "2.1.26120")
+        ubuntu = srcs.by_key(found, srcs.OWN)
+        self.assertEqual((srcs.UBUNTU, False, False), (ubuntu.kind, ubuntu.same, ubuntu.older))
+        self.assertEqual(srcs.FLATHUB_KEY, srcs.rank(found)[0].key)
 
 
 class CatalogAgreesWithThePageTests(unittest.TestCase):
@@ -123,7 +124,8 @@ class CatalogAgreesWithThePageTests(unittest.TestCase):
     def test_every_kept_source_is_still_needed(self) -> None:
         # keep_source says why the catalog does not follow the rule: one the rule now agrees with is out of date.
         kept = [app for app in CATALOG.apps.values() if app.keep_source]
-        self.assertEqual(["klavaro"], [app.id for app in kept])
+        self.assertEqual(["gcompris", "klavaro", "klickety", "kolourpaint", "ktouch", "kturtle", "stellarium", "thonny"],
+                         sorted(app.id for app in kept))
         for app in kept:
             facts = FACTS[app.id]
             plain = replace(app, keep_source=None)
@@ -131,17 +133,22 @@ class CatalogAgreesWithThePageTests(unittest.TestCase):
                 self.assertFalse(pick(plain, facts["ubuntu"], facts["flathub"], facts["verified"]).own)
                 self.assertTrue(app.keep_source["vi"] and app.keep_source["en"])
 
-    def test_the_apps_that_moved_to_flathub(self) -> None:
-        # 14/12: KDE apps, Stellarium, GCompris and Thonny are newer on Flathub by a major.minor version.
-        for app_id in ("gcompris", "kturtle", "thonny", "stellarium", "klickety", "ktouch", "kolourpaint"):
+    def test_school_lab_apps_keep_ubuntu(self) -> None:
+        # Owner 14/12: Flathub is a major.minor version ahead for the KDE apps, GCompris, Thonny and Stellarium, but
+        # school labs (weak computers, slow networks) keep Ubuntu's light packages; Flathub is the page's second row.
+        for app_id in ("gcompris", "kturtle", "thonny", "stellarium", "klickety", "ktouch", "kolourpaint", "klavaro"):
             with self.subTest(app_id):
                 app = CATALOG.app(app_id)
-                self.assertEqual("flatpak", app.method)
-                self.assertTrue(app.ubuntu_packages)
-                self.assertIsNone(app.detect)
-        for app_id in ("vlc", "tuxpaint", "remmina", "klavaro"):
+                self.assertEqual("apt", app.method)
+                self.assertTrue(app.flathub_alias)
+                self.assertIn("Phòng máy" if app_id != "klavaro" else "Flathub", app.keep_source["vi"])
+                ranked = srcs.rank(with_versions(app, FACTS[app_id]["ubuntu"], FACTS[app_id]["flathub"],
+                                                 FACTS[app_id]["verified"]))
+                self.assertEqual([srcs.OWN, srcs.FLATHUB_KEY], [s.key for s in ranked])
+        for app_id in ("vlc", "tuxpaint", "remmina"):
             with self.subTest(app_id):
                 self.assertEqual("apt", CATALOG.app(app_id).method)
+                self.assertIsNone(CATALOG.app(app_id).keep_source)
         self.assertEqual(("inkscape",), CATALOG.app("inkscape").ubuntu_packages)
 
 
