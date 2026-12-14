@@ -541,6 +541,22 @@ class SectionTests(GtkCase):
 
 @NEEDS_DISPLAY
 class PageTests(GtkCase):
+    def test_the_stars_are_drawn_not_taken_from_the_icon_theme(self) -> None:
+        # Tela (the Xfce edition's icons) draws starred-symbolic and non-starred-symbolic the same outline.
+        import cairo
+
+        from caramos_app_center.ui.reviews import Star, Stars
+
+        self.assertEqual(Stars(4.5).fills(), [1.0, 1.0, 1.0, 1.0, 0.5])
+        self.assertEqual(Stars(2).fills(), [1.0, 1.0, 0.0, 0.0, 0.0])
+        for fill in (1.0, 0.5, 0.0):
+            surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 24, 24)
+            Star(fill, 24)._draw(None, cairo.Context(surface), 24, 24)
+            data = surface.get_data()
+            # The middle of the star: full and half (left half) are filled, empty is not.
+            middle = data[(13 * 24 + 9) * 4 + 3]
+            self.assertEqual(middle > 128, fill > 0, fill)
+
     def test_the_site_apps_page_has_the_stars_and_the_section(self) -> None:
         from caramos_app_center.apps_api import SiteAppDetail
         from caramos_app_center.ui.account import AccountState

@@ -11,6 +11,7 @@ line in the section, never a dialog or a crash.
 
 from __future__ import annotations
 
+import math
 import weakref
 from collections.abc import Callable
 from dataclasses import replace
@@ -86,6 +87,51 @@ def byline(author: str, created: str) -> str:
 
 # --- Stars ----------------------------------------------------------------------------------------------------------
 
+def _star_path(cr, size: float) -> None:
+    """A five-pointed star filling a size x size square."""
+
+    middle, outer = size / 2, size / 2
+    inner = outer * 0.45
+    for point in range(10):
+        radius = outer if point % 2 == 0 else inner
+        angle = -math.pi / 2 + point * math.pi / 5
+        x, y = middle + radius * math.cos(angle), middle + 0.06 * size + radius * math.sin(angle)
+        cr.line_to(x, y) if point else cr.move_to(x, y)
+    cr.close_path()
+
+
+class Star(Gtk.DrawingArea):
+    """One star, drawn rather than taken from the icon theme: some themes (Tela, the Xfce edition's) draw
+    starred-symbolic and non-starred-symbolic the same, as an outline, so a rating could not be read. fill: 1 full,
+    0.5 half, 0 empty (an outline, dimmer), in the text colour."""
+
+    def __init__(self, fill: float = 1.0, size: int = STAR_SIZE) -> None:
+        super().__init__(content_width=size, content_height=size, valign=Gtk.Align.CENTER)
+        self.fill = fill
+        self.set_draw_func(self._draw)
+
+    def set_fill(self, fill: float) -> None:
+        self.fill = fill
+        self.queue_draw()
+
+    def _draw(self, _area, cr, width: int, height: int) -> None:
+        color = self.get_color()
+        size = min(width, height)
+        cr.translate((width - size) / 2, (height - size) / 2)
+        _star_path(cr, size)
+        cr.set_source_rgba(color.red, color.green, color.blue, color.alpha * 0.55)
+        cr.set_line_width(max(1.0, size / 14))
+        cr.set_line_join(1)   # round
+        if self.fill <= 0:
+            cr.stroke()
+            return
+        cr.stroke_preserve()
+        cr.clip()
+        cr.rectangle(0, 0, size * self.fill, size)
+        cr.set_source_rgba(color.red, color.green, color.blue, color.alpha)
+        cr.fill()
+
+
 class Stars(Gtk.Box):
     """Five stars for a rating: full, half and empty, in the text colour (DESIGN.md: one accent, and it is green)."""
 
@@ -100,16 +146,19 @@ class Stars(Gtk.Box):
             self.remove(child)
             child = self.get_first_child()
         full, half, empty = reviews.stars(rating)
-        for name, count in (("starred-symbolic", full), ("semi-starred-symbolic", half),
-                            ("non-starred-symbolic", empty)):
-            for _i in range(count):
-                image = Gtk.Image.new_from_icon_name(name)
-                image.set_pixel_size(self.size)
-                if name == "non-starred-symbolic":
-                    image.add_css_class("dim-label")
-                self.append(image)
+        for fill in [1.0] * full + [0.5] * half + [0.0] * empty:
+            self.append(Star(fill, self.size))
         self.update_property([Gtk.AccessibleProperty.LABEL],
                              [_("%s out of 5 stars") % number(rating) if rating else _("No stars")])
+
+    def fills(self) -> list[float]:
+        """The stars as drawn (for the tests)."""
+
+        stars, child = [], self.get_first_child()
+        while child is not None:
+            stars.append(child.fill)
+            child = child.get_next_sibling()
+        return stars
 
 
 class RatingLine(Gtk.Box):
@@ -201,6 +250,7 @@ class ReviewsSection(Gtk.Box):
         self.status = Gtk.Box(spacing=12, visible=True)
         self.status_text = secondary(_("Loading reviews…"))
         self.status_text.set_valign(Gtk.Align.CENTER)
+        self.status_text.set_max_width_chars(70)   # one line beside Try again where it fits, not a narrow column
         self.retry = Gtk.Button(label=_("Try again"), visible=False, valign=Gtk.Align.CENTER)
         self.retry.connect("clicked", lambda _button: self.reload())
         for widget in (self.status_text, self.retry):
@@ -645,9 +695,11 @@ class ReviewDialog(_TextDialog):
 
     def _draw_stars(self) -> None:
         for value, button in enumerate(self.star_buttons, start=1):
-            image = Gtk.Image.new_from_icon_name("starred-symbolic" if value <= self.rating else "non-starred-symbolic")
-            image.set_pixel_size(24)
-            button.set_child(image)
+            star = button.get_child()
+            if not isinstance(star, Star):
+                star = Star(size=24)
+                button.set_child(star)
+            star.set_fill(1.0 if value <= self.rating else 0.0)
         self.star_label.set_label(star_words(self.rating) if self.rating else _("Pick from 1 to 5 stars."))
 
     def ready(self) -> bool:
