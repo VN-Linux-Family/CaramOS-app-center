@@ -938,6 +938,7 @@
       "size_mb": 450,
       "website": "https://obsproject.com/",
       "install": {"flatpak": "com.obsproject.Studio"},
+      "ubuntu": ["obs-studio"],
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
       "keywords": {"vi": ["ghi màn hình", "quay màn hình", "phát trực tiếp", "livestream"], "en": ["screen recorder", "livestream"]}
     },
@@ -1067,6 +1068,7 @@
       "size_mb": 450,
       "website": "https://www.gimp.org/",
       "install": {"flatpak": "org.gimp.GIMP"},
+      "ubuntu": ["gimp"],
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
       "keywords": {"vi": ["chỉnh sửa ảnh", "photoshop", "sửa ảnh"], "en": ["photo editor", "photoshop"]}
     },
@@ -1127,6 +1129,7 @@
       "size_mb": 1100,
       "website": "https://kdenlive.org/",
       "install": {"flatpak": "org.kde.kdenlive"},
+      "ubuntu": ["kdenlive"],
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
       "keywords": {"vi": ["cắt video", "dựng phim", "biên tập video", "edit video"], "en": ["video editor"]}
     },

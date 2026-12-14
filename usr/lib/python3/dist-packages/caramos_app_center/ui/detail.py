@@ -18,9 +18,11 @@ from .common import (app_icon, boxed_list, label, open_uri, page_box, page_title
 
 def detail_content(app: App, action: Gtk.Widget | None = None,
                    on_report: Callable[[], None] | None = None, rating: Gtk.Widget | None = None,
-                   reviews: Gtk.Widget | None = None) -> Gtk.Box:
+                   reviews: Gtk.Widget | None = None, sources: Gtk.Widget | None = None) -> Gtk.Box:
     """The details as a page column; action (install or remove) goes at the right of the app's name. rating and
-    reviews (ui/reviews.py): the stars under the source, and the Reviews section above Report this app."""
+    reviews (ui/reviews.py): the stars under the source, and the Reviews section above Report this app. sources: the
+    "Where to install from" section of an app with more than one source (source_choice.py), under the name; its rows
+    say where each one comes from, so the line under the summary does not."""
 
     box = page_box()
     header = Gtk.Box(spacing=16)
@@ -30,7 +32,8 @@ def detail_content(app: App, action: Gtk.Widget | None = None,
     texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER, hexpand=True)
     texts.append(page_title(app.name))
     texts.append(label(app.summary_text(), "paragraph"))
-    texts.append(secondary(source_sentence(app)))
+    if sources is None:
+        texts.append(secondary(source_sentence(app)))
     if rating is not None:
         texts.append(rating)
     header.append(texts)
@@ -38,6 +41,8 @@ def detail_content(app: App, action: Gtk.Widget | None = None,
         action.set_valign(Gtk.Align.CENTER)
         header.append(action)
     box.append(header)
+    if sources is not None:
+        box.append(sources)
     box.append(section(_("Strengths"), _sentences(app.pros_list())))
     box.append(section(_("Good to know"), _sentences(app.cons_list())))
     if app.website:

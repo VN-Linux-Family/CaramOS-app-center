@@ -18,6 +18,7 @@ from gi.repository import Adw, Gio, GLib, Gtk
 from ..i18n import _, prefers_vietnamese
 
 from .. import apt_apps, detect, malloc_tuning
+from .. import sources as srcs
 from ..apps_api import (ApiError, AppsApi, ResponseGate, SearchPage, SiteApp, SiteAppDetail, SiteCategory,
                         catalog_matches, site_app_of)
 from ..catalog import App, Catalog, flathub_app
@@ -30,6 +31,7 @@ from .detail import detail_content
 from .reviews import catalog_parts, installed_changed, site_parts
 from .jobs import JobState
 from .site_detail import SiteDetailPage
+from .source_choice import source_title
 from .tiles import TILE_ICON_SIZE, AppTile, TileGrid, catalog_tile, site_tile
 
 DEBOUNCE_MS = 300
@@ -123,7 +125,9 @@ class SearchView(Adw.Bin):
                  load_apt_apps: Callable[[], list[apt_apps.AptApp]] | None = None,
                  on_ask: Callable[[str], None] | None = None, launcher_of: Callable[[App], str] | None = None,
                  on_page_closed: Callable[[Adw.NavigationPage], None] | None = None,
-                 wait_until_shown: bool = False) -> None:
+                 wait_until_shown: bool = False,
+                 on_source_action: Callable[[App, srcs.Source, str, srcs.Source | None], None] | None = None,
+                 twin_debs: Callable[[], set[str]] | None = None) -> None:
         """installed: the catalog's installed app ids; installed_flatpaks: the Flatpak ids on this computer.
         on_catalog_action(app, "install" | "remove" | "report"); on_flathub(site app, "install" | "open" | "remove" |
         "report").
@@ -135,7 +139,11 @@ class SearchView(Adw.Bin):
         launcher_of(app): the launcher that opens an installed catalog app ("" none known yet), for its Open button.
         on_page_closed(page): an app's page was closed with Back (the window's install links go back where they came
         from). wait_until_shown: built before it is opened (behind the picker), the view asks the site for its start
-        page, and so loads its icons, only once it is on screen (owner 13/12: nothing is loaded ahead of time)."""
+        page, and so loads its icons, only once it is on screen (owner 13/12: nothing is loaded ahead of time).
+        on_source_action(app, source, action, installed source): Install, Open or Remove of one source of a catalog app
+        with several (sources.py), or "switch" to it from the installed one; without it the page has no choice.
+        twin_debs(): the installed packages of the catalog apps' Ubuntu sources, as the window read them last (else
+        the view reads them itself, once per change)."""
 
         super().__init__()
         self.catalog = catalog
@@ -147,6 +155,10 @@ class SearchView(Adw.Bin):
         self._on_catalog_action = on_catalog_action
         self._on_flathub = on_flathub
         self._launcher_of = launcher_of or (lambda _app: "")
+        self._on_source_action = on_source_action
+        self._read_twin_debs = twin_debs
+        # The packages of the catalog apps' Ubuntu sources that are installed (read with the tiles and after a job).
+        self._twin_debs: set[str] | None = None
         self._on_page_closed = on_page_closed
         self.query = ""
         self.category = ""
@@ -166,7 +178,8 @@ class SearchView(Adw.Bin):
         # The apps of the job that ended, with its last (action, percent): they keep showing it until the installed
         # state is read again (refresh_installed), so no "Install" shows between the job's end and that.
         self._ended: dict[str, tuple[str, int]] = {}
-        self._tiles: list[tuple[AppTile, str, Callable[[], bool]]] = []
+        # (a catalog app's tile has the app: its job is any of its sources' jobs)
+        self._tiles: list[tuple[AppTile, str | App, Callable[[], bool]]] = []
         # The icon loader's number for the tiles on the page (IconLoader.new_draw): icons only older tiles asked for
         # are not fetched.
         self._icon_draw: int | None = None
@@ -286,7 +299,9 @@ class SearchView(Adw.Bin):
         packages = frozenset(
             [t for app in self.catalog.apps.values() if app.method == "apt" for t in app.targets]
             + [app.detect["deb"] for app in self.catalog.apps.values() if app.detect and app.detect.get("deb")]
-            + [p for app in self.catalog.apps.values() for p in app.archive_packages])
+            + [p for app in self.catalog.apps.values() for p in app.archive_packages]
+            # The same app as a catalog app's: its page offers it as a source.
+            + [p for app in self.catalog.apps.values() for p in app.ubuntu_packages])
         shown = {apt_apps.fold(app.name) for app in catalog_apps} | {apt_apps.fold(site.name) for site in site_apps}
         matched = apt_apps.matches(self._apt_apps, self.query, self._lang, skip=packages)
         self._apt_shown = {app.package: app for app in matched}
@@ -628,6 +643,30 @@ class SearchView(Adw.Bin):
         self.stack.add_named(widget, name)
         self.stack.set_visible_child_name(name)
 
+    def _catalog_job(self, app: App) -> tuple[str, int] | None:
+        """The job of any source of a catalog app (its own id, its Flathub id, its Ubuntu package)."""
+
+        for app_id in srcs.twin_ids(app):
+            job = self._job_for(app_id)
+            if job is not None:
+                return job
+        return None
+
+    def _installed_keys(self, app: App) -> set[str]:
+        """The keys of the app's sources that are installed (sources.installed_sources)."""
+
+        if self._read_twin_debs is not None:
+            self._twin_debs = self._read_twin_debs()
+        elif self._twin_debs is None:
+            packages = [p for a in self.catalog.apps.values() if a.method != "apt" for p in a.ubuntu_packages]
+            self._twin_debs = detect.installed_debs(packages) if packages else set()
+        found = srcs.installed_sources(srcs.sources_of(app), installed_ids=self._installed(),
+                                       flatpaks=self._installed_flatpaks(), debs=self._twin_debs)
+        return {source.key for source in found}
+
+    def _catalog_installed(self, app: App) -> bool:
+        return app.preinstalled or app.id in self._installed() or bool(self._installed_keys(app))
+
     def _job_for(self, app_id: str) -> tuple[str, int] | None:
         """(action, percent) when the job names this app, else None."""
 
@@ -663,13 +702,16 @@ class SearchView(Adw.Bin):
             shown = [tile.site.apt_package for tile, _id, _inst in self._tiles
                      if getattr(tile, "site", None) is not None and tile.site.apt_package]
             self._debs = detect.installed_debs(shown) if shown else set()
+            self._twin_debs = None
         self._update_tiles()
         if self._detail_apply is not None:
             self._detail_apply()
 
     def _update_tiles(self) -> None:
         for tile, app_id, installed in self._tiles:
-            tile.set_state(installed(), self._job_for(app_id))
+            # A catalog app's tile goes by any of its sources' jobs.
+            job = self._catalog_job(app_id) if isinstance(app_id, App) else self._job_for(app_id)
+            tile.set_state(installed(), job)
 
     def _draw(self, keep_scroll: bool = False) -> None:
         old = self.stack.get_child_by_name("page")
@@ -718,10 +760,12 @@ class SearchView(Adw.Bin):
         if catalog_apps:
             grid = TileGrid()
             for app in catalog_apps:
-                tile = catalog_tile(app, installed=app.id in self._installed(), job=self._job_for(app.id),
+                count = len(srcs.sources_of(app)) if self._on_source_action is not None else 1
+                tile = catalog_tile(app, installed=self._catalog_installed(app), job=self._catalog_job(app),
                                     on_open=self.open_catalog_app,
-                                    on_install=lambda app_: self._on_catalog_action(app_, "install"))
-                self._tiles.append((tile, app.id, lambda app=app: app.preinstalled or app.id in self._installed()))
+                                    on_install=lambda app_: self._on_catalog_action(app_, "install"),
+                                    hint=srcs.count_hint(count))
+                self._tiles.append((tile, app, lambda app=app: self._catalog_installed(app)))
                 grid.append(tile)
             box.append(section(_("Available in App Center"), grid))
         if site_apps:
@@ -923,31 +967,77 @@ class SearchView(Adw.Bin):
         """The page of one of the App Center's own apps (the same page the picker shows). note: a sentence under it
         (an install link's: Flathub is set up first)."""
 
-        self.detail_gate.next_token()
+        token = self.detail_gate.next_token()
         view = Adw.ToolbarView()
         view.add_top_bar(Adw.HeaderBar())
-        action = self._catalog_action(app)
-        rating, reviews = catalog_parts(self.reviews, app, lambda: app.preinstalled or app.id in self._installed())
+        choice = None
+        if self._on_source_action is not None and len(srcs.sources_of(app)) > 1:
+            from .source_choice import SourceChoice
+
+            self._twin_debs = None   # read again: the page says which source is installed
+            choice = SourceChoice(app, installed=self._installed_keys(app),
+                                  on_changed=lambda: self._fill_catalog_action(action, app, choice))
+        action = Gtk.Box(spacing=12, valign=Gtk.Align.CENTER)
+        self._fill_catalog_action(action, app, choice)
+        rating, reviews = catalog_parts(self.reviews, app, lambda: self._catalog_installed(app))
         column = detail_content(app, action, on_report=lambda: self._on_catalog_action(app, "report"), rating=rating,
-                                reviews=reviews)
+                                reviews=reviews, sources=choice)
         if note:
             column.append(paragraph(secondary(note, "paragraph")))
         view.set_content(scrolled(clamp(column)))
         page = Adw.NavigationPage(title=app.name, tag="detail", child=view)
         self._push_detail(page)
         self._detail_shown = False   # no newer answers: the catalog's pages do not come from the site
-        self._detail_apply = lambda: (self._fill_catalog_action(action, app), installed_changed(reviews))
+        self._detail_apply = lambda: (self._fill_catalog_action(action, app, choice), installed_changed(reviews))
+        if choice is not None:
+            self._ask_source_facts(app, choice, token)
         return page
 
-    def _catalog_action(self, app: App) -> Gtk.Box:
-        box = Gtk.Box(spacing=12, valign=Gtk.Align.CENTER)
-        self._fill_catalog_action(box, app)
-        return box
+    def _ask_source_facts(self, app: App, choice, token: int) -> None:
+        """In the pool: what Flathub says about the app's Flathub source (its version, size, whether the developer
+        checked it) and apt's version of its Ubuntu source; then the rows in the order those facts give."""
 
-    def _fill_catalog_action(self, box: Gtk.Box, app: App) -> None:
+        flathub_id = next((s.app.flatpak_id for s in choice.sources if s.kind == srcs.FLATHUB), "")
+        packages = [s.app.targets[0] for s in choice.sources if s.kind == srcs.UBUNTU and s.app.method == "apt"]
+
+        def work():
+            info = None
+            if flathub_id:
+                try:
+                    info = fetch_app(flathub_id)
+                except Exception:   # FlathubError, or an answer it could not read: the rows stay as they are
+                    info = None
+            versions = None
+            if packages:
+                from ..aptview import AptUnavailable, read_apt_views
+
+                try:
+                    versions = {name: view.candidate for name, view in read_apt_views(packages).items()}
+                except AptUnavailable:
+                    versions = None
+            return info, versions
+
+        def done(result, error) -> None:
+            if error is not None or not self.detail_gate.accept(token):
+                return
+            info, versions = result
+            if info is None and versions is None:
+                return
+            choice.set_facts(srcs.with_facts(
+                srcs.sources_of(app), apt_versions=versions,
+                flathub_version=info.version if info else "", flathub_size=info.installed_size if info else 0,
+                flathub_verified=info.verified if info else None))
+
+        background(work, done, pool=self.api.pool)
+
+    def _fill_catalog_action(self, box: Gtk.Box, app: App, choice=None) -> None:
         """What the page of a catalog app has at the right of its name: the job's progress, else Install, or Installed
-        and Remove. Drawn again only when one of these changed (a button keeps the keyboard focus)."""
+        and Remove. Drawn again only when one of these changed (a button keeps the keyboard focus). choice: the page's
+        "Where to install from" section of an app with several sources: the buttons act on its chosen row."""
 
+        if choice is not None:
+            self._fill_source_action(box, app, choice)
+            return
         current = box.get_first_child()
         job = self._job_for(app.id)
         installed = app.preinstalled or app.id in self._installed()
@@ -988,3 +1078,81 @@ class SearchView(Adw.Bin):
             install.add_css_class("suggested-action")
             install.connect("clicked", lambda _button: self._on_catalog_action(app, "install"))
             box.append(install)
+
+    def _fill_source_action(self, box: Gtk.Box, app: App, choice) -> None:
+        """The button of a page with sources: Install the chosen one; Open and Remove it when it is installed; or switch
+        the app to it when another one is installed."""
+
+        current = box.get_first_child()
+        job = self._catalog_job(app)
+        if job is None:
+            choice.set_installed(self._installed_keys(app))
+        chosen = choice.chosen
+        installed = choice.installed_sources()
+        launcher = self._source_launcher(app, chosen) if chosen.key in choice.installed and job is None else ""
+        shown = (job, chosen.key, tuple(s.key for s in installed), launcher)
+        if getattr(box, "shown", None) == shown:
+            return
+        box.shown = shown
+        if job is not None and isinstance(current, JobProgress):
+            current.set_job(*job)
+            return
+        while current is not None:
+            box.remove(current)
+            current = box.get_first_child()
+        act = self._on_source_action
+        if job is not None:
+            progress = JobProgress()
+            progress.set_job(*job)
+            box.append(progress)
+        elif chosen.key in choice.installed:
+            if not launcher:
+                status = secondary(_("Installed"), wrap=False)
+                status.set_valign(Gtk.Align.CENTER)
+                box.append(status)
+            else:
+                open_button = Gtk.Button(label=_("Open"), valign=Gtk.Align.CENTER)
+                open_button.add_css_class("suggested-action")
+                open_button.connect("clicked", lambda _button: act(app, chosen, "open", None))
+                box.append(open_button)
+            remove = Gtk.Button(label=_("Remove"), valign=Gtk.Align.CENTER)
+            remove.add_css_class("tinted")
+            remove.connect("clicked", lambda _button: act(app, chosen, "remove", None))
+            box.append(remove)
+        elif installed:
+            old = installed[0]
+            switch = Gtk.Button(label=_("Switch to this source"), valign=Gtk.Align.CENTER)
+            switch.add_css_class("suggested-action")
+            switch.set_tooltip_text(_("Install it from here, then remove the one from %s")
+                                    % source_title(old))
+            switch.connect("clicked", lambda _button: act(app, chosen, "switch", old))
+            box.append(switch)
+        else:
+            install = Gtk.Button(label=_("Install"), valign=Gtk.Align.CENTER)
+            install.add_css_class("suggested-action")
+            install.connect("clicked", lambda _button: act(app, chosen, "install", None))
+            box.append(install)
+
+    def _source_launcher(self, app: App, source: srcs.Source) -> str:
+        """The launcher that opens the app from this source: the catalog's for its own way, else the first of the
+        twin's (its Flatpak's, its package's) that is in the menu."""
+
+        if source.own:
+            return self._launcher_of(app)
+        return twin_launcher(source.app)
+
+
+def twin_launcher(twin: App) -> str:
+    """The first launcher in the menu of a source that is not the catalog's own way: the Flatpak's, else one of the
+    package's (app_launchers.candidates); "" when none is there (yet)."""
+
+    from .. import app_launchers
+
+    for desktop_id in app_launchers.candidates(twin, arch=app_launchers.dpkg_arch()):
+        try:
+            info = Gio.DesktopAppInfo.new(desktop_id)
+        except TypeError:
+            info = None
+        if info is not None and info.should_show():
+            return desktop_id
+    return ""

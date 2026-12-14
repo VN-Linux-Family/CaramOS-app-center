@@ -55,6 +55,8 @@ class FlathubApp:
     runtime: str
     verified: bool
     end_of_life: bool
+    # The newest release's version ("3.0.6"), "" when Flathub does not say (sources.py compares major versions).
+    version: str = ""
 
 
 def _get_json(url: str) -> object:
@@ -130,7 +132,16 @@ def fetch_app(app_id: str, get_json: GetJson = _get_json) -> FlathubApp:
         runtime=_text(metadata.get("runtime"), 200),
         verified=isinstance(verification, Mapping) and verification.get("verified") is True,
         end_of_life=bool(appstream.get("is_eol")),
+        version=_newest_version(appstream.get("releases")),
     )
+
+
+def _newest_version(releases: object) -> str:
+    """Appstream lists the releases newest first."""
+
+    if isinstance(releases, list) and releases and isinstance(releases[0], Mapping):
+        return _text(releases[0].get("version"), 60)
+    return ""
 
 
 def fetch_icon(app: FlathubApp, directory: Path, opener=urllib.request.urlopen) -> Path | None:

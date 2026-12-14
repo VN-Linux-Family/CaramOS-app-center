@@ -219,7 +219,8 @@ class SpecTests(unittest.TestCase):
                     self.assertTrue((DATA / "icons" / loaded.launcher.icon).is_file())
 
     def test_the_flathub_copies_are_the_vendors_apps(self):
-        # The owner's rule (12/12): the developer's own package wins, and its Flathub copy is not offered next to it.
+        # The developer's own package comes first (owner 12/12), and its Flathub copy is the other source its page lists
+        # (owner 14/12, sources.py): the Flathub id still opens this app.
         catalog = load_catalog(CATALOG, recipe_dir=DATA / "recipes")
         for flathub_id, app_id in (("com.visualstudio.code", "vscode"), ("ai.lmstudio.lm-studio", "lm-studio"),
                                    ("dev.zed.Zed", "zed"), ("com.notion.app.desktop.notion", "notion"),

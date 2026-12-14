@@ -18,7 +18,7 @@ PY_SCRIPTS := usr/bin/caramos-app-center usr/lib/caramos-app-center/caramos-app-
 	usr/lib/caramos-app-center/line/hide-shadows.py
 UI_SOURCES := $(sort $(wildcard usr/lib/python3/dist-packages/caramos_app_center/ui/*.py)) \
 	usr/lib/python3/dist-packages/caramos_app_center/problem.py usr/lib/python3/dist-packages/caramos_app_center/webview.py \
-	usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py \
+	usr/lib/python3/dist-packages/caramos_app_center/rowmodel.py usr/lib/python3/dist-packages/caramos_app_center/sources.py \
 	usr/lib/python3/dist-packages/caramos_app_center/updates_text.py usr/lib/python3/dist-packages/caramos_app_center/applist_flow.py \
 	usr/lib/python3/dist-packages/caramos_app_center/plan.py usr/lib/python3/dist-packages/caramos_app_center/app_requests.py \
 	usr/lib/python3/dist-packages/caramos_app_center/app_reports.py usr/lib/python3/dist-packages/caramos_app_center/notify_open.py

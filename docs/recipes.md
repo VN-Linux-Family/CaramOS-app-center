@@ -336,8 +336,11 @@ emoji. Then write the English ones.
   - vendor-flatpak: `{"flatpak": "<app id>"}`.
 - `flathub`: the Flathub id of the same app, when Flathub has one. Check it with
   `curl -s -o /dev/null -w '%{http_code}' https://flathub.org/api/v2/appstream/<id>`, which gives 200 when it exists.
-  This hides the Flathub copy from search and suggestions, and the site's page for it opens ours. Add
-  `archive_packages` for an Ubuntu archive package of the same app.
+  The app's page then lists both sources under "Nguồn cài", ours first when it is the developer's, and lets the user
+  pick (owner 14/12, `sources.py`); search keeps one row for the app, with "2 nguồn", and the site's page for the
+  Flathub id opens ours. Add `archive_packages` for an Ubuntu archive package of the same app that must never be
+  installed next to ours (it clashes, like Ubuntu's Veyon or docker.io); add `ubuntu` instead for one that is a fair
+  choice (GIMP's `["gimp"]`).
 - `community: true` (and no `source`) when the build is not the developer's. It also needs a `warning` that says who
   packages it and that the developer does not support it. The page then shows "Bản cộng đồng, không phải của hãng".
 - `size_mb`: the installed size. For a .deb, use `Installed-Size` / 1024. For an AppImage, use the file size. For an
@@ -365,7 +368,8 @@ emoji. Then write the English ones.
 Build the .deb with `env-run.sh make build`, then push it with `pushdeb.sh`. Take the VM lock and snapshot first.
 
 1. Install from the App Center (Gợi ý → the step, or search). Watch the progress bar finish.
-2. The app page shows the right "Nguồn cài". Search for the app: one row, ours. The Flathub copy is not shown.
+2. The app page shows the right "Nguồn cài". Search for the app: one row, ours, with "2 nguồn" when it has a
+   Flathub copy; the page lists the Flathub copy under ours.
 3. Open it from the menu and take a screenshot. A CLI opens a terminal window running it.
 4. Update (kinds that download a file): set `version` in `/var/lib/caramos-app-center/recipes/<id>.json` to an
    older one, open Cập nhật. The app has a row; its button installs the newest again and the row goes. For
