@@ -417,6 +417,7 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _search_page(self) -> Gtk.Widget:
         from .icons import IconLoader
+        from .reviews import ReviewsHub
         from .search import SearchView   # with the section, not with the window
 
         api = self.apps_api
@@ -429,6 +430,9 @@ class MainWindow(Adw.ApplicationWindow):
                                                                             lang=ui_language()),
                                       on_ask=self.ask_for_app, launcher_of=self.catalog_launcher,
                                       on_page_closed=self._link_page_closed, wait_until_shown=True)
+        # Reviews on the pages of apps (ui/reviews.py), with the window's account and Report this app.
+        self.search_view.reviews = ReviewsHub(account=self.account, catalog=self.catalog, api=api,
+                                              reporter=self.reporter)
         self._refresh_flatpaks()
         return self.search_view
 

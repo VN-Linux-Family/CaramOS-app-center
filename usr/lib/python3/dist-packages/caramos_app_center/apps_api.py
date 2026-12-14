@@ -1090,6 +1090,12 @@ class AppsApi:
         self.cache.evict()
         return path if path.exists() else None
 
+    def site_apps(self) -> list[SiteApp]:
+        """Every app of the site's list (INDEX_URL), for finding a catalog app's page on the site (reviews.site_slug);
+        [] when only the API answers. Blocking; an offline error is raised."""
+
+        return self._indexed(lambda index: [entry.app for entry in index._entries], None, lambda: [])
+
     def screenshot(self, url: str) -> bytes | None:
         """A screenshot's bytes, kept in memory only (never written to the cache); None when the address is not allowed
         or the picture does not come."""
