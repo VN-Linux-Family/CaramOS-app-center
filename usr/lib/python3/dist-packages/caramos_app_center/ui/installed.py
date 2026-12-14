@@ -20,7 +20,7 @@ from ..i18n import _, ngettext
 from .. import desktop_files, rowmodel, texts
 from ..model import SECTIONS, Entry, Kind, Tab
 from .common import (Preedit, boxed_list, clamp, label, page_box, quiet_while_open, scrolled, secondary, section,
-                     set_theme_icon, themed_image)
+                     set_theme_icon, themed_image, with_entry_source)
 
 ICON_SIZE = 40
 # Below this width of the page the buttons of a row fold into one menu button (spec 7.4).
@@ -712,10 +712,11 @@ class InstalledView(Adw.Bin):
         if self.mode == "running" and self._running_of(entry) is None:
             # What runs and how much memory it takes; reinstalling or removing is Installed's (the row opens its page).
             buttons, status = [], ""
+        # "Running." after each line of Running now says what the page says. A catalog app with several sources
+        # says which one its copy is from (one row per app, owner 14/12).
+        sentence = entry.explanation if self.mode == "running" else rowmodel.row_sentence(entry, context.unit_states)
         return EntryRow(entry, buttons, status, rowmodel.sort_hint(entry, self.sort_key),
-                        # "Running." after each line of Running now says what the page says.
-                        sentence=entry.explanation if self.mode == "running" else
-                        rowmodel.row_sentence(entry, context.unit_states), on_action=self._on_action,
+                        sentence=with_entry_source(entry, sentence), on_action=self._on_action,
                         compact=self.compact)
 
     def _open_row(self, _listbox, row) -> None:

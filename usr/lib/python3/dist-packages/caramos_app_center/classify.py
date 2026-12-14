@@ -8,7 +8,9 @@ sections and lists that correct the general rules), explain.json (one plain sent
 protected.json (locks).
 
 Each step only takes what the steps before it left:
- 1. the installed apps of the App Center catalog claim their packages, Flatpak, AppImage or website launcher;
+ 1. the installed apps of the App Center catalog claim their packages, Flatpak, AppImage or website launcher, and a
+    catalog app installed from another of its sources (its Flathub or Ubuntu twin, sources.py) claims that copy: one
+    entry per app, whichever source it came from;
  2. other Flatpak apps, 3. Flatpak runtimes, 4. AppImages with a launcher no package owns;
  5. Linux kernels, one entry per version;
  6. the other deb packages, grouped by source package, then put in a tab and section;
@@ -28,6 +30,7 @@ from datetime import datetime
 from fnmatch import fnmatchcase
 from pathlib import Path
 
+from . import sources as srcs
 from . import texts
 from .aptview import AptView
 from .catalog import FLATPAK_RE, App, Catalog
@@ -253,6 +256,8 @@ class _Group:
     flatpak: FlatpakRef | None = None
     appimage: str = ""
     kernel_base: str = ""
+    own_installed: bool = True   # catalog: installed the catalog's own way (not only from a twin)
+    catalog_sources: list[str] = field(default_factory=list)   # catalog: Entry.catalog_sources
 
 
 class _Builder:
@@ -367,15 +372,37 @@ class _Builder:
 
     # Rules 1 to 6: the groups
 
+    def twins_installed(self, app: App) -> list[srcs.Source]:
+        """The sources of app other than its own way whose copy is on the computer: its Flathub twin in the system
+        installation, its Ubuntu twin with every package."""
+
+        found = []
+        for source in srcs.sources_of(app)[1:]:
+            if source.key == srcs.FLATHUB_KEY:
+                if self.twin_flatpak(source.app.flatpak_id) is not None:
+                    found.append(source)
+            elif all(package in self.s.packages for package in source.app.targets):
+                found.append(source)
+        return found
+
+    def twin_flatpak(self, flatpak_id: str) -> FlatpakRef | None:
+        return next((r for r in self.s.flatpaks if r.kind == "app" and r.app_id == flatpak_id
+                     and r.installation == "system"
+                     and (r.installation, r.app_id, r.branch) not in self.claimed_flatpaks), None)
+
     def catalog_groups(self) -> list[_Group]:
         groups = []
-        for app_id in sorted(self.s.catalog_installed):
+        twins = {app.id: found for app in self.catalog.apps.values() if (found := self.twins_installed(app))}
+        for app_id in sorted(set(self.s.catalog_installed) | set(twins)):
             app = self.catalog.apps.get(app_id)
             if app is None:
                 continue
             group = _Group(f"web:{app_id}" if app.method == "web" else f"catalog:{app_id}", "catalog", app=app)
+            group.own_installed = app_id in self.s.catalog_installed
             detect = app.detect or {}
             group.own = [n for n in dict.fromkeys((*app.apt_packages, detect.get("deb", ""))) if n in self.s.packages]
+            if not group.own_installed:
+                group.own = []   # an apt app's packages are only its own when its detection says it is installed
             group.packages = self.claim_sources(group.own)
             # A recipe of the vendor-flatpak kind installs the developer's own Flatpak (detect flatpak): the system's.
             flatpak_id = app.flatpak_id or str(detect.get("flatpak") or "")
@@ -383,8 +410,13 @@ class _Builder:
                 refs = [r for r in self.s.flatpaks if r.kind == "app" and r.app_id == flatpak_id
                         and (r.installation, r.app_id, r.branch) not in self.claimed_flatpaks]
                 group.flatpak = next((r for r in refs if app.flatpak_id or r.installation == "system"), None)
+                if group.flatpak and not group.own_installed and app.flatpak_id:
+                    group.flatpak = None   # a Flathub app the catalog does not see installed (a user installation)
                 if group.flatpak:
                     self.claimed_flatpaks.add((group.flatpak.installation, flatpak_id, group.flatpak.branch))
+            self.claim_twins(group, twins.get(app_id, []))
+            if not group.own_installed and not group.catalog_sources:
+                continue
             if "zalo_flavour" in detect:
                 group.appimage = ZALO_APPIMAGE
             elif "appimage" in detect:
@@ -401,6 +433,29 @@ class _Builder:
                 self.claimed_launchers.update([l.desktop_id for l in found] or [Path(path).name])
             groups.append(group)
         return groups
+
+    def claim_twins(self, group: _Group, twins: list[srcs.Source]) -> None:
+        """The copies of the app from its other sources join its entry (owner 14/12: one row per app, its sources
+        named). group.catalog_sources: its own way first when installed, then each twin found."""
+
+        app = group.app
+        assert app is not None
+        if len(srcs.sources_of(app)) < 2:
+            return
+        names = [app.source] if group.own_installed else []
+        for source in twins:
+            if source.key == srcs.FLATHUB_KEY:
+                ref = self.twin_flatpak(source.app.flatpak_id)
+                if ref is None or group.flatpak is not None:
+                    continue
+                group.flatpak = ref
+                self.claimed_flatpaks.add((ref.installation, ref.app_id, ref.branch))
+            else:
+                packages = [p for p in source.app.targets if p in self.s.packages]
+                group.own = list(dict.fromkeys((*group.own, *packages)))
+                group.packages = [*group.packages, *self.claim_sources(packages)]
+            names.append(source.kind)
+        group.catalog_sources = names
 
     def flatpak_groups(self) -> list[_Group]:
         groups, seen = [], set()
@@ -628,7 +683,14 @@ class _Builder:
         # App Center installed, and neither is an apt app whose packages were all there when the system was installed.
         came_with_system = bool(group.packages) and (
             app.preinstalled or (baseline is not None and bool(group.own) and all(n in baseline for n in group.own)))
-        if came_with_system:
+        if not group.own_installed:
+            # Only from another source: where that copy came from, as the entry of a plain Flatpak or package says
+            # it, so the backup keeps the source (applist.py) and Remove takes that copy.
+            if group.catalog_sources[0] == srcs.FLATHUB:
+                user, origin, label, when = True, Origin.FLATHUB, "", ""
+            else:
+                user, origin, label, when = self.package_origin(group.packages)
+        elif came_with_system:
             user, origin, label, when = self.package_origin(group.packages)
         else:
             user, origin, label = True, Origin.CATALOG, ""
@@ -660,7 +722,8 @@ class _Builder:
         return Entry(id=group.id, name=app.name, kind=kind, tab=Tab.YOURS, section="web" if web else "windows",
                      origin=origin, user_installed=user, installed_on=when, repo_label=label, explanation=explanation,
                      usage=usage, flatpak_id=ref.app_id if ref else "", flatpak_installation=ref.installation if ref else "",
-                     appimage=group.appimage, catalog_id=app.id, **fields)
+                     appimage=group.appimage, catalog_id=app.id, catalog_sources=tuple(group.catalog_sources),
+                     **fields)
 
     def flatpak_date(self, ref: FlatpakRef) -> str:
         moment = self.flatpak_installs.get((ref.installation, ref.app_id, ref.branch))

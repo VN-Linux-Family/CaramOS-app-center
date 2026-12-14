@@ -823,3 +823,50 @@ class UpdatesModeAfterTest(unittest.TestCase):
         self.assertEqual("local", self.mode(remove))
         self.assertEqual("local", self.mode([("user-flatpak", ["org.gimp.GIMP"])], removal=True))
         self.assertEqual("local", self.mode([("flathub-update", ["org.kde.krita"])], ok=False))
+
+
+class OneRowPerCatalogAppTest(unittest.TestCase):
+    """A catalog app's one entry (owner 14/12) acts on the copy it holds: a twin's copy as any Flatpak or package, the
+    catalog's own way as the catalog removes it, and both copies when the app is installed twice."""
+
+    def test_the_method_is_the_catalogs_only_for_its_own_way(self) -> None:
+        from caramos_app_center.catalog import load_catalog
+
+        catalog = load_catalog(Path(__file__).parents[1] / "usr/share/caramos-app-center/catalog.json",
+                               recipe_dir=None)
+        vlc, chrome = catalog.app("vlc"), catalog.app("google-chrome")
+        self.assertEqual("", rowmodel.catalog_method(entry("catalog:vlc", catalog_id="vlc",
+                                                           catalog_sources=("flathub",)), vlc))
+        self.assertEqual("apt", rowmodel.catalog_method(entry("catalog:vlc", catalog_id="vlc",
+                                                              catalog_sources=("ubuntu", "flathub")), vlc))
+        self.assertEqual("recipe", rowmodel.catalog_method(entry("catalog:google-chrome", catalog_id="google-chrome",
+                                                                 catalog_sources=("vendor-deb",)), chrome))
+        self.assertEqual("recipe", rowmodel.catalog_method(entry("catalog:google-chrome",
+                                                                 catalog_id="google-chrome"), chrome))
+        self.assertEqual("", rowmodel.catalog_method(entry(), None))
+
+    def test_a_flathub_twin_is_removed_and_updated_as_a_flatpak(self) -> None:
+        vlc = entry("catalog:vlc", "VLC", packages=(), flatpak_id="org.videolan.VLC", flatpak_installation="system",
+                    catalog_id="vlc", catalog_sources=("flathub",), update=UpdateInfo("3.0.23", "3.0.24", 0, "flatpak"))
+        self.assertEqual([("flathub-remove", ["org.videolan.VLC"])],
+                         rowmodel.entry_steps(vlc, "remove", apt_updates={}, plan=None, method=""))
+        self.assertEqual([("flathub-update", ["org.videolan.VLC"])],
+                         rowmodel.entry_steps(vlc, "update", apt_updates={}, plan=None, method=""))
+
+    def test_two_copies_both_go(self) -> None:
+        vlc = entry("catalog:vlc", "VLC", packages=("vlc",), flatpak_id="org.videolan.VLC",
+                    catalog_id="vlc", catalog_sources=("ubuntu", "flathub"))
+        removal = RemovalPlan(("vlc",), ("vlc",), (), (), "")
+        self.assertEqual([("flathub-remove", ["org.videolan.VLC"]), ("pkg-remove", ["vlc"])],
+                         rowmodel.entry_steps(vlc, "remove", apt_updates={}, plan=removal, method="apt"))
+        self.assertEqual([], rowmodel.entry_steps(vlc, "remove", apt_updates={}, plan=None, method="apt"))
+        gimp = entry("catalog:gimp", "GIMP", packages=("gimp",), flatpak_id="org.gimp.GIMP", catalog_id="gimp",
+                     catalog_sources=("flathub", "ubuntu"))
+        self.assertEqual([("remove", ["gimp"]), ("pkg-remove", ["gimp"])],
+                         rowmodel.entry_steps(gimp, "remove", apt_updates={},
+                                              plan=RemovalPlan(("gimp",), ("gimp",), (), (), ""), method="flatpak"))
+        chrome = entry("catalog:google-chrome", "Chrome", packages=("google-chrome-stable",),
+                       flatpak_id="com.google.Chrome", catalog_id="google-chrome",
+                       catalog_sources=("vendor-deb", "flathub"))
+        self.assertEqual([("remove", ["google-chrome"]), ("flathub-remove", ["com.google.Chrome"])],
+                         rowmodel.entry_steps(chrome, "remove", apt_updates={}, plan=None, method="recipe"))

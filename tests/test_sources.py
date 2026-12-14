@@ -78,21 +78,21 @@ class SourcesOfTests(unittest.TestCase):
 
 class RankTests(unittest.TestCase):
     def test_the_owners_order(self) -> None:
-        # Owner 14/12: the developer's > Ubuntu's when the same major version and shipped > Flathub verified > Flathub
-        # > community; an older Ubuntu version after Flathub.
+        # Owner 14/12: the developer's > Ubuntu's when the same major.minor version and shipped > Flathub verified >
+        # Flathub > community; an older Ubuntu version after Flathub.
         listed = [
             source(srcs.COMMUNITY, key="community"),
-            source(srcs.UBUNTU, key="ubuntu-older", older=True, maintained=True),
+            source(srcs.UBUNTU, key="ubuntu-older", same=False, older=True, maintained=True),
             source(srcs.FLATHUB, key="flathub", verified=False),
             source(srcs.FLATHUB, key="flathub-verified", verified=True),
-            source(srcs.UBUNTU, key="ubuntu-same", older=False, maintained=True),
+            source(srcs.UBUNTU, key="ubuntu-same", same=True, older=False, maintained=True),
             source(srcs.VENDOR, key="vendor"),
         ]
         self.assertEqual(["vendor", "ubuntu-same", "flathub-verified", "flathub", "ubuntu-older", "community"],
                          [s.key for s in srcs.rank(listed)])
 
     def test_ubuntu_no_longer_shipped_goes_after_flathub(self) -> None:
-        listed = [source(srcs.UBUNTU, key="u", older=False, maintained=False), source(srcs.FLATHUB, key="f")]
+        listed = [source(srcs.UBUNTU, key="u", same=True, older=False, maintained=False), source(srcs.FLATHUB, key="f")]
         self.assertEqual(["f", "u"], [s.key for s in srcs.rank(listed)])
 
     def test_flathub_beats_a_community_build(self) -> None:
@@ -129,13 +129,13 @@ class FactsTests(unittest.TestCase):
         self.assertEqual("3.0.24", srcs.short_version("3.0.24"))
 
     def test_ubuntus_older_major_version_puts_flathub_first(self) -> None:
-        # KTurtle: Ubuntu 24.04 has 23.08, Flathub 25.08.
-        found = srcs.with_facts(srcs.sources_of(CATALOG.app("kturtle")), apt_versions={"kturtle": "4:23.08.5-0ubuntu4"},
-                                flathub_version="25.08.3", flathub_verified=True, flathub_size=60_000_000)
+        # VLC if Flathub had a 4.0: Ubuntu 24.04 has 3.0.
+        found = srcs.with_facts(srcs.sources_of(CATALOG.app("vlc")), apt_versions={"vlc": "3.0.20-3build6"},
+                                flathub_version="4.0.1", flathub_verified=True, flathub_size=60_000_000)
         ranked = srcs.rank(found)
         self.assertEqual([srcs.FLATHUB_KEY, srcs.OWN], [s.key for s in ranked])
-        self.assertEqual((True, "25.08.3", 60), (ranked[0].verified, ranked[0].version, ranked[0].size_mb))
-        self.assertEqual((True, True, "4:23.08.5-0ubuntu4"), (ranked[1].older, ranked[1].maintained, ranked[1].version))
+        self.assertEqual((True, "4.0.1", 60), (ranked[0].verified, ranked[0].version, ranked[0].size_mb))
+        self.assertEqual((True, True, "3.0.20-3build6"), (ranked[1].older, ranked[1].maintained, ranked[1].version))
 
     def test_the_same_major_version_keeps_ubuntu_first(self) -> None:
         found = srcs.with_facts(srcs.sources_of(CATALOG.app("vlc")), apt_versions={"vlc": "3.0.20-3build6"},

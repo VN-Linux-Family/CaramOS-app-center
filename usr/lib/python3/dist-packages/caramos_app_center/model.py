@@ -97,6 +97,10 @@ class Entry:
     appimage: str = ""
     catalog_id: str = ""
     launchers: tuple[str, ...] = ()
+    # A catalog app with more than one source (sources.py): where the copies on this computer come from, the one the
+    # entry's buttons act on first, each as catalog.App.source says it ("ubuntu", "flathub", "vendor-deb"...). One
+    # entry for the app, whichever source it was installed from (owner 14/12); () for every other entry.
+    catalog_sources: tuple[str, ...] = ()
     units: tuple[str, ...] = ()
     autostart: tuple[str, ...] = ()
     # numbers and state
@@ -112,7 +116,7 @@ class Entry:
 
 
 _ENUMS = {"kind": Kind, "tab": Tab, "origin": Origin}
-_TUPLES = frozenset({"categories", "packages", "launchers", "units", "autostart"})
+_TUPLES = frozenset({"categories", "packages", "launchers", "units", "autostart", "catalog_sources"})
 
 
 def entry_to_dict(entry: Entry) -> dict:

@@ -1109,6 +1109,7 @@
       "size_mb": 840,
       "website": "https://inkscape.org/",
       "install": {"flatpak": "org.inkscape.Inkscape"},
+      "ubuntu": ["inkscape"],
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
       "keywords": {"vi": ["vẽ logo", "thiết kế", "illustrator", "corel"], "en": ["vector drawing", "illustrator", "logo"]}
     },
@@ -1185,15 +1186,14 @@
         "en": ["Mouse and keyboard practice for primary school computer lessons", "Maths, reading, science and geography as games", "Free and open source"]
       },
       "cons": {
-        "vi": ["Một số hoạt động dùng tiếng Anh"],
-        "en": ["Some activities are in English"]
+        "vi": ["Một số hoạt động dùng tiếng Anh", "Lần đầu tải thêm bộ chạy KDE (khoảng 410 MB), các ứng dụng KDE dùng chung"],
+        "en": ["Some activities are in English", "Downloads the KDE runtime the first time (about 410 MB), shared by KDE apps"]
       },
-      "size_mb": 98,
+      "size_mb": 96,
       "website": "https://gcompris.net/",
       "keywords": {"vi": ["trò chơi học tập", "học cho bé", "mầm non", "tiểu học"], "en": ["learning games", "kids", "preschool", "primary school"]},
-      "install": {"apt": ["gcompris-qt"]},
-      "flathub": "org.kde.gcompris",
-      "detect": {"deb": "gcompris-qt"},
+      "install": {"flatpak": "org.kde.gcompris"},
+      "ubuntu": ["gcompris-qt"],
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
     },
     {
@@ -1236,6 +1236,7 @@
       "website": "https://klavaro.sourceforge.io/",
       "install": {"apt": ["klavaro"]},
       "flathub": "net.sourceforge.Klavaro",
+      "keep_source": {"vi": "Bản Flathub (3.14) chưa được tác giả xác minh, và lần đầu kéo theo bộ chạy khoảng 280 MB cho một ứng dụng 3 MB. Bản 3.11 của Ubuntu dùng như nhau.", "en": "The Flathub build (3.14) is not verified by its author, and the first time it brings a runtime of about 280 MB for a 3 MB app. Ubuntu's 3.11 works the same."},
       "detect": {"deb": "klavaro"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
       "keywords": {"vi": ["luyện gõ phím", "gõ 10 ngón", "học đánh máy"], "en": ["typing tutor"]}
@@ -1251,15 +1252,14 @@
         "en": ["Simple Logo-like commands with instant results", "A gentle start with commands and loops", "Free and open source"]
       },
       "cons": {
-        "vi": ["Giao diện tiếng Anh", "Cài thêm vài thư viện của KDE"],
-        "en": ["English interface", "Installs some KDE libraries"]
+        "vi": ["Giao diện tiếng Anh", "Lần đầu tải thêm bộ chạy KDE (khoảng 410 MB), các ứng dụng KDE dùng chung"],
+        "en": ["English interface", "Downloads the KDE runtime the first time (about 410 MB), shared by KDE apps"]
       },
-      "size_mb": 82,
+      "size_mb": 2,
       "website": "https://apps.kde.org/kturtle/",
       "keywords": {"vi": ["học lập trình", "lập trình cho trẻ em", "con rùa", "logo"], "en": ["learn programming", "programming for kids", "turtle", "logo"]},
-      "install": {"apt": ["kturtle"]},
-      "flathub": "org.kde.kturtle",
-      "detect": {"deb": "kturtle"},
+      "install": {"flatpak": "org.kde.kturtle"},
+      "ubuntu": ["kturtle"],
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
     },
     {
@@ -1290,19 +1290,18 @@
       "icon": "thonny.png",
       "summary": {"vi": "Viết Python cho người mới học", "en": "Python for beginners"},
       "pros": {
-        "vi": ["Có sẵn Python, mở là viết được", "Chạy từng dòng để xem biến thay đổi", "Gọn nhẹ, hợp Tin học THCS, THPT"],
-        "en": ["Python included: open it and start writing", "Run line by line and watch the variables", "Light, fits secondary school lessons"]
+        "vi": ["Có sẵn Python, mở là viết được", "Chạy từng dòng để xem biến thay đổi", "Giao diện gọn, hợp Tin học THCS, THPT"],
+        "en": ["Python included: open it and start writing", "Run line by line and watch the variables", "A simple window, fits secondary school lessons"]
       },
       "cons": {
-        "vi": ["Giao diện tiếng Anh"],
-        "en": ["English interface"]
+        "vi": ["Giao diện tiếng Anh", "Lần đầu tải thêm bộ chạy Flatpak có công cụ lập trình (khoảng 660 MB)"],
+        "en": ["English interface", "Downloads a Flatpak runtime with programming tools the first time (about 660 MB)"]
       },
-      "size_mb": 88,
+      "size_mb": 125,
       "website": "https://thonny.org/",
       "keywords": {"vi": ["python", "học lập trình", "lập trình python"], "en": ["python", "learn programming", "python ide"]},
-      "install": {"apt": ["thonny"]},
-      "flathub": "org.thonny.Thonny",
-      "detect": {"deb": "thonny"},
+      "install": {"flatpak": "org.thonny.Thonny"},
+      "ubuntu": ["thonny"],
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
     },
     {
@@ -1336,14 +1335,13 @@
         "en": ["Vietnamese interface", "Fits science and geography lessons", "Free and open source"]
       },
       "cons": {
-        "vi": ["Cần card đồ hoạ khá, tải khoảng 300 MB"],
-        "en": ["Needs decent graphics, about 300 MB to download"]
+        "vi": ["Cần card đồ hoạ khá, tải khoảng 480 MB", "Lần đầu tải thêm bộ chạy KDE (khoảng 410 MB), các ứng dụng KDE dùng chung"],
+        "en": ["Needs decent graphics, about 480 MB to download", "Downloads the KDE runtime the first time (about 410 MB), shared by KDE apps"]
       },
-      "size_mb": 575,
+      "size_mb": 724,
       "website": "https://stellarium.org/",
-      "install": {"apt": ["stellarium"]},
-      "flathub": "org.stellarium.Stellarium",
-      "detect": {"deb": "stellarium"},
+      "install": {"flatpak": "org.stellarium.Stellarium"},
+      "ubuntu": ["stellarium"],
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
       "keywords": {"vi": ["thiên văn", "bầu trời", "sao"], "en": ["astronomy", "planetarium"]}
     },
@@ -1358,15 +1356,14 @@
         "en": ["Replaces Clickomania in the mouse exercises of primary school computer lessons", "Simple rules, a game takes a few minutes", "Free and open source"]
       },
       "cons": {
-        "vi": ["Giao diện tiếng Anh", "Cài thêm vài thư viện của KDE"],
-        "en": ["English interface", "Installs some KDE libraries"]
+        "vi": ["Giao diện tiếng Anh", "Lần đầu tải thêm bộ chạy KDE (khoảng 410 MB), các ứng dụng KDE dùng chung"],
+        "en": ["English interface", "Downloads the KDE runtime the first time (about 410 MB), shared by KDE apps"]
       },
-      "size_mb": 170,
+      "size_mb": 2,
       "website": "https://apps.kde.org/klickety/",
       "keywords": {"vi": ["trò chơi", "xếp khối", "giải đố"], "en": ["game", "puzzle", "clickomania"]},
-      "install": {"apt": ["klickety"]},
-      "flathub": "org.kde.klickety",
-      "detect": {"deb": "klickety"},
+      "install": {"flatpak": "org.kde.klickety"},
+      "ubuntu": ["klickety"],
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
     },
     {
@@ -1380,14 +1377,13 @@
         "en": ["An on-screen keyboard shows which finger types each key", "Lessons go from the home row to the whole keyboard", "Speed and mistakes after each lesson"]
       },
       "cons": {
-        "vi": ["Giao diện và bài học tiếng Anh", "Cài thêm vài thư viện của KDE"],
-        "en": ["English interface and lessons", "Installs some KDE libraries"]
+        "vi": ["Giao diện và bài học tiếng Anh", "Lần đầu tải thêm bộ chạy KDE (khoảng 410 MB), các ứng dụng KDE dùng chung"],
+        "en": ["English interface and lessons", "Downloads the KDE runtime the first time (about 410 MB), shared by KDE apps"]
       },
-      "size_mb": 90,
+      "size_mb": 6,
       "website": "https://apps.kde.org/ktouch/",
-      "install": {"apt": ["ktouch"]},
-      "flathub": "org.kde.ktouch",
-      "detect": {"deb": "ktouch"},
+      "install": {"flatpak": "org.kde.ktouch"},
+      "ubuntu": ["ktouch"],
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}},
       "keywords": {"vi": ["luyện gõ phím", "gõ 10 ngón", "học đánh máy"], "en": ["typing tutor"]}
     },
@@ -1402,15 +1398,14 @@
         "en": ["Familiar Paint tools: pencil, brush, fill, shapes, text", "Fits the drawing lessons of computer classes", "Free and open source"]
       },
       "cons": {
-        "vi": ["Không có lớp vẽ (layer) như các phần mềm chỉnh ảnh lớn", "Cài thêm vài thư viện của KDE"],
-        "en": ["No layers, unlike bigger image editors", "Installs some KDE libraries"]
+        "vi": ["Không có lớp vẽ (layer) như các phần mềm chỉnh ảnh lớn", "Lần đầu tải thêm bộ chạy KDE (khoảng 410 MB), các ứng dụng KDE dùng chung"],
+        "en": ["No layers, unlike bigger image editors", "Downloads the KDE runtime the first time (about 410 MB), shared by KDE apps"]
       },
-      "size_mb": 82,
+      "size_mb": 3,
       "website": "https://apps.kde.org/kolourpaint/",
       "keywords": {"vi": ["tập vẽ", "vẽ tranh", "paint", "sửa ảnh"], "en": ["paint", "drawing", "image editor"]},
-      "install": {"apt": ["kolourpaint"]},
-      "flathub": "org.kde.kolourpaint",
-      "detect": {"deb": "kolourpaint"},
+      "install": {"flatpak": "org.kde.kolourpaint"},
+      "ubuntu": ["kolourpaint"],
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
     },
     {

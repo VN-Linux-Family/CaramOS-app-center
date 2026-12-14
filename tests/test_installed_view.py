@@ -97,6 +97,23 @@ class InstalledViewTests(GtkCase):
         windows = self.names(view, Tab.YOURS, "windows")
         self.assertEqual(sorted(windows, key=lambda n: texts.fold(n)), windows)
 
+    def test_a_catalog_app_from_another_source_is_one_row_with_its_source(self) -> None:
+        # Owner 14/12: VLC from Flathub and Ubuntu's GIMP are the catalog's VLC and GIMP, one row each, the source
+        # named as on their pages.
+        store = FakeStore()
+        vlc = Entry(id="catalog:vlc", name="VLC", kind=Kind.APP, tab=Tab.YOURS, section="windows",
+                    origin=Origin.FLATHUB, flatpak_id="org.videolan.VLC", flatpak_installation="system",
+                    catalog_id="vlc", catalog_sources=("flathub",), explanation="Plays videos.")
+        gimp = Entry(id="catalog:gimp", name="GIMP", kind=Kind.APP, tab=Tab.YOURS, section="windows",
+                     origin=Origin.DISTRO, packages=("gimp",), catalog_id="gimp", catalog_sources=("ubuntu", "flathub"),
+                     explanation="Edits photos.")
+        store.inventory = replace(store.inventory, entries=[*store.inventory.entries, vlc, gimp])
+        view = self.view(store)
+        labels = self.labels(view)
+        self.assertIn("Source: Flathub. Plays videos.", labels)
+        self.assertIn("Source: Ubuntu software archive, Flathub. Edits photos.", labels)
+        self.assertEqual(1, self.names(view, Tab.YOURS, "windows").count("VLC"))
+
     def test_system_tab_has_libraries_row_with_count(self) -> None:
         view = self.view()
         self.show_system(view)

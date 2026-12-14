@@ -85,16 +85,20 @@ class ShippedCatalogTests(unittest.TestCase):
 
     def test_learning_apps_for_school_computers(self) -> None:
         # A teacher's request (2026-11-17): CaramOS for school computer labs. Nothing is picked by default, so a
-        # home install does not download them; apt where Ubuntu has a current version (lighter than Flatpak
-        # runtimes on 2 GB lab computers), Flathub for Scratch 3 and GeoGebra 6.
+        # home install does not download them. Since 14/12 the source rule decides (tests/test_source_rule.py): apt
+        # where Ubuntu has Flathub's major.minor version (Tux Paint) or the catalog says why (Klavaro), Flathub where
+        # Ubuntu 24.04 is a version behind (the KDE apps, GCompris, Thonny, Stellarium) and for Scratch 3 and GeoGebra 6.
         education = next(step for step in self.catalog.steps if step.id == "education")
         methods = {app_id: self.catalog.app(app_id).method for app_id in education.apps}
         self.assertEqual({"turbowarp": "flatpak", "geogebra": "flatpak", "leocad": "flatpak", "exelearning": "recipe",
                           "veyon-4-11": "recipe", "veyon-4-7": "recipe",
-                          "minimouse": "web", "thecolor": "web", "polypad-tangram": "web"},
+                          "minimouse": "web", "thecolor": "web", "polypad-tangram": "web",
+                          "gcompris": "flatpak", "kolourpaint": "flatpak", "ktouch": "flatpak", "klickety": "flatpak",
+                          "kturtle": "flatpak", "thonny": "flatpak", "stellarium": "flatpak"},
                          {app_id: method for app_id, method in methods.items() if method != "apt"})
         self.assertEqual(("org.turbowarp.TurboWarp",), self.catalog.app("turbowarp").targets)
-        self.assertEqual(("gcompris-qt",), self.catalog.app("gcompris").targets)
+        self.assertEqual(("org.kde.gcompris",), self.catalog.app("gcompris").targets)
+        self.assertEqual(("gcompris-qt",), self.catalog.app("gcompris").ubuntu_packages)
 
     def test_windows_school_programs_have_a_replacement(self) -> None:
         # What each new app stands in for, in the words its card uses.
@@ -103,10 +107,10 @@ class ShippedCatalogTests(unittest.TestCase):
             app = self.catalog.app(app_id)
             for language in ("vi", "en"):
                 self.assertIn(program, " ".join([app.summary[language], *app.pros[language]]), (app_id, language))
-        # Ubuntu's packages: KDE Frameworks 5 like KTurtle and GCompris already use, lighter than the KDE Flatpak runtime.
-        self.assertEqual(("klickety",), self.catalog.app("klickety").apt_packages)
-        self.assertEqual(("ktouch",), self.catalog.app("ktouch").apt_packages)
-        self.assertEqual(("kolourpaint",), self.catalog.app("kolourpaint").apt_packages)
+        # Flathub's builds (Ubuntu 24.04 has KDE Gear 23.08), with Ubuntu's package as the other source on the page.
+        self.assertEqual(("org.kde.klickety",), self.catalog.app("klickety").targets)
+        self.assertEqual(("ktouch",), self.catalog.app("ktouch").ubuntu_packages)
+        self.assertEqual(("kolourpaint",), self.catalog.app("kolourpaint").ubuntu_packages)
         self.assertEqual(("tuxtype",), self.catalog.app("tuxtype").apt_packages)   # not on Flathub
         # LeoCAD from Flathub (the owner's decision, 2026-11-25): LeoCAD's own 26.09 with its parts library, instead
         # of Ubuntu's 21.06 with a 2023 library.

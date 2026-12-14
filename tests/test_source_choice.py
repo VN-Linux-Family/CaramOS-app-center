@@ -138,16 +138,37 @@ class SourceChoiceTests(GtkCase):
         self.assertEqual(["Remove"], self.page_buttons(page))
 
     def test_the_facts_reorder_the_rows(self) -> None:
-        # KTurtle: Ubuntu's 23.08 against Flathub's 25.08: Flathub (verified) comes first and is chosen.
-        view = self.view(flathub=lambda app_id: flathub_info(app_id, "25.08.3"),
-                         apt=lambda names: {"kturtle": AptView("", "4:23.08.5-0ubuntu4", "distro", 1, False, "")})
-        page = view.open_catalog_app(CATALOG.app("kturtle"))
+        # VLC if Flathub had a 4.0: Ubuntu's 3.0 is not the same major.minor, Flathub (verified) comes first and is
+        # chosen.
+        view = self.view(flathub=lambda app_id: flathub_info(app_id, "4.0.1"),
+                         apt=lambda names: {"vlc": AptView("", "3.0.20-3build6", "distro", 1, False, "")})
+        page = view.open_catalog_app(CATALOG.app("vlc"))
         wait_for(lambda: self.titles(page)[0].startswith("Flathub"))
         self.assertEqual(["Flathub (recommended)", "Ubuntu software archive"], self.titles(page))
         self.assertEqual([srcs.FLATHUB_KEY], self.chosen(page))
-        self.assertIn("Flathub, verified by the developer, runs apart from the system. Version 25.08.3, about 60 MB.",
+        self.assertIn("Flathub, verified by the developer, runs apart from the system. Version 4.0.1, about 60 MB.",
                       self.labels(page))
-        self.assertIn("Ubuntu software archive, an older version. Version 23.08.5, about 82 MB.", self.labels(page))
+        self.assertIn("Ubuntu software archive, an older version. Version 3.0.20, about 80 MB.", self.labels(page))
+
+    def test_inkscape_recommends_flathub_over_ubuntus_1_2(self) -> None:
+        # Owner 14/12: Ubuntu's 1.2 has Flathub's major version (1) but not its major.minor (1.4).
+        view = self.view(flathub=lambda app_id: flathub_info(app_id, "1.4.4", size=310_000_000),
+                         apt=lambda names: {"inkscape": AptView("", "1.2.2-2ubuntu12", "distro", 1, False, "")})
+        page = view.open_catalog_app(CATALOG.app("inkscape"))
+        wait_for(lambda: any("Version 1.2.2" in text for text in self.labels(page)))
+        self.assertEqual(["Flathub (recommended)", "Ubuntu software archive"], self.titles(page))
+        self.assertEqual([srcs.OWN], self.chosen(page))
+        self.assertIn("Ubuntu software archive, an older version. Version 1.2.2.", self.labels(page))
+        self.click(page, "Install")
+        self.assertEqual([("inkscape", srcs.OWN, "install", None)], self.actions)
+
+    def test_vlc_keeps_ubuntu_with_flathubs_major_minor(self) -> None:
+        view = self.view(flathub=lambda app_id: flathub_info(app_id, "3.0.24", verified=False),
+                         apt=lambda names: {"vlc": AptView("", "3.0.20-3build6", "distro", 1, False, "")})
+        page = view.open_catalog_app(CATALOG.app("vlc"))
+        wait_for(lambda: any("Version 3.0.24" in text for text in self.labels(page)))
+        self.assertEqual(["Ubuntu software archive (recommended)", "Flathub"], self.titles(page))
+        self.assertEqual([srcs.OWN], self.chosen(page))
 
     def test_a_row_the_user_picked_stays_picked_when_the_facts_come(self) -> None:
         from threading import Event
@@ -156,11 +177,11 @@ class SourceChoiceTests(GtkCase):
 
         def slow(app_id):
             answer.wait(10)
-            return flathub_info(app_id, "25.08.3")
+            return flathub_info(app_id, "4.0.1")
 
         view = self.view(flathub=slow,
-                         apt=lambda names: {"kturtle": AptView("", "4:23.08.5-0ubuntu4", "distro", 1, False, "")})
-        page = view.open_catalog_app(CATALOG.app("kturtle"))
+                         apt=lambda names: {"vlc": AptView("", "3.0.20-3build6", "distro", 1, False, "")})
+        page = view.open_catalog_app(CATALOG.app("vlc"))
         self.rows(page)[0].activate()   # Ubuntu's, the first row before the facts
         answer.set()
         wait_for(lambda: self.titles(page)[0].startswith("Flathub"))
@@ -173,10 +194,10 @@ class SourceChoiceTests(GtkCase):
 
         def slow(app_id):
             answer.wait(10)
-            return flathub_info(app_id, "25.08.3")
+            return flathub_info(app_id, "4.0.1")
 
         view = self.view(flathub=slow)
-        first = view.open_catalog_app(CATALOG.app("kturtle"))
+        first = view.open_catalog_app(CATALOG.app("vlc"))
         view.open_catalog_app(CATALOG.app("vscode"))
         answer.set()
         settle(0.5)

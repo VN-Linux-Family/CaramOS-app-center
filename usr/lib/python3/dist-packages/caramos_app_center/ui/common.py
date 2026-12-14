@@ -439,6 +439,17 @@ def source_caption(source: str) -> str:
     return _("Source: %s") % source_label(source)
 
 
+def with_entry_source(entry, sentence: str) -> str:
+    """The line of an Installed or Updates row of a catalog app with several sources, with where its copy comes from
+    first, as its page's rows name it (owner 14/12): "Source: Flathub. Plays videos." Any other entry: the line."""
+
+    names = getattr(entry, "catalog_sources", ())
+    if not names:
+        return sentence
+    caption = _("Source: %s") % ", ".join(source_label(name) for name in names) + "."
+    return f"{caption} {sentence}".strip()
+
+
 def source_sentence(app: App) -> str:
     """Where the app comes from and how much it takes, as one sentence: "Source: Flathub, about 1.3 GB." """
 
