@@ -1,3 +1,30 @@
+caramos-app-center (1.4.1) noble; urgency=medium
+
+  * The App Center no longer closes by itself now and then when a page with
+    many icons opens (Startup apps, System parts). The crash is in GTK 4.14's
+    icon cache; the App Center now keeps the icons it shows, so GTK cannot
+    free one while it is drawn (#102).
+  * An app whose install needs packages from Ubuntu installs on a computer
+    whose apt lists are old: when apt fails because of them, the App Center
+    reads the lists again once and installs again (HeidiSQL needed a
+    libpq5 that Ubuntu had replaced) (#104).
+  * Opening LINE's Windows installer (LineInst.exe) now shows the App
+    Center's LINE first, instead of other chat apps. The same holds for
+    every program the App Center has itself (TeamViewer, Notion, ChatGPT,
+    OneDrive and others) (#104).
+  * Cloned computers in a school lab no longer each say "The computer you are
+    using" on one another's app backups, and their automatic backups no
+    longer overwrite one another. Backups made with 1.4.0 still show and
+    open (#104).
+  * Games are left out of the featured apps row; search and the Games
+    category still have them (#104).
+  * Works with CaramOS 1.5.4.9's background system updates: the App Center
+    waits for a running background update before it installs, and the
+    Updates and System parts pages say that CaramOS installs system updates
+    on its own (#104).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Mon, 14 Dec 2026 10:20:56 +0700
+
 caramos-app-center (1.4.0) noble; urgency=medium
 
   * 64 new apps, most installed straight from their developers. Each app is
