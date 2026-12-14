@@ -126,7 +126,8 @@ class SearchView(Adw.Bin):
                  on_ask: Callable[[str], None] | None = None, launcher_of: Callable[[App], str] | None = None,
                  on_page_closed: Callable[[Adw.NavigationPage], None] | None = None,
                  wait_until_shown: bool = False,
-                 on_source_action: Callable[[App, srcs.Source, str, srcs.Source | None], None] | None = None) -> None:
+                 on_source_action: Callable[[App, srcs.Source, str, srcs.Source | None], None] | None = None,
+                 twin_debs: Callable[[], set[str]] | None = None) -> None:
         """installed: the catalog's installed app ids; installed_flatpaks: the Flatpak ids on this computer.
         on_catalog_action(app, "install" | "remove" | "report"); on_flathub(site app, "install" | "open" | "remove" |
         "report").
@@ -140,7 +141,9 @@ class SearchView(Adw.Bin):
         from). wait_until_shown: built before it is opened (behind the picker), the view asks the site for its start
         page, and so loads its icons, only once it is on screen (owner 13/12: nothing is loaded ahead of time).
         on_source_action(app, source, action, installed source): Install, Open or Remove of one source of a catalog app
-        with several (sources.py), or "switch" to it from the installed one; without it the page has no choice."""
+        with several (sources.py), or "switch" to it from the installed one; without it the page has no choice.
+        twin_debs(): the installed packages of the catalog apps' Ubuntu sources, as the window read them last (else
+        the view reads them itself, once per change)."""
 
         super().__init__()
         self.catalog = catalog
@@ -153,6 +156,7 @@ class SearchView(Adw.Bin):
         self._on_flathub = on_flathub
         self._launcher_of = launcher_of or (lambda _app: "")
         self._on_source_action = on_source_action
+        self._read_twin_debs = twin_debs
         # The packages of the catalog apps' Ubuntu sources that are installed (read with the tiles and after a job).
         self._twin_debs: set[str] | None = None
         self._on_page_closed = on_page_closed
@@ -651,7 +655,9 @@ class SearchView(Adw.Bin):
     def _installed_keys(self, app: App) -> set[str]:
         """The keys of the app's sources that are installed (sources.installed_sources)."""
 
-        if self._twin_debs is None:
+        if self._read_twin_debs is not None:
+            self._twin_debs = self._read_twin_debs()
+        elif self._twin_debs is None:
             packages = [p for a in self.catalog.apps.values() if a.method != "apt" for p in a.ubuntu_packages]
             self._twin_debs = detect.installed_debs(packages) if packages else set()
         found = srcs.installed_sources(srcs.sources_of(app), installed_ids=self._installed(),

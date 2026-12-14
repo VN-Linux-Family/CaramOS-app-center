@@ -122,6 +122,9 @@ class MainWindow(Adw.ApplicationWindow):
         # are installed); whether the picker has asked for Find apps to be built behind it (_on_picker_map).
         self.search_view = None
         self.flatpaks: set[str] = set()
+        # The installed packages of the catalog apps' Ubuntu sources (sources.py), read with self.installed.
+        self.twin_debs: set[str] = set()
+        self._twins_cache: dict[str, list] | None = None
         self._find_apps_asked = False
         # Installed and Updates, once opened.
         self.installed_view = None
@@ -432,7 +435,7 @@ class MainWindow(Adw.ApplicationWindow):
                                                                             lang=ui_language()),
                                       on_ask=self.ask_for_app, launcher_of=self.catalog_launcher,
                                       on_page_closed=self._link_page_closed, wait_until_shown=True,
-                                      on_source_action=self._source_action)
+                                      on_source_action=self._source_action, twin_debs=lambda: self.twin_debs)
         # Reviews on the pages of apps (ui/reviews.py), with the window's account and Report this app.
         self.search_view.reviews = ReviewsHub(account=self.account, catalog=self.catalog, api=api,
                                               reporter=self.reporter)
@@ -580,14 +583,14 @@ class MainWindow(Adw.ApplicationWindow):
 
         from .common import background
 
-        def done(installed, error: Exception | None) -> None:
+        def done(result, error: Exception | None) -> None:
             if error is None:
-                self.installed = installed
+                self.installed, self.twin_debs = result
                 if self.search_view is not None:
                     self.search_view.refresh_installed()
                 self._installed_changed()
 
-        background(lambda: installed_apps(self.catalog), done)
+        background(lambda: (installed_apps(self.catalog), self._read_twin_debs()), done)
         self._refresh_flatpaks()
 
     def _open_system_updates(self) -> None:
@@ -643,6 +646,7 @@ class MainWindow(Adw.ApplicationWindow):
     def _detect_installed(self) -> None:
         def work() -> None:
             installed = installed_apps(self.catalog)
+            self.twin_debs = self._read_twin_debs()
             GLib.idle_add(self._on_detected, installed)
 
         threading.Thread(target=work, daemon=True).start()
@@ -787,11 +791,13 @@ class MainWindow(Adw.ApplicationWindow):
         def work() -> None:
             # Both lists before Find apps hears of it: a Flatpak list read later would show Install for a moment.
             installed = installed_apps(self.catalog)
-            GLib.idle_add(finish, installed, installed_flatpaks())
+            twin_debs = self._read_twin_debs()
+            GLib.idle_add(finish, installed, installed_flatpaks(), twin_debs)
 
-        def finish(installed: set[str], flatpaks: set[str]) -> bool:
+        def finish(installed: set[str], flatpaks: set[str], twin_debs: set[str]) -> bool:
             self.installed = installed
             self.flatpaks = flatpaks
+            self.twin_debs = twin_debs
             self._installed_changed()
             if self.hidden_install:
                 self._notify_and_quit(results)
@@ -880,27 +886,33 @@ class MainWindow(Adw.ApplicationWindow):
 
     def installed_any(self) -> set[str]:
         """The catalog apps installed from any of their sources: their own way (self.installed), their Flathub source
-        (a system Flatpak) or their Ubuntu packages (sources.py)."""
+        (a system Flatpak) or their Ubuntu packages (sources.py). Nothing is read here: it runs on every picker draw."""
 
-        packages = [p for app in self.catalog.apps.values() if app.method != "apt" for p in app.ubuntu_packages]
-        debs = detect.installed_debs(packages) if packages else set()
         found = set(self.installed)
-        for app in self.catalog.apps.values():
-            if app.id not in found and self._installed_twins(app, debs):
-                found.add(app.id)
+        for app_id in self._twins():
+            if app_id not in found and self._installed_twins(self.catalog.app(app_id)):
+                found.add(app_id)
         return found
 
-    def _installed_twins(self, app: App, debs: set[str] | None = None) -> list[srcs.Source]:
-        """The sources of app other than its own way that are installed. debs: the installed packages of the Ubuntu
-        sources, when read already."""
+    def _twins(self) -> dict[str, list]:
+        """The sources other than its own way of each catalog app that has some (the catalog does not change)."""
 
-        twins = srcs.sources_of(app)[1:]
-        if not twins:
-            return []
-        if debs is None:
-            packages = [p for twin in twins if twin.key == srcs.UBUNTU_KEY for p in twin.app.targets]
-            debs = detect.installed_debs(packages) if packages else set()
-        return srcs.installed_sources(twins, installed_ids=set(), flatpaks=self.flatpaks, debs=debs)
+        if self._twins_cache is None:
+            self._twins_cache = {app.id: srcs.sources_of(app)[1:] for app in self.catalog.apps.values()
+                                 if len(srcs.sources_of(app)) > 1}
+        return self._twins_cache
+
+    def _read_twin_debs(self) -> set[str]:
+        """In a worker: which packages of the catalog apps' Ubuntu sources are installed."""
+
+        packages = [p for app in self.catalog.apps.values() if app.method != "apt" for p in app.ubuntu_packages]
+        return detect.installed_debs(packages) if packages else set()
+
+    def _installed_twins(self, app: App) -> list[srcs.Source]:
+        """The sources of app other than its own way that are installed, by the lists read last."""
+
+        return srcs.installed_sources(self._twins().get(app.id, []), installed_ids=set(), flatpaks=self.flatpaks,
+                                      debs=self.twin_debs)
 
     def _remove_from_wizard(self, app: App) -> None:
         if app.id not in self.installed and (twins := self._installed_twins(app)):
