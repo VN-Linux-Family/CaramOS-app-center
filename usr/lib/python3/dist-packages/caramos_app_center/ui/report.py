@@ -47,6 +47,7 @@ def source_words(source: str) -> str:
         pass
     return {"app-center": _("CaramOS App Center"), "catalog": _("CaramOS App Center"),
             "other-repo": _("Another software archive"), "appimage": _("AppImage file"),
+            "file": _("A .deb file"),
             "site": _("Not installed by the App Center"), "updates": _("Updates"), "unknown": "—"}.get(source, source)
 
 

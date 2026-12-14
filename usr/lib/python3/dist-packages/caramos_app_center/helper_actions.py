@@ -6,6 +6,9 @@ the request, the commands, and reading their answers. helper.Helper runs them an
     recipe-reinstall <catalog id>
     service start|stop|restart|enable|disable <unit>                a loaded .service or .timer, enabled or disabled
     service-log <unit>
+    deb-install <file> <sha256> new|same|upgrade|downgrade          a .deb the person opened (local_install.py)
+    appimage-install <file> <sha256> <file-id>                       an AppImage the person opened
+    appimage-remove <file-id>
     apt-refresh
     apt-clean                                                        the downloaded package files go (Cleanup page)
     flatpak-unused <runtime ref>...                                  system Flatpak runtimes nothing uses (Cleanup page)
@@ -78,7 +81,9 @@ _INST = re.compile(r"^Inst (\S+)", re.MULTILINE)
 USAGE = ("usage: caramos-app-center-helper install|remove <app-id>... | flathub-install|flathub-remove|flathub-update|"
          "flathub-reinstall <flathub-app-id>... | pkg-upgrade|pkg-reinstall|pkg-remove|pkg-install <package>... | "
          "recipe-reinstall <app-id> | service start|stop|restart|enable|disable <unit> | service-log <unit> | "
-         "apt-refresh | apt-clean | flatpak-unused <runtime ref>... | batch <verb>=<value>...")
+         "apt-refresh | apt-clean | flatpak-unused <runtime ref>... | batch <verb>=<value>... | "
+         "deb-install <file> <sha256> new|same|upgrade|downgrade | appimage-install <file> <sha256> <file-id> | "
+         "appimage-remove <file-id>")
 # The English reason in the done event of an item refused with this code; the window words it from the code.
 ERRORS = {
     "locked": "this would remove something the system needs",
@@ -214,6 +219,27 @@ def batch_groups(items: Sequence[tuple[str, str]]) -> list[tuple[str, list[str]]
     return groups
 
 
+FILE_VERBS = ("deb-install", "appimage-install", "appimage-remove")
+
+
+def check_file_request(action: str, args: Sequence[str]) -> None:
+    """The arguments of an installer file's verb (local_install.py): an absolute plain path, its sha256, and the
+    relation the page showed or the file id; a UsageError otherwise."""
+
+    from . import local_install
+
+    if action == "appimage-remove":
+        if len(args) != 1 or not local_install.is_file_id(args[0]):
+            raise helper.UsageError("usage: caramos-app-center-helper appimage-remove <file-id>")
+        return
+    if len(args) != 3 or not local_install.is_file_path(args[0]) or not local_install.is_sha256(args[1]):
+        raise helper.UsageError(f"usage: caramos-app-center-helper {action} <file> <sha256> ...")
+    if action == "deb-install" and args[2] not in local_install.RELATIONS:
+        raise helper.UsageError("deb-install takes new, same, upgrade or downgrade")
+    if action == "appimage-install" and not local_install.is_file_id(args[2]):
+        raise helper.UsageError(f"invalid file id: {args[2]!r}")
+
+
 def parse_request(argv: list[str]) -> Request:
     """The helper's arguments as a Request, or a UsageError. install, remove and one-id flathub-install and
     flathub-remove keep their rules (helper.parse_args)."""
@@ -243,6 +269,8 @@ def parse_request(argv: list[str]) -> Request:
             raise helper.UsageError("usage: caramos-app-center-helper flatpak-unused <runtime ref>...")
     elif action == "batch":
         batch_groups(batch_items(args))
+    elif action in FILE_VERBS:
+        check_file_request(action, args)
     else:
         raise helper.UsageError(USAGE)
     return Request(action, tuple(args))

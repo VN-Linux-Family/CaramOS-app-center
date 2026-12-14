@@ -272,6 +272,10 @@ class _Builder:
         self.claimed: set[str] = set()
         self.claimed_launchers: set[str] = set()
         self.claimed_flatpaks: set[tuple[str, str, str]] = set()
+        # The packages the App Center installed from a .deb file the person opened (history.jsonl deb-install).
+        self.file_debs = {str(item) for record in sources.app_center_records
+                          if record.get("action") == "deb-install" and record.get("ok") is True
+                          for item in (record.get("items") if isinstance(record.get("items"), list) else ())}
 
     # Packages: ownership, origin (rules 8 and 9)
 
@@ -350,6 +354,8 @@ class _Builder:
             return Origin.CARAMOS_REPO, ""
         if value.startswith("other:"):
             return Origin.OTHER_REPO, value[len("other:"):]
+        if name in self.file_debs:
+            return Origin.FILE, ""  # a .deb the person opened with the App Center (helper deb-install)
         return Origin.UNKNOWN, ""  # "local": installed from a file, from no software archive the computer knows
 
     def claim_sources(self, names: list[str]) -> list[str]:

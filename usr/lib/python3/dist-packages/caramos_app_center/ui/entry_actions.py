@@ -307,6 +307,7 @@ class EntryActions:
         elif action in ENTRY_ACTIONS:
             done = {"update": _("Updated %s."), "reinstall": _("Reinstalled %s."), "remove": _("Removed %s.")}[action]
             self.window.toasts.add_toast(Adw.Toast(title=done % entry.name, timeout=6))
+            self.window.refresh_file_page()
 
     def _show_failure(self, entry, action: str, steps, result: JobResult, when: datetime) -> None:
         """Why an entry's job did not work (problem.failure_dialog_text): the helper's codes in plain words, its own

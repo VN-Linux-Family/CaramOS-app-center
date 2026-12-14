@@ -186,6 +186,9 @@ _RUNTIME_PARTS = frozenset({"Platform", "Sdk", "GL", "GL32", "Locale", "Debug", 
 _PART_PACKAGE = re.compile(r"^(language-pack|hunspell|hyphen|mythes)-|-(locale|l10n|help|langpack)-|-doc$")
 _FLATPAK_KINDS = {"install": "install", "uninstall": "remove", "update": "update"}
 _RECORD_KINDS = {"install": "install", "remove": "remove", "recipe-reinstall": "update"}
+# The helper's records of installer files a person opened (local_install.py): they carry the app's name, which the
+# catalog does not know.
+_FILE_RECORD_KINDS = {"deb-install": "install", "appimage-install": "install", "appimage-remove": "remove"}
 
 
 @dataclass(frozen=True)
@@ -238,6 +241,12 @@ def change_days(entries: list[Entry], catalog_apps, apt_events: list[AptEvent], 
         for package in entry.packages:
             owners.setdefault(package, entry)
     flatpak_entries = {e.flatpak_id: e for e in entries if e.flatpak_id}
+    # .deb files the App Center installed: package -> the name the page gave it (their removal is an app's too).
+    file_debs = {str(record["items"][0]): str(record.get("name") or record["items"][0]) for record in records
+                 if record.get("action") == "deb-install" and record.get("ok") is True
+                 and isinstance(record.get("items"), list) and record["items"]}
+    file_images = {e.appimage.split("/")[3]: e for e in entries
+                   if e.appimage.startswith("/opt/caramos-apps/file-") and e.appimage.count("/") == 4}
     catalog_entries = {e.catalog_id: e for e in entries if e.catalog_id}
     known: dict[str, tuple[str, str]] | None = None
 
@@ -285,11 +294,11 @@ def change_days(entries: list[Entry], catalog_apps, apt_events: list[AptEvent], 
             if _PART_PACKAGE.search(package):
                 continue
             app, back = by_package.get(package), owners.get(package)   # back: installed again since
-            archived = archive_app(package) if app is None else None
+            archived = archive_app(package) if app is None and package not in file_debs else None
             # Only apps: packages the CaramOS installer or someone in a terminal took away are no app to install again.
-            if app is not None or archived is not None:
+            if app is not None or archived is not None or package in file_debs:
                 add(when, "remove", entry=back if is_app(back, None) else None, app=app, package=package,
-                    name=archived[0] if archived else "", icon=archived[1] if archived else "")
+                    name=archived[0] if archived else file_debs.get(package, ""), icon=archived[1] if archived else "")
     for event in flatpak_events:
         kind = _FLATPAK_KINDS.get((event.change.split() or [""])[-1])
         if kind is None or event.time < start or not event.app_id:
@@ -304,6 +313,15 @@ def change_days(entries: list[Entry], catalog_apps, apt_events: list[AptEvent], 
             add(event.time, kind, name=event.app_id.rsplit(".", 1)[-1])
     for record in records:
         when, kind = _record_time(record), _RECORD_KINDS.get(str(record.get("action")))
+        file_kind = _FILE_RECORD_KINDS.get(str(record.get("action")))
+        items = record.get("items") if isinstance(record.get("items"), list) else []
+        if file_kind and when is not None and when >= start and record.get("ok") is True and items:
+            item, name = str(items[0]), str(record.get("name") or items[0])
+            if record.get("action") == "deb-install":
+                add(when, file_kind, entry=owners.get(item), app=by_package.get(item), package=item, name=name)
+            else:
+                add(when, file_kind, entry=file_images.get(item) if file_kind == "install" else None, name=name)
+            continue
         if when is None or kind is None or when < start or record.get("ok") is not True:
             continue
         for item in record.get("items") if isinstance(record.get("items"), list) else ():

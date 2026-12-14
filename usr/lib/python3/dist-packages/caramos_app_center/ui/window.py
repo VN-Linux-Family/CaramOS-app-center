@@ -2,7 +2,8 @@
 
 Suggestions holds the flow the App Center had before the sidebar, one page at a time (self.stack): loading,
 offline, app picker, install (or remove) progress and done page, and the page a Windows installer opens
-(windows_files.py and windowspage.py). The page an install link of the VNLF app site opens (caramos-app://install/<id>,
+(windows_files.py and windowspage.py). The page an installer file opens (a .deb or an AppImage: local_files.py and
+filepage.py) is an app's page of Find apps, like the page an install link of the VNLF app site opens (caramos-app://install/<id>,
 links.py and linkpage.py) is an app's page of Find apps (owner check 13/12: in Suggestions it had no title and no back
 button, and the sidebar said Suggestions). Find apps, Installed and Updates are built the first time they open. One
 helper job runs at a time (jobs.py), and the scan of the computer starts in the background 2 s after the window
@@ -26,8 +27,8 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from ..i18n import _, ngettext, ui_language
 
-from .. import (app_launchers, app_logs, app_reports, apt_apps, firstrun, flatpak_ops, links, malloc_tuning, problem,
-               session_env, updates, windows_files)
+from .. import (app_launchers, app_logs, app_reports, apt_apps, firstrun, flatpak_ops, links, local_files,
+               local_install, malloc_tuning, problem, session_env, updates, windows_files)
 from ..catalog import App, Catalog, apt_app, data_dir, flathub_app
 from ..detect import flatpak_app_installed, flatpak_runtime_installed, installed_apps, installed_flatpaks
 from ..flathub import FlathubApp, FlathubError, fetch_app, fetch_icon
@@ -35,13 +36,14 @@ from ..model import Tab
 from ..picker_memory import PickerMemory, memory_file
 from ..plan import suggested_ids
 from .common import (MORE_APPS_SITE, app_icon, boxed_list, clamp, default_window_size, label, monitor_size, open_uri,
-                     secondary)
+                     picture_fits, secondary)
 from .account import AccountButton, AccountState
 from .applist_actions import AppListActions
 from .entry_actions import EntryActions
 from .install import InstallView, Results
 from .inventory_store import InventoryStore
 from .jobs import JobController, JobState, finished_text
+from .filepage import FileLook, file_error_page, file_loading_page, file_page
 from .linkpage import flathub_page, loading_page, setup_note
 from .report import Reporter
 from .shell import SECTIONS, Sidebar, about_dialog, section_title
@@ -66,7 +68,8 @@ def first_window_size() -> tuple[int, int]:
 
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, application: Adw.Application, catalog: Catalog, *, page: str = "suggest", first_run: bool,
-                 link: str | None = None, windows_file: str | None = None, app_list: str | None = None) -> None:
+                 link: str | None = None, windows_file: str | None = None, app_list: str | None = None,
+                 package_file: str | None = None) -> None:
         width, height = first_window_size()
         super().__init__(application=application, title=_("CaramOS App Center"), default_width=width,
                          default_height=height)
@@ -108,6 +111,11 @@ class MainWindow(Adw.ApplicationWindow):
         self.windows_state: tuple[windows_files.Look, list[Choice], Asking] | None = None
         # The app list file (.caramos-apps) the window was opened with, if any.
         self.pending_app_list = app_list
+        # An installer file (.deb, AppImage) waiting like pending_link; the number of the newest look at one; what its
+        # page shows, to show it again after the page of the catalog's version of the app.
+        self.pending_package_file = package_file
+        self.file_token = 0
+        self.file_look: FileLook | None = None
         # Find apps, once opened or built behind the picker, and the Flatpak apps on this computer (its rows say which
         # are installed); whether the picker has asked for Find apps to be built behind it (_on_picker_map).
         self.search_view = None
@@ -645,6 +653,9 @@ class MainWindow(Adw.ApplicationWindow):
         elif self.pending_app_list is not None:
             path, self.pending_app_list = self.pending_app_list, None
             self.open_app_list(path)
+        elif self.pending_package_file is not None:
+            path, self.pending_package_file = self.pending_package_file, None
+            self.open_package_file(path)
         elif self.section == "suggest":
             self.show_wizard()
         return False
@@ -791,6 +802,9 @@ class MainWindow(Adw.ApplicationWindow):
                 elif self.pending_app_list is not None:
                     path, self.pending_app_list = self.pending_app_list, None
                     self.open_app_list(path)
+                elif self.pending_package_file is not None:
+                    path, self.pending_package_file = self.pending_package_file, None
+                    self.open_package_file(path)
             return False
 
         threading.Thread(target=work, daemon=True).start()
@@ -1180,6 +1194,9 @@ class MainWindow(Adw.ApplicationWindow):
             return lambda: (self.show_section("suggest"), self.show_wizard(keep_choices=True))
         if self.link_back == "windows" and self.windows_state is not None:
             return lambda: (self.show_section("suggest"), self._back_to_windows())
+        if self.link_back == "file" and self.file_look is not None:
+            path = self.file_look.path
+            return lambda: self.open_package_file(path)
         return None
 
     def _show_link_page(self, title: str, child: Gtk.Widget, *, show: bool = True) -> Adw.NavigationPage:
@@ -1532,6 +1549,251 @@ class MainWindow(Adw.ApplicationWindow):
         except OSError:
             self.toasts.add_toast(Adw.Toast(title=_("The setting could not be saved."), timeout=6))
 
+    # Installer files ---------------------------------------------------------------------------------
+
+    def open_package_file(self, path: str) -> None:
+        """Show the page of an installer file (a .deb or an AppImage): what it is and what installing it would do here,
+        on Find apps' pages. A file that comes while the apps are being checked or installed waits for that."""
+
+        if not self.detected or (self.install_view is not None and self.install_view.running):
+            if self.install_view is not None and self.install_view.running:
+                self.toasts.add_toast(Adw.Toast(title=_("The file opens once the installation is done."), timeout=6))
+            self.pending_package_file = path
+            return
+        self.file_token += 1
+        token = self.file_token
+        self.link_back = ""
+        self._show_link_page(os.path.basename(path), file_loading_page())
+        threading.Thread(target=self._look_at_file, args=(token, path), daemon=True).start()
+
+    def _look_at_file(self, token: int, path: str) -> None:
+        """In a worker thread: the file read, what installing it would do, the catalog's version; then the page."""
+
+        try:
+            if not os.path.isfile(path):
+                raise local_files.FileError("missing", path)
+            kind = local_files.kind_of(path)
+            if kind == "deb":
+                look = self._look_at_deb(path)
+            elif kind == "appimage":
+                look = self._look_at_appimage(path)
+            else:
+                raise local_files.FileError("unknown", path)
+        except local_files.FileError as exc:
+            GLib.idle_add(self._show_file_error, token, exc.kind, path)
+            return
+        except Exception:  # noqa: BLE001 - a file the readers choke on is a broken file to the person
+            GLib.idle_add(self._show_file_error, token, "broken", path)
+            return
+        GLib.idle_add(self._show_file_page, token, look)
+
+    @staticmethod
+    def _file_icon(data: bytes, kind: str, sha256: str) -> str:
+        """The file's own icon, kept in the cache for the page: its path, or "" without one."""
+
+        if not data or kind not in ("png", "svg"):
+            return ""
+        folder = Path(GLib.get_user_cache_dir()) / "caramos-app-center" / "file-icons"
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            icon = folder / f"{sha256[:32]}.{kind}"
+            if not icon.exists():
+                icon.write_bytes(data)
+        except OSError:
+            return ""
+        return str(icon) if kind == "svg" or picture_fits(str(icon)) else ""
+
+    def _file_app(self, name: str, summary: str, icon: str, size: int, kind: str) -> App:
+        """The file as an app of the install page and the toasts (the helper's events have the id "file")."""
+
+        return App(id="file", name=name, category="", method="", targets=(), summary={"vi": summary, "en": summary},
+                   pros={"vi": [], "en": []}, cons={"vi": [], "en": []}, size_mb=max(1, round(size / MB)), icon=icon,
+                   icon_name="application-x-deb" if kind == "deb" and not icon else
+                   "" if icon else "application-x-executable")
+
+    def _twin_installed(self, twin: App | None) -> bool:
+        return twin is not None and (twin.preinstalled or twin.id in self.installed)
+
+    def _look_at_deb(self, path: str) -> FileLook:
+        from ..protected import load_protected
+        from ..helper_actions import upgrade_blocked
+
+        deb = local_files.read_deb(path)
+        plan = local_files.plan_deb(deb)
+        try:
+            blocked = upgrade_blocked(load_protected(data_dir() / "protected.json"), deb.package)
+        except Exception:  # noqa: BLE001 - the helper checks again before it installs anything
+            blocked = False
+        twin = local_files.deb_twin(self.catalog, deb)
+        launcher = ""
+        if plan.relation == local_files.DEB_SAME:
+            launcher = next((desktop_id for desktop_id in deb.launchers if _desktop_app(desktop_id) is not None), "")
+        icon = self._file_icon(deb.icon_data, deb.icon_type, deb.sha256)
+        app = self._file_app(deb.title, deb.comment or deb.summary, icon, deb.size, "deb")
+        # The catalog's version counts as installed unless what is installed is this app from a file (the same package
+        # name: the catalog's check cannot tell them apart).
+        from_file = bool(plan.installed_version) and deb.package in _file_packages()
+        return FileLook(path=path, app=app, deb=deb, plan=plan, relation=plan.relation, twin=twin,
+                        twin_installed=self._twin_installed(twin) and not from_file, blocked=blocked,
+                        launcher_id=launcher)
+
+    def _look_at_appimage(self, path: str) -> FileLook:
+        image = local_files.read_appimage(path)
+        state = local_install.read_state(local_install.Placement(image.file_id))
+        installed = str(state.get("version") or "") if state else ""
+        if not state:
+            relation = local_files.DEB_NEW
+        elif state.get("sha256") == image.sha256:
+            relation = local_files.DEB_SAME
+        else:
+            relation = local_files.relation_of(image.version or "0", installed or "0")
+            if relation == local_files.DEB_SAME:   # another file of the same version: put this one in its place
+                relation = local_files.DEB_UPGRADE
+        fuse_missing = image.needs_fuse2 and not local_files.installed_version(local_install.FUSE2_PACKAGE)
+        launcher = f"caramos-{image.file_id}.desktop" if state else ""
+        twin = local_files.appimage_twin(self.catalog, image)
+        icon = self._file_icon(image.icon_data, image.icon_type, image.sha256)
+        app = self._file_app(image.name, image.comment, icon, image.size, "appimage")
+        return FileLook(path=path, app=app, image=image, installed_version=installed, relation=relation, twin=twin,
+                        twin_installed=self._twin_installed(twin), fuse_missing=fuse_missing,
+                        launcher_id=launcher if launcher and _desktop_app(launcher) is not None else "")
+
+    def _show_file_error(self, token: int, kind: str, path: str) -> bool:
+        if token == self.file_token:
+            page = file_error_page(kind, os.path.basename(path), self._link_later)
+            self._show_link_page(os.path.basename(path), page, show=False)
+        return False
+
+    def _show_file_page(self, token: int, look: FileLook) -> bool:
+        if token != self.file_token:
+            return False
+        self.file_look = look
+        page = file_page(look, on_install=lambda: self._file_install(look), on_try=lambda: self._file_try(look),
+                         on_twin=self._file_twin, on_open=lambda: self._launch(look.launcher_id),
+                         on_remove=lambda: self._file_remove(look), on_later=self._link_later)
+        shown = self._show_link_page(look.app.name, page, show=False)
+        shown.file_path = look.path
+        return False
+
+    def refresh_file_page(self) -> None:
+        """After a job of Installed (removing the app a .deb installed, from the file's page): that page, if it is
+        open, says what the computer has now."""
+
+        if self.search_view is None or self.section != "search":
+            return
+        path = getattr(self.search_view.navigation.get_visible_page(), "file_path", "")
+        if path:
+            self.open_package_file(path)
+
+    def _file_twin(self, app: App) -> None:
+        """The catalog's version of the file's app: its own page, whose Back comes to the file's page again."""
+
+        self.link_back = "file"
+        self.link_token += 1
+        self._show_catalog_link(app)
+
+    def _file_install(self, look: FileLook) -> None:
+        if look.relation == local_files.DEB_DOWNGRADE:
+            dialog = Adw.AlertDialog(heading=_("Go back to version %s?") % look.version,
+                                     body=_("Version %s is installed. An older version may not read what the newer one "
+                                            "saved, or may not work.") % (look.plan.installed_version if look.plan
+                                                                         else look.installed_version))
+            dialog.add_response("cancel", _("Cancel"))
+            dialog.add_response("downgrade", _("Downgrade"))
+            dialog.set_response_appearance("downgrade", Adw.ResponseAppearance.DESTRUCTIVE)
+            dialog.set_default_response("cancel")
+            dialog.set_close_response("cancel")
+            dialog.connect("response", lambda _dialog, response: self._file_run_install(look)
+                           if response == "downgrade" else None)
+            dialog.present(self)
+            return
+        self._file_run_install(look)
+
+    def _file_run_install(self, look: FileLook) -> None:
+        if look.deb is not None:
+            action, args = "deb-install", [look.path, look.deb.sha256, look.relation]
+        else:
+            action, args = "appimage-install", [look.path, look.image.sha256, look.image.file_id]
+
+        def after(results: Results | None) -> None:
+            self.open_package_file(look.path)
+            if results is not None:
+                self._report_change(look.app, "install", results)
+
+        self._start_install([look.app], "install", after, helper_action=action, helper_args=args)
+
+    def _file_remove(self, look: FileLook) -> None:
+        """Remove, once installed: an AppImage through the helper's appimage-remove; a .deb as Installed removes it
+        (what else would go is simulated and said first)."""
+
+        if look.image is not None:
+            def remove() -> None:
+                def after(results: Results | None) -> None:
+                    self.open_package_file(look.path)
+                    if results is not None:
+                        self._report_change(look.app, "remove", results)
+
+                self._start_install([look.app], "remove", after, helper_action="appimage-remove",
+                                    helper_args=[look.image.file_id])
+
+            self._confirm_remove(look.app, remove)
+            return
+        inventory = self.inventory.inventory
+        entry = next((e for e in inventory.entries if look.deb.package in e.packages), None) if inventory else None
+        if entry is None:
+            self.show_section("installed")
+            self.toasts.add_toast(Adw.Toast(title=_("Find %s in the list to remove it.") % look.app.name, timeout=6))
+            return
+        self.entries.action(entry, "remove")
+
+    def _file_try(self, look: FileLook) -> None:
+        """Try it: the AppImage runs once from where it is, as the person; nothing is installed. The file gets its
+        execute bit, as a file manager's "Allow executing" gives it; a file that cannot is copied into the cache first.
+        Without FUSE 2 an older AppImage unpacks itself into /tmp instead (APPIMAGE_EXTRACT_AND_RUN)."""
+
+        image = look.image
+        program = image.path
+        try:
+            if not os.access(program, os.X_OK):
+                os.chmod(program, os.stat(program).st_mode | 0o100)
+        except OSError:
+            try:
+                folder = Path(GLib.get_user_cache_dir()) / "caramos-app-center" / "try"
+                folder.mkdir(parents=True, exist_ok=True)
+                for old in folder.iterdir():
+                    old.unlink()
+                copy = folder / image.file_name
+                import shutil
+
+                shutil.copyfile(program, copy)
+                os.chmod(copy, 0o700)
+                program = str(copy)
+            except OSError:
+                self.toasts.add_toast(Adw.Toast(title=_("The app could not be opened."), timeout=6))
+                return
+        launcher = Gio.SubprocessLauncher.new(Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE)
+        launcher.set_environ([f"{name}={value}" for name, value in session_env.environ().items()])
+        if look.fuse_missing:
+            launcher.setenv("APPIMAGE_EXTRACT_AND_RUN", "1", True)
+        launcher.set_cwd(str(Path.home()))
+        try:
+            process = launcher.spawnv([program, *local_files.run_arguments(image)])
+        except GLib.Error:
+            self.toasts.add_toast(Adw.Toast(title=_("The app could not be opened."), timeout=6))
+            return
+        started = time.monotonic()
+        self.toasts.add_toast(Adw.Toast(title=_("Opening %s…") % image.name, timeout=4))
+
+        def ended(proc, result) -> None:
+            try:
+                proc.wait_finish(result)
+            except GLib.Error:
+                return
+            if proc.get_if_exited() and proc.get_exit_status() != 0 and time.monotonic() - started < 15:
+                self.toasts.add_toast(Adw.Toast(title=_("%s closed as soon as it opened.") % image.name, timeout=8))
+
+        process.wait_async(None, ended)
+
     # App lists -------------------------------------------------------------------------------------
 
     def open_app_list(self, path: str) -> None:
@@ -1717,6 +1979,19 @@ def _change_text(app: App, action: str, results: Results) -> str:
     if action == "install":
         return _("%s was not installed") % app.name
     return _("Could not remove %s") % app.name
+
+
+def _file_packages() -> set[str]:
+    """The packages the App Center installed from .deb files (its history records)."""
+
+    from ..history import read_records
+
+    try:
+        records = read_records()
+    except OSError:
+        return set()
+    return {str(item) for record in records if record.get("action") == "deb-install" and record.get("ok") is True
+            for item in (record.get("items") if isinstance(record.get("items"), list) else ())}
 
 
 def _desktop_app(desktop_id: str) -> Gio.DesktopAppInfo | None:
