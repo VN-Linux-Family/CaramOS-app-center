@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-14 11:58+0700\n"
+"POT-Creation-Date: 2026-12-14 11:59+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -127,9 +127,9 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:94
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:203
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:121
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:470
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:558
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:709
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:523
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:611
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:764
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:320
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/warning.py:52
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:856
@@ -273,7 +273,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:95
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:379
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:559
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:204
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:254
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:56
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:238
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:301
@@ -395,8 +395,8 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/cleanup.py:102
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:204
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:281
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:405
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:471
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:458
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:524
 msgid "Delete"
 msgstr ""
 
@@ -1732,7 +1732,7 @@ msgid "Breaks copyright, or content that does not belong"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:32
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:58
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:59
 msgid "Something else"
 msgstr ""
 
@@ -1765,7 +1765,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:67
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:63
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:66
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:67
 msgid ""
 "Could not reach the apps site. Check the Internet connection and try again."
 msgstr ""
@@ -1812,9 +1812,9 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:124
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:121
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:206
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:621
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:670
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:710
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:674
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:725
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:765
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:163
 msgid "Send"
 msgstr ""
@@ -1963,7 +1963,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:206
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:752
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:586
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:639
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:163
 msgid "Sending…"
 msgstr ""
@@ -2183,222 +2183,222 @@ msgstr ""
 msgid "Sent. Open the link in the email, then pick the app again."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:46
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:47
 msgid "No reviews yet."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:48
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:49
 #, python-format
 msgid "%(rating)s out of 5, from %(count)d review."
 msgid_plural "%(rating)s out of 5, from %(count)d reviews."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:53
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:54
 msgid "Bad"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:53
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:54
 msgid "Not good"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:53
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:54
 msgid "Okay"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:53
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:54
 msgid "Good"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:53
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:54
 msgid "Very good"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:57
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:58
 msgid "Advertising or spam"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:57
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:58
 msgid "Insults or abuse"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:58
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:59
 msgid "Not true, misleading"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:68
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:69
 msgid "You have already reviewed this app. You can change that review."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:70
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:71
 msgid "That review is no longer on the apps site."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:73
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:74
 msgid "The apps site did not take it. Try again later."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:83
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:669
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:84
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:724
 msgid "A member"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:112
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:152
 #, python-format
 msgid "%s out of 5 stars"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:112
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:152
 msgid "No stars"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:177
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:226
 msgid "Newest"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:177
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:226
 msgid "Most helpful"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:202
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:295
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:251
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:345
 msgid "Loading reviews…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:209
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:259
 msgid "More reviews"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:213
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:263
 msgid "Reviews"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:345
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:395
 msgid "Nobody has reviewed this app yet."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:360
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:618
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:410
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:671
 msgid "Change your review"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:364
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:618
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:414
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:671
 msgid "Write a review"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:369
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:419
 msgid "Install the app first, then you can review it."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:381
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:393
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:431
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:443
 msgid " (you)"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:403
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:453
 #, python-format
 msgid "%d person found it helpful."
 msgid_plural "%d people found it helpful."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:405
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:458
 msgid "Change"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:409
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:462
 msgid "Helpful to you? Press again to take it back"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:413
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:669
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:466
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:724
 msgid "Reply"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:414
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:467
 msgid "Report review"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:415
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:468
 msgid "Tell the CaramOS team this review does not belong here"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:422
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:475
 #, python-format
 msgid "Helpful (%d)"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:422
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:475
 msgid "Helpful"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:468
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:521
 msgid "Delete your review?"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:469
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:522
 msgid "The review and its replies go away for good."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:582
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:635
 #, python-format
 msgid "%d character too long."
 msgid_plural "%d characters too long."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:584
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:637
 #, python-format
 msgid "%d character left."
 msgid_plural "%d characters left."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:619
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:672
 msgid "What is good about the app, and what is not?"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:620
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:670
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:673
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:725
 msgid "Everyone can read it, with the name of your VNLF account."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:621
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:674
 msgid "Save"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:628
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:681
 #, python-format
 msgid "%d star"
 msgid_plural "%d stars"
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:636
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:689
 msgid "How many stars?"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:651
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:706
 msgid "Pick from 1 to 5 stars."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:669
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:724
 #, python-format
 msgid "Your reply to %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:687
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:742
 msgid "Report this review"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:688
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:743
 msgid ""
 "The CaramOS team reads it and takes the review off if it does not belong. "
 "The answer shows in Ask for an app."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:704
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:759
 msgid "Note (optional)"
 msgstr ""
 

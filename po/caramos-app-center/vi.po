@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-14 11:58+0700\n"
+"POT-Creation-Date: 2026-12-14 11:59+0700\n"
 "PO-Revision-Date: 2026-12-05 09:30+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese <developer@vietnamlinuxfamily.net>\n"
@@ -125,9 +125,9 @@ msgstr "Hoàn tất đăng nhập trong trình duyệt"
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:94
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:203
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:121
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:470
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:558
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:709
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:523
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:611
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:764
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/startup.py:320
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/warning.py:52
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:856
@@ -274,7 +274,7 @@ msgstr "Nhờ giúp đỡ"
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/applist_page.py:95
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:379
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/installed.py:559
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:204
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:254
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:56
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:238
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/updates.py:301
@@ -393,8 +393,8 @@ msgstr "Ảnh xem trước của tệp; máy tự tạo lại khi mở thư mụ
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/cleanup.py:102
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:204
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:281
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:405
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:471
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:458
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:524
 msgid "Delete"
 msgstr "Xóa"
 
@@ -1766,7 +1766,7 @@ msgid "Breaks copyright, or content that does not belong"
 msgstr "Vi phạm bản quyền hoặc nội dung không phù hợp"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:32
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:58
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:59
 msgid "Something else"
 msgstr "Khác"
 
@@ -1799,7 +1799,7 @@ msgstr "không rõ"
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:67
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:63
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:66
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:67
 msgid ""
 "Could not reach the apps site. Check the Internet connection and try again."
 msgstr "Không kết nối được trang ứng dụng. Kiểm tra mạng rồi thử lại."
@@ -1852,9 +1852,9 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:124
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:121
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:206
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:621
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:670
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:710
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:674
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:725
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:765
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:163
 msgid "Send"
 msgstr "Gửi"
@@ -2010,7 +2010,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:206
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:752
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:586
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:639
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:163
 msgid "Sending…"
 msgstr "Đang gửi…"
@@ -2245,217 +2245,219 @@ msgstr "Email đã xác nhận. Bạn chọn lại app nhé."
 msgid "Sent. Open the link in the email, then pick the app again."
 msgstr "Đã gửi. Mở link trong email, rồi chọn lại app nhé."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:46
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:47
 msgid "No reviews yet."
 msgstr "Chưa có đánh giá nào."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:48
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:49
 #, python-format
 msgid "%(rating)s out of 5, from %(count)d review."
 msgid_plural "%(rating)s out of 5, from %(count)d reviews."
 msgstr[0] "%(rating)s trên 5, từ %(count)d lượt đánh giá."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:53
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:54
 msgid "Bad"
 msgstr "Tệ"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:53
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:54
 msgid "Not good"
 msgstr "Chưa tốt"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:53
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:54
 msgid "Okay"
 msgstr "Tạm được"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:53
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:54
 msgid "Good"
 msgstr "Tốt"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:53
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:54
 msgid "Very good"
 msgstr "Rất tốt"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:57
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:58
 msgid "Advertising or spam"
 msgstr "Quảng cáo, spam"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:57
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:58
 msgid "Insults or abuse"
 msgstr "Chửi bới, xúc phạm người khác"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:58
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:59
 msgid "Not true, misleading"
 msgstr "Sai sự thật, dễ gây hiểu lầm"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:68
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:69
 msgid "You have already reviewed this app. You can change that review."
 msgstr "Bạn đã đánh giá app này rồi. Bạn có thể sửa lại đánh giá đó."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:70
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:71
 msgid "That review is no longer on the apps site."
 msgstr "Đánh giá này không còn trên trang ứng dụng nữa."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:73
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:74
 msgid "The apps site did not take it. Try again later."
 msgstr "Trang ứng dụng chưa nhận. Thử lại sau."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:83
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:669
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:84
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:724
 msgid "A member"
 msgstr "Một thành viên"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:112
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:152
 #, python-format
 msgid "%s out of 5 stars"
 msgstr "%s trên 5 sao"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:112
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:152
 msgid "No stars"
 msgstr "Chưa có sao"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:177
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:226
 msgid "Newest"
 msgstr "Mới nhất"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:177
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:226
 msgid "Most helpful"
 msgstr "Hữu ích nhất"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:202
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:295
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:251
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:345
 msgid "Loading reviews…"
 msgstr "Đang tải đánh giá…"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:209
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:259
 msgid "More reviews"
 msgstr "Xem thêm đánh giá"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:213
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:263
 msgid "Reviews"
 msgstr "Đánh giá"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:345
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:395
 msgid "Nobody has reviewed this app yet."
 msgstr "Chưa ai đánh giá app này."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:360
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:618
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:410
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:671
 msgid "Change your review"
 msgstr "Sửa đánh giá của bạn"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:364
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:618
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:414
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:671
 msgid "Write a review"
 msgstr "Viết đánh giá"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:369
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:419
 msgid "Install the app first, then you can review it."
 msgstr "Bạn cài app này rồi mới viết đánh giá được."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:381
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:393
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:431
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:443
 msgid " (you)"
 msgstr " (bạn)"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:403
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:453
 #, python-format
 msgid "%d person found it helpful."
 msgid_plural "%d people found it helpful."
 msgstr[0] "%d người thấy hữu ích."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:405
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:458
 msgid "Change"
 msgstr "Sửa"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:409
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:462
 msgid "Helpful to you? Press again to take it back"
 msgstr "Thấy hữu ích thì bấm. Bấm lần nữa để bỏ."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:413
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:669
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:466
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:724
 msgid "Reply"
 msgstr "Trả lời"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:414
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:467
 msgid "Report review"
 msgstr "Báo cáo"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:415
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:468
 msgid "Tell the CaramOS team this review does not belong here"
 msgstr "Báo nhóm CaramOS rằng đánh giá này không nên có ở đây"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:422
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:475
 #, python-format
 msgid "Helpful (%d)"
 msgstr "Hữu ích (%d)"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:422
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:475
 msgid "Helpful"
 msgstr "Hữu ích"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:468
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:521
 msgid "Delete your review?"
 msgstr "Xóa đánh giá của bạn?"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:469
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:522
 msgid "The review and its replies go away for good."
 msgstr "Đánh giá và các câu trả lời của nó sẽ mất hẳn."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:582
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:635
 #, python-format
 msgid "%d character too long."
 msgid_plural "%d characters too long."
 msgstr[0] "Dài quá %d ký tự."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:584
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:637
 #, python-format
 msgid "%d character left."
 msgid_plural "%d characters left."
 msgstr[0] "Còn %d ký tự."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:619
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:672
 msgid "What is good about the app, and what is not?"
 msgstr "App này tốt ở đâu, chưa tốt ở đâu?"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:620
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:670
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:673
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:725
 msgid "Everyone can read it, with the name of your VNLF account."
 msgstr "Ai cũng đọc được, kèm tên tài khoản VNLF của bạn."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:621
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:674
 msgid "Save"
 msgstr "Lưu"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:628
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:681
 #, python-format
 msgid "%d star"
 msgid_plural "%d stars"
 msgstr[0] "%d sao"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:636
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:689
 msgid "How many stars?"
 msgstr "Bạn chấm mấy sao?"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:651
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:706
 msgid "Pick from 1 to 5 stars."
 msgstr "Chọn từ 1 đến 5 sao."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:669
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:724
 #, python-format
 msgid "Your reply to %s"
 msgstr "Trả lời %s"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:687
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:742
 msgid "Report this review"
 msgstr "Báo cáo đánh giá này"
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:688
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:743
 msgid ""
 "The CaramOS team reads it and takes the review off if it does not belong. "
 "The answer shows in Ask for an app."
-msgstr "Nhóm CaramOS sẽ đọc và gỡ đánh giá nếu nó không nên có ở đây. Câu trả lời hiện ở mục Nhờ tìm app."
+msgstr ""
+"Nhóm CaramOS sẽ đọc và gỡ đánh giá nếu nó không nên có ở đây. Câu trả lời "
+"hiện ở mục Nhờ tìm app."
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:704
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:759
 msgid "Note (optional)"
 msgstr "Ghi chú (không bắt buộc)"
 
