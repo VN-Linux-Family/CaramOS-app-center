@@ -25,6 +25,7 @@ Depends: ${misc:Depends},
  pkexec,
  curl,
  file,
+ squashfs-tools,
  gnupg,
  libnotify-bin
 Description: CaramOS App Center: install, update and remove apps

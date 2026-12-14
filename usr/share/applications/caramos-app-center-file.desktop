@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=CaramOS App Center
+Name[vi]=App Center CaramOS
+Comment=Shows what a downloaded .deb file or AppImage is, and installs it
+Comment[vi]=Cho biết tệp .deb hay AppImage tải về là ứng dụng gì, rồi cài nó
+Exec=/usr/bin/caramos-app-center --package-file %f
+Icon=caramos-app-center
+Terminal=false
+NoDisplay=true
+MimeType=application/vnd.debian.binary-package;application/x-deb;application/x-debian-package;application/vnd.appimage;application/x-iso9660-appimage;
+StartupNotify=true

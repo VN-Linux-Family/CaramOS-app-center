@@ -4,6 +4,7 @@
     caramos-app-center-helper remove <app-id>
     caramos-app-center-helper flathub-install <flathub-app-id>
     caramos-app-center-helper flathub-remove <flathub-app-id>
+    caramos-app-center-helper deb-install|appimage-install|appimage-remove ...   (helper_actions.py, local_install.py)
 
 The flathub- actions are for an app the catalog does not have, opened from an install link of the VNLF app site
 (links.py): one app id that passes Flatpak's id rules, installed for the system from the Flathub remote only.
@@ -29,7 +30,8 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
-from . import detect, flatpak_ops, helper_actions, history, package_scripts, pkgdb, protected, system_updates, webapp
+from . import (detect, flatpak_ops, helper_actions, history, local_files, local_install, package_scripts, pkgdb, protected,
+               system_updates, webapp)
 from .catalog import CATALOG_FILE, ID_RE, RECIPE_DIR, SPEC_SUBDIR, App, Catalog, CatalogError, flathub_app, load_catalog
 from .events import emit
 from .links import is_flathub_id
@@ -95,6 +97,12 @@ APT_FIX_SIM = ["apt-get", "-s", "-o", "Debug::NoLocking=1", *APT_KEEP_ORPHANS, "
 APT_FIX = [*APT_BASE, *APT_KEEP_ORPHANS, "--no-remove", "-f", "install"]
 APT_CHECK_TIMEOUT = 120
 FLATHUB_ACTIONS = {"flathub-install": "install", "flathub-remove": "remove"}
+# The id of the events of an installer file's run (deb-install, appimage-install, appimage-remove): the window's
+# stand-in app for the file has it too (ui/filepage.py).
+FILE_JOB = "file"
+# What apt-get says when its package lists are older than the archive (recipe_kinds.system.STALE_LISTS).
+STALE_LISTS = ("Failed to fetch", "Unable to fetch some archives", "Unable to locate package",
+               "has no installation candidate", "Hash Sum mismatch", "File has unexpected size")
 # What a computer without Flatpak gets before a Flatpak app (both come with CaramOS; only someone forcing them out
 # removes them).
 FLATPAK_PACKAGES = ("flatpak", "gir1.2-flatpak-1.0")
@@ -673,6 +681,12 @@ class Helper:
             return self.run_flatpak_unused(list(args))
         if action == "batch":
             return self.run_batch(helper_actions.batch_items(args))
+        if action == "deb-install" and len(args) == 3:
+            return self.run_deb_file(*args)
+        if action == "appimage-install" and len(args) == 3:
+            return self.run_appimage_file(*args)
+        if action == "appimage-remove" and len(args) == 1:
+            return self.run_appimage_remove(args[0])
         raise UsageError(helper_actions.USAGE)
 
     def _finish(self, failed: list[str]) -> int:
@@ -700,6 +714,8 @@ class Helper:
             fields.update(code=exc.code, packages=list(exc.packages))
             if exc.system:
                 fields["system"] = list(exc.system)
+        elif isinstance(exc, local_install.FileInstallError):
+            fields["code"] = exc.code
         elif self.dpkg_errors.packages:
             fields.update(code="broken-packages", packages=list(self.dpkg_errors.packages))
         return fields
@@ -1050,6 +1066,141 @@ class Helper:
                 group_failed = self._recipe_group(values)
             failed.extend(group_failed)
         return self._finish(failed)
+
+
+    # Installer files a person opened (local_install.py) ------------------------------------------------------------
+
+    def _file_job(self, action: str, record_action: str, work: Callable[[App], tuple[str, str]]) -> int:
+        """One installer file's run: its start, work(job) -> (the item to record, its name), its done event, the
+        history record (with the name: History shows it, as the catalog does not know the app) and finished."""
+
+        job = helper_actions.stand_in(FILE_JOB)
+        self.emit("start", id=job.id, index=1, total=1, action=action)
+        found: list[tuple[str, str]] = []
+        ok = self._attempt(job, lambda: found.append(work(job)))
+        if ok:
+            self._progress(job, 100)
+            self.emit("done", id=job.id, ok=True)
+        if found:
+            item, name = found[0]
+            record = {"time": datetime.now().astimezone().isoformat(timespec="seconds"), "action": record_action,
+                      "items": [item], "ok": ok, "name": name}
+            try:
+                history.append_record(record, self.history_file)
+            except OSError as exc:
+                self._log(job, f"Could not write {self.history_file}: {exc}")
+        return self._finish([] if ok else [job.id])
+
+    def _prepare_apt(self, job: App) -> None:
+        self._repair_package_scripts(job)
+        self._finish_interrupted_dpkg(job)
+        self._fix_broken_dependencies(job)
+        self._wait_for_system_updates(job)
+
+    def _apt_with_fresh_lists(self, job: App, command: list[str]) -> None:
+        """An apt-get run that installs; when it failed because the package lists are out of date (a package Ubuntu
+        replaced: 404), apt-get update once and the same run again (App Center 1.4.1's retry, PR #104). apt-get
+        downloads everything before dpkg starts, so the failed run changed nothing."""
+
+        lines: list[str] = []
+
+        def on_line(line: str) -> None:
+            if self._apt_line(job, line):
+                lines.append(line)
+
+        def attempt() -> None:
+            lines.clear()
+            if _stream(command, on_line, env=dict(RECIPE_ENV)) != 0:
+                if not self.apt_updated and any(mark in line for line in lines for mark in STALE_LISTS):
+                    self._log(job, "apt's package lists are out of date; reading them again (apt-get update)")
+                    self._update_lists_once(job)
+                    lines.clear()
+                    if _stream(command, on_line, env=dict(RECIPE_ENV)) == 0:
+                        return
+                raise RuntimeError("apt-get install failed")
+
+        self._with_debconf_retry(job, attempt, True)
+
+    def run_deb_file(self, path: str, sha256: str, relation: str) -> int:
+        """deb-install: the .deb the page showed (its sha256), installed by apt-get with what it needs. relation is what
+        the page offered (local_files.DEB_*): a computer that changed meanwhile refuses ("changed"). Like pkg-install it
+        never removes anything (--no-remove) and never installs a kernel, a graphics driver or a package of the Update
+        Center (no-upgrade)."""
+
+        def work(job: App) -> tuple[str, str]:
+            copy = local_install.take_copy(path, sha256, ".deb")
+            try:
+                # The whole file is read (as the page did): the name its menu entry gives the app is History's name.
+                deb = local_files.read_deb(copy)
+                if deb.architecture not in local_files.native_architectures():
+                    raise InstallError(f"{deb.package} is made for {deb.architecture}", code="architecture")
+                now = local_files.relation_of(deb.version, local_files.installed_version(deb.package))
+                if now != relation:
+                    raise InstallError(f"{deb.package} is {now} now, the page showed {relation}", code="changed")
+                locks = self.load_protected()
+                if helper_actions.upgrade_blocked(locks, deb.package):
+                    raise InstallError(f"{deb.package} is installed with the system updates", code="no-upgrade")
+                self._prepare_apt(job)
+                flags = local_files.install_flags(relation)
+                simulation = [*protected.APT_SIM, "install", "--no-remove", *flags, "--", str(copy)]
+                code, output = _run_status(simulation)
+                if code != 0 and not self.apt_updated:
+                    self._update_lists_once(job)
+                    code, output = _run_status(simulation)
+                if code != 0:
+                    for line in output.splitlines()[-12:]:
+                        self._log(job, line)
+                    raise InstallError(f"apt-get cannot install {deb.package}", code="unmet")
+                if any(helper_actions.upgrade_blocked(locks, name)
+                       for name in helper_actions.simulated_installs(output)):
+                    raise InstallError(f"{deb.package} would install a kernel or a driver", code="no-upgrade")
+                self._log(job, f"Installing {deb.package} {deb.version} from {deb.file_name}")
+                self._apt_with_fresh_lists(job, [*APT_BASE, "install", "--no-remove", *flags, "--", str(copy)])
+                return deb.package, deb.title
+            finally:
+                local_install.drop_copy(copy)
+
+        return self._file_job("install", "deb-install", work)
+
+    def run_appimage_file(self, path: str, sha256: str, file_id: str) -> int:
+        """appimage-install: the AppImage the page showed, in /opt/caramos-apps/<file-id> with its menu entry; the
+        FUSE 2 library first when its runtime needs it and the computer lacks it."""
+
+        place = local_install.Placement(file_id)
+
+        def work(job: App) -> tuple[str, str]:
+            copy = local_install.take_copy(path, sha256, ".AppImage")
+            try:
+                image = local_files.read_appimage(copy, with_sha=False)
+                if image.file_id != file_id:
+                    raise InstallError(f"the file is {image.file_id} now, the page showed {file_id}", code="changed")
+                if image.needs_fuse2 and not local_files.installed_version(local_install.FUSE2_PACKAGE):
+                    self._log(job, f"{image.name} needs {local_install.FUSE2_PACKAGE} to start: installing it")
+                    self._prepare_apt(job)
+                    self._apt_with_fresh_lists(job, [*APT_BASE, "install", "--no-remove", "--",
+                                                     local_install.FUSE2_PACKAGE])
+                self._progress(job, 60)
+                local_install.install_appimage(copy, image, place, sha256=sha256, run=self._file_run,
+                                               say=lambda line: self._log(job, line))
+                return file_id, image.name
+            finally:
+                local_install.drop_copy(copy)
+
+        return self._file_job("install", "appimage-install", work)
+
+    def run_appimage_remove(self, file_id: str) -> int:
+        place = local_install.Placement(file_id)
+
+        def work(job: App) -> tuple[str, str]:
+            name = local_install.read_state(place).get("name") or file_id
+            local_install.remove_appimage(place, run=self._file_run, say=lambda line: self._log(job, line))
+            return file_id, str(name)
+
+        return self._file_job("remove", "appimage-remove", work)
+
+    @staticmethod
+    def _file_run(args: list[str]) -> int:
+        return _run_status(args)[0]
 
 
 def main(argv: list[str] | None = None) -> int:

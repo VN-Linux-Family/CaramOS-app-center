@@ -13,6 +13,10 @@
                                     a Windows installer (.exe, .msi) that was double-clicked
                                     (caramos-app-center-windows.desktop): the apps that do its job on CaramOS. A
                                     running App Center takes it too.
+    caramos-app-center --package-file <file>
+                                    a .deb or an AppImage that was double-clicked (caramos-app-center-file.desktop):
+                                    what it is and what installing it would do, with the App Center's own version of
+                                    the app first when it has one. A running App Center takes it too.
     caramos-app-center --app-list <file>
                                     an app list (.caramos-apps) that was double-clicked
                                     (caramos-app-center-app-list.desktop): what it would install here. A running App
@@ -47,6 +51,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--store", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--windows-file", metavar="FILE", help="a Windows installer: the apps that do its job")
     parser.add_argument("--app-list", metavar="FILE", help="an app list: what it would install on this computer")
+    parser.add_argument("--package-file", metavar="FILE", help="a .deb or an AppImage: its page, to install it")
     parser.add_argument("link", nargs="?", help="an install link, caramos-app://install/<Flathub app id>")
     args = parser.parse_args(argv)
     if args.store and args.page is None:
@@ -104,6 +109,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.app_list and app_list is None:
         print(f"not a local file: {args.app_list}", file=sys.stderr)
         return 1
+    # The real path: the helper opens the file without following a link (local_install.take_copy).
+    package_file = Gio.File.new_for_commandline_arg(args.package_file).get_path() if args.package_file else None
+    if args.package_file and package_file is None:
+        print(f"not a local file: {args.package_file}", file=sys.stderr)
+        return 1
+    package_file = os.path.realpath(package_file) if package_file else None
 
     GLib.set_prgname("caramos-app-center")
     GLib.set_application_name(_("CaramOS App Center"))
@@ -113,7 +124,8 @@ def main(argv: list[str] | None = None) -> int:
     application = Adw.Application(application_id=APP_ID)
     # The link to open when this process makes the window (the window checks it; an invalid one gets an error page),
     # and the section to open on.
-    pending = {"link": args.link, "windows_file": windows_file, "app_list": app_list, "page": args.page}
+    pending = {"link": args.link, "windows_file": windows_file, "app_list": app_list, "package_file": package_file,
+               "page": args.page}
 
     def activate(app) -> None:
         if app.get_active_window() is not None:
@@ -123,10 +135,12 @@ def main(argv: list[str] | None = None) -> int:
         link, pending["link"] = pending["link"], None
         path, pending["windows_file"] = pending["windows_file"], None
         listing, pending["app_list"] = pending["app_list"], None
+        package, pending["package_file"] = pending["package_file"], None
         page, pending["page"] = pending["page"], None
-        direct = link is None and path is None and listing is None
-        window = MainWindow(app, catalog, page=page or "suggest", first_run=args.first_run and direct, link=link,
-                            windows_file=path, app_list=listing)
+        direct = link is None and path is None and listing is None and package is None
+        window = MainWindow(app, catalog, page=page or ("search" if package else "suggest"),
+                            first_run=args.first_run and direct, link=link, windows_file=path, app_list=listing,
+                            package_file=package)
         window.present()
 
     def open_link(_action, parameter) -> None:
@@ -156,6 +170,15 @@ def main(argv: list[str] | None = None) -> int:
             window.open_app_list(parameter.get_string())
             window.present()
 
+    def open_package_file(_action, parameter) -> None:
+        window = application.get_active_window()
+        if window is None:
+            pending["package_file"] = parameter.get_string()
+            application.activate()
+        else:
+            window.open_package_file(parameter.get_string())
+            window.present()
+
     def show_page(_action, parameter) -> None:
         page = parameter.get_string()
         if page not in PAGES:   # the action comes over D-Bus: not only from this program's own arguments
@@ -171,12 +194,13 @@ def main(argv: list[str] | None = None) -> int:
     # Install links, Windows files, app lists and sections reach the App Center that is already running through these actions
     # (GApplication forwards them over D-Bus), so they never open a second window.
     for name, callback in (("open-link", open_link), ("open-windows-file", open_windows_file),
-                           ("open-app-list", open_app_list), ("show-page", show_page)):
+                           ("open-app-list", open_app_list), ("open-package-file", open_package_file),
+                           ("show-page", show_page)):
         action = Gio.SimpleAction.new(name, GLib.VariantType.new("s"))
         action.connect("activate", callback)
         application.add_action(action)
     application.connect("activate", activate)
-    if args.link is not None or windows_file is not None or app_list is not None or \
+    if args.link is not None or windows_file is not None or app_list is not None or package_file is not None or \
             (args.page is not None and not args.first_run):
         try:
             application.register(None)
@@ -190,6 +214,8 @@ def main(argv: list[str] | None = None) -> int:
                 application.activate_action("open-windows-file", GLib.Variant("s", windows_file))
             elif app_list is not None:
                 application.activate_action("open-app-list", GLib.Variant("s", app_list))
+            elif package_file is not None:
+                application.activate_action("open-package-file", GLib.Variant("s", package_file))
             else:
                 application.activate_action("show-page", GLib.Variant("s", args.page))
             connection = application.get_dbus_connection()

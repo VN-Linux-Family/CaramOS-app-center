@@ -36,6 +36,7 @@ class Origin(StrEnum):
     CARAMOS_REPO = "caramos-repo"
     OTHER_REPO = "other-repo"
     APPIMAGE = "appimage"
+    FILE = "file"   # a .deb the person opened with the App Center (local_files.py), from no archive the computer knows
     WEBSITE = "website"
     PREINSTALLED = "preinstalled"
     UPDATE_ADDED = "update-added"

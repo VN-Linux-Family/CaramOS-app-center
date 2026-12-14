@@ -31,7 +31,8 @@ def single_office_catalog():
         choice="single", allow_none=True, default=["onlyoffice"])
     return parse_catalog(data, DATA / "recipes")
 # The UI files that build status pages, the one place for pill buttons (DESIGN.md).
-STATUS_PAGE_FILES = ("window.py", "search.py", "installed.py", "updates.py", "applist_page.py")
+STATUS_PAGE_FILES = ("window.py", "search.py", "installed.py", "updates.py", "applist_page.py",
+                     "filepage.py")   # filepage.py: the page of a file that cannot be read
 # The UI files App Center 0.7.3 had. Every file added since then keeps to the style classes of DESIGN.md below.
 UI_0_7_3 = {"__init__.py", "app.py", "common.py", "detail.py", "install.py", "linkpage.py", "rows.py", "warning.py",
             "window.py", "windowspage.py", "wizard.py"}

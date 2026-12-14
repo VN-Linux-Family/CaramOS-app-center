@@ -14,6 +14,7 @@ from pathlib import Path
 from . import history, pkgdb, protected, texts, updates
 from .catalog import DEB_RE
 from .detect import Runner
+from .local_files import FILE_ID_RE
 from .links import is_flathub_id
 from .i18n import _, ngettext
 from .model import Entry, Kind, Origin, Tab, UpdateInfo
@@ -102,13 +103,25 @@ def _inside(path: str, folder: str) -> bool:
     return folder not in ("", "/", ".") and os.path.normpath(path).startswith(folder + "/")
 
 
+def file_appimage_id(entry: Entry) -> str:
+    """The file id of an AppImage the App Center installed from a file (/opt/caramos-apps/file-<name>/<name>.AppImage,
+    local_install.Placement), which the helper's appimage-remove takes away; else ""."""
+
+    parts = entry.appimage.split("/") if entry.appimage and not entry.catalog_id else []
+    if len(parts) != 5 or parts[:3] != ["", "opt", "caramos-apps"]:
+        return ""
+    file_id = parts[3]
+    return file_id if FILE_ID_RE.fullmatch(file_id) and parts[4] == f"{file_id[5:]}.AppImage" else ""
+
+
 def _can_remove(entry: Entry, home: str) -> bool:
     """Nothing locks the entry and something removes it. An AppImage that no catalog app owns is removed by this
-    account (useractions.remove_user_appimage), only inside the home folder; no helper verb removes one elsewhere."""
+    account (useractions.remove_user_appimage), only inside the home folder, or by the helper (appimage-remove) when
+    the App Center installed it from a file."""
 
     if entry.lock:
         return False
-    if entry.packages or entry.flatpak_id or entry.catalog_id:
+    if entry.packages or entry.flatpak_id or entry.catalog_id or file_appimage_id(entry):
         return True
     return bool(entry.appimage) and _inside(entry.appimage, home)
 
@@ -432,6 +445,8 @@ def _source(entry: Entry) -> str:
             _("You installed it from %s.") % label
     if entry.origin is Origin.APPIMAGE:
         return _("You added this AppImage file on %s.") % day if day else _("You added this AppImage file.")
+    if entry.origin is Origin.FILE:
+        return _("You installed it from a .deb file on %s.") % day if day else _("You installed it from a .deb file.")
     return _("You added this website on %s.") % day if day else _("You added this website.")
 
 
@@ -799,4 +814,6 @@ def entry_steps(entry: Entry, action: str, *, apt_updates: dict[str, UpdateInfo]
         return [("flathub-remove", [entry.flatpak_id])]
     if entry.packages:
         return [("pkg-remove", list(plan.all_packages))] if plan is not None and plan.ok and plan.all_packages else []
+    if file_appimage_id(entry):
+        return [("appimage-remove", [file_appimage_id(entry)])]
     return "user-appimage" if entry.appimage else []

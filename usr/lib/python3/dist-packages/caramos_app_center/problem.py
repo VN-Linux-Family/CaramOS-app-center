@@ -127,6 +127,12 @@ def _code_sentences_mint() -> dict[str, str]:
         "unknown-unit": _("This service is not on this computer any more."),
         "refresh-errors": _("Some software sources could not be reached. Check the Internet connection, then try "
                             "again."),
+        # Installer files a person opened (local_install.py)
+        "file-unreadable": _("The file could not be read. It may have been moved or deleted: open it again."),
+        "architecture": _("This file is made for another kind of computer, so it cannot be installed."),
+        "unmet": _("The software sources do not have everything this app needs, so nothing was installed."),
+        "not-ours": _("Something with the same name is already installed and was not installed by the App Center, "
+                      "so nothing was changed."),
     }
 
 
