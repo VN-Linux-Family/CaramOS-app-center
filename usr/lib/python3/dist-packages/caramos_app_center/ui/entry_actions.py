@@ -161,10 +161,12 @@ class EntryActions:
 
     def _method(self, entry) -> str:
         """How the catalog installs the entry's app ("recipe", "apt", "flatpak", "web", "preinstalled"); "" for an
-        entry the catalog does not have."""
+        entry the catalog does not have, or one installed only from another of the app's sources
+        (rowmodel.catalog_method)."""
 
-        app = self._catalog_app(entry)
-        return app.method if app is not None else ""
+        from .. import rowmodel
+
+        return rowmodel.catalog_method(entry, self._catalog_app(entry))
 
     # Removal -------------------------------------------------------------------------------------
 

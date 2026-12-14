@@ -163,6 +163,9 @@ class App:
     # The same app in Ubuntu's archive, for an app the App Center installs another way (GIMP from Flathub): its page
     # offers it as another source (sources.py), and search does not list it again.
     ubuntu_packages: tuple[str, ...] = ()
+    # Why the app keeps its own way when the source rule (sources.py) would recommend another one, per language: its
+    # page then recommends its own way too, whatever Flathub and apt say (tests/test_source_rule.py).
+    keep_source: Mapping[str, str] | None = None
 
     def remove_note_text(self, environ: Mapping[str, str] | None = None) -> str:
         return localized(self.remove_note, environ) if self.remove_note else ""
@@ -436,6 +439,9 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
     _require(not ubuntu or method in ("flatpak", "recipe"),
              f"{where}: ubuntu is for an app installed from Flathub or by a recipe")
     _require(not set(ubuntu) & set(archive_packages), f"{where}: a package is in ubuntu and archive_packages")
+    keep_source = _bilingual(raw, "keep_source", where) if "keep_source" in raw else None
+    _require(keep_source is None or bool(alias or ubuntu),
+             f"{where}: keep_source is for an app with another source (flathub or ubuntu)")
     return App(
         id=app_id,
         # "name_en": the name in English sessions, for the few apps whose name is Vietnamese (CaramOS Doanh nghiệp).
@@ -465,6 +471,7 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
         keywords={language: tuple(words) for language, words in keywords.items()} if keywords else None,
         archive_packages=tuple(archive_packages),
         ubuntu_packages=tuple(ubuntu),
+        keep_source=keep_source,
     )
 
 

@@ -772,6 +772,35 @@ def updates_mode_after(steps: Collection[tuple[str, list[str]]], *, ok: bool, re
     return "local"
 
 
+def catalog_method(entry: Entry, app) -> str:
+    """The catalog app's method for the entry's buttons (entry_steps), "" when the entry is no catalog app's or holds
+    only a copy from another of its sources (a Flathub or Ubuntu twin, sources.py): that copy is removed, updated and
+    reinstalled as any Flatpak or package is."""
+
+    if app is None:
+        return ""
+    if entry.catalog_sources and app.source not in entry.catalog_sources:
+        return ""
+    return app.method
+
+
+def _every_copy_removal(entry: Entry, plan: RemovalPlan | None, method: str) -> list[tuple[str, list[str]]]:
+    """Remove of a catalog app installed from two sources (its one entry): every copy goes. The catalog's own removal
+    takes its own way (a recipe, its Flathub app); a Flatpak it does not take goes with flathub-remove; packages it
+    does not take (an apt app's own, an Ubuntu twin's) with pkg-remove, only as simulated."""
+
+    steps: list[tuple[str, list[str]]] = []
+    if method in CATALOG_REMOVALS:
+        steps.append(("remove", [entry.catalog_id]))
+    if entry.flatpak_id and method != "flatpak":
+        steps.append(("flathub-remove", [entry.flatpak_id]))
+    if entry.packages and (method not in CATALOG_REMOVALS or "ubuntu" in entry.catalog_sources[1:]):
+        if plan is None or not plan.ok or not plan.all_packages:
+            return []   # never removed blind
+        steps.append(("pkg-remove", list(plan.all_packages)))
+    return steps
+
+
 def entry_steps(entry: Entry, action: str, *, apt_updates: dict[str, UpdateInfo], plan: RemovalPlan | None,
                 method: str = "", unit: str = "", scope: str = "system") -> list[tuple[str, list[str]]] | str:
     """The helper steps of an action on an entry: update, reinstall, remove, or a service verb. A string names an
@@ -808,6 +837,8 @@ def entry_steps(entry: Entry, action: str, *, apt_updates: dict[str, UpdateInfo]
         if entry.flatpak_id:
             return [("flathub-reinstall", [entry.flatpak_id])]
         return [("pkg-reinstall", list(entry.packages))] if entry.packages else []
+    if len(entry.catalog_sources) > 1:
+        return _every_copy_removal(entry, plan, method)
     if method in CATALOG_REMOVALS:
         return [("remove", [entry.catalog_id])]
     if entry.flatpak_id:

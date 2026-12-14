@@ -6,10 +6,13 @@ Flathub, a community build...). The same app can also be on Flathub (the catalog
 it with a one-line reason each; the user picks one, and can switch an installed app to another source.
 
 The order is data, not a list of apps: the developer's own version (or the one CaramOS makes) first; then Ubuntu's
-archive when it has the same major version as the newest one and Ubuntu still ships it; then Flathub, verified by the
-developer first; then an older Ubuntu version; a community build last. A fact that is not known yet (Flathub not
-asked, no version to compare) counts for the catalog's own way: without facts the recommendation is the catalog's
-way, as the first-run picker and the Install button of a tile install it.
+archive when it has the same major.minor version as Flathub and Ubuntu still ships it (owner 14/12: Inkscape 1.2 in
+Ubuntu against 1.4 on Flathub is not the same); then Flathub, verified by the developer first; then Ubuntu's other
+version; a community build last. A fact that is not known yet (Flathub not asked, no version to compare) counts for
+the catalog's own way: without facts the recommendation is the catalog's way, as the first-run picker and the Install
+button of a tile install it. The catalog's way is the rule's pick with the versions of today
+(tests/test_source_rule.py), so the page recommends what the picker installs; an app whose catalog says why it keeps
+its own way ("keep_source") is recommended its own way whatever the facts.
 
 Each source is an App (the catalog app itself, or catalog.flathub_app / catalog.apt_app of the twin), so the window
 installs and removes it as it does those. No GTK here.
@@ -37,8 +40,8 @@ KEYS = (OWN, FLATHUB_KEY, UBUNTU_KEY)
 class Source:
     """key: OWN, FLATHUB_KEY or UBUNTU_KEY. kind: VENDOR, CARAMOS, UBUNTU, FLATHUB, COMMUNITY or WEBSITE. app: what
     installs it. own: the catalog's own way. The facts, None while not known: version, size_mb (installed or download
-    size), verified (Flathub: the developer verified the app), older (Ubuntu's major version is older than the newest
-    one), maintained (Ubuntu still ships it for this release)."""
+    size), verified (Flathub: the developer verified the app), same (Ubuntu's major.minor version is Flathub's), older
+    (Ubuntu's major.minor version is lower than Flathub's), maintained (Ubuntu still ships it for this release)."""
 
     key: str
     kind: str
@@ -49,6 +52,7 @@ class Source:
     verified: bool | None = None
     older: bool | None = None
     maintained: bool | None = None
+    same: bool | None = None
 
 
 def _kind_of(app: App) -> str:
@@ -106,9 +110,28 @@ _NUMBER = re.compile(r"\d+")
 def major(version: str) -> int | None:
     """The major version of a Debian or upstream version: "4:23.08.5-0ubuntu4" is 23, "v1.4.2" is 1, "" is None."""
 
+    found = major_minor(version)
+    return found[0] if found else None
+
+
+def major_minor(version: str) -> tuple[int, int | None] | None:
+    """The major and minor version of a Debian or upstream version: "4:23.08.5-0ubuntu4" is (23, 8), "1.2.2-2ubuntu12"
+    is (1, 2), "125" is (125, None), "" is None. The numbers come from the upstream part only (no epoch, no Debian
+    revision)."""
+
     text = version.split(":", 1)[1] if ":" in version.split(".", 1)[0] else version
-    found = _NUMBER.search(text)
-    return int(found.group()) if found else None
+    numbers = [int(n) for n in _NUMBER.findall(text.split("-", 1)[0].split("+", 1)[0] or text)]
+    if not numbers:
+        return None
+    return numbers[0], (numbers[1] if len(numbers) > 1 else None)
+
+
+def same_major_minor(one: tuple[int, int | None], other: tuple[int, int | None]) -> bool:
+    """1.2 and 1.2.9 are the same, 1.2 and 1.4 are not; a version without a minor number ("125") compares its major."""
+
+    if one[0] != other[0]:
+        return False
+    return one[1] is None or other[1] is None or one[1] == other[1]
 
 
 def with_facts(sources: list[Source], *, apt_versions: Mapping[str, str] | None = None,
@@ -116,10 +139,11 @@ def with_facts(sources: list[Source], *, apt_versions: Mapping[str, str] | None 
                ubuntu_size: int = 0) -> list[Source]:
     """The sources with what is known about them: apt_versions (package: candidate version, from apt's cache; a package
     that is missing there is not shipped any more), and what Flathub says about its twin (version, download size in
-    bytes, whether the developer verified it). Ubuntu's version is older when Flathub's major version is newer."""
+    bytes, whether the developer verified it). Ubuntu's version is the same as Flathub's when the major.minor versions
+    match (1.4.2 and 1.4.4), older when Ubuntu's is lower (1.2 against 1.4)."""
 
     out = []
-    flathub_major = major(flathub_version)
+    flathub_mm = major_minor(flathub_version)
     for source in sources:
         if source.key == FLATHUB_KEY or (source.own and source.kind == FLATHUB):
             source = replace(source, version=flathub_version or source.version,
@@ -127,10 +151,12 @@ def with_facts(sources: list[Source], *, apt_versions: Mapping[str, str] | None 
                              verified=flathub_verified if flathub_verified is not None else source.verified)
         elif source.kind == UBUNTU and apt_versions is not None and source.app.method == "apt":
             version = apt_versions.get(source.app.targets[0], "")
-            ubuntu_major = major(version)
-            older = (ubuntu_major < flathub_major if ubuntu_major is not None and flathub_major is not None
-                     else source.older)
-            source = replace(source, version=version, maintained=bool(version), older=older,
+            ubuntu_mm = major_minor(version)
+            same, older = source.same, source.older
+            if ubuntu_mm is not None and flathub_mm is not None:
+                same = same_major_minor(ubuntu_mm, flathub_mm)
+                older = not same and (ubuntu_mm[0], ubuntu_mm[1] or 0) < (flathub_mm[0], flathub_mm[1] or 0)
+            source = replace(source, version=version, maintained=bool(version), same=same, older=older,
                              size_mb=_mb(ubuntu_size) or source.size_mb)
         out.append(source)
     return out
@@ -141,13 +167,13 @@ def _mb(size: int) -> int:
 
 
 def _place(source: Source) -> int:
-    if source.kind in (VENDOR, CARAMOS, WEBSITE):
+    if source.kind in (VENDOR, CARAMOS, WEBSITE) or (source.own and source.app.keep_source):
         return _DEVELOPER
     if source.kind == UBUNTU:
         # Unknown facts count for the catalog's own way: its own Ubuntu package is current and shipped, a twin is not.
-        older = source.older if source.older is not None else not source.own
+        same = source.same if source.same is not None else source.own
         maintained = source.maintained if source.maintained is not None else True
-        return _UBUNTU_SAME if maintained and not older else _UBUNTU_OLDER
+        return _UBUNTU_SAME if maintained and same else _UBUNTU_OLDER
     if source.kind == FLATHUB:
         verified = source.verified if source.verified is not None else source.own
         return _FLATHUB_VERIFIED if verified else _FLATHUB
@@ -220,7 +246,7 @@ def reason(source: Source) -> str:
     if source.kind == CARAMOS:
         return _("Made by CaramOS, updated with the system")
     if source.kind == UBUNTU:
-        if _place(source) == _UBUNTU_OLDER:
+        if source.older or (source.older is None and _place(source) == _UBUNTU_OLDER):
             return _("Ubuntu software archive, an older version")
         return _("Ubuntu software archive, updated with the system")
     if source.kind == FLATHUB:

@@ -18,7 +18,8 @@ from ..i18n import _
 
 from .. import problem, rowmodel, system_updates, texts, updates, updates_text
 from ..model import Entry
-from .common import boxed_list, clamp, label, logo, page_box, paragraph, scrolled, secondary, section, themed_image
+from .common import (boxed_list, clamp, label, logo, page_box, paragraph, scrolled, secondary, section, themed_image,
+                     with_entry_source)
 from .entry_actions import run_external
 from .installed import COMPACT_WIDTH, ICON_SIZE, entry_icon
 from .jobs import JobResult
@@ -333,7 +334,8 @@ class UpdatesPage(Adw.Bin):
             buttons = [] if blocked else [self._track(_button(_("Update"), "tinted", entry.name,
                                                               lambda entry=entry: self.update_entry(entry)))]
             sentence = updates_text.blocked_sentence(background) if blocked else updates_text.app_sentence(info)
-            self._add(listbox, _Row(entry_icon(entry), entry.name, sentence, buttons, compact=self.compact))
+            self._add(listbox, _Row(entry_icon(entry), entry.name, with_entry_source(entry, sentence), buttons,
+                                    compact=self.compact))
         if view.system:
             sentence = updates_text.system_sentence(view)
             icon = themed_image("package-x-generic", size=ICON_SIZE)

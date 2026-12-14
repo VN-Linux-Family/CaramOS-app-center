@@ -341,6 +341,16 @@ emoji. Then write the English ones.
   Flathub id opens ours. Add `archive_packages` for an Ubuntu archive package of the same app that must never be
   installed next to ours (it clashes, like Ubuntu's Veyon or docker.io); add `ubuntu` instead for one that is a fair
   choice (GIMP's `["gimp"]`).
+- Which source the catalog installs, for an app that is both in Ubuntu's archive and on Flathub (owner 14/12): Ubuntu's
+  only when its major.minor version is Flathub's (VLC 3.0 and 3.0), otherwise Flathub (Inkscape: Ubuntu 1.2, Flathub
+  1.4). The page recommends by the same rule, so the catalog must agree with it: put both versions in
+  `tests/data/source_facts.json` (`apt-cache madison <package>` on Ubuntu 24.04, and Flathub's
+  `https://flathub.org/api/v2/appstream/<id>` and `/verification/<id>/status`); `tests/test_source_rule.py` fails
+  when the catalog installs the other one. When there is a good reason to keep the catalog's way anyway (Klavaro: an
+  unverified Flathub build that brings a 280 MB runtime for a 3 MB app), say it in `keep_source` (`{vi, en}`); the
+  page then recommends the catalog's way too.
+- Installed and Updates show one row per catalog app, whichever source its copy came from, with the source named
+  (`Entry.catalog_sources`, classify.py).
 - `community: true` (and no `source`) when the build is not the developer's. It also needs a `warning` that says who
   packages it and that the developer does not support it. The page then shows "Bản cộng đồng, không phải của hãng".
 - `size_mb`: the installed size. For a .deb, use `Installed-Size` / 1024. For an AppImage, use the file size. For an

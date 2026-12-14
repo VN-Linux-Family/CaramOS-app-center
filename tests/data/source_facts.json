@@ -1,0 +1,21 @@
+{
+  "checked": "2026-12-14",
+  "how": "ubuntu: apt-cache madison on Ubuntu 24.04 (noble, noble-updates); flathub: https://flathub.org/api/v2/appstream/<id> (newest release) and /verification/<id>/status. Update both when a version moves; tests/test_source_rule.py checks that the catalog installs each app the way its page recommends with these versions.",
+  "apps": {
+    "vlc": {"ubuntu": "3.0.20-3build6", "flathub": "3.0.24", "verified": false},
+    "tuxpaint": {"ubuntu": "1:0.9.28-sdl2-1build2", "flathub": "0.9.35", "verified": true},
+    "remmina": {"ubuntu": "1.4.43+dfsg-0ubuntu0.24.04.2", "flathub": "1.4.44", "verified": true},
+    "klavaro": {"ubuntu": "3.11-1build3", "flathub": "3.14", "verified": false},
+    "gcompris": {"ubuntu": "4.0-1build3", "flathub": "26.2", "verified": true},
+    "kturtle": {"ubuntu": "4:23.08.5-0ubuntu4", "flathub": "26.08.3", "verified": true},
+    "thonny": {"ubuntu": "4.0.1-1", "flathub": "5.0.1", "verified": true},
+    "stellarium": {"ubuntu": "23.4-2build3", "flathub": "26.3", "verified": true},
+    "klickety": {"ubuntu": "4:23.08.5-0ubuntu3", "flathub": "2.1.26120", "verified": true},
+    "ktouch": {"ubuntu": "4:23.08.5-0ubuntu3", "flathub": "26.08.3", "verified": true},
+    "kolourpaint": {"ubuntu": "4:23.08.5-0ubuntu3", "flathub": "26.08.3", "verified": true},
+    "gimp": {"ubuntu": "2.10.36-3ubuntu0.24.04.1", "flathub": "3.2.8", "verified": true},
+    "obs-studio": {"ubuntu": "30.0.2+dfsg-3build1", "flathub": "33.0.3", "verified": true},
+    "kdenlive": {"ubuntu": "4:23.08.5-0ubuntu4", "flathub": "26.08.3", "verified": true},
+    "inkscape": {"ubuntu": "1.2.2-2ubuntu12", "flathub": "1.4.4", "verified": true}
+  }
+}

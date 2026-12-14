@@ -137,6 +137,13 @@ class UpdatesPageTests(GtkCase):
             self.assertIn(text, buttons)
         self.assertIn("suggested-action", self.button(page, "Update all").get_css_classes())
 
+    def test_a_catalog_app_row_names_its_source(self) -> None:
+        # Owner 14/12: VLC from Flathub is VLC's one row, with its source named as on its page.
+        vlc = entry("catalog:vlc", "VLC", flatpak_id="org.videolan.VLC", flatpak_installation="system",
+                    catalog_id="vlc", catalog_sources=("flathub",))
+        page = self.page(FakeStore(make_view(apps=[(vlc, UpdateInfo("3.0.23", "3.0.24", 0, "flatpak"))])))
+        self.assertIn("Source: Flathub. Version 3.0.24 is out; this computer has 3.0.23.", self.labels(page))
+
     def button(self, widget, label: str):
         return next(b for b in self.widgets(widget, self.Gtk.Button) if b.get_label() == label)
 

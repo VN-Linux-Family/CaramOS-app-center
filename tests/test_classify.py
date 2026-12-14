@@ -682,6 +682,74 @@ class GroupingTests(unittest.TestCase):
         self.assertEqual("Ghi USB", entries(one)["deb:acme"].name)  # one launcher in the menu: its name
 
 
+class OneEntryPerCatalogAppTests(unittest.TestCase):
+    """Owner 14/12: a catalog app installed from another of its sources (its Flathub or Ubuntu twin, sources.py) is
+    one entry, the catalog's, with the source named; never a separate Flatpak or package entry."""
+
+    VLC_FLATPAK = FlatpakRef("org.videolan.VLC", "VLC", "3.0.24", "stable", "system", "flathub", 150_000_000, "app")
+    VLC_LAUNCHER = launcher("org.videolan.VLC.desktop", name="VLC media player", flatpak_id="org.videolan.VLC",
+                            path="/var/lib/flatpak/exports/share/applications/org.videolan.VLC.desktop")
+
+    def test_vlc_from_flathub_is_the_catalogs_vlc(self) -> None:
+        found = entries(sources(flatpaks=[self.VLC_FLATPAK], launchers=[self.VLC_LAUNCHER]))
+        self.assertNotIn("flatpak:org.videolan.VLC", found)
+        vlc = found["catalog:vlc"]
+        self.assertEqual(("VLC", "vlc", ("flathub",)), (vlc.name, vlc.catalog_id, vlc.catalog_sources))
+        self.assertEqual(("org.videolan.VLC", "system", Origin.FLATHUB), (vlc.flatpak_id, vlc.flatpak_installation,
+                                                                         vlc.origin))
+        self.assertEqual(((), 150_000_000, "3.0.24"), (vlc.packages, vlc.disk_bytes, vlc.version))
+        self.assertEqual(("org.videolan.VLC.desktop",), vlc.launchers)
+        self.assertEqual((Kind.APP, Tab.YOURS, "windows"), (vlc.kind, vlc.tab, vlc.section))
+
+    def test_gimp_from_ubuntu_is_the_catalogs_gimp(self) -> None:
+        packages = {"gimp": pkg("gimp", "gimp", "2.10.36-3ubuntu0.24.04.1"),
+                    "gimp-data": pkg("gimp-data", "gimp", "2.10.36-3ubuntu0.24.04.1")}
+        found = entries(sources(packages=packages, automatic={"gimp-data"}, apt_origins={"gimp": "distro"},
+                                apt_events=[event("gimp", "gimp-data", automatic=("gimp-data",))]))
+        self.assertNotIn("deb:gimp", found)
+        gimp = found["catalog:gimp"]
+        self.assertEqual(("GIMP", "gimp", ("ubuntu",)), (gimp.name, gimp.catalog_id, gimp.catalog_sources))
+        self.assertEqual((("gimp", "gimp-data"), "", Origin.DISTRO, True),
+                         (gimp.packages, gimp.flatpak_id, gimp.origin, gimp.user_installed))
+
+    def test_the_own_way_names_its_source(self) -> None:
+        packages = {"vlc": pkg("vlc", "vlc", "3.0.20-3build6")}
+        vlc = entries(sources(packages=packages, catalog_installed={"vlc"}, apt_events=[event("vlc")]))["catalog:vlc"]
+        self.assertEqual((("ubuntu",), Origin.CATALOG), (vlc.catalog_sources, vlc.origin))
+        chrome = entries(sources(packages={"google-chrome-stable": pkg("google-chrome-stable")},
+                                 catalog_installed={"google-chrome"}))["catalog:google-chrome"]
+        self.assertEqual(("vendor-deb",), chrome.catalog_sources)
+
+    def test_an_app_with_one_source_says_nothing(self) -> None:
+        found = entries(sources(packages={"caramos-business": pkg("caramos-business")},
+                                catalog_installed={"caramos-business"}))
+        self.assertEqual((), found["catalog:caramos-business"].catalog_sources)
+
+    def test_two_copies_are_still_one_entry(self) -> None:
+        packages = {"vlc": pkg("vlc", "vlc", "3.0.20-3build6")}
+        found = entries(sources(packages=packages, catalog_installed={"vlc"}, apt_events=[event("vlc")],
+                                flatpaks=[self.VLC_FLATPAK], launchers=[self.VLC_LAUNCHER]))
+        self.assertEqual(["catalog:vlc"], [key for key, e in found.items() if e.catalog_id == "vlc"])
+        self.assertNotIn("flatpak:org.videolan.VLC", found)
+        vlc = found["catalog:vlc"]
+        self.assertEqual((("ubuntu", "flathub"), ("vlc",), "org.videolan.VLC", Origin.CATALOG),
+                         (vlc.catalog_sources, vlc.packages, vlc.flatpak_id, vlc.origin))
+
+    def test_a_flatpak_of_this_account_stays_its_own_entry(self) -> None:
+        # Flathub twins are installed for the whole computer; one in the person's own installation is theirs.
+        ref = dataclasses.replace(self.VLC_FLATPAK, installation="user")
+        found = entries(sources(flatpaks=[ref]))
+        self.assertNotIn("catalog:vlc", found)
+        self.assertIn("flatpak:org.videolan.VLC", found)
+
+    def test_an_ubuntu_twin_needs_every_package(self) -> None:
+        self.assertNotIn("catalog:gimp", entries(sources(packages={"gimp-data": pkg("gimp-data", "gimp")})))
+
+    def test_the_json_keeps_the_sources(self) -> None:
+        vlc = entries(sources(flatpaks=[self.VLC_FLATPAK], launchers=[self.VLC_LAUNCHER]))["catalog:vlc"]
+        self.assertEqual(vlc, entry_from_dict(json.loads(json.dumps(entry_to_dict(vlc)))))
+
+
 class OwnershipTests(unittest.TestCase):
     def test_autostart_without_owner_joins_the_program_it_runs(self) -> None:
         srcs = sources(packages={"flameshot": pkg("flameshot")}, baseline={"flameshot"},
