@@ -1,3 +1,32 @@
+caramos-app-center (1.4.2) noble; urgency=medium
+
+  * Reviews on the app pages: the star rating under the app's name and a
+    Reviews section with replies and Helpful, from the VNLF apps site. Signed
+    in with a VNLF account, you can write, change and delete your review of
+    an installed app, reply, mark a review Helpful and report one (#106).
+  * Open a downloaded .deb or AppImage file with the App Center: a page like
+    an app page (name, version, developer, size, what else it installs).
+    When the App Center has the app itself, it offers that build first,
+    which keeps itself up to date; installing from the file comes second.
+    An AppImage can also run once without installing. Nothing in the file
+    runs while it is read. Until the next CaramOS update makes the App
+    Center the default for these files, use right-click > Open With (#107).
+  * An app found in several places (the developer, the Ubuntu archive,
+    Flathub) lists every place on its page, the recommended one on top and
+    preselected, each with a line on why. An installed app can switch to
+    another place: the new one installs first, the old one is removed after,
+    with a question before (#111).
+  * The Ubuntu archive is recommended over Flathub only when it has the same
+    major and minor version and is still supported (Inkscape now recommends
+    Flathub). GCompris, KTurtle, KTouch, KolourPaint, Klickety, Thonny,
+    Stellarium and Klavaro stay on the Ubuntu archive for school labs, with
+    Flathub second, because Flathub's runtimes are large (#112, #113).
+  * Installed and Updates show one row per app, whatever place it came from,
+    with "Source: ..." as on the app page. Backups keep the place each app
+    was installed from (#111, #112).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Mon, 14 Dec 2026 16:38:00 +0700
+
 caramos-app-center (1.4.1) noble; urgency=medium
 
   * The App Center no longer closes by itself now and then when a page with
