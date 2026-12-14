@@ -294,7 +294,8 @@ class SectionTests(GtkCase):
         of the tests that came after (test_search_view's typing tests, test_tiles' click)."""
 
         dialog.present(window)
-        self.addCleanup(dialog.force_close)
+        # Only one still open: force_close on a dialog that has closed (a sent review's) crashes libadwaita 1.5.
+        self.addCleanup(lambda: dialog.get_parent() is not None and dialog.force_close())
 
     def section(self, hub, key="org.gimp.GIMP", installed=True, **kwargs):
         from caramos_app_center.ui.reviews import RatingLine, ReviewsSection
