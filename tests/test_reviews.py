@@ -288,6 +288,14 @@ class SectionTests(GtkCase):
         settle(0.3)
         return window, scroller
 
+    def present(self, dialog, window) -> None:
+        """dialog over window, closed at the end of the test. On a plain Gtk.Window (not an Adw one) libadwaita shows
+        a dialog in a window of its own; one left open (a failed send keeps it, by design) took the keys and clicks
+        of the tests that came after (test_search_view's typing tests, test_tiles' click)."""
+
+        dialog.present(window)
+        self.addCleanup(dialog.force_close)
+
     def section(self, hub, key="org.gimp.GIMP", installed=True, **kwargs):
         from caramos_app_center.ui.reviews import RatingLine, ReviewsSection
 
@@ -404,7 +412,7 @@ class SectionTests(GtkCase):
         window, _scroller = self.show(section)
         wait_for(lambda: section.page is not None)
         dialog = ReviewDialog(section, None)
-        dialog.present(window)
+        self.present(dialog, window)
         self.assertFalse(dialog.send.get_sensitive(), "no stars, no text")
         dialog.text.get_buffer().set_text("Nhẹ, mở nhanh")
         self.assertFalse(dialog.send.get_sensitive(), "no stars yet")
@@ -427,7 +435,7 @@ class SectionTests(GtkCase):
         window, _scroller = self.show(section)
         wait_for(lambda: section.page is not None)
         dialog = ReviewDialog(section, None)
-        dialog.present(window)
+        self.present(dialog, window)
         dialog.choose(3)
         dialog.text.get_buffer().set_text("Tạm")
         dialog.send.emit("clicked")
@@ -447,7 +455,7 @@ class SectionTests(GtkCase):
         wait_for(lambda: section.page is not None)
         self.assertEqual(section.write_button.get_label(), "Change your review")
         dialog = ReviewDialog(section, section.page.mine)
-        dialog.present(window)
+        self.present(dialog, window)
         self.assertEqual(dialog.written(), "Hay treo")
         self.assertEqual(dialog.rating, 2)
         dialog.choose(4)
@@ -472,12 +480,14 @@ class SectionTests(GtkCase):
         window, _scroller = self.show(section)
         wait_for(lambda: section.page is not None)
         dialog = ReplyDialog(section, section.shown[0])
-        dialog.present(window)
+        self.present(dialog, window)
         self.assertIn("Your reply to Lan", self.labels(dialog))
         dialog.text.get_buffer().set_text("Bạn dùng bản nào?")
         dialog.send.emit("clicked")
         wait_for(lambda: site.asked("POST", f"/reviews/{R1}/reply"))
         self.assertEqual(site.asked("POST", f"/reviews/{R1}/reply")[0][2], {"content": "Bạn dùng bản nào?"})
+        wait_for(lambda: dialog.get_parent() is None and not section.loading)   # sent: it closes, the page is read again
+        self.assertEqual(len(site.asked("GET", "/apps")), 2)
 
     def test_a_review_is_reported_as_a_report_about_the_app(self) -> None:
         from caramos_app_center.ui.reviews import ReportReviewDialog

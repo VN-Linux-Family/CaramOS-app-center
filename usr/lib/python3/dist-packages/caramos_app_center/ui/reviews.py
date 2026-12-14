@@ -250,7 +250,7 @@ class ReviewsSection(Gtk.Box):
         self.status = Gtk.Box(spacing=12, visible=True)
         self.status_text = secondary(_("Loading reviews…"))
         self.status_text.set_valign(Gtk.Align.CENTER)
-        self.status_text.set_max_width_chars(70)   # one line beside Try again where it fits, not a narrow column
+        self.status_text.set_hexpand(True)   # the row's width, Try again at its end (not a narrow column)
         self.retry = Gtk.Button(label=_("Try again"), visible=False, valign=Gtk.Align.CENTER)
         self.retry.connect("clicked", lambda _button: self.reload())
         for widget in (self.status_text, self.retry):
