@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import display_lock  # noqa: F401 - one test run at a time on this X server (display_lock.py)
 from caramos_app_center.catalog import load_catalog, parse_catalog
 
 ROOT = Path(__file__).parents[1]

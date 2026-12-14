@@ -15,6 +15,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+import display_lock  # noqa: F401 - one test run at a time on this X server (display_lock.py)
 from caramos_app_center import updates
 from caramos_app_center.catalog import load_catalog
 

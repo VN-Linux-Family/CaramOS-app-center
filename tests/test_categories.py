@@ -9,6 +9,7 @@ import time
 import unittest
 from pathlib import Path
 
+import display_lock  # noqa: F401 - one test run at a time on this X server (display_lock.py)
 from caramos_app_center.apps_api import SiteCategory
 from test_search_view import NEEDS_GTK
 

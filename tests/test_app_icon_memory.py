@@ -10,6 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
+import display_lock  # noqa: F401 - one test run at a time on this X server (display_lock.py)
 from test_search_view import CATALOG, NEEDS_DISPLAY, GtkCase, png_bytes, settle, wait_for
 
 

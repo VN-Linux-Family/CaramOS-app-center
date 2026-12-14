@@ -14,6 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+import display_lock  # noqa: F401 - one test run at a time on this X server (display_lock.py)
 from caramos_app_center.catalog import MORE_APPS_URL, load_catalog, parse_catalog
 from caramos_app_center.picker_memory import PickerMemory, memory_file, read_unticked
 from caramos_app_center.plan import default_selection, suggested_ids
