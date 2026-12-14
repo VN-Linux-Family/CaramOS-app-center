@@ -5,11 +5,11 @@ Flathub, a community build...). The same app can also be on Flathub (the catalog
 (the catalog's "ubuntu" packages). Its page lists every source, the recommended one first and chosen, the others under
 it with a one-line reason each; the user picks one, and can switch an installed app to another source.
 
-The order is data, not a list of apps: the developer's own version (or the one CaramOS makes) first; then Ubuntu's archive
-when it has the same major version as the newest one and Ubuntu still ships it; then Flathub, verified by the developer
-first; then an older Ubuntu version; a community build last. A fact that is not known yet (Flathub not asked, no
-version to compare) counts for the catalog's own way: without facts the recommendation is the catalog's way, as the
-first-run picker and the Install button of a tile install it.
+The order is data, not a list of apps: the developer's own version (or the one CaramOS makes) first; then Ubuntu's
+archive when it has the same major version as the newest one and Ubuntu still ships it; then Flathub, verified by the
+developer first; then an older Ubuntu version; a community build last. A fact that is not known yet (Flathub not
+asked, no version to compare) counts for the catalog's own way: without facts the recommendation is the catalog's
+way, as the first-run picker and the Install button of a tile install it.
 
 Each source is an App (the catalog app itself, or catalog.flathub_app / catalog.apt_app of the twin), so the window
 installs and removes it as it does those. No GTK here.
@@ -258,6 +258,6 @@ def short_version(version: str) -> str:
 
 
 def count_hint(count: int) -> str:
-    """The small hint of a search row for an app with more than one source: "3 sources"."""
+    """The source line of a search row for an app with more than one source: "3 sources"."""
 
     return ngettext("%d source", "%d sources", count) % count if count > 1 else ""

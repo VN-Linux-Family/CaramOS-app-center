@@ -31,8 +31,8 @@ class AppTile(Gtk.FlowBoxChild):
                  icon: Gtk.Image | None = None, source: str = "", hint: str = "") -> None:
         """installable: the app can be installed from here; else url, when there is one, is its download page.
         job: (action, percent) while the app is being installed or removed. source: where it is installed from
-        (common.source_label), when known. hint: a few words at the right of the source line ("3 sources": the app's
-        page offers more than one, sources.count_hint)."""
+        (common.source_label), when known. hint: the line instead of the source, for an app whose page offers more
+        than one ("3 sources", sources.count_hint)."""
 
         super().__init__(width_request=TILE_WIDTH, valign=Gtk.Align.START)
         self.add_css_class("app-tile")
@@ -55,16 +55,9 @@ class AppTile(Gtk.FlowBoxChild):
             column.append(texts[-1])
         self.source = source
         if source:
-            texts.append(secondary(source_caption(source), "caption", lines=1))
-            if hint:
-                line = Gtk.Box(spacing=6)
-                texts[-1].set_hexpand(True)
-                line.append(texts[-1])
-                self.hint = secondary(hint, "caption", wrap=False, xalign=1.0)
-                line.append(self.hint)
-                column.append(line)
-            else:
-                column.append(texts[-1])
+            # An app on several sources says how many: its page lists them (the source's name would not fit next to it).
+            texts.append(secondary(hint or source_caption(source), "caption", lines=1))
+            column.append(texts[-1])
         for text in texts:
             text.set_max_width_chars(1)
         box.append(column)

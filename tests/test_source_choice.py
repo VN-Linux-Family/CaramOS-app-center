@@ -188,7 +188,8 @@ class SourceChoiceTests(GtkCase):
         wait_for(lambda: "Available in App Center" in self.labels(view))
         tile = next(tile for tile in self.widgets(view, self.AppTile) if getattr(tile, "app", None) is not None
                     and tile.app.id == "vscode")
-        self.assertIn("2 sources", self.labels(tile))
+        self.assertIn("2 sources", self.labels(tile))   # in place of "Source: ...", which would not fit next to it
+        self.assertNotIn("Source: The developer's apt repository", self.labels(tile))
 
     def test_a_search_row_is_installed_from_any_source(self) -> None:
         view = self.view()
