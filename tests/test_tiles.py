@@ -7,6 +7,7 @@ import os
 import time
 import unittest
 
+import display_lock  # noqa: F401 - one test run at a time on this X server (display_lock.py)
 from x11_input import Pointer
 
 NEEDS_DISPLAY = unittest.skipUnless(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"), "needs a display")

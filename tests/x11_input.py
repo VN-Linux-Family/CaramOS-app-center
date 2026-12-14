@@ -8,6 +8,8 @@ import ctypes
 import os
 import unittest
 
+import display_lock  # noqa: F401 - one test run at a time on this X server (display_lock.py)
+
 # Xlib's values (X.h).
 CURRENT_TIME = 0
 POINTER_ROOT = 1

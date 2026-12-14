@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+import display_lock  # noqa: F401 - one test run at a time on this X server (display_lock.py)
 from caramos_app_center import flatpak_ops, helper, links
 from caramos_app_center.catalog import CatalogError, load_catalog, parse_catalog
 from caramos_app_center.flathub import FlathubError, fetch_app, fetch_icon, icon_url_ok

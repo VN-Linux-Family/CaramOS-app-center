@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import unittest
 
+import display_lock  # noqa: F401 - one test run at a time on this X server (display_lock.py)
 from test_search_view import NEEDS_DISPLAY, GtkCase, settle, wait_for
 
 

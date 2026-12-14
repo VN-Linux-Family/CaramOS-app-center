@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import display_lock  # noqa: F401 - one test run at a time on this X server (display_lock.py)
 from caramos_app_center import account, app_logs, app_reports
 from caramos_app_center.account import Account, AccountError
 from caramos_app_center.app_reports import Draft, ReportStatus, ReportStore, Subject

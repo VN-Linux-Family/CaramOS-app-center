@@ -20,6 +20,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
+import display_lock  # noqa: F401 - one test run at a time on this X server (display_lock.py)
 from caramos_app_center import account, applist
 from caramos_app_center.account import Account, AccountError, Backup
 from caramos_app_center.app_requests import OpenRequest

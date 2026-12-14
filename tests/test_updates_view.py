@@ -10,6 +10,7 @@ from dataclasses import replace
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
+import display_lock  # noqa: F401 - one test run at a time on this X server (display_lock.py)
 from caramos_app_center import updates
 from caramos_app_center.history import DayGroup
 from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo
