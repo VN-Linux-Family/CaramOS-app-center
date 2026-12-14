@@ -27,6 +27,7 @@ from .common import (FIND_APPS_WIDTH, JobProgress, Preedit, background, clamp, p
                      section)
 from .icons import IconLoader
 from .detail import detail_content
+from .reviews import catalog_parts, installed_changed, site_parts
 from .jobs import JobState
 from .site_detail import SiteDetailPage
 from .tiles import TILE_ICON_SIZE, AppTile, TileGrid, catalog_tile, site_tile
@@ -170,6 +171,8 @@ class SearchView(Adw.Bin):
         # are not fetched.
         self._icon_draw: int | None = None
         self._detail_apply: Callable[[], None] | None = None
+        # The reviews on the pages of apps (ui/reviews.py ReviewsHub), set by the window; None: pages without them.
+        self.reviews = None
         self._silent = False
         self._timer = 0
         self._started = False
@@ -884,14 +887,16 @@ class SearchView(Adw.Bin):
 
         value = getattr(self.navigation.get_visible_page(), "scroller", None) if keep_scroll else None
         value = value.get_vadjustment().get_value() if value is not None else 0.0
-        page = SiteDetailPage(result, installed=self._site_installed(result.app),
+        rating, reviews = site_parts(self.reviews, result.app, lambda: self._site_installed(result.app))
+        page = SiteDetailPage(result, installed=self._site_installed(result.app), rating=rating, reviews=reviews,
                               elsewhere=self.installed_elsewhere(result.app),
                               on_action=lambda action: self._on_flathub(result.app, action),
                               fetch_size=fetch_app, fetch_shot=self.api.screenshot,
                               icons=self.icons, icon_scale=max(1, self.get_scale_factor()),
                               job=self._job_for(app_id), pool=self.api.pool)
         self._replace_detail(page)
-        self._detail_apply = lambda: page.set_job(self._job_for(app_id), installed=self._site_installed(result.app))
+        self._detail_apply = lambda: (page.set_job(self._job_for(app_id), installed=self._site_installed(result.app)),
+                                      installed_changed(reviews))
         self._detail_shown = True
         if value:
             def restore() -> bool:
@@ -922,14 +927,16 @@ class SearchView(Adw.Bin):
         view = Adw.ToolbarView()
         view.add_top_bar(Adw.HeaderBar())
         action = self._catalog_action(app)
-        column = detail_content(app, action, on_report=lambda: self._on_catalog_action(app, "report"))
+        rating, reviews = catalog_parts(self.reviews, app, lambda: app.preinstalled or app.id in self._installed())
+        column = detail_content(app, action, on_report=lambda: self._on_catalog_action(app, "report"), rating=rating,
+                                reviews=reviews)
         if note:
             column.append(paragraph(secondary(note, "paragraph")))
         view.set_content(scrolled(clamp(column)))
         page = Adw.NavigationPage(title=app.name, tag="detail", child=view)
         self._push_detail(page)
         self._detail_shown = False   # no newer answers: the catalog's pages do not come from the site
-        self._detail_apply = lambda: self._fill_catalog_action(action, app)
+        self._detail_apply = lambda: (self._fill_catalog_action(action, app), installed_changed(reviews))
         return page
 
     def _catalog_action(self, app: App) -> Gtk.Box:

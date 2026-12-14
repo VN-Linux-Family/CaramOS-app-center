@@ -17,8 +17,10 @@ from .common import (app_icon, boxed_list, label, open_uri, page_box, page_title
 
 
 def detail_content(app: App, action: Gtk.Widget | None = None,
-                   on_report: Callable[[], None] | None = None) -> Gtk.Box:
-    """The details as a page column; action (install or remove) goes at the right of the app's name."""
+                   on_report: Callable[[], None] | None = None, rating: Gtk.Widget | None = None,
+                   reviews: Gtk.Widget | None = None) -> Gtk.Box:
+    """The details as a page column; action (install or remove) goes at the right of the app's name. rating and
+    reviews (ui/reviews.py): the stars under the source, and the Reviews section above Report this app."""
 
     box = page_box()
     header = Gtk.Box(spacing=16)
@@ -29,6 +31,8 @@ def detail_content(app: App, action: Gtk.Widget | None = None,
     texts.append(page_title(app.name))
     texts.append(label(app.summary_text(), "paragraph"))
     texts.append(secondary(source_sentence(app)))
+    if rating is not None:
+        texts.append(rating)
     header.append(texts)
     if action is not None:
         action.set_valign(Gtk.Align.CENTER)
@@ -38,6 +42,8 @@ def detail_content(app: App, action: Gtk.Widget | None = None,
     box.append(section(_("Good to know"), _sentences(app.cons_list())))
     if app.website:
         box.append(website_list(app.website))
+    if reviews is not None:
+        box.append(reviews)
     if on_report is not None:
         from .report import report_button
 
