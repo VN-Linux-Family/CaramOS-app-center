@@ -1,3 +1,17 @@
+caramos-app-center (1.4.3) noble; urgency=medium
+
+  * Waydroid, Android in a window (ticket H-1163): install it from the App
+    Center and click Waydroid in the menu. Android (LineageOS without Google's
+    apps) shows in a window on the Cinnamon and Xfce desktop; closing the
+    window stops it. Double-click an .apk file to install the app in Android;
+    the Android apps appear in the menu. Waydroid comes from its own apt
+    repository (signing key checked) and Android from Waydroid's update
+    server (about 1 GB, sha256 checked, a stopped download goes on where it
+    stopped). Removing it takes away Android, its apps and data, and the
+    repository (#116).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 15 Dec 2026 10:55:52 +0700
+
 caramos-app-center (1.4.2) noble; urgency=medium
 
   * Reviews on the app pages: the star rating under the app's name and a
