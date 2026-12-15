@@ -23,6 +23,10 @@ ROOT = Path(__file__).parents[1]
 DATA = ROOT / "usr/share/caramos-app-center"
 RECIPE = DATA / "recipes/waydroid"
 LAUNCHER = ROOT / "usr/lib/caramos-app-center/waydroid/caramos-waydroid"
+# The images the fake server offers and the fake downloads are zipped with this time, so their checksums match on
+# every call. With the clock's time, two installs on each side of a 2-second step made different zips, and the
+# second install downloaded the images again (a CI failure on 15/12).
+ZIP_TIME = (2026, 9, 27, 0, 0, 0)
 _loader = importlib.machinery.SourceFileLoader("waydroid_recipe", str(RECIPE))
 recipe = importlib.util.module_from_spec(importlib.util.spec_from_loader(_loader.name, _loader))
 _loader.exec_module(recipe)
@@ -241,7 +245,7 @@ class InstallTests(unittest.TestCase):
         self.downloads.append(image["filename"])
         kind = image["filename"].split(".")[0]
         with zipfile.ZipFile(target, "w") as zipped:
-            zipped.writestr(f"{kind}.img", self.content[kind])
+            zipped.writestr(zipfile.ZipInfo(f"{kind}.img", date_time=ZIP_TIME), self.content[kind])
 
     def run_main(self, action: str, run: Run, vm: bool = False) -> tuple[int, list[str]]:
         self.content = {"system": b"system-image", "vendor": b"vendor-image"}
@@ -249,7 +253,7 @@ class InstallTests(unittest.TestCase):
         for kind, data in self.content.items():
             path = self.root / f"{kind}.zip"
             with zipfile.ZipFile(path, "w") as zipped:
-                zipped.writestr(f"{kind}.img", data)
+                zipped.writestr(zipfile.ZipInfo(f"{kind}.img", date_time=ZIP_TIME), data)
             self.sums[kind] = recipe.sha256(path)
         out = io.StringIO()
         with patch.object(recipe, "fetch", side_effect=self.fetch), \
@@ -305,7 +309,7 @@ class InstallTests(unittest.TestCase):
         self.content = {"system": b"system-image", "vendor": b"vendor-image"}
         (self.root / "dl").mkdir()
         with zipfile.ZipFile(self.root / "dl/system.zip", "w") as zipped:
-            zipped.writestr("system.img", b"system-image")
+            zipped.writestr(zipfile.ZipInfo("system.img", date_time=ZIP_TIME), b"system-image")
         size = (self.root / "dl/system.zip").stat().st_size
         with patch.dict(SYSTEM, size=size):
             code, lines = self.run_main("install", Run())
