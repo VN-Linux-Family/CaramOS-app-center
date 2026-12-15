@@ -470,11 +470,14 @@ def install() -> None:
                 raise RuntimeError("apt-get could not read Waydroid's repository")
             progress(10)
             deb = build_package(work)
-            if run([*APT_GET, "install", "-y", "--no-remove", str(deb)]).returncode != 0:
+            # Without the packages lxc recommends (container templates, debootstrap, qemu-utils, lxcfs, pam_cgfs in
+            # every login): Waydroid uses none of them.
+            install_deb = [*APT_GET, "install", "-y", "--no-remove", "--no-install-recommends", str(deb)]
+            if run(install_deb).returncode != 0:
                 # The Ubuntu lists may be too old for its dependencies (a version Ubuntu replaced is gone: 404).
                 say("Refreshing the package lists and trying once more")
                 run([*APT_GET, "update"])
-                if run([*APT_GET, "install", "-y", "--no-remove", str(deb)]).returncode != 0:
+                if run(install_deb).returncode != 0:
                     raise RuntimeError("apt-get could not install Waydroid")
         except BaseException:
             if not installed_packages([PACKAGE, "waydroid"]):

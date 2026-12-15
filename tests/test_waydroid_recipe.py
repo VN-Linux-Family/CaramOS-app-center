@@ -272,7 +272,7 @@ class InstallTests(unittest.TestCase):
         calls = self.commands(run)
         self.assertEqual("update", calls[0][-1])
         self.assertIn(f"Dir::Etc::sourcelist={self.source}", calls[0])
-        self.assertEqual(["install", "-y", "--no-remove"], calls[1][-4:-1])
+        self.assertEqual(["install", "-y", "--no-remove", "--no-install-recommends"], calls[1][-5:-1])
         self.assertTrue(calls[1][-1].endswith("/caramos-waydroid_1.0_all.deb"))
         self.assertEqual(["system.zip", "vendor.zip"], self.downloads)
         self.assertEqual(b"system-image", (self.images / "system.img").read_bytes())
