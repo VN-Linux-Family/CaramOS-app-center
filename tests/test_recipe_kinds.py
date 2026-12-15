@@ -198,7 +198,7 @@ class SpecTests(unittest.TestCase):
                           "clickup", "cline", "codex", "copilot-cli", "crush", "cursor", "dbeaver", "devin-cli",
                           "devin-desktop", "docker", "drawio", "dropbox", "element", "gitkraken", "goose", "heidisql",
                           "hoppscotch", "insomnia", "kilo", "kiro", "lm-studio", "mattermost", "mega",
-                          "mongodb-compass", "msty-studio", "navicat-premium-lite", "notion", "ollama", "onedrive",
+                          "mongodb-compass", "msty-studio", "navicat-premium-lite", "nidooffice", "notion", "ollama", "onedrive",
                           "open-webui", "opencode", "opencode-desktop", "pgadmin4", "pinokio", "postman",
                           "rocketchat", "seafile", "signal", "slack", "stability-matrix", "sublime-merge", "sublime-text",
                           "tabby", "tableplus", "teamviewer", "termius", "vibe", "vscode", "warp", "webex", "wechat",

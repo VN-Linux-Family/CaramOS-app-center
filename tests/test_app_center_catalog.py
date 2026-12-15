@@ -23,7 +23,7 @@ class ShippedCatalogTests(unittest.TestCase):
     def test_loads_with_every_recipe_present_and_executable(self) -> None:
         recipes = {app.recipe for app in self.catalog.apps.values() if app.method == "recipe"}
         self.assertEqual({"wps-office", "google-chrome", "coccoc", "microsoft-edge", "zalo-full", "zoom", "ms-fonts",
-                          "exelearning", "anydesk", "vgca-xeonline", "ky-so-da-nang", "veyon-4-11", "veyon-4-7", "chitup-office",
+                          "exelearning", "anydesk", "vgca-xeonline", "ky-so-da-nang", "veyon-4-11", "veyon-4-7", "chitup-office", "nidooffice",
                           "line", "ventoy", "vscode", "lm-studio", "anythingllm", "zed", "claude-code", "codex", "notion",
                           "dbeaver", "beekeeper-studio", "pgadmin4", "mongodb-compass", "heidisql", "navicat-premium-lite",
                           "tableplus", "claude-desktop", "chatgpt", "cursor", "warp", "sublime-text", "sublime-merge",
@@ -41,11 +41,11 @@ class ShippedCatalogTests(unittest.TestCase):
         self.assertEqual(["office", "browser", "chat", "extras", "media", "education", "business", "signing", "ai", "dev",
                           "database", "devtools"],
                          [step.id for step in self.catalog.steps])
-        self.assertEqual({"wps-office", "onlyoffice", "chitup-office", "libreoffice"}, set(steps["office"].apps))
+        self.assertEqual({"wps-office", "onlyoffice", "chitup-office", "nidooffice", "libreoffice"}, set(steps["office"].apps))
         self.assertIn("zalo-full", steps["chat"].apps)
 
     def test_chitup_office_is_second_in_office(self) -> None:
-        self.assertEqual(next(step for step in self.catalog.steps if step.id == "office").apps, ("onlyoffice", "chitup-office", "wps-office", "libreoffice"))
+        self.assertEqual(next(step for step in self.catalog.steps if step.id == "office").apps, ("onlyoffice", "chitup-office", "nidooffice", "wps-office", "libreoffice"))
         app = self.catalog.app("chitup-office")
         self.assertEqual((app.name, app.method, app.recipe, app.badge), ("CHITUP Office", "recipe", "chitup-office", ""))
         self.assertEqual(dict(app.detect), {"appimage": "/opt/chitup-office/CHITUP-Office.AppImage"})
