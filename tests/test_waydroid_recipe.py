@@ -13,6 +13,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -520,6 +521,37 @@ class LauncherTests(unittest.TestCase):
         self.assertIn("waydroid show-full-ui", log)
         self.assertEqual("waydroid session stop", log[-1])
         self.assertFalse((self.home / "run/caramos-waydroid.pid").exists())
+
+    def test_a_stopped_launcher_closes_the_window_and_stops_android(self) -> None:
+        # Logging out sends the launcher SIGTERM: Weston must not stay behind as an empty window.
+        (self.home / "run").mkdir()
+        self.tool("xrandr", 'echo "Virtual-1 connected primary 1366x768+0+0"')
+        self.tool("weston", 'echo "weston $*" >> "$HOME/log"; exec python3 -c "import socket,sys,time; '
+                            's=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); time.sleep(60)" '
+                            '"$XDG_RUNTIME_DIR/caramos-waydroid"')
+        # Its show-full-ui ends when the session stops, as Waydroid's does.
+        self.tool("waydroid", 'echo "waydroid $*" >> "$HOME/log"; [ "$1" = show-full-ui ] && exec sleep 61.25; '
+                              '[ "$1" = session ] && pkill -xf "sleep 61.25"; exit 0')
+        env = {"HOME": str(self.home), "PATH": f"{self.tools}:/usr/bin:/bin", "LANG": "vi_VN.UTF-8",
+               "XDG_RUNTIME_DIR": str(self.home / "run")}
+        launcher = subprocess.Popen(["bash", "-c", f". '{LAUNCHER}'\ncmd_open"], env=env,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        pid_file = self.home / "run/caramos-waydroid.pid"
+        for _ in range(100):
+            if pid_file.exists() and "show-full-ui" in (self.home / "log").read_text(encoding="utf-8"):
+                break
+            time.sleep(0.1)
+        weston = int(pid_file.read_text(encoding="utf-8"))
+        launcher.terminate()
+        self.assertEqual(0, launcher.wait(timeout=30))
+        self.assertFalse(pid_file.exists())
+        self.assertIn("waydroid session stop", (self.home / "log").read_text(encoding="utf-8").splitlines())
+        for _ in range(50):
+            if not Path(f"/proc/{weston}").exists() or "Z" in Path(f"/proc/{weston}/stat").read_text().split()[2]:
+                break
+            time.sleep(0.1)
+        else:
+            self.fail("Weston still runs")
 
 
 if __name__ == "__main__":

@@ -144,6 +144,21 @@ watch_android() {
     done
 }
 
+# Stops Android and closes the window: when either ends, and when this launcher is told to stop (logging out). Uses
+# run_window's variables.
+close_window() {
+    "$WAYDROID" session stop >>"$LOG" 2>&1
+    kill "$weston_pid" 2>/dev/null
+    for _ in $(seq 1 100); do
+        kill -0 "$android_pid" 2>/dev/null || break
+        sleep 0.1
+    done
+    kill "$android_pid" "$namer_pid" "$watcher_pid" 2>/dev/null
+    wait 2>/dev/null
+    rm -f "$PID_FILE"
+    fix_menu_entries
+}
+
 # The window and Android in it; returns when the window is closed or Android stops.
 run_window() {
     local width height weston_pid android_pid namer_pid watcher_pid before
@@ -174,18 +189,11 @@ run_window() {
     android_pid=$!
     watch_android &
     watcher_pid=$!
+    trap 'close_window; exit 0' TERM HUP INT
     # Whichever ends first, the window or Android, ends the other.
     wait -n "$weston_pid" "$android_pid" "$watcher_pid"
-    "$WAYDROID" session stop >>"$LOG" 2>&1
-    kill "$weston_pid" 2>/dev/null
-    for _ in $(seq 1 100); do
-        kill -0 "$android_pid" 2>/dev/null || break
-        sleep 0.1
-    done
-    kill "$android_pid" "$namer_pid" "$watcher_pid" 2>/dev/null
-    wait 2>/dev/null
-    rm -f "$PID_FILE"
-    fix_menu_entries
+    trap - TERM HUP INT
+    close_window
     return 0
 }
 
