@@ -1,0 +1,625 @@
+#!/usr/bin/python3 -I
+"""Install Waydroid (Android in a container, https://waydro.id) from Waydroid's own apt repository, with Android in a
+window on CaramOS's X11 desktop (ticket H-1163).
+
+install: check that the computer can run it (x86-64, the kernel's binder driver, free disk space), download Waydroid's
+         signing key, check that it is the key below and no other, put it in /etc/apt/keyrings and add the repository
+         for that key only (signed-by), the way https://repo.waydro.id sets it up. Then build and install a small
+         package of ours, caramos-waydroid, that depends on waydroid and weston (Ubuntu's Wayland compositor) and puts
+         "Waydroid" in the menu: /usr/lib/caramos-app-center/waydroid/caramos-waydroid shows Android in a Weston
+         window, since Waydroid needs Wayland. It hides waydroid's own menu entries, which only work in a Wayland
+         session (dpkg-divert). Then Android itself: the newest LineageOS image without Google apps (VANILLA) and the
+         MAINLINE vendor image from Waydroid's update server, checked against the sha256 that server gives, unpacked
+         into /usr/share/waydroid-extra/images (where Waydroid looks for images it does not download itself), then
+         `waydroid init` and the container service. Running it again takes newer images when there are any.
+remove:  stop Waydroid, purge caramos-waydroid, waydroid and the libraries of Waydroid's repository that the install
+         added, the images, Waydroid's container files (/var/lib/waydroid), each user's Android (apps, their data and
+         files in ~/.local/share/waydroid, owned by Android's users, so people cannot delete them themselves) and the
+         menu entries of Android apps, then the repository and the key. Weston was installed for it only, so apt then
+         lists it as no longer needed (Clean up).
+
+The key is checked with a throwaway gpg home. The images are downloaded into /var/cache/caramos-app-center/waydroid,
+which only root can read, so an install that stopped halfway goes on from there the next time; curl gives up on a
+connection that stalls for 2 minutes and tries again.
+"""
+
+from __future__ import annotations
+
+import configparser
+import hashlib
+import json
+import os
+import platform
+import pwd
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+import zipfile
+from pathlib import Path
+
+KEY_URL = "https://repo.waydro.id/waydroid.gpg"
+# "Czarek Nakamoto <ci@mrcyjanek.net>", RSA 3072, made 2023-08-03: the key https://repo.waydro.id (Waydroid's install
+# script) downloads, which signs the repository's InRelease. Waydroid's docs print no fingerprint.
+FINGERPRINT = "7CE0331F71E0A238BB1002D70E406D181DCEE19C"
+# The file names of Waydroid's install script are kept for the source, so a manual install is replaced, not doubled.
+KEYRING = Path("/etc/apt/keyrings/waydroid.gpg")
+SOURCE = Path("/etc/apt/sources.list.d/waydroid.list")
+OLD_KEYRING = Path("/usr/share/keyrings/waydroid.gpg")
+REPOSITORY = "https://repo.waydro.id/"
+# CaramOS 1.5 is Ubuntu 24.04.
+SUITE = "noble"
+PACKAGE = "caramos-waydroid"
+PACKAGE_VERSION = "1.0"
+# Waydroid and what only its repository has; the ones the install added go again with it.
+REPOSITORY_PACKAGES = ("waydroid", "python3-gbinder", "libgbinder", "libglibutil")
+DEPENDS = "waydroid, weston, x11-utils, x11-xserver-utils, xdotool, libnotify-bin"
+LAUNCHER = "/usr/lib/caramos-app-center/waydroid/caramos-waydroid"
+ICON = "/usr/share/caramos-app-center/icons/waydroid.png"
+# The menu entries of the waydroid package: `waydroid` and `waydroid app install` need a Wayland session.
+HIDDEN_ENTRIES = ("/usr/share/applications/Waydroid.desktop", "/usr/share/applications/waydroid.app.install.desktop")
+
+# Waydroid's update server, as `waydroid init` builds the addresses on an x86-64 PC: LineageOS without Google apps,
+# and the vendor image for an ordinary Linux kernel.
+SYSTEM_OTA = "https://ota.waydro.id/system/lineage/waydroid_x86_64/VANILLA.json"
+VENDOR_OTA = "https://ota.waydro.id/vendor/waydroid_x86_64/MAINLINE.json"
+IMAGE_HOSTS = ("sourceforge.net", "downloads.sourceforge.net")
+IMAGES = Path("/usr/share/waydroid-extra/images")
+WAYDROID_WORK = Path("/var/lib/waydroid")
+WAYDROID_CONFIG = WAYDROID_WORK / "waydroid.cfg"
+STATE = Path("/var/lib/caramos-app-center/waydroid.json")
+LOCALE_FILE = Path("/etc/default/locale")
+# The package build, on a disk folder (not /tmp, which may be in memory).
+WORK_PARENT = Path("/var/tmp")
+# The images' downloads: an install that stopped (no network, the App Center's time limit) goes on from there.
+DOWNLOADS = Path("/var/cache/caramos-app-center/waydroid")
+# The images take about 2.6 GB unpacked; the download (about 1 GB) is there too until it is unpacked.
+NEEDED_FREE = 4 * 1024 ** 3
+
+APT_GET = ["apt-get", "-o", "DPkg::Lock::Timeout=600", "-o", "Dpkg::Options::=--force-confdef",
+           "-o", "Dpkg::Options::=--force-confold"]
+KEY_MAX_BYTES = 64 * 1024
+OTA_MAX_BYTES = 1024 * 1024
+TIMEOUT = 60
+DOWNLOAD_ATTEMPTS = 5
+
+
+def say(line: str) -> None:
+    print(line, flush=True)
+
+
+def progress(percent: int) -> None:
+    say(f"PROGRESS {percent}")
+
+
+def run(command: list[str], **kwargs) -> subprocess.CompletedProcess:
+    return subprocess.run(command, check=False, **kwargs)
+
+
+# --- what the computer needs ---------------------------------------------------------------------------------------
+
+def has_binder(modules: Path = Path("/lib/modules")) -> bool:
+    """The kernel's Android binder driver, built in or as the binder_linux module (Ubuntu's kernels have it)."""
+
+    try:
+        if re.search(r"\sbinder$", Path("/proc/filesystems").read_text(), re.MULTILINE):
+            return True
+    except OSError:
+        pass
+    result = run(["modinfo", "-F", "filename", "binder_linux"], capture_output=True, text=True)
+    return result.returncode == 0 and bool(result.stdout.strip())
+
+
+def check_computer(images_present: bool) -> None:
+    if platform.machine() != "x86_64":
+        raise RuntimeError("Waydroid's Android here is for x86-64 computers only")
+    if not has_binder():
+        raise RuntimeError("this Linux kernel has no Android binder driver (binder_linux), which Waydroid needs")
+    if not images_present:
+        IMAGES.parent.parent.mkdir(parents=True, exist_ok=True)
+        free = shutil.disk_usage(IMAGES.parent.parent).free
+        if free < NEEDED_FREE:
+            raise RuntimeError(f"not enough free disk space: Waydroid needs about 4 GB, {free / 1024 ** 3:.1f} GB free")
+
+
+def in_virtual_machine() -> bool:
+    return run(["systemd-detect-virt", "--vm", "--quiet"]).returncode == 0
+
+
+# --- key and repository ----------------------------------------------------------------------------------------------
+
+def source_line() -> str:
+    return f"deb [arch=amd64 signed-by={KEYRING}] {REPOSITORY} {SUITE} main\n"
+
+
+def fetch(url: str, limit: int) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": "caramos-app-center"})
+    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        data = response.read(limit + 1)
+    if len(data) > limit:
+        raise RuntimeError(f"{url} sent more than expected")
+    return data
+
+
+def primary_fingerprints(key: bytes) -> list[str]:
+    """The fingerprints of the primary keys in a binary key file, read by a gpg home made for this and thrown away."""
+
+    if not key or not key[0] & 0x80 or key.lstrip().startswith(b"-----BEGIN"):
+        raise RuntimeError("the signing key Waydroid sent is not a binary public key")
+    home = Path(tempfile.mkdtemp(prefix="caramos-app-center-gpg."))
+    try:
+        key_file = home / "key.gpg"
+        key_file.write_bytes(key)
+        result = run(["gpg", "--homedir", str(home), "--batch", "--no-tty", "--with-colons", "--show-keys",
+                      str(key_file)], capture_output=True, text=True)
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+    if result.returncode != 0:
+        raise RuntimeError("gpg could not read the signing key Waydroid sent")
+    fingerprints = []
+    expect_primary = False
+    for line in result.stdout.splitlines():
+        fields = line.split(":")
+        if fields[0] == "pub":
+            expect_primary = True
+        elif fields[0] == "fpr" and expect_primary:
+            fingerprints.append(fields[9].upper())
+            expect_primary = False
+        elif fields[0] == "sub":
+            expect_primary = False
+    return fingerprints
+
+
+def check_key(key: bytes) -> None:
+    fingerprints = primary_fingerprints(key)
+    if fingerprints != [FINGERPRINT]:
+        raise RuntimeError(f"the signing key Waydroid sent is not the expected one ({', '.join(fingerprints) or 'none'})")
+
+
+def write_file(path: Path, data: bytes, mode: int = 0o644) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.chmod(name, mode)
+        os.replace(name, path)
+    except BaseException:
+        Path(name).unlink(missing_ok=True)
+        raise
+
+
+def forget_repository() -> None:
+    SOURCE.unlink(missing_ok=True)
+    KEYRING.unlink(missing_ok=True)
+    # The key of a manual install with Waydroid's script, which no source names any more.
+    OLD_KEYRING.unlink(missing_ok=True)
+
+
+def installed_packages(names: tuple[str, ...] | list[str]) -> list[str]:
+    found = []
+    for name in names:
+        result = run(["dpkg-query", "-W", "-f=${db:Status-Status}", name], capture_output=True, text=True)
+        if result.returncode == 0 and result.stdout.strip() == "installed":
+            found.append(name)
+    return found
+
+
+# --- caramos-waydroid: the dependencies and the menu entry ------------------------------------------------------------
+
+DESKTOP_ENTRY = f"""[Desktop Entry]
+Type=Application
+Name=Waydroid
+GenericName=Android
+Comment=Android apps in a window (Waydroid)
+Comment[vi]=Chạy ứng dụng Android trong một cửa sổ (Waydroid)
+Exec={LAUNCHER} open
+Icon={ICON}
+Terminal=false
+Categories=Utility;Emulator;
+Keywords=android;emulator;apk;game;giả lập;trò chơi;điện thoại;
+StartupNotify=false
+StartupWMClass=Waydroid
+Actions=stop;
+
+[Desktop Action stop]
+Name=Stop Android
+Name[vi]=Tắt Android
+Exec={LAUNCHER} stop
+"""
+
+APK_ENTRY = f"""[Desktop Entry]
+Type=Application
+Name=Install in Waydroid
+Name[vi]=Cài vào Waydroid
+NoDisplay=true
+MimeType=application/vnd.android.package-archive;
+Exec={LAUNCHER} waydroid app install %f
+Icon={ICON}
+Terminal=false
+"""
+
+
+def maintainer_script(action: str) -> str:
+    lines = ["#!/bin/sh", "set -e"]
+    if action == "preinst":
+        lines.append('if [ "$1" = install ] || [ "$1" = upgrade ]; then')
+        for path in HIDDEN_ENTRIES:
+            lines.append(f"    dpkg-divert --package {PACKAGE} --rename --divert {path}.caramos-hidden --add {path} >/dev/null")
+    else:
+        lines.append('if [ "$1" = remove ] || [ "$1" = abort-install ] || [ "$1" = disappear ]; then')
+        for path in HIDDEN_ENTRIES:
+            lines.append(f"    dpkg-divert --package {PACKAGE} --rename --remove {path} >/dev/null")
+    lines.append("fi")
+    return "\n".join(lines) + "\n"
+
+
+def build_package(folder: Path) -> Path:
+    root = folder / PACKAGE
+    (root / "DEBIAN").mkdir(parents=True)
+    applications = root / "usr/share/applications"
+    applications.mkdir(parents=True)
+    (root / "DEBIAN/control").write_text(f"""Package: {PACKAGE}
+Version: {PACKAGE_VERSION}
+Architecture: all
+Maintainer: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Depends: {DEPENDS}
+Section: misc
+Priority: optional
+Description: Waydroid in a window on the X11 desktop, set up by the CaramOS App Center
+ Puts Waydroid in the menu. It shows Android in a Weston window, since Waydroid
+ needs Wayland and the desktop runs on X11, and hides Waydroid's own menu
+ entries, which need a Wayland session.
+""", encoding="utf-8")
+    for action in ("preinst", "postrm"):
+        script = root / "DEBIAN" / action
+        script.write_text(maintainer_script(action), encoding="utf-8")
+        script.chmod(0o755)
+    (applications / f"{PACKAGE}.desktop").write_text(DESKTOP_ENTRY, encoding="utf-8")
+    (applications / f"{PACKAGE}-apk.desktop").write_text(APK_ENTRY, encoding="utf-8")
+    for path in root.rglob("*"):
+        if path.is_dir():
+            path.chmod(0o755)
+        elif path.parent.name != "DEBIAN" or path.name == "control":
+            path.chmod(0o644)
+    deb = folder / f"{PACKAGE}_{PACKAGE_VERSION}_all.deb"
+    result = run(["dpkg-deb", "--root-owner-group", "--build", str(root), str(deb)], capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"dpkg-deb could not build {PACKAGE}: {result.stderr.strip()}")
+    return deb
+
+
+# --- Android's images ------------------------------------------------------------------------------------------------
+
+def newest_image(ota_url: str) -> dict:
+    """The newest image the update server lists: its address, file name, sha256 ("id"), size and datetime."""
+
+    data = json.loads(fetch(ota_url, OTA_MAX_BYTES).decode("utf-8"))
+    images = [item for item in data.get("response", []) if isinstance(item, dict)]
+    if not images:
+        raise RuntimeError(f"Waydroid's update server lists no image at {ota_url}")
+    image = max(images, key=lambda item: int(item.get("datetime", 0)))
+    url = str(image.get("url", ""))
+    host = urllib.request.urlparse(url).hostname or ""
+    if not url.startswith("https://") or host not in IMAGE_HOSTS:
+        raise RuntimeError(f"Waydroid's update server names an unexpected address: {url}")
+    if not re.fullmatch(r"[0-9a-f]{64}", str(image.get("id", ""))):
+        raise RuntimeError("Waydroid's update server gives no sha256 for its image")
+    if not re.fullmatch(r"[A-Za-z0-9._-]+\.zip", str(image.get("filename", ""))):
+        raise RuntimeError("Waydroid's update server names an unexpected file")
+    return {"url": url, "filename": image["filename"], "sha256": image["id"], "size": int(image.get("size", 0)),
+            "datetime": int(image["datetime"])}
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def download(image: dict, target: Path, first: int, last: int) -> None:
+    """curl with retries; a connection cut in the middle goes on from the bytes already there (-C -). Progress from
+    first to last percent."""
+
+    for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+        process = subprocess.Popen(["curl", "-fL", "--proto", "=https", "--proto-redir", "=https", "--retry", "3",
+                                    "--connect-timeout", "30", "--speed-limit", "1024", "--speed-time", "120",
+                                    "--silent", "--show-error", "-C", "-", "-o", str(target), image["url"]])
+        while process.poll() is None:
+            if image["size"] > 0 and target.exists():
+                done = min(target.stat().st_size, image["size"])
+                progress(first + (last - first) * done // image["size"])
+            time.sleep(2)
+        if process.returncode == 0:
+            return
+        if attempt == DOWNLOAD_ATTEMPTS:
+            raise RuntimeError(f"could not download {image['filename']} (curl exit {process.returncode})")
+        if process.returncode == 33:
+            target.unlink(missing_ok=True)
+        say(f"Download interrupted (curl exit {process.returncode}), trying again ({attempt}/{DOWNLOAD_ATTEMPTS})")
+        time.sleep(attempt * 3)
+
+
+def unpack(archive: Path, name: str) -> None:
+    """Take exactly <name> out of the archive into IMAGES, in one step."""
+
+    with zipfile.ZipFile(archive) as zipped:
+        members = [info for info in zipped.infolist() if not info.is_dir()]
+        if [info.filename for info in members] != [name]:
+            raise RuntimeError(f"{archive.name} does not hold just {name}")
+        IMAGES.mkdir(parents=True, exist_ok=True)
+        fd, partial = tempfile.mkstemp(prefix=f".{name}.", dir=IMAGES)
+        try:
+            with os.fdopen(fd, "wb") as out, zipped.open(members[0]) as source:
+                shutil.copyfileobj(source, out, 4 * 1024 * 1024)
+            os.chmod(partial, 0o644)
+            os.replace(partial, IMAGES / name)
+        except BaseException:
+            Path(partial).unlink(missing_ok=True)
+            raise
+
+
+def load_state() -> dict:
+    try:
+        state = json.loads(STATE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return state if isinstance(state, dict) else {}
+
+
+def save_state(state: dict) -> None:
+    write_file(STATE, (json.dumps(state, indent=2, sort_keys=True) + "\n").encode())
+
+
+def get_images(state: dict) -> bool:
+    """The newest system and vendor images, unless they are there already. True when an image changed."""
+
+    changed = False
+    DOWNLOADS.mkdir(mode=0o700, parents=True, exist_ok=True)
+    for kind, ota, first, last in (("system", SYSTEM_OTA, 30, 75), ("vendor", VENDOR_OTA, 75, 85)):
+        image = newest_image(ota)
+        name = f"{kind}.img"
+        if state.get(f"{kind}_sha256") == image["sha256"] and (IMAGES / name).is_file():
+            say(f"Android's {kind} image is the newest already")
+            progress(last)
+            continue
+        archive = DOWNLOADS / image["filename"]
+        # Downloaded in full by an install that stopped before it was unpacked: checked below like a new one.
+        if not (archive.is_file() and image["size"] > 0 and archive.stat().st_size == image["size"]):
+            say(f"Downloading Android's {kind} image ({image['filename']}, {image['size'] // 1024 ** 2} MB)")
+            download(image, archive, first, last)
+        say(f"Checking and unpacking {image['filename']}")
+        if sha256(archive) != image["sha256"]:
+            archive.unlink(missing_ok=True)
+            raise RuntimeError(f"{image['filename']} does not match the sha256 of Waydroid's update server")
+        unpack(archive, name)
+        archive.unlink(missing_ok=True)
+        state[f"{kind}_sha256"] = image["sha256"]
+        state[f"{kind}_datetime"] = image["datetime"]
+        save_state(state)
+        changed = True
+    # What is left: the parts of older images.
+    shutil.rmtree(DOWNLOADS, ignore_errors=True)
+    return changed
+
+
+def computer_settings() -> dict[str, str]:
+    """Android's properties from this computer: its time zone and language (Android starts in UTC and English, so a
+    Vietnamese computer showed the time 7 hours off), and in a virtual machine Waydroid's own software renderer,
+    since the virtual graphics card cannot draw for Android (docs.waydro.id, "Get Waydroid to work through a VM")."""
+
+    props = {}
+    zone = run(["timedatectl", "show", "--property=Timezone", "--value"], capture_output=True, text=True)
+    if zone.returncode == 0 and re.fullmatch(r"[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*", zone.stdout.strip()):
+        props["persist.sys.timezone"] = zone.stdout.strip()
+    try:
+        lang = re.search(r'^LANG="?([a-z]{2,3})_([A-Z]{2})', LOCALE_FILE.read_text(encoding="utf-8"), re.MULTILINE)
+    except OSError:
+        lang = None
+    if lang:
+        props["persist.sys.locale"] = f"{lang.group(1)}-{lang.group(2)}"
+    if in_virtual_machine():
+        props["ro.hardware.gralloc"] = "default"
+        props["ro.hardware.egl"] = "swiftshader"
+    return props
+
+
+def set_properties(props: dict[str, str]) -> None:
+    """Waydroid's [properties] in waydroid.cfg, which `waydroid upgrade --offline` writes into Android's."""
+
+    if not props:
+        return
+    config = configparser.ConfigParser(interpolation=None)
+    config.optionxform = str
+    config.read(WAYDROID_CONFIG, encoding="utf-8")
+    if not config.has_section("properties"):
+        config.add_section("properties")
+    for key, value in props.items():
+        config.set("properties", key, value)
+    with WAYDROID_CONFIG.open("w", encoding="utf-8") as handle:
+        config.write(handle)
+    if run(["waydroid", "upgrade", "--offline"]).returncode != 0:
+        raise RuntimeError("waydroid could not apply Android's settings")
+
+
+# --- install and remove ----------------------------------------------------------------------------------------------
+
+def install() -> None:
+    state = load_state()
+    progress(1)
+    check_computer((IMAGES / "system.img").is_file() and (IMAGES / "vendor.img").is_file())
+    key = fetch(KEY_URL, KEY_MAX_BYTES)
+    check_key(key)
+    say("The signing key is Waydroid's")
+    before = installed_packages(REPOSITORY_PACKAGES)
+    write_file(KEYRING, key)
+    write_file(SOURCE, source_line().encode())
+    work = Path(tempfile.mkdtemp(prefix="caramos-app-center-waydroid.", dir=WORK_PARENT))
+    try:
+        try:
+            progress(5)
+            update = [*APT_GET, "-o", f"Dir::Etc::sourcelist={SOURCE}", "-o", "Dir::Etc::sourceparts=-",
+                      "-o", "APT::Get::List-Cleanup=0", "update"]
+            if run(update).returncode != 0:
+                raise RuntimeError("apt-get could not read Waydroid's repository")
+            progress(10)
+            deb = build_package(work)
+            if run([*APT_GET, "install", "-y", "--no-remove", str(deb)]).returncode != 0:
+                # The Ubuntu lists may be too old for its dependencies (a version Ubuntu replaced is gone: 404).
+                say("Refreshing the package lists and trying once more")
+                run([*APT_GET, "update"])
+                if run([*APT_GET, "install", "-y", "--no-remove", str(deb)]).returncode != 0:
+                    raise RuntimeError("apt-get could not install Waydroid")
+        except BaseException:
+            if not installed_packages([PACKAGE, "waydroid"]):
+                forget_repository()
+            raise
+        added = sorted(set(installed_packages(REPOSITORY_PACKAGES)) - set(before))
+        state["added"] = sorted(set(state.get("added", [])) | set(added))
+        save_state(state)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    progress(30)
+    changed = get_images(state)
+    progress(86)
+    if changed or not WAYDROID_CONFIG.is_file():
+        run(["systemctl", "stop", "waydroid-container.service"])
+        if run(["waydroid", "init", "-f"]).returncode != 0:
+            raise RuntimeError("waydroid init failed")
+        set_properties(computer_settings())
+    progress(95)
+    if run(["systemctl", "enable", "waydroid-container.service"]).returncode != 0:
+        raise RuntimeError("could not enable Waydroid's container service")
+    if run(["systemctl", "restart", "waydroid-container.service"]).returncode != 0:
+        raise RuntimeError("Waydroid's container service does not start")
+    progress(100)
+    say("Waydroid is installed.")
+
+
+def users() -> list[pwd.struct_passwd]:
+    return [entry for entry in pwd.getpwall() if entry.pw_uid >= 1000 and entry.pw_uid != 65534
+            and entry.pw_dir.startswith("/") and entry.pw_dir != "/"]
+
+
+def open_folder(parent: int, name: str) -> int:
+    """A folder below parent, never through a symbolic link."""
+
+    return os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+
+
+def forget_user_android(home: str) -> None:
+    """~/.local/share/waydroid (Android's apps, data and files) and Waydroid's menu entries of Android apps. Every
+    step is relative to an open folder that is not a symbolic link, so a link in a home folder cannot send it
+    elsewhere."""
+
+    opened: list[int] = []
+    try:
+        opened.append(os.open(home, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW))
+        for name in (".local", "share"):
+            opened.append(open_folder(opened[-1], name))
+    except OSError:
+        for fd in opened:
+            os.close(fd)
+        return
+    share = opened[-1]
+    try:
+        try:
+            info = os.stat("waydroid", dir_fd=share, follow_symlinks=False)
+        except FileNotFoundError:
+            info = None
+        if info is not None:
+            if stat.S_ISDIR(info.st_mode):
+                shutil.rmtree("waydroid", dir_fd=share)
+            else:
+                os.unlink("waydroid", dir_fd=share)
+        try:
+            applications = open_folder(share, "applications")
+        except OSError:
+            return
+        try:
+            for name in os.listdir(applications):
+                if name.startswith("waydroid.") and name.endswith(".desktop"):
+                    os.unlink(name, dir_fd=applications)
+        finally:
+            os.close(applications)
+    finally:
+        for fd in opened:
+            os.close(fd)
+
+
+def mounts_below(folder: Path, mounts: Path = Path("/proc/self/mounts")) -> list[str]:
+    """What is still mounted in folder (Android's root file system when the container did not stop), deepest first."""
+
+    found = []
+    for line in mounts.read_text(encoding="utf-8", errors="replace").splitlines():
+        fields = line.split()
+        if len(fields) > 1:
+            point = fields[1].replace("\\040", " ")
+            if point == str(folder) or point.startswith(f"{folder}/"):
+                found.append(point)
+    return sorted(set(found), key=len, reverse=True)
+
+
+def unmount_below(folder: Path) -> None:
+    """Unmount them, so deleting the folder never reaches through a mount (Android's /data is each user's
+    ~/.local/share/waydroid/data)."""
+
+    for point in mounts_below(folder):
+        run(["umount", "--lazy", point], capture_output=True)
+    if mounts_below(folder):
+        raise RuntimeError(f"something is still mounted in {folder}; restart the computer and remove Waydroid again")
+
+
+def remove() -> None:
+    state = load_state()
+    if installed_packages(["waydroid"]):
+        run(["waydroid", "session", "stop"], capture_output=True)
+    run(["systemctl", "disable", "--now", "waydroid-container.service"], capture_output=True)
+    progress(10)
+    packages = installed_packages(list(dict.fromkeys([PACKAGE, "waydroid", *state.get("added", [])])))
+    if packages and run([*APT_GET, "purge", "-y", *packages]).returncode != 0:
+        raise RuntimeError("apt-get could not remove Waydroid")
+    progress(60)
+    unmount_below(WAYDROID_WORK)
+    run(["umount", "/dev/binderfs"], capture_output=True)
+    for folder in (WAYDROID_WORK, IMAGES, DOWNLOADS):
+        shutil.rmtree(folder, ignore_errors=True)
+    try:
+        IMAGES.parent.rmdir()
+    except OSError:
+        pass
+    progress(80)
+    for entry in users():
+        forget_user_android(entry.pw_dir)
+    forget_repository()
+    STATE.unlink(missing_ok=True)
+    progress(100)
+    say("Waydroid is removed, with Android, its apps and data, and its repository.")
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 2 or argv[1] not in ("install", "remove"):
+        print(f"usage: {argv[0]} install|remove", file=sys.stderr)
+        return 2
+    os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
+    os.environ["DEBIAN_FRONTEND"] = "noninteractive"
+    try:
+        if argv[1] == "install":
+            install()
+        else:
+            remove()
+    except (OSError, ValueError, RuntimeError, zipfile.BadZipFile) as error:
+        # The App Center shows the last line of a failed recipe as the reason.
+        say(f"Waydroid could not be {'installed' if argv[1] == 'install' else 'removed'}: {error}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

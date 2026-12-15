@@ -986,6 +986,54 @@
       "keywords": {"vi": ["điều khiển từ xa", "hỗ trợ từ xa", "teamviewer", "ultraviewer", "truy cập máy từ xa"], "en": ["remote desktop", "remote support", "teamviewer", "ultraviewer"]}
     },
     {
+      "id": "waydroid",
+      "name": "Waydroid",
+      "category": "tools",
+      "icon": "waydroid.png",
+      "summary": {"vi": "Chạy Android trong một cửa sổ, để dùng app và chơi game Android trên máy tính", "en": "Android in a window, for Android apps and games on the computer"},
+      "pros": {
+        "vi": ["Android (bản LineageOS) chạy thẳng trên máy, không qua máy ảo, nên nhẹ hơn các trình giả lập kiểu máy ảo", "Bấm Waydroid trong menu là Android hiện ra trong một cửa sổ; đóng cửa sổ là tắt Android", "Cài app từ F-Droid, kho app Android mã nguồn mở, hoặc từ tệp APK", "Miễn phí, mã nguồn mở"],
+        "en": ["Android (LineageOS) runs right on the computer, not in a virtual machine, so it is lighter than emulators that are virtual machines", "Click Waydroid in the menu and Android shows in a window; closing the window stops Android", "Install apps from F-Droid, the open-source Android app store, or from APK files", "Free and open source"]
+      },
+      "cons": {
+        "vi": ["Không có Google Play và các dịch vụ của Google: app cần chúng, như nhiều game online và app ngân hàng, không chạy", "Nhiều game không chạy: game chỉ làm cho chip ARM của điện thoại, game có chống gian lận", "Cần RAM từ 4 GB. Máy chỉ có card đồ họa NVIDIA thì Android vẽ bằng CPU nên chậm", "Nặng: tải về khoảng 1 GB, cài xong chiếm khoảng {size}"],
+        "en": ["No Google Play or Google services: apps that need them, like many online games and banking apps, do not run", "Many games do not run: games made only for phones' ARM chips, games with anti-cheat", "Needs 4 GB of RAM or more. On a computer with only an NVIDIA graphics card, Android draws with the CPU and is slow", "Heavy: a download of about 1 GB, about {size} installed"]
+      },
+      "size_mb": 2600,
+      "website": "https://waydro.id/",
+      "install": {"recipe": "waydroid"},
+      "source": "vendor-apt",
+      "detect": {"deb": "caramos-waydroid"},
+      "warning": {
+        "heading": {"vi": "Cài Waydroid?", "en": "Install Waydroid?"},
+        "body": {
+          "vi": "Waydroid chạy Android ngay trên máy bạn, trong một cửa sổ riêng. App Center cài Waydroid từ kho phần mềm của Waydroid, rồi tải Android (bản LineageOS không có app của Google, khoảng 1 GB) từ máy chủ của Waydroid. Mạng chậm thì việc tải mất khá lâu; nếu bị ngắt giữa chừng, bấm cài lần nữa là tải tiếp từ chỗ dừng.",
+          "en": "Waydroid runs Android right on your computer, in a window of its own. The App Center installs Waydroid from Waydroid's software archive, then downloads Android (LineageOS without Google's apps, about 1 GB) from Waydroid's server. On a slow connection the download takes a while; if it stops halfway, installing again goes on from where it stopped."
+        },
+        "points": {
+          "vi": [
+            "Nhiều game Android sẽ không chạy: game chỉ có bản cho chip ARM của điện thoại, game có chống gian lận, và app đòi Google Play hay kiểm tra Play Integrity, như nhiều game online và app ngân hàng.",
+            "Máy cần RAM từ 4 GB và ổ đĩa còn trống khoảng 4 GB. Máy chỉ có card đồ họa NVIDIA thì Android vẽ bằng CPU nên chậm; laptop có thêm card Intel hay AMD thì Android dùng card đó.",
+            "Cài app: mở Waydroid, rồi bấm đúp tệp APK tải từ F-Droid (f-droid.org) hay từ trang của nhà làm app.",
+            "Gỡ Waydroid là xóa luôn Android cùng mọi app và dữ liệu trong đó, của mọi người dùng trên máy."
+          ],
+          "en": [
+            "Many Android games will not run: games made only for phones' ARM chips, games with anti-cheat, and apps that need Google Play or check Play Integrity, like many online games and banking apps.",
+            "The computer needs 4 GB of RAM or more and about 4 GB of free disk space. On a computer with only an NVIDIA graphics card, Android draws with the CPU and is slow; a laptop that also has an Intel or AMD card uses that one.",
+            "Installing apps: open Waydroid, then double-click an APK file from F-Droid (f-droid.org) or from the app maker's site.",
+            "Removing Waydroid deletes Android with every app and its data, for every user of the computer."
+          ]
+        },
+        "learn_more": {"vi": "https://docs.waydro.id/", "en": "https://docs.waydro.id/"}
+      },
+      "remove_note": {
+        "vi": "Gỡ Waydroid xóa cả Android, các app Android và dữ liệu của chúng (thư mục ~/.local/share/waydroid của từng người dùng). Tệp cần giữ trong Android thì chép ra trước khi gỡ.",
+        "en": "Removing Waydroid deletes Android, the Android apps and their data too (each user's ~/.local/share/waydroid). Copy out the files you want to keep from Android first."
+      },
+      "licence": {"class": "free", "note": {"vi": "Miễn phí, mã nguồn mở: Waydroid theo giấy phép GPL-3; Android trong đó là LineageOS, phần lớn theo giấy phép Apache 2.0.", "en": "Free and open source: Waydroid is GPL-3; its Android is LineageOS, mostly under the Apache 2.0 licence."}},
+      "keywords": {"vi": ["giả lập android", "chơi game android", "android", "apk", "app điện thoại", "giả lập"], "en": ["android emulator", "android games", "android", "apk", "phone apps", "emulator"]}
+    },
+    {
       "id": "ventoy",
       "name": "Ventoy",
       "category": "tools",
