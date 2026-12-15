@@ -138,6 +138,10 @@ REINSTALL_STEPS: dict[str, tuple[str, ...]] = {
     "zoom": ("install",),
     # The newest archive, checked against its sha256, unpacked next to /opt/ventoy and moved over it in one step.
     "ventoy": ("install",),
+    # The same key, source and caramos-waydroid again (nothing to do, or the newer Waydroid), then Android's images
+    # only when Waydroid's update server has newer ones (`waydroid init -f` with them), and the container service.
+    # Each user's Android in ~/.local/share/waydroid is not touched (its remove deletes it).
+    "waydroid": ("install",),
 }
 
 

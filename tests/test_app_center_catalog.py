@@ -33,7 +33,7 @@ class ShippedCatalogTests(unittest.TestCase):
                           "kilo", "cline", "antigravity-cli", "antigravity-ide", "android-studio", "ollama", "drawio", "affine",
                           "clickup",
                           "webex", "dropbox", "mega", "seafile", "onedrive", "vibe", "pinokio",
-                          "cherry-studio", "chatbox", "open-webui", "msty-studio", "stability-matrix"},
+                          "cherry-studio", "chatbox", "open-webui", "msty-studio", "stability-matrix", "waydroid"},
                          recipes)
 
     def test_first_run_steps_offer_the_choices_from_issue_46(self) -> None:
@@ -279,6 +279,7 @@ class ShippedCatalogTests(unittest.TestCase):
         self.assertEqual("caramos-package", sources["caramos-business"])  # from the CaramOS PPA, not Ubuntu's
         self.assertEqual("caramos-package", sources["caramos-ky-so"])
         self.assertEqual("wine", sources["line"])  # LINE's own Windows app, not a Linux version
+        self.assertEqual("vendor-apt", sources["waydroid"])  # repo.waydro.id, Waydroid's own repository
 
     def test_business_apps(self) -> None:
         # CaramOS Doanh nghiệp: the company's wallpaper and shared folders, a package of the CaramOS PPA.

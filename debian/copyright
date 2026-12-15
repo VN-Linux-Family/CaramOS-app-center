@@ -19,7 +19,8 @@ License: other
  exelearning.png (eXeLearning's own .deb, AGPL-3+) and anydesk.svg
  (AnyDesk's own .deb; AnyDesk's trademark). spotify.png is the logo Flathub
  shows for com.spotify.Client, Spotify's trademark. line.png is the icon of LINE's own
- installer (LineInst.exe), LY Corporation's trademark. The website apps show
+ installer (LineInst.exe), LY Corporation's trademark. waydroid.png is the
+ icon of Waydroid's own waydroid package (repo.waydro.id, GPL-3+). The website apps show
  icons of the desktop's icon theme, not the websites' logos.
 
 Files: usr/lib/caramos-app-center/line/*

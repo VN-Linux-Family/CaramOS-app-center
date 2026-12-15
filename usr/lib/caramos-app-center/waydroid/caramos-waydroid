@@ -1,0 +1,255 @@
+#!/usr/bin/env bash
+# caramos-waydroid: Waydroid (Android in a container) in a window on CaramOS's X11 desktop (ticket H-1163).
+#
+# Waydroid draws Android through Wayland, and CaramOS's Cinnamon and Xfce run on X11. So this starts Weston, Ubuntu's
+# Wayland compositor, as an ordinary X11 window (its x11 backend, kiosk shell: one app, full window), and runs
+# Waydroid's full Android screen in it. Closing that window stops Android. The App Center's "Waydroid" entry installs
+# Waydroid from its own apt repository, Weston and this launcher (recipes/waydroid); the menu entry runs
+# `caramos-waydroid open`.
+#
+# Waydroid writes a menu entry for each Android app (~/.local/share/applications/waydroid.<app>.desktop, "Exec=waydroid
+# app launch <app>"), which only works while Android runs in a Wayland session. When Android stops, those entries are
+# pointed at `caramos-waydroid waydroid app launch <app>`, which opens the window first. Waydroid writes them back
+# while Android runs, when they work as they are.
+set -uo pipefail
+
+APP="caramos-waydroid"
+ICON="/usr/share/caramos-app-center/icons/waydroid.png"
+SELF="/usr/lib/caramos-app-center/waydroid/caramos-waydroid"
+RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+SOCKET="caramos-waydroid"
+PID_FILE="$RUNTIME/caramos-waydroid.pid"
+XDG_DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+APPS_DIR="$XDG_DATA/applications"
+LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/$APP"
+LOG="$LOG_DIR/$APP.log"
+WAYDROID="${WAYDROID:-waydroid}"
+WESTON="${WESTON:-weston}"
+# How long Android may take to start, the first time on a slow disk too.
+START_TIMEOUT=180
+# How often the window checks that Android still runs.
+WATCH_INTERVAL=5
+
+vi() { [[ "${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}" == vi* ]]; }
+
+# say VI EN: a desktop popup and a line on stderr, in the user's language.
+say() {
+    local text="$2"
+    vi && text="$1"
+    printf '%s: %s\n' "$APP" "$text" >&2
+    if command -v notify-send >/dev/null; then
+        notify-send -a Waydroid -i "$ICON" "Waydroid" "$text" 2>/dev/null || true
+    fi
+}
+
+usage() {
+    cat <<EOF
+$APP: Waydroid (Android) in a window on the X11 desktop.
+
+Usage: $APP <command>
+
+  open                 Show Android in a window, starting it first if needed (what the menu entry runs).
+  waydroid ARGS...     Run "waydroid ARGS..." with Android in the window, starting it first if needed (the menu
+                       entries of Android apps, .apk files).
+  stop                 Stop Android and close its window.
+EOF
+}
+
+compositor_pid() {
+    local pid
+    pid="$(cat "$PID_FILE" 2>/dev/null)" || return 1
+    [[ "$pid" =~ ^[0-9]+$ ]] && [[ -S "$RUNTIME/$SOCKET" ]] && kill -0 "$pid" 2>/dev/null \
+        && [[ "$(cat "/proc/$pid/comm" 2>/dev/null)" == weston* ]] && printf '%s\n' "$pid"
+}
+
+session_running() {
+    "$WAYDROID" status 2>/dev/null | grep -Eq '^Session:[[:space:]]+RUNNING'
+}
+
+# The window: 16:9, at most 85 % of the screen and 1600 pixels wide. Waydroid sizes Android's screen to it.
+window_size() {
+    local screen w h
+    screen="$(xrandr --current 2>/dev/null | grep -m1 -oE ' primary [0-9]+x[0-9]+' | grep -oE '[0-9]+x[0-9]+')"
+    [[ -n "$screen" ]] || screen="$(xrandr --current 2>/dev/null | grep -m1 -oE ' connected [0-9]+x[0-9]+' \
+        | grep -oE '[0-9]+x[0-9]+')"
+    [[ -n "$screen" ]] || screen="$(xdpyinfo 2>/dev/null | grep -m1 -oE 'dimensions: +[0-9]+x[0-9]+' \
+        | grep -oE '[0-9]+x[0-9]+')"
+    [[ -n "$screen" ]] || screen="1366x768"
+    w=$(( ${screen%x*} * 85 / 100 )); h=$(( ${screen#*x} * 85 / 100 ))
+    (( w > 1600 )) && w=1600
+    (( w * 9 / 16 > h )) && w=$(( h * 16 / 9 )) || h=$(( w * 9 / 16 ))
+    printf '%s %s\n' $(( w / 2 * 2 )) $(( h / 2 * 2 ))
+}
+
+windows() { xprop -root _NET_CLIENT_LIST 2>/dev/null | grep -oE '0x[0-9a-f]+'; }
+
+# Weston's X11 window is called "Weston Compositor - screen0" (WM_CLASS "weston-1", "Weston Compositor") and has no
+# _NET_WM_PID: the new window of that class gets Waydroid's name and a class of its own.
+name_window() {
+    local before="$1" id
+    for _ in $(seq 1 40); do
+        for id in $(windows); do
+            grep -qx "$id" <<<"$before" && continue
+            if xprop -id "$id" WM_CLASS 2>/dev/null | grep -q '"Weston Compositor"'; then
+                # Its title, and the class the menu entry names (StartupWMClass), for the menu's icon in the panel.
+                xdotool set_window --name "Waydroid" --classname "$APP" --class "Waydroid" "$id" 2>/dev/null
+                return 0
+            fi
+        done
+        sleep 0.5
+    done
+    return 0
+}
+
+# Point Waydroid's menu entries of Android apps at this launcher (they only work in a Wayland session as written).
+fix_menu_entries() {
+    local file
+    [[ -d "$APPS_DIR" && ! -L "$APPS_DIR" ]] || return 0
+    for file in "$APPS_DIR"/waydroid.*.desktop; do
+        [[ -f "$file" && ! -L "$file" ]] || continue
+        grep -q '^Exec=waydroid ' "$file" || continue
+        sed -i "s|^Exec=waydroid |Exec=$SELF waydroid |" "$file"
+    done
+}
+
+check_ready() {
+    if ! command -v "$WAYDROID" >/dev/null || ! command -v "$WESTON" >/dev/null; then
+        say "Waydroid chưa được cài đủ. Mở App Center và cài lại Waydroid." \
+            "Waydroid is not fully installed. Open the App Center and install Waydroid again."
+        return 1
+    fi
+    if "$WAYDROID" status 2>/dev/null | grep -q 'not initialized'; then
+        say "Android trong Waydroid chưa được tải về. Mở App Center và cài lại Waydroid." \
+            "Waydroid's Android has not been downloaded. Open the App Center and install Waydroid again."
+        return 1
+    fi
+    return 0
+}
+
+# Returns when Android, once started, has stopped on its own (it does, rarely, while starting: its storage service
+# fails and it shuts itself down). Waydroid's session then stays up with an empty black window.
+watch_android() {
+    local started=0 stopped=0 state
+    while sleep "$WATCH_INTERVAL"; do
+        state="$("$WAYDROID" status 2>/dev/null | awk -F'\t' '/^Container:/ {print $2}')"
+        case "$state" in
+            RUNNING|FROZEN) started=1; stopped=0 ;;
+            STOPPED) (( started )) && stopped=$((stopped + 1)) ;;
+        esac
+        if (( stopped >= 3 )); then
+            say "Android vừa tự dừng. Bạn mở lại Waydroid là chạy tiếp được." \
+                "Android stopped on its own. Open Waydroid again to go on."
+            return 0
+        fi
+    done
+}
+
+# Stops Android and closes the window: when either ends, and when this launcher is told to stop (logging out). Uses
+# run_window's variables.
+close_window() {
+    "$WAYDROID" session stop >>"$LOG" 2>&1
+    kill "$weston_pid" 2>/dev/null
+    for _ in $(seq 1 100); do
+        kill -0 "$android_pid" 2>/dev/null || break
+        sleep 0.1
+    done
+    kill "$android_pid" "$namer_pid" "$watcher_pid" 2>/dev/null
+    wait 2>/dev/null
+    rm -f "$PID_FILE"
+    fix_menu_entries
+}
+
+# The window and Android in it; returns when the window is closed or Android stops.
+run_window() {
+    local width height weston_pid android_pid namer_pid watcher_pid before
+    mkdir -p "$LOG_DIR"
+    read -r width height <<<"$(window_size)"
+    fix_menu_entries
+    rm -f "$RUNTIME/$SOCKET" "$RUNTIME/$SOCKET.lock"
+    before="$(windows)"
+    "$WESTON" --backend=x11 --shell=kiosk --no-config --idle-time=0 --socket="$SOCKET" \
+        --width="$width" --height="$height" >"$LOG_DIR/weston.log" 2>&1 &
+    weston_pid=$!
+    printf '%s\n' "$weston_pid" >"$PID_FILE"
+    for _ in $(seq 1 100); do
+        [[ -S "$RUNTIME/$SOCKET" ]] && break
+        kill -0 "$weston_pid" 2>/dev/null || break
+        sleep 0.1
+    done
+    if [[ ! -S "$RUNTIME/$SOCKET" ]]; then
+        kill "$weston_pid" 2>/dev/null
+        rm -f "$PID_FILE"
+        say "Không mở được cửa sổ cho Android (Weston không chạy). Chi tiết trong $LOG_DIR/weston.log." \
+            "Could not open the window for Android (Weston did not start). Details in $LOG_DIR/weston.log."
+        return 1
+    fi
+    name_window "$before" &
+    namer_pid=$!
+    WAYLAND_DISPLAY="$SOCKET" XDG_SESSION_TYPE=wayland "$WAYDROID" show-full-ui >>"$LOG" 2>&1 &
+    android_pid=$!
+    watch_android &
+    watcher_pid=$!
+    trap 'close_window; exit 0' TERM HUP INT
+    # Whichever ends first, the window or Android, ends the other.
+    wait -n "$weston_pid" "$android_pid" "$watcher_pid"
+    trap - TERM HUP INT
+    close_window
+    return 0
+}
+
+cmd_open() {
+    if [[ -n "${WAYLAND_DISPLAY:-}" && "${XDG_SESSION_TYPE:-}" == wayland ]]; then
+        exec "$WAYDROID" show-full-ui
+    fi
+    check_ready || return 1
+    if compositor_pid >/dev/null; then
+        WAYLAND_DISPLAY="$SOCKET" "$WAYDROID" show-full-ui >>"$LOG" 2>&1
+        return 0
+    fi
+    # Android in another session of this user (one Waydroid at a time).
+    session_running && "$WAYDROID" session stop >/dev/null 2>&1
+    run_window
+}
+
+cmd_waydroid() {
+    local waited=0
+    if [[ -n "${WAYLAND_DISPLAY:-}" && "${XDG_SESSION_TYPE:-}" == wayland ]]; then
+        exec "$WAYDROID" "$@"
+    fi
+    check_ready || return 1
+    if ! compositor_pid >/dev/null; then
+        setsid -f "$SELF" open </dev/null >/dev/null 2>&1
+    fi
+    until session_running; do
+        sleep 1
+        waited=$((waited + 1))
+        if (( waited > START_TIMEOUT )); then
+            say "Android chưa khởi động xong. Thử lại sau ít phút." "Android has not finished starting. Try again in a few minutes."
+            return 1
+        fi
+    done
+    # Waydroid's own session answers the command once Android is up.
+    WAYLAND_DISPLAY="$SOCKET" "$WAYDROID" "$@"
+}
+
+cmd_stop() {
+    local pid
+    "$WAYDROID" session stop >/dev/null 2>&1
+    pid="$(compositor_pid)" && kill "$pid" 2>/dev/null
+    return 0
+}
+
+main() {
+    case "${1:-}" in
+        open) cmd_open ;;
+        waydroid) shift; cmd_waydroid "$@" ;;
+        stop) cmd_stop ;;
+        -h|--help|help) usage ;;
+        *) usage >&2; return 2 ;;
+    esac
+}
+
+# Sourced by the tests, run by the menu entry.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    main "$@"
+fi
