@@ -331,7 +331,8 @@ class ShippedCatalogTests(unittest.TestCase):
         self.assertIsNone(own.warning)      # CaramOS's own: installed without the three-button question
         self.assertEqual("", own.badge)
         self.assertTrue(own.website.endswith("/chu-ky-so/#ky-so-caramos"))
-        self.assertEqual("gcr-key", own.icon_name)
+        self.assertEqual("caramos-ky-so.svg", own.icon)  # the package's own, on the CaramOS apps' plate
+        self.assertTrue((DATA / "icons" / own.icon).is_file())
         self.assertNotIn("usb-token", self.catalog.apps)
 
         anchors = {"vgca-xeonline": "#vgca-xeonline", "ky-so-da-nang": "#ky-so-da-nang"}
