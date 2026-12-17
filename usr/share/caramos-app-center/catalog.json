@@ -1711,7 +1711,7 @@
       "name": "Ký số CaramOS",
       "name_en": "CaramOS Digital Signatures",
       "category": "signing",
-      "icon_name": "gcr-key",
+      "icon": "caramos-ky-so.svg",
       "summary": {
         "vi": "Ký file PDF bằng USB token và kiểm tra chữ ký số trong file PDF",
         "en": "Sign PDF files with a USB token and check the digital signatures in PDF files"
