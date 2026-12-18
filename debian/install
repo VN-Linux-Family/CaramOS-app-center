@@ -10,5 +10,12 @@ usr/share/applications/caramos-app-center-file.desktop usr/share/applications/
 usr/share/mime/packages/caramos-app-center.xml usr/share/mime/packages/
 usr/share/polkit-1/actions/net.vietnamlinuxfamily.caramos-app-center.policy usr/share/polkit-1/actions/
 usr/share/locale usr/share/
-usr/share/icons/hicolor/scalable/apps/caramos-app-center.svg usr/share/icons/hicolor/scalable/apps/
+usr/share/icons/hicolor/16x16/apps/caramos-app-center.png usr/share/icons/hicolor/16x16/apps/
+usr/share/icons/hicolor/24x24/apps/caramos-app-center.png usr/share/icons/hicolor/24x24/apps/
+usr/share/icons/hicolor/32x32/apps/caramos-app-center.png usr/share/icons/hicolor/32x32/apps/
+usr/share/icons/hicolor/48x48/apps/caramos-app-center.png usr/share/icons/hicolor/48x48/apps/
+usr/share/icons/hicolor/64x64/apps/caramos-app-center.png usr/share/icons/hicolor/64x64/apps/
+usr/share/icons/hicolor/128x128/apps/caramos-app-center.png usr/share/icons/hicolor/128x128/apps/
+usr/share/icons/hicolor/256x256/apps/caramos-app-center.png usr/share/icons/hicolor/256x256/apps/
+usr/share/icons/hicolor/512x512/apps/caramos-app-center.png usr/share/icons/hicolor/512x512/apps/
 etc/xdg/autostart/caramos-app-center-first-run.desktop etc/xdg/autostart/

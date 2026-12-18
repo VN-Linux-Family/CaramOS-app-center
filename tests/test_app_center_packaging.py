@@ -96,6 +96,20 @@ class RecipeTests(unittest.TestCase):
             if recipe.read_text(encoding="utf-8").startswith("#!/usr/bin/python3"):
                 self.assertIn(str(recipe.relative_to(ROOT)), scripts, recipe.name)
 
+    def test_the_app_center_icon_is_a_png_at_every_size(self) -> None:
+        """The CaramOS apps' icons (owner 18/12, made by assets/app-icons/make.py in the CaramOS repo): hicolor PNGs,
+        and no SVG of the same name, which the icon theme would take first."""
+
+        install = (ROOT / "debian/install").read_text(encoding="utf-8")
+        for size in (16, 24, 32, 48, 64, 128, 256, 512):
+            icon = f"usr/share/icons/hicolor/{size}x{size}/apps/caramos-app-center.png"
+            self.assertIn(f"{icon} usr/share/icons/hicolor/{size}x{size}/apps/\n", install)
+            data = (ROOT / icon).read_bytes()[:26]
+            self.assertEqual(b"\x89PNG\r\n\x1a\n", data[:8], icon)
+            self.assertEqual((size, size), (int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")), icon)
+        self.assertEqual([], list((ROOT / "usr/share/icons").rglob("caramos-app-center.svg")))
+        self.assertNotIn("caramos-app-center.svg", install)
+
     def test_zalo_launcher_uses_an_icon_the_package_ships(self) -> None:
         source = (RECIPES / "zalo-full").read_text(encoding="utf-8")
         self.assertIn("Icon=/usr/share/caramos-app-center/icons/zalo.svg", source)
