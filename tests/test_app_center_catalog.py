@@ -331,7 +331,7 @@ class ShippedCatalogTests(unittest.TestCase):
         self.assertIsNone(own.warning)      # CaramOS's own: installed without the three-button question
         self.assertEqual("", own.badge)
         self.assertTrue(own.website.endswith("/chu-ky-so/#ky-so-caramos"))
-        self.assertEqual("caramos-ky-so.svg", own.icon)  # the package's own, on the CaramOS apps' plate
+        self.assertEqual("caramos-ky-so.png", own.icon)  # the package's own icon (caramos-ky-so), 128 px as the others
         self.assertTrue((DATA / "icons" / own.icon).is_file())
         self.assertNotIn("usb-token", self.catalog.apps)
 
