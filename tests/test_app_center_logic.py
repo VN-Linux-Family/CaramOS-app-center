@@ -227,10 +227,14 @@ class LookChooserTests(unittest.TestCase):
         self.assertEqual(0, self.wait(5))  # nothing open: no wait
 
     def test_never_for_ever(self) -> None:
-        self.chooser("4242")
-        self.assertEqual(firstrun.LOOK_WAIT, self.wait(10**6))
         self.chooser(None)
         self.assertEqual(firstrun.LOOK_START_WAIT, self.wait(10**6, mark=True))  # a mark but no chooser comes
+
+    def test_wait_has_no_cap_while_open(self) -> None:
+        """CaramOS 1.6.0's welcome (Driver Check, then the look) can stay open long: a driver installing, a person
+        reading. The picker waits as long as its process runs, never on top of it."""
+        self.chooser("4242")
+        self.assertEqual(3 * 60 * 60, self.wait(3 * 60 * 60))  # three hours, past the old 15-minute cap
 
     def test_on_both_editions_only(self) -> None:
         for desktop, waited in (("X-Cinnamon", 5), ("XFCE", 5), ("GNOME", 0), ("", 0)):
@@ -243,6 +247,14 @@ class LookChooserTests(unittest.TestCase):
         main = source.split("def main(", 1)[1]
         self.assertLess(main.index("firstrun.should_run()"), main.index("firstrun.wait_for_look_chooser()"))
         self.assertLess(main.index("firstrun.wait_for_look_chooser()"), main.index("renderer.apply()"))
+
+    def test_should_run_again_after_wait(self) -> None:
+        """The welcome's close button writes the picker's done mark while the App Center waits: the picker then does
+        not open after it."""
+        source = (ROOT / "usr/lib/python3/dist-packages/caramos_app_center/ui/app.py").read_text(encoding="utf-8")
+        main = source.split("def main(", 1)[1]
+        after = main.split("firstrun.wait_for_look_chooser()", 1)[1]
+        self.assertIn("firstrun.should_run()", after.split("renderer.apply()", 1)[0])
 
 
 class EventTests(unittest.TestCase):

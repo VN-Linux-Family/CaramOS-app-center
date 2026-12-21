@@ -80,6 +80,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.first_run:
         firstrun.wait_for_look_chooser()  # one window at a time: CaramOS's look chooser comes first
+        if not firstrun.should_run():  # its close button ended the first login's windows, this picker too
+            return 0
     try:
         # The UI does not check that recipes exist; the helper does before running anything.
         catalog = load_catalog(data_dir() / "catalog.json", recipe_dir=None)

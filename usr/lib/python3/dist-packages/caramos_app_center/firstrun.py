@@ -21,7 +21,6 @@ MARKER_NAME = "first-run-done"
 # editions, Cinnamon and Xfce.
 LOOK_CHOOSER = "caramos-look-first-run"
 LOOK_MARK = Path(".config/caramos/look/first-run")
-LOOK_WAIT = 15 * 60  # seconds, at most, for the chooser to close
 LOOK_DESKTOPS = ("X-Cinnamon", "XFCE")  # where the chooser opens
 LOOK_START_WAIT = 20  # seconds, at most, for a chooser that has its mark but is not up yet (a slow first login)
 
@@ -96,7 +95,9 @@ def wait_for_look_chooser(
         return
     mark = (Path.home() if home is None else home) / LOOK_MARK
     start = clock()
-    while clock() - start < LOOK_WAIT:
+    # No cap while it is open: since CaramOS 1.6.0 the window is the welcome (Driver Check, then the look), which may
+    # install a driver or wait for a person to read; the process ending ends the wait.
+    while True:
         if look_chooser_open(runtime_dir, proc):
             sleep(1)
         elif mark.exists() and clock() - start < LOOK_START_WAIT:
