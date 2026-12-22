@@ -1,3 +1,12 @@
+caramos-app-center (1.4.4) noble; urgency=medium
+
+  * First login on CaramOS 1.6.0: the page that picks the first apps opens
+    after CaramOS's Welcome window has closed, no longer over it (#121).
+  * New icons for the App Center, CaramOS Doanh nghiep and Ky so, in the
+    style of the other CaramOS apps (#119, #120).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 22 Dec 2026 13:18:28 +0700
+
 caramos-app-center (1.4.3) noble; urgency=medium
 
   * Waydroid, Android in a window (ticket H-1163): install it from the App
