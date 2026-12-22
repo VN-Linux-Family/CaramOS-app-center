@@ -401,6 +401,7 @@ class WindowEntryTests(PageCase):
         self.entry_actions = entry_actions
         for patcher in (patch.object(window_module.MainWindow, "_detect_installed", lambda self: None),
         patch.object(window_module.MainWindow, "_apps_api", lambda self: Mock()),
+        patch.object(window_module.MainWindow, "_count_help", lambda self: None),
                         patch.object(window_module.MainWindow, "_online", lambda self: True),
                         patch.object(window_module.MainWindow, "_refresh_installed", lambda self: None)):
             patcher.start()

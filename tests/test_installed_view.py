@@ -652,6 +652,7 @@ class WindowInstalledTests(GtkCase):
         for patcher in (patch.dict(os.environ, {"HOME": home.name}),
                         patch.object(window_module.MainWindow, "_detect_installed", lambda self: None),
                         patch.object(window_module.MainWindow, "_apps_api", lambda self: Mock()),
+                        patch.object(window_module.MainWindow, "_count_help", lambda self: None),
                         patch.object(window_module.MainWindow, "_online", lambda self: True)):
             patcher.start()
             self.addCleanup(patcher.stop)

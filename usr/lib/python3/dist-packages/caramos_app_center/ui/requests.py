@@ -61,7 +61,7 @@ def _with_seen(now: list[AppRequest], saved: list[AppRequest]) -> list[AppReques
 
 
 def comments_label(count: int, new: int = 0) -> Gtk.Label:
-    """"3 comments", or "2 new comments" in the accent colour."""
+    """"3 comments", or "2 new comments" in green."""
 
     text = ngettext("%d new comment", "%d new comments", new) % new if new else \
         ngettext("%d comment", "%d comments", count) % count
@@ -69,7 +69,7 @@ def comments_label(count: int, new: int = 0) -> Gtk.Label:
     widget.set_valign(Gtk.Align.CENTER)
     if new:
         widget.remove_css_class("dim-label")
-        widget.add_css_class("accent")
+        widget.add_css_class("success")
     return widget
 
 

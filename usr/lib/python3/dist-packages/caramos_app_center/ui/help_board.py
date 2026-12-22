@@ -453,7 +453,9 @@ class RequestPage(Adw.NavigationPage):
         if request.state == "searching":
             return
         answer = Gtk.Box(spacing=12, margin_top=6)
-        words = label(answer_text(request), *(("success",) if request.state == "found" else ()))
+        words = label(answer_text(request))
+        if request.state == "found":
+            words.add_css_class("success")
         words.set_valign(Gtk.Align.CENTER)
         answer.append(words)
         if request.app is not None:

@@ -622,6 +622,7 @@ class WindowFlowTests(unittest.TestCase):
                                          {"ram": ram, "updates": updates})),
                         patch.object(window_module.MainWindow, "_detect_installed", lambda self: None),
                         patch.object(window_module.MainWindow, "_apps_api", lambda self: Mock()),
+                        patch.object(window_module.MainWindow, "_count_help", lambda self: None),
                         patch.object(window_module.MainWindow, "_online", lambda self: True),
                         # After an install the window looks at this computer: not in a test.
                         patch.object(window_module, "installed_apps", lambda catalog: set()),
