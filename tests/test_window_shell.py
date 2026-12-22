@@ -860,8 +860,9 @@ class WindowShellTests(unittest.TestCase):
         self.assertEqual([2], [seconds for seconds, _callback in timers])
         loads = []
         window.inventory.load = lambda **kwargs: loads.append(kwargs)
+        window._count_help = lambda: loads.append("others")   # the number of requests of others, after the scan
         self.assertFalse(timers[0][1]())
-        self.assertEqual([{}], loads)
+        self.assertEqual([{}, "others"], loads)
 
     def test_the_update_count_comes_from_the_scan(self) -> None:
         window = self.window()
