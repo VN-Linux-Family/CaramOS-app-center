@@ -1,3 +1,16 @@
+caramos-app-center (1.4.3.1) noble; urgency=medium
+
+  * Help others find: its own section in the sidebar, with the number of apps
+    and Windows programs CaramOS users need. Each one has a page with the
+    apps members suggested and comments, where people write how they got it
+    to work. "You helped with" lists what you suggested or wrote, with what
+    came of it (#123).
+  * Ask for an app: new comments on what you asked for show there and in a
+    notification at login. The name of an app you ask for is public at once,
+    so others can help.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 22 Dec 2026 18:31:50 +0700
+
 caramos-app-center (1.4.3) noble; urgency=medium
 
   * Waydroid, Android in a window (ticket H-1163): install it from the App
