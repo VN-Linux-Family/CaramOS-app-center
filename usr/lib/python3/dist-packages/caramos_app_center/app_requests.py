@@ -5,9 +5,9 @@ request per name, its moderators look for the app, and answer "found" (with the 
 it) or "no Linux version". This computer keeps its own requests in a small file, asks the site what became of them when
 the "Ask for an app" section opens and at login, and tells the person once an answer comes.
 
-Help others find (owner 2026-12-12): the same section lists the apps other CaramOS users are looking for, from the
-site's public list (only names a moderator let through). Suggesting an app needs an account on the site, so its
-Suggest button opens the site's Community help page with that request's suggest box open.
+Once a moderator let the name through (listed), the request is public: others see it in Help others find (help_board.py)
+and comment on it, how they got the app to work for instance. The status answer says how many comments it has, so the
+person hears about new ones here and at login (owner 2026-12-22).
 
 What is sent: the name and the note, nothing else about the person or the computer. The status asks send only the
 requests' ids, which the site gave back.
@@ -56,9 +56,7 @@ NOTE_MAX = 200        # what the site keeps of a note
 MAX_KEPT = 50          # requests the file keeps, newest first
 MAX_HIDDEN = 200       # ids of removed requests the file keeps
 MAX_IDS = 50           # ids one status ask sends (the site's limit)
-MAX_OPEN = 10          # apps others are looking for that the section lists
 MAX_OPEN_NOTES = 3
-MAX_OPEN_SUGGESTED = 5
 HELP_PAGE = f"{SITE}/community-help"
 ID_RE = re.compile(r"^[0-9a-f]{32}$")
 # An app page of the site: most are named like their Flathub id (com.rustdesk.RustDesk), the others like catalog ids
@@ -106,10 +104,17 @@ class AppRequest:
     seen: bool = True             # whether the person saw the answer (in the section, or a notification)
     account: str = ""             # "": asked from this computer; else the email of the VNLF account it came from
     linked: str = ""              # the email of the VNLF account the site keeps it with, when asked here signed in
+    listed: bool | None = None    # its name is public: it has a page with comments. None: the site has not said yet
+    comments: int = 0             # how many comments it has
+    comments_seen: int = 0        # how many it had when the person last opened that page
 
     @property
     def is_answered(self) -> bool:
         return self.state in ANSWERED
+
+    @property
+    def new_comments(self) -> int:
+        return max(0, self.comments - self.comments_seen)
 
 
 @dataclass(frozen=True)
@@ -120,23 +125,7 @@ class Checked:
     account: tuple[AppRequest, ...] = ()   # signed in: the account's requests, as the site keeps them
     email: str = ""          # signed in: the account asked about
     complete: bool = False   # signed in, and `account` holds all its requests (the site sends the newest MAX_IDS)
-
-
-@dataclass(frozen=True)
-class OpenRequest:
-    """An app other CaramOS users are looking for, from the site's public list."""
-
-    id: str
-    name: str
-    ask_count: int = 1
-    notes: tuple[str, ...] = ()       # what the askers use it for, as a moderator let through
-    suggested: tuple[str, ...] = ()   # the apps members already suggested, best first
-
-    @property
-    def help_url(self) -> str:
-        """The site's Community help page with this request's suggest box open."""
-
-        return f"{HELP_PAGE}?" + urllib.parse.urlencode({"suggest": self.id})
+    public: dict[str, int | None] = field(default_factory=dict)   # by id: how many comments; None: not public yet
 
 
 def api_base(environ: Mapping[str, str] | None = None) -> str:
@@ -191,7 +180,10 @@ def _request(raw: object) -> AppRequest | None:
                       asked=number("asked"), state=state, app=_found_app(raw.get("app")) if state == "found" else None,
                       answered=number("answered"), seen=raw.get("seen") is not False,
                       account=owner.strip()[:254] if isinstance(owner, str) else "",
-                      linked=linked.strip()[:254] if isinstance(linked, str) else "")
+                      linked=linked.strip()[:254] if isinstance(linked, str) else "",
+                      listed=raw.get("listed") if isinstance(raw.get("listed"), bool) else None,
+                      comments=int(number("comments")),
+                      comments_seen=int(number("comments_seen")))
 
 
 @dataclass
@@ -201,6 +193,7 @@ class Store:
     checked: float = 0.0   # when the site was last asked about them
     hidden: list[str] = field(default_factory=list)   # ids the person removed: the account does not bring them back
     unlink: list[tuple[str, str]] = field(default_factory=list)   # (id, email) removed here, still to take off that account
+    commented: list[AppRequest] = field(default_factory=list)   # got comments with the last answer; not in the file
 
     @classmethod
     def load(cls, path: Path | None = None) -> "Store":
@@ -301,7 +294,38 @@ class Store:
         if joined:
             self.requests = sorted(self.requests + joined, key=lambda r: -r.asked)[:MAX_KEPT]
         fresh = [r for r in joined if r.is_answered and r in self.requests]
-        return fresh + self.apply(checked.answers, now=now)
+        fresh += self.apply(checked.answers, now=now)
+        self._take_comments(checked.public)
+        return fresh
+
+    def _take_comments(self, public: Mapping[str, int | None]) -> None:
+        """How many comments each public request has now; the ones that got more since the last answer are commented
+        (told once, at login)."""
+
+        updated = []
+        self.commented = []
+        for request in self.requests:
+            if request.id in public:
+                listed, count = public[request.id] is not None, public[request.id] or 0
+                new = replace(request, listed=listed, comments=count, comments_seen=min(request.comments_seen, count))
+                if count > request.comments and new.new_comments:
+                    self.commented.append(new)
+                request = new
+            updated.append(request)
+        self.requests = updated
+
+    def saw_comments(self, request_id: str, count: int) -> bool:
+        """The person opened the request's page, which shows this many comments. Whether that changed anything."""
+
+        old = self.requests
+        self.requests = [replace(r, listed=True, comments=count, comments_seen=count) if r.id == request_id else r
+                         for r in old]
+        return self.requests != old
+
+    def news(self) -> int:
+        """The requests with an answer or comments the person has not seen."""
+
+        return sum(1 for r in self.requests if (r.is_answered and not r.seen) or r.new_comments)
 
     def waiting(self) -> list[AppRequest]:
         return [r for r in self.requests if r.state == "searching"]
@@ -431,6 +455,7 @@ def check(ids: list[str], *, http: Callable[..., object] = _http, token: str = "
     if not isinstance(rows, list):
         raise RequestError("refused", "unexpected answer")
     answers: dict[str, tuple[str, FoundApp | None]] = {}
+    public: dict[str, int | None] = {}
     mine: list[AppRequest] = []
     for row in rows:
         if not isinstance(row, Mapping) or not isinstance(row.get("id"), str) or row.get("state") not in STATES:
@@ -440,6 +465,9 @@ def check(ids: list[str], *, http: Callable[..., object] = _http, token: str = "
         if request_id not in ids and not ours:
             continue
         app = _found_app(row.get("app")) if state == "found" else None
+        if isinstance(row.get("listed"), bool):
+            count = row.get("comments")
+            public[request_id] = (count if isinstance(count, int) and count > 0 else 0) if row["listed"] else None
         if ours:
             # Found, but no page this computer can show: listed as being looked for, asked again later (as send does).
             mine.append(AppRequest(id=request_id, name=clean_name(name), asked=_utc(row.get("asked_at")),
@@ -450,7 +478,7 @@ def check(ids: list[str], *, http: Callable[..., object] = _http, token: str = "
         answers[request_id] = (state, app)
     account_rows = sum(1 for row in rows if isinstance(row, Mapping) and "name" in row)
     return Checked(answers, tuple(mine), email=account if signed_in else "",
-                   complete=signed_in and account_rows < MAX_IDS)
+                   complete=signed_in and account_rows < MAX_IDS, public=public)
 
 
 def forget_all(ids: list[str], *, http: Callable[..., object] = _http, token: str = "") -> list[str]:
@@ -485,35 +513,6 @@ def _texts(raw: object, clean: Callable[[str], str], most: int) -> tuple[str, ..
     return tuple(text for text in (clean(item) for item in raw if isinstance(item, str)) if text)[:most]
 
 
-def open_requests(*, http: Callable[[str, dict | None], object] = _http,
-                  skip: Collection[str] = ()) -> list[OpenRequest]:
-    """The apps other people are looking for, most asked first; skip: this computer's own requests."""
-
-    answer = http(f"{api_base()}/app-requests", None)
-    rows = answer.get("searching") if isinstance(answer, Mapping) else None
-    if not isinstance(rows, list):
-        raise RequestError("refused", "unexpected answer")
-    result = []
-    for row in rows:
-        if not isinstance(row, Mapping):
-            continue
-        request_id, name = row.get("id"), row.get("name")
-        if not isinstance(request_id, str) or not ID_RE.fullmatch(request_id) or request_id in skip:
-            continue
-        if not isinstance(name, str) or not name_ok(name):
-            continue
-        count = row.get("ask_count")
-        suggested = [app.get("name") for app in row.get("suggested") or [] if isinstance(app, Mapping)] \
-            if isinstance(row.get("suggested"), list) else []
-        result.append(OpenRequest(id=request_id, name=clean_name(name),
-                                  ask_count=count if isinstance(count, int) and count > 0 else 1,
-                                  notes=_texts(row.get("notes"), clean_note, MAX_OPEN_NOTES),
-                                  suggested=_texts(suggested, clean_name, MAX_OPEN_SUGGESTED)))
-        if len(result) == MAX_OPEN:
-            break
-    return result
-
-
 def asked_ids(store: Store) -> list[str]:
     """The requests to ask about: the ones still waiting, and the found ones (an app's page can change)."""
 
@@ -537,12 +536,15 @@ def refresh(store: Store, *, http: Callable[..., object] = _http, now: float | N
 
 # --- At login -------------------------------------------------------------------------------------------------------
 
+def recently_checked(store: Store, seconds: int, now: float | None = None) -> bool:
+    now = time.time() if now is None else now
+    return store.checked > 0 and 0 <= now - store.checked < seconds   # 0: never asked
+
+
 def due(store: Store, now: float | None = None, signed_in: bool = False) -> bool:
     """signed_in: the account may have requests from other computers, so it is asked even with none waiting here."""
 
-    now = time.time() if now is None else now
-    recent = store.checked > 0 and 0 <= now - store.checked < LOGIN_EVERY   # 0: never asked
-    return (bool(store.waiting()) or signed_in) and not recent
+    return (bool(store.waiting()) or signed_in) and not recently_checked(store, LOGIN_EVERY, now)
 
 
 def notice_text(fresh: list[AppRequest]) -> tuple[str, str]:
@@ -561,6 +563,21 @@ def notice_text(fresh: list[AppRequest]) -> tuple[str, str]:
     title = ngettext("%d app you asked for has an answer", "%d apps you asked for have an answer",
                      len(fresh)) % len(fresh)
     return title, ", ".join(r.name for r in fresh[:5])
+
+
+def comments_text(commented: list[AppRequest]) -> tuple[str, str]:
+    """The notification's title and body for the requests people commented on."""
+
+    from .i18n import _, ngettext
+
+    if len(commented) == 1:
+        request = commented[0]
+        title = ngettext("%(count)d new comment about %(app)s", "%(count)d new comments about %(app)s",
+                         request.new_comments) % {"count": request.new_comments, "app": request.name}
+        return title, _("Someone wrote about the app you asked for. Open the App Center to read it.")
+    title = ngettext("New comments about %d app you asked for", "New comments about %d apps you asked for",
+                     len(commented)) % len(commented)
+    return title, ", ".join(r.name for r in commented[:5])
 
 
 def at_login(*, store: Store | None = None, http: Callable[..., object] = _http,
@@ -609,6 +626,9 @@ def at_login(*, store: Store | None = None, http: Callable[..., object] = _http,
             fresh = []
         if fresh:
             notices.append(notice_text(fresh))
+        told = {r.id for r in fresh}
+        if commented := [r for r in store.commented if r.id not in told]:
+            notices.append(comments_text(commented))
     if tells:
         try:
             news = app_reports.refresh(reports, http=http, **signed)

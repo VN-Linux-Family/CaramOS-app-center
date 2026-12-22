@@ -1,5 +1,5 @@
 """The member's account on the apps site: sign in, the kept token, suggesting an app, backups (account.py), and its
-window parts (ui/account.py, Help others find in ui/requests.py)."""
+window parts (ui/account.py, the Suggest dialog of ui/help_board.py)."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from unittest.mock import patch
 import display_lock  # noqa: F401 - one test run at a time on this X server (display_lock.py)
 from caramos_app_center import account, applist
 from caramos_app_center.account import Account, AccountError, Backup
-from caramos_app_center.app_requests import OpenRequest
+from caramos_app_center.help_board import HelpRequest
 from test_search_view import NEEDS_DISPLAY, GtkCase, site_app, wait_for
 
 API = "https://apps-api.vietnamlinuxfamily.net/api"
@@ -547,80 +547,42 @@ class AccountUiTests(GtkCase, TempHome):
 
 
 @NEEDS_DISPLAY
-class HelpOthersFindTests(GtkCase, TempHome):
+class SuggestDialogTests(GtkCase, TempHome):
+    """Suggest an app for someone's request (ui/help_board.py)."""
+
     def setUp(self) -> None:
         GtkCase.setUp(self)
         TempHome.setUp(self)
 
-    def view(self, site: FakeSite, member: Account | None, search=None):
-        from caramos_app_center.app_requests import Checked, Store
+    def dialog(self, site: FakeSite, app, searched: list):
         from caramos_app_center.ui.account import AccountState
-        from caramos_app_center.ui.requests import RequestsView
+        from caramos_app_center.ui.help_board import SuggestDialog
 
-        if member is not None:
-            account.save(member)
-        self.state = AccountState(http=site)
-        self.toasts = []
-        canva = OpenRequest(id=ID2, name="Canva", ask_count=2, notes=("slide cho lớp",))
-        view = RequestsView(on_install=lambda link: None, on_seen=lambda n: None,
-                            store=Store(self.path.with_name("app-requests.json")),
-                            check=lambda ids, **signed: Checked(), open_requests=lambda skip=(): [canva],
-                            account_state=self.state, search_apps=search or (lambda query: []),
-                            on_toast=self.toasts.append, reports_mine=lambda device, **signed: [])
-        window = self.Gtk.Window(child=view)
-        self.addCleanup(window.destroy)
-        view.refresh()
-        wait_for(lambda: view.others is not None)
-        return view
+        account.save(signed_in(verified=False))
+        self.state, self.sent = AccountState(http=site), []
+        return SuggestDialog(self.state, HelpRequest(id=ID2, name="Canva", notes=("slide cho lớp",)),
+                             search=lambda q: searched.append(q) or [app], on_sent=self.sent.append)
 
-    def test_signed_out_there_is_a_sign_in_button_and_suggest_asks_to_sign_in(self) -> None:
-        view = self.view(FakeSite(), None)
-        self.assertIn("Sign in", self.buttons(view))
-        self.assertTrue(any("Sign in with your VNLF account, then press Suggest." in t for t in self.labels(view)))
-        asked = []
-        with patch("caramos_app_center.ui.requests.ask_sign_in",
-                   lambda parent, state, then=None: asked.append(then)):
-            self.click(view, "Suggest")
-        self.assertEqual(1, len(asked))
-        self.assertIsNotNone(asked[0])     # signed in, it goes on to the suggestion
-        self.state.set(signed_in())
-        self.assertNotIn("Sign in", self.buttons(view))
-
-    def test_signed_in_suggest_picks_an_app_of_the_site_and_sends_it(self) -> None:
-        from caramos_app_center.ui.requests import SuggestDialog
-
-        app = site_app("libreoffice", "LibreOffice Impress")
+    def test_picks_an_app_of_the_site_and_sends_it(self) -> None:
         site = FakeSite({("POST", f"/installers/requests/{ID2}/suggest"): {"software": {"slug": "canva"}}})
         searched = []
-        view = self.view(site, signed_in(verified=False), search=lambda q: searched.append(q) or [app])
-        shown = []
-        with patch.object(SuggestDialog, "present", lambda dialog, parent: shown.append(dialog)):
-            self.click(view, "Suggest")
-        dialog = shown[0]
+        dialog = self.dialog(site, site_app("libreoffice", "LibreOffice Impress"), searched)
         self.assertTrue(any("What they use it for: slide cho lớp" == t for t in self.labels(dialog.get_child())))
         # Lotus holds the word being typed as the preedit: the box's text has it only once committed.
         dialog.entry.get_delegate().emit("preedit-changed", "impress")
         wait_for(lambda: dialog.results.get_visible())
         self.assertEqual(["impress"], searched)
-        row = dialog.results.get_row_at_index(0)
-        dialog.results.emit("row-activated", row)
-        wait_for(lambda: self.toasts)
+        dialog.results.emit("row-activated", dialog.results.get_row_at_index(0))
+        wait_for(lambda: self.sent)
         self.assertEqual([("POST", f"/installers/requests/{ID2}/suggest", {"app_id": "libreoffice"}, "tok-1")],
                          site.calls)
-        self.assertEqual(["Suggested LibreOffice Impress for Canva. Thank you!"], self.toasts)
+        self.assertEqual(["LibreOffice Impress"], [app.name for app in self.sent])
         self.assertTrue(self.state.account.verified)
 
     def test_an_unconfirmed_email_is_said_with_a_way_to_resend(self) -> None:
-        from caramos_app_center.ui.requests import SuggestDialog
-
-        app = site_app("libreoffice", "LibreOffice")
         site = FakeSite({("POST", f"/installers/requests/{ID2}/suggest"): AccountError("unverified"),
                          ("POST", "/api/resend-verify"): {"email_verified": False, "sent": True}})
-        view = self.view(site, signed_in(verified=False), search=lambda q: [app])
-        shown = []
-        with patch.object(SuggestDialog, "present", lambda dialog, parent: shown.append(dialog)):
-            self.click(view, "Suggest")
-        dialog = shown[0]
+        dialog = self.dialog(site, site_app("libreoffice", "LibreOffice"), [])
         dialog.entry.set_text("libre")
         wait_for(lambda: dialog.results.get_visible())
         dialog.results.emit("row-activated", dialog.results.get_row_at_index(0))

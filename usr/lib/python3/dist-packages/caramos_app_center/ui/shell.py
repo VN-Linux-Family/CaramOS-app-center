@@ -13,9 +13,10 @@ from .. import problem
 from .common import label, open_uri, quiet_while_open, scrolled, secondary
 from .jobs import JobState
 
-SECTIONS = ("suggest", "search", "requests", "installed", "updates", "history", "startup", "running", "system", "cleanup",
+SECTIONS = ("suggest", "search", "requests", "help", "installed", "updates", "history", "startup", "running", "system", "cleanup",
             "lists")
 SECTION_ICONS = {"suggest": "starred-symbolic", "search": "system-search-symbolic", "requests": "dialog-question-symbolic",
+                 "help": "system-users-symbolic",
                  "installed": "view-app-grid-symbolic", "updates": "software-update-available-symbolic",
                  "startup": "system-run-symbolic", "running": "utilities-system-monitor-symbolic",
                  "system": "applications-system-symbolic", "history": "document-open-recent-symbolic",
@@ -27,6 +28,7 @@ GROUPS = frozenset({"installed"})
 
 def section_title(section: str) -> str:
     return {"suggest": _("Suggestions"), "search": _("Find apps"), "requests": _("Ask for an app"),
+            "help": _("Help others find"),
             "installed": _("Installed"),
             "updates": _("Updates"), "startup": _("Startup apps"), "running": _("Running now"),
             "system": _("System parts"), "history": _("History"), "cleanup": _("Cleanup"), "lists": _("Back up apps")}[section]
@@ -90,9 +92,11 @@ class Sidebar(Gtk.Box):
         self.listbox.add_css_class("navigation-sidebar")
         self.count = secondary("", wrap=False)
         self.count.set_visible(False)
-        # Answers to "Ask for an app" not seen yet.
+        # Answers to "Ask for an app" and comments on those requests not seen yet; how many requests of others wait.
         self.request_count = secondary("", wrap=False)
         self.request_count.set_visible(False)
+        self.help_count = secondary("", wrap=False)
+        self.help_count.set_visible(False)
         self.rows: dict[str, Gtk.ListBoxRow] = {}
         # A line above a group's first section, in a row that cannot be chosen (a header function of the list
         # crashed GTK when windows were made and destroyed one after another, in the tests).
@@ -116,6 +120,8 @@ class Sidebar(Gtk.Box):
                 box.append(self.count)
             if section == "requests":
                 box.append(self.request_count)
+            if section == "help":
+                box.append(self.help_count)
             row = Gtk.ListBoxRow(child=box)
             row.section = section
             self.rows[section] = row
@@ -181,6 +187,10 @@ class Sidebar(Gtk.Box):
     def set_request_count(self, n: int) -> None:
         self.request_count.set_label(str(n))
         self.request_count.set_visible(n > 0)
+
+    def set_help_count(self, n: int) -> None:
+        self.help_count.set_label(str(n))
+        self.help_count.set_visible(n > 0)
 
     def set_job(self, state: JobState | None) -> None:
         shown = state is not None and not state.quiet

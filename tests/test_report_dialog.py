@@ -219,7 +219,7 @@ class ReportsInRequestsTests(Temp):
 
         view = RequestsView(on_install=lambda link: None, on_seen=self.seen.append, store=Store.load(),
                             send=lambda name, note, token="": None, check=lambda ids, **signed: Checked(),
-                            open_requests=lambda skip=(): [], account_state=account_state,
+                            account_state=account_state,
                             reports_mine=reports_mine)
         self.window(view)
         return view
