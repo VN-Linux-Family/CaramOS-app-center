@@ -2312,8 +2312,8 @@ msgid ""
 "Sends only the name and the note you type: nothing about you or this "
 "computer. Everyone can see the name, to help find the app."
 msgstr ""
-"Chỉ gửi tên app và ghi chú bạn gõ, không gửi gì về bạn hay máy này. Ai cũng "
-"thấy tên app để cùng tìm hộ."
+"Chỉ gửi tên app và ghi chú bạn gõ, không gửi gì về bạn hay máy của bạn. Ai "
+"cũng thấy tên app để cùng tìm hộ."
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:202
 msgid ""
