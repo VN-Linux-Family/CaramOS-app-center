@@ -607,7 +607,8 @@ class RequestsViewTests(GtkCase, TempStore):
         self.assertIn("Being looked for", self.labels(view))
         self.assertEqual(("", ""), (view.name.get_text(), view.note.get_text()))
         self.assertEqual([ID1], [r.id for r in Store.load().requests])
-        self.assertIn("Sends only the name and the note you type: nothing about you or this computer.",
+        self.assertIn("Sends only the name and the note you type: nothing about you or this computer. Everyone can see "
+                      "the name, to help find the app.",
                       self.labels(view))
 
     def test_a_failed_send_says_why_and_keeps_the_words(self) -> None:
@@ -783,7 +784,7 @@ class AccountRequestsViewTests(GtkCase, TempStore):
                                       send=lambda name, note, token="", account="": sent.append((name, token))
                                       or AppRequest(id=ID1, name=name, note=note))
         self.assertIn("Sends the name and the note you type, and keeps the request in your VNLF account: your other "
-                      "computers signed in to it show it too.", self.labels(view))
+                      "computers signed in to it show it too. Everyone can see the name, to help find the app.", self.labels(view))
         view.ask("Lark")
         view.button.emit("clicked")
         wait_for(lambda: Store.load().requests)
@@ -848,7 +849,8 @@ class AccountRequestsViewTests(GtkCase, TempStore):
         self.assertNotIn("Canva", self.labels(view))
         self.assertIn("Lark", self.labels(view))
         self.assertEqual([ID1], [r.id for r in Store.load().requests])
-        self.assertIn("Sends only the name and the note you type: nothing about you or this computer.",
+        self.assertIn("Sends only the name and the note you type: nothing about you or this computer. Everyone can see "
+                      "the name, to help find the app.",
                       self.labels(view))
 
     def test_a_token_that_cannot_be_renewed_asks_as_this_computer(self) -> None:

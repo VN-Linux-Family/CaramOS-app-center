@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-app-center\n"
 "Report-Msgid-Bugs-To: developer@vietnamlinuxfamily.net\n"
-"POT-Creation-Date: 2026-12-22 18:00+0700\n"
+"POT-Creation-Date: 2026-12-22 18:24+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -125,7 +125,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/cleanup.py:174
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:73
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/dialogs.py:94
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:657
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:659
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:203
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:121
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:523
@@ -164,7 +164,7 @@ msgid "Email not confirmed yet: suggesting apps and backups need it."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/account.py:369
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:702
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:704
 msgid "Send the confirmation email again"
 msgstr ""
 
@@ -395,8 +395,8 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/cleanup.py:96
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/cleanup.py:102
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:589
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:652
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:591
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:654
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:204
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:281
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:458
@@ -891,7 +891,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/filepage.py:87
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/filepage.py:292
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:143
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:556
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:558
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:1077
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:1131
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:213
@@ -1125,7 +1125,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/filepage.py:295
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/linkpage.py:135
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:552
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:554
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:1067
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/search.py:1114
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/site_detail.py:210
@@ -1243,8 +1243,8 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:221
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:283
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/listspage.py:262
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:394
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:476
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:396
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:478
 msgid "Asking the apps site…"
 msgstr ""
 
@@ -1315,101 +1315,101 @@ msgstr ""
 msgid "Sign in to write a comment"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:466
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:468
 msgid "See the app"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:467
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:469
 #, python-format
 msgid "Open the page of %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:479
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:481
 #, python-format
 msgid "%d vote"
 msgid_plural "%d votes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:489
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:491
 #, python-format
 msgid "Which app is %s on Linux, or does the same job?"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:493
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:495
 msgid "Suggested apps"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:495
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:497
 msgid "Suggest an app"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:508
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:510
 #, python-format
 msgid "Suggested %(app)s for %(request)s. Thank you!"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:545
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:547
 msgid ""
 "Could not read the comments. Check the Internet connection and try again."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:546
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:548
 msgid "Loading comments…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:547
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:550
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:558
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:549
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:552
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:560
 msgid "Comments"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:551
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:553
 msgid "Nobody has written yet. If you got it working, tell the others how."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:556
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:558
 msgid ""
 "Members wrote the commands below; the CaramOS team has not checked them. Run "
 "one only if you know what it does."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:568
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:570
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:431
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:443
 msgid " (you)"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:570
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:572
 #, python-format
 msgid "%s, moderator"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:588
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:590
 msgid "Reported"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:589
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:671
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:591
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:673
 msgid "Report comment"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:590
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:592
 msgid "Tell the moderators this comment does not belong here"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:609
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:776
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:214
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:611
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:778
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:216
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:639
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:163
 msgid "Sending…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:609
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:611
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/report.py:124
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:133
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:214
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:216
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:674
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:725
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/reviews.py:765
@@ -1417,70 +1417,70 @@ msgstr ""
 msgid "Send"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:652
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:654
 msgid "Delete your comment?"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:652
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:654
 msgid "It goes away for good."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:668
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:670
 msgid "Reported. Thank you!"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:670
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:672
 msgid "Report this comment?"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:670
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:672
 msgid ""
 "Report advertising, insults, or commands that harm the computer. A moderator "
 "reads it."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:682
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:684
 #, python-format
 msgid "Suggest an app for %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:691
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:693
 #, python-format
 msgid ""
 "Which app is the Linux version of %s, or a Linux app that does its job? Pick "
 "one of the apps site's apps."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:693
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:695
 msgid "Search the apps site, e.g. LibreOffice"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:704
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:706
 msgid "Not on the apps site? Submit the app"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:712
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:714
 #, python-format
 msgid "What they use it for: %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:744
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:746
 msgid "Searching…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:750
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:752
 msgid "Could not search the apps site. Try again later."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:753
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:755
 msgid "Nothing found on the apps site."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:804
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:806
 msgid "Your email is confirmed. Pick the app again."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:806
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/help_board.py:808
 msgid "Sent. Open the link in the email, then pick the app again."
 msgstr ""
 
@@ -2260,126 +2260,127 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:199
 msgid ""
 "Sends only the name and the note you type: nothing about you or this "
-"computer."
+"computer. Everyone can see the name, to help find the app."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:201
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:202
 msgid ""
 "Sends the name and the note you type, and keeps the request in your VNLF "
-"account: your other computers signed in to it show it too."
+"account: your other computers signed in to it show it too. Everyone can see "
+"the name, to help find the app."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:353
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:355
 #, python-format
 msgid "Removed %s from the list, on all your computers"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:353
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:355
 #, python-format
 msgid "Removed %s from the list"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:354
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:356
 msgid "Undo"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:398
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:400
 msgid ""
 "The answers come from the Vietnam Linux Family. Found apps install from "
 "here. Your requests follow your VNLF account, the ones from your other "
 "computers too."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:401
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:403
 msgid ""
 "The answers come from the Vietnam Linux Family. Found apps install from here."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:402
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:404
 msgid "Your requests"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:402
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:404
 msgid "Asked from this computer"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:480
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:482
 msgid "Only the CaramOS team reads them. Its answers show here."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:481
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:483
 msgid "Your reports"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:489
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:491
 #, python-format
 msgid "Sent on %s from another computer"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:491
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:493
 msgid "Sent from another computer"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:493
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:495
 #, python-format
 msgid "Sent on %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:496
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:498
 #, python-format
 msgid "CaramOS team: %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:518
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:520
 #, python-format
 msgid "Found as %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:520
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:522
 #, python-format
 msgid "Asked on %s from another computer"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:522
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:524
 msgid "Asked from another computer"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:524
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:526
 #, python-format
 msgid "Asked on %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:526
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:528
 msgid "Others see it once a moderator has read the name"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:538
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:540
 #, python-format
 msgid "Open the page of %s, with its comments"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:553
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:555
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/windowspage.py:114
 #, python-format
 msgid "Open %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:558
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:560
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/tiles.py:93
 #, python-format
 msgid "Install %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:561
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:563
 msgid "See the page"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:562
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:564
 #, python-format
 msgid "Open the page of %s on the VNLF apps site"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:566
+#: usr/lib/python3/dist-packages/caramos_app_center/ui/requests.py:568
 msgid "Remove from this list"
 msgstr ""
 

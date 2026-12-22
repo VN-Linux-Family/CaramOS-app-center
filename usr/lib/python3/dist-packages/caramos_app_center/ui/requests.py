@@ -196,10 +196,12 @@ class RequestsView(Gtk.Box):
 
     def _draw_privacy(self) -> None:
         if self._member() is None:
-            self.privacy.set_label(_("Sends only the name and the note you type: nothing about you or this computer."))
+            self.privacy.set_label(_("Sends only the name and the note you type: nothing about you or this computer. Everyone "
+                                     "can see the name, to help find the app."))
         else:
             self.privacy.set_label(_("Sends the name and the note you type, and keeps the request in your VNLF account: "
-                                     "your other computers signed in to it show it too."))
+                                     "your other computers signed in to it show it too. Everyone can see the name, "
+                                     "to help find the app."))
 
     # The form --------------------------------------------------------------------------------
 
