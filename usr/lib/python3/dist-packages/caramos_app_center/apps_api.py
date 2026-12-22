@@ -103,11 +103,13 @@ def _safe_opener(hosts: tuple[str, ...] | None = None):
 
 
 class ApiError(Exception):
-    """kind: "offline" (no answer), "server" (an HTTP error) or "bad-answer" (an answer that is not what the site sends)."""
+    """kind: "offline" (no answer), "server" (an HTTP error, status) or "bad-answer" (an answer that is not what the site
+    sends)."""
 
-    def __init__(self, kind: str, message: str = "") -> None:
+    def __init__(self, kind: str, message: str = "", status: int = 0) -> None:
         super().__init__(message or kind)
         self.kind = kind
+        self.status = status
 
 
 @dataclass(frozen=True)
@@ -226,6 +228,12 @@ class ApiCache:
                 raise
         except OSError:
             pass   # a cache that cannot be written is only slower
+
+    def drop(self, key: str) -> None:
+        try:
+            self.path(key).unlink(missing_ok=True)
+        except OSError:
+            pass
 
     def evict(self, max_bytes: int = CACHE_MAX_BYTES) -> None:
         """Drop the oldest files above max_bytes. The folder is walked at most once a minute: a page of results
@@ -642,6 +650,11 @@ class AppsApi:
                 self._version = self._version()
             return self._version
 
+    def file(self, url: str, limit: int) -> bytes:
+        """One of the site's static files, as it is now (help_board.py keeps its own copies)."""
+
+        return self._fetch(url, limit, gzip=True)
+
     def _fetch(self, url: str, limit: int, opener=None, gzip: bool = False) -> bytes:
         headers = {"Accept": "application/json", "User-Agent": f"CaramOS-App-Center/{self.version}"}
         if gzip:
@@ -654,7 +667,7 @@ class AppsApi:
         except RedirectRefused as exc:
             raise ApiError("bad-answer", str(exc)) from exc
         except urllib.error.HTTPError as exc:
-            raise ApiError("server", f"{url}: HTTP {exc.code}") from exc
+            raise ApiError("server", f"{url}: HTTP {exc.code}", exc.code) from exc
         except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
             # A cut or garbled connection (a flaky proxy) is a connection that did not work.
             raise ApiError("offline", str(exc) or type(exc).__name__) from exc

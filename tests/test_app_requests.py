@@ -16,7 +16,7 @@ from unittest.mock import patch
 import display_lock  # noqa: F401 - one test run at a time on this X server (display_lock.py)
 from caramos_app_center import account, app_requests
 from caramos_app_center.account import Account, AccountError
-from caramos_app_center.app_requests import AppRequest, Checked, FoundApp, OpenRequest, RequestError, Store
+from caramos_app_center.app_requests import AppRequest, Checked, FoundApp, RequestError, Store
 from test_search_view import NEEDS_DISPLAY, GtkCase, wait_for
 
 ID1 = "a" * 32
@@ -439,41 +439,6 @@ class StatusTests(TempStore):
                                                      saved["requests"][0]["seen"]))
 
 
-class OpenRequestsTests(TempStore):
-    """Help others find: the site's public list of the apps CaramOS users are looking for."""
-
-    def answer(self, rows) -> dict:
-        return {"searching": rows, "answered": [{"id": ID3, "name": "Zed", "state": "found"}]}
-
-    def test_lists_what_others_look_for_without_ours(self) -> None:
-        site = FakeSite(self.answer([
-            {"id": ID1, "name": "Lark  Suite", "ask_count": 3, "notes": ["chat ở công ty", "  họp  "],
-             "suggested": [{"slug": "mattermost", "name": "Mattermost", "votes": 2}], "software": None},
-            {"id": ID2, "name": "Photoshop", "ask_count": 1, "notes": [], "suggested": []}]))
-        others = app_requests.open_requests(http=site, skip={ID2})
-        self.assertEqual([("https://apps-api.vietnamlinuxfamily.net/api/app-requests", None)], site.calls)
-        self.assertEqual([OpenRequest(id=ID1, name="Lark Suite", ask_count=3, notes=("chat ở công ty", "họp"),
-                                      suggested=("Mattermost",))], others)
-        self.assertEqual("https://apps.vietnamlinuxfamily.net/community-help?suggest=" + ID1, others[0].help_url)
-
-    def test_odd_rows_are_left_out_and_the_list_is_short(self) -> None:
-        good = [{"id": f"{n:032x}", "name": f"App {n}"} for n in range(1, 15)]
-        site = FakeSite(self.answer([
-            "Lark", {"id": "../etc", "name": "Lark"}, {"id": ID1, "name": "x"}, {"id": ID2, "name": 7},
-            {"id": ID3, "name": "Zalo", "ask_count": "many", "notes": "chat", "suggested": [{"slug": "x"}, "y"]},
-            *good]))
-        others = app_requests.open_requests(http=site)
-        self.assertEqual(app_requests.MAX_OPEN, len(others))
-        self.assertEqual(OpenRequest(id=ID3, name="Zalo"), others[0])
-        self.assertEqual("App 1", others[1].name)
-
-    def test_odd_answers_are_refused(self) -> None:
-        for answer in (None, [], {"searching": "Lark"}, {"answered": []}):
-            with self.assertRaises(RequestError) as caught:
-                app_requests.open_requests(http=FakeSite(answer))
-            self.assertEqual("refused", caught.exception.kind)
-
-
 class LoginTests(TempStore):
     def test_due_only_with_waiting_requests_and_not_too_often(self) -> None:
         store = Store(self.path)
@@ -571,21 +536,57 @@ class LoginTests(TempStore):
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
 
 
+class CommentCountTests(TempStore):
+    """The comments on the person's own requests (owner 2026-12-22): they hear about new ones."""
+
+    def test_the_status_answer_says_what_is_public_and_how_many_comments(self) -> None:
+        site = FakeSite({"requests": [{"id": ID1, "state": "searching", "listed": True, "comments": 2, "app": None},
+                                      {"id": ID2, "state": "searching", "listed": False, "comments": 0, "app": None},
+                                      {"id": ID3, "state": "searching", "app": None}]})   # the site before it said so
+        self.assertEqual({ID1: 2, ID2: None}, app_requests.check([ID1, ID2, ID3], http=site).public)
+
+    def test_new_comments_count_until_their_page_opens(self) -> None:
+        store = Store(self.path, [AppRequest(id=ID1, name="Lark"), AppRequest(id=ID2, name="Zed")])
+        store.take(Checked({}, public={ID1: 2, ID2: 0}))
+        self.assertEqual(([ID1], 1), ([r.id for r in store.commented], store.news()))
+        store.save()
+        self.assertEqual((2, 0, True), (lambda r: (r.comments, r.comments_seen, r.listed))(Store.load().requests[0]))
+        store.take(Checked({}, public={ID1: 2, ID2: 0}))
+        self.assertEqual(([], 1), (store.commented, store.news()))   # told once, still counted
+        self.assertTrue(store.saw_comments(ID1, 2))
+        self.assertFalse(store.saw_comments(ID1, 2))
+        self.assertEqual(0, store.news())
+        store.take(Checked({}, public={ID1: 1}))      # one was deleted
+        store.take(Checked({}, public={ID1: 2}))
+        self.assertEqual(1, store.requests[0].new_comments)
+
+    def test_the_login_check_tells_about_new_comments_once(self) -> None:
+        store = Store(self.path, [AppRequest(id=ID1, name="Tailscale")])
+        site = FakeSite({"requests": [{"id": ID1, "state": "searching", "listed": True, "comments": 2, "app": None}]})
+        told = []
+        app_requests.at_login(store=store, http=site, notify=lambda *text: told.append(text))
+        self.assertEqual([("2 new comments about Tailscale",
+                           "Someone wrote about the app you asked for. Open the App Center to read it.")], told)
+        store.checked = 1.0
+        app_requests.at_login(store=store, http=site, notify=lambda *text: told.append(text))
+        self.assertEqual(1, len(told))
+
+
 @NEEDS_DISPLAY
 class RequestsViewTests(GtkCase, TempStore):
     def setUp(self) -> None:
         GtkCase.setUp(self)
         TempStore.setUp(self)
 
-    def view(self, store=None, send=None, check=None, open_requests=None, account_state=None, opener=None):
+    def view(self, store=None, send=None, check=None, account_state=None, opener=None):
         from caramos_app_center.ui.requests import RequestsView
 
-        self.installs, self.seen, self.toasts = [], [], []
+        self.installs, self.seen, self.toasts, self.opened = [], [], [], []
         view = RequestsView(on_install=self.installs.append, on_seen=self.seen.append, store=store or Store(self.path),
                             add_toast=self.toasts.append, opener=opener,
                             send=send or (lambda name, note: AppRequest(id=ID1, name=name, note=note, asked=1.0)),
                             check=check or (lambda ids: Checked()),
-                            open_requests=open_requests or (lambda skip=(): []), account_state=account_state,
+                            account_state=account_state, on_open=self.opened.append,
                             reports_mine=lambda device, **signed: [])
         window = self.Gtk.Window()
         window.set_child(view)
@@ -606,7 +607,8 @@ class RequestsViewTests(GtkCase, TempStore):
         self.assertIn("Being looked for", self.labels(view))
         self.assertEqual(("", ""), (view.name.get_text(), view.note.get_text()))
         self.assertEqual([ID1], [r.id for r in Store.load().requests])
-        self.assertIn("Sends only the name and the note you type: nothing about you or this computer.",
+        self.assertIn("Sends only the name and the note you type: nothing about you or this computer. Everyone can see "
+                      "the name, to help find the app.",
                       self.labels(view))
 
     def test_a_failed_send_says_why_and_keeps_the_words(self) -> None:
@@ -706,73 +708,59 @@ class RequestsViewTests(GtkCase, TempStore):
         self.assertEqual(["Lark", "Canva"], [r.name for r in Store.load().requests])
         self.assertIn("Canva", self.labels(view))
 
-    def opened(self) -> list[str]:
-        """Patch the web browser: the addresses the view opens."""
-
-        urls: list[str] = []
-        opener = patch("caramos_app_center.ui.requests.open_uri", lambda _widget, url: urls.append(url))
-        opener.start()
-        self.addCleanup(opener.stop)
-        return urls
-
-    def test_help_others_find_lists_their_apps_and_suggest_opens_the_site(self) -> None:
-        urls = self.opened()
-        lark = OpenRequest(id=ID2, name="Lark", ask_count=3, notes=("chat ở công ty",), suggested=("Mattermost",))
-        view = self.view(open_requests=lambda skip=(): [lark])
-        self.assertIn("Asking the apps site…", self.labels(view))
-        view.refresh()
-        wait_for(lambda: view.others is not None)
-        labels = self.labels(view)
-        for text in ("Help others find", "Lark", "3 asks", "See all on the Community help page"):
-            self.assertIn(text, labels)
-        self.assertIn("chat ở công ty. Suggested: Mattermost", labels)
-        self.click(view, "Suggest")
-        self.assertEqual(["https://apps.vietnamlinuxfamily.net/community-help?suggest=" + ID2], urls)
-        row = next(r for r in self.widgets(view, self.Gtk.ListBoxRow)
-                   if (r.get_tooltip_text() or "").endswith("community-help in the web browser"))
-        row.get_parent().emit("row-activated", row)
-        self.assertEqual("https://apps.vietnamlinuxfamily.net/community-help", urls[-1])
-
-    def test_our_own_requests_are_not_in_help_others_find(self) -> None:
-        Store(self.path, [AppRequest(id=ID1, name="Lark")]).save()
-        skipped = []
-        mine = OpenRequest(id=ID1, name="Lark")
-        view = self.view(open_requests=lambda skip=(): skipped.append(set(skip)) or [mine])
-        view.refresh()
-        wait_for(lambda: view.others is not None and not view.checking)
-        self.assertEqual([{ID1}], skipped)
-        self.assertNotIn("Suggest", self.buttons(view))
-        self.assertTrue(any(text.startswith("Nobody is looking for an app right now.") for text in self.labels(view)))
-
-    def test_a_list_that_cannot_be_read_says_so_and_is_asked_again(self) -> None:
-        asked = []
-
-        def fail(skip=()):
-            asked.append(1)
-            raise RequestError("network")
-
-        view = self.view(open_requests=fail)
-        view.refresh()
-        wait_for(lambda: not view.loading_others)
-        self.assertIn("Could not read the list from the apps site. Try again later.", self.labels(view))
-        self.assertIn("See all on the Community help page", self.labels(view))
-        view.refresh()
-        wait_for(lambda: not view.loading_others)
-        self.assertEqual(2, len(asked))
-
-    def test_the_list_is_asked_again_only_after_a_while(self) -> None:
+    def test_opened_again_the_site_is_asked_only_after_a_while(self) -> None:
+        # Each answer runs the site's API and database (owner 2026-12-22: spare the Worker).
         from caramos_app_center.ui import requests
 
+        Store(self.path, [AppRequest(id=ID1, name="Lark")]).save()
         asked = []
-        view = self.view(open_requests=lambda skip=(): asked.append(1) or [])
-        view.refresh()
-        wait_for(lambda: view.others is not None)
-        view.refresh()
+        view = self.view(check=lambda ids: asked.append(ids) or Checked({ID1: ("searching", None)}))
+        for _time in range(3):
+            view.refresh()
+            wait_for(lambda: not view.checking)
         self.assertEqual(1, len(asked))
-        view.others_at -= requests.OTHERS_EVERY + 1
+        view.store.checked -= requests.ASK_EVERY + 1
+        view.store.save()
         view.refresh()
-        wait_for(lambda: not view.loading_others)
+        wait_for(lambda: not view.checking)
         self.assertEqual(2, len(asked))
+
+    def test_an_answer_that_failed_is_asked_again_at_once(self) -> None:
+        Store(self.path, [AppRequest(id=ID1, name="Lark")]).save()
+        asked = []
+
+        def fail(ids):
+            asked.append(ids)
+            raise RequestError("network")
+
+        view = self.view(check=fail)
+        for _time in range(2):
+            view.refresh()
+            wait_for(lambda: not view.checking)
+        self.assertEqual(2, len(asked))
+
+    def test_new_comments_show_and_the_row_opens_the_page(self) -> None:
+        Store(self.path, [AppRequest(id=ID1, name="Tailscale", comments=1, comments_seen=1),
+                          AppRequest(id=ID2, name="Hồ sơ")]).save()
+        view = self.view(check=lambda ids: Checked({ID1: ("searching", None), ID2: ("searching", None)},
+                                                   public={ID1: 3, ID2: None}))
+        view.refresh()
+        wait_for(lambda: not view.checking)
+        self.assertEqual(1, self.seen[-1])      # counted until its page opens
+        labels = self.labels(view)
+        self.assertIn("2 new comments", labels)
+        self.assertTrue(any("Others see it once a moderator has read the name" in text for text in labels))
+        rows = {r.request.name: r for r in self.widgets(view, self.Gtk.ListBoxRow) if hasattr(r, "request")}
+        self.assertEqual((True, False), (rows["Tailscale"].get_activatable(), rows["Hồ sơ"].get_activatable()))
+        rows["Tailscale"].get_parent().emit("row-activated", rows["Tailscale"])
+        self.assertEqual(["Tailscale"], [r.name for r in self.opened])
+        # Its page shows three comments: Help others find saves that, and tells this section.
+        store = Store.load()
+        self.assertTrue(store.saw_comments(ID1, 3))
+        store.save()
+        view.store_changed()
+        self.assertEqual(0, self.seen[-1])
+        self.assertIn("3 comments", self.labels(view))
 
 
 @NEEDS_DISPLAY
@@ -796,7 +784,7 @@ class AccountRequestsViewTests(GtkCase, TempStore):
                                       send=lambda name, note, token="", account="": sent.append((name, token))
                                       or AppRequest(id=ID1, name=name, note=note))
         self.assertIn("Sends the name and the note you type, and keeps the request in your VNLF account: your other "
-                      "computers signed in to it show it too.", self.labels(view))
+                      "computers signed in to it show it too. Everyone can see the name, to help find the app.", self.labels(view))
         view.ask("Lark")
         view.button.emit("clicked")
         wait_for(lambda: Store.load().requests)
@@ -861,7 +849,8 @@ class AccountRequestsViewTests(GtkCase, TempStore):
         self.assertNotIn("Canva", self.labels(view))
         self.assertIn("Lark", self.labels(view))
         self.assertEqual([ID1], [r.id for r in Store.load().requests])
-        self.assertIn("Sends only the name and the note you type: nothing about you or this computer.",
+        self.assertIn("Sends only the name and the note you type: nothing about you or this computer. Everyone can see "
+                      "the name, to help find the app.",
                       self.labels(view))
 
     def test_a_token_that_cannot_be_renewed_asks_as_this_computer(self) -> None:

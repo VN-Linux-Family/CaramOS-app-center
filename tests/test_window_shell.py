@@ -347,13 +347,13 @@ class WindowShellTests(unittest.TestCase):
         with patch.object(self.window_module, "monitor_size", return_value=None):
             window = self.window()
         # Owner 2026-12-11: more in the sidebar, "Starts at login" and the rest out of Installed's menu.
-        self.assertEqual(("suggest", "search", "requests", "installed", "updates", "history", "startup", "running",
+        self.assertEqual(("suggest", "search", "requests", "help", "installed", "updates", "history", "startup", "running",
                           "system", "cleanup", "lists"),
                          self.window_module.SECTIONS)
         self.assertEqual(self.window_module.SECTIONS, app.PAGES)   # --page reads them before GTK loads
         sidebar = window.sidebar
         self.assertEqual(list(self.window_module.SECTIONS), list(sidebar.rows))
-        self.assertEqual(["Suggestions", "Find apps", "Ask for an app", "Installed", "Updates", "History",
+        self.assertEqual(["Suggestions", "Find apps", "Ask for an app", "Help others find", "Installed", "Updates", "History",
                           "Startup apps", "Running now", "System parts", "Cleanup", "Back up apps"],
                          [self.labels(row)[0] for row in sidebar.rows.values()])
         # Between the two groups a line, no words.
@@ -399,6 +399,29 @@ class WindowShellTests(unittest.TestCase):
         self.assertEqual(["suggest", "installed", "updates", "search"], list(window.section_pages))
         with self.assertRaises(ValueError):
             window.show_section("store")
+
+    def test_the_sidebar_counts_the_requests_of_others(self) -> None:
+        # Owner 2026-12-22: how many people need an app, next to its section. One static file, at most every 6 hours.
+        from caramos_app_center.app_requests import AppRequest, Store, store_file
+        from caramos_app_center.help_board import COUNT_FRESH, Board, HelpRequest
+
+        config = tempfile.TemporaryDirectory()
+        self.addCleanup(config.cleanup)
+        env = patch.dict(os.environ, {"XDG_CONFIG_HOME": config.name})
+        env.start()
+        self.addCleanup(env.stop)
+        ids = [char * 32 for char in "abc"]
+        Store(store_file(), [AppRequest(id=ids[0], name="Lark")]).save()
+        board = Mock()
+        board.kept_board.return_value = Board(tuple(HelpRequest(id=i, name="App") for i in ids))
+        board.board_is_fresh.return_value = True
+        window = self.window()
+        window._help_board = board
+        self.assertFalse(window.sidebar.help_count.get_visible())
+        window._count_help()
+        self.assertEqual(("2", True), (window.sidebar.help_count.get_label(), window.sidebar.help_count.get_visible()))
+        board.board_is_fresh.assert_called_once_with(COUNT_FRESH)
+        board.read_board.assert_not_called()
 
     def test_ask_for_an_app_has_its_section_and_its_install_pages_go_back_to_it(self) -> None:
         from caramos_app_center.app_requests import AppRequest, Store
@@ -837,8 +860,9 @@ class WindowShellTests(unittest.TestCase):
         self.assertEqual([2], [seconds for seconds, _callback in timers])
         loads = []
         window.inventory.load = lambda **kwargs: loads.append(kwargs)
+        window._count_help = lambda: loads.append("others")   # the number of requests of others, after the scan
         self.assertFalse(timers[0][1]())
-        self.assertEqual([{}], loads)
+        self.assertEqual([{}, "others"], loads)
 
     def test_the_update_count_comes_from_the_scan(self) -> None:
         window = self.window()

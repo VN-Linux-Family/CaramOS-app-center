@@ -258,6 +258,7 @@ class SourceWindowTests(GtkCase):
                         patch.object(window_module.MainWindow, "_detect_installed", lambda self: None),
                         patch.object(window_module.MainWindow, "_online", lambda self: True),
                         patch.object(window_module.MainWindow, "_apps_api", lambda _window: self.api),
+                        patch.object(window_module.MainWindow, "_count_help", lambda self: None),
                         patch.object(window_module, "installed_apps", lambda catalog: set()),
                         patch.object(window_module, "installed_flatpaks", lambda: set()),
                         patch.object(InventoryStore, "load", lambda store, *, ram=False, updates="local": None),

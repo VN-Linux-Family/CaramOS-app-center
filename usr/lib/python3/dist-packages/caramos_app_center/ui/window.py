@@ -133,6 +133,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.history_view = None
         self.cleanup_view = None
         self.requests_view = None
+        self.help_view = None
+        self._help_board = None
         self.lists_view = None
 
         # Suggestions, one page at a time; the sections built so far, in the order they opened; the open one.
@@ -226,11 +228,37 @@ class MainWindow(Adw.ApplicationWindow):
         from ..app_requests import Store
 
         try:
-            unseen = len(Store.load().unseen()) + len(app_reports.ReportStore.load().unseen())
+            unseen = Store.load().news() + len(app_reports.ReportStore.load().unseen())
         except OSError:
             unseen = 0
         if self.section != "requests":
             self.sidebar.set_request_count(unseen)
+
+    @property
+    def help_board(self):
+        """What the apps site says about the requests of others (help_board.py), kept with the site's other answers."""
+
+        if self._help_board is None:
+            from ..help_board import HelpBoard
+
+            self._help_board = HelpBoard(self.apps_api.cache, self.apps_api.file, http=self.account.http)
+        return self._help_board
+
+    def _count_help(self) -> None:
+        """How many requests of others wait, on the sidebar: from the computer's copy of the list, read again first
+        when it is older than COUNT_FRESH. The section itself keeps the number once it is open."""
+
+        from ..app_requests import Store
+        from ..help_board import COUNT_FRESH
+        from .common import background
+
+        def counted(board, _error) -> None:
+            if board is not None and self.help_view is None:
+                self.sidebar.set_help_count(len(board.for_others({r.id for r in Store.load().requests})))
+
+        counted(self.help_board.kept_board(), None)
+        if not self.help_board.board_is_fresh(COUNT_FRESH):
+            background(self.help_board.read_board, counted)
 
     # Sections --------------------------------------------------------------------------------
 
@@ -270,6 +298,8 @@ class MainWindow(Adw.ApplicationWindow):
         if name == "requests":
             self.requests_view.refresh()   # what the apps site answered meanwhile
             self._refresh_flatpaks()   # a found Flathub app installed already shows Open
+        if name == "help":
+            self.help_view.refresh()   # the list again when the computer's copy is old
         if name == "lists":
             self.lists_view.refresh()   # the account's backups, saved meanwhile on another computer too
         self.sections.set_visible_child(page)
@@ -296,17 +326,40 @@ class MainWindow(Adw.ApplicationWindow):
             return self.stack
         return {"search": self._search_page, "installed": self._installed_page, "updates": self._updates_page,
                 "startup": self._startup_page, "history": self._history_page,
-                "cleanup": self._cleanup_page, "lists": self._lists_page, "requests": self._requests_page}[name]()
+                "cleanup": self._cleanup_page, "lists": self._lists_page, "requests": self._requests_page,
+                "help": self._help_page}[name]()
 
     def _requests_page(self) -> Gtk.Widget:
         from .requests import RequestsView
 
         self.requests_view = RequestsView(on_install=lambda link: self.open_link(link, back="requests"),
                                           on_seen=self.sidebar.set_request_count, account_state=self.account,
-                                          search_apps=lambda query: self.apps_api.search(query).apps,
-                                          on_toast=lambda text: self.toasts.add_toast(Adw.Toast(title=text)),
+                                          on_open=self._open_own_request,
                                           add_toast=self.toasts.add_toast, opener=self._installed_opener)
         return self.requests_view
+
+    def _help_page(self) -> Gtk.Widget:
+        from .help_board import HelpView
+
+        def on_store() -> None:
+            if self.requests_view is not None:
+                self.requests_view.store_changed()
+            else:
+                self._count_answers()
+
+        self.help_view = HelpView(self.help_board, account_state=self.account,
+                                  search_apps=lambda query: self.apps_api.search(query).apps,
+                                  on_install=lambda link: self.open_link(link, back="help"),
+                                  on_count=self.sidebar.set_help_count, on_store=on_store,
+                                  on_back=self.show_section,
+                                  on_toast=lambda text: self.toasts.add_toast(Adw.Toast(title=text)))
+        return self.help_view
+
+    def _open_own_request(self, request) -> None:
+        """A row of Ask for an app: the request's page, with the comments people wrote."""
+
+        self.show_section("help")
+        self.help_view.open_own(request)
 
     def _installed_opener(self, install_id: str):
         """What opens the app of an install link's id (a catalog id or a Flathub id) when it is installed, None when it
@@ -468,6 +521,8 @@ class MainWindow(Adw.ApplicationWindow):
     def _section_chosen(self, name: str) -> None:
         """Find apps clicked in the sidebar: the cursor goes in its search box, so typing searches at once (it went
         nowhere, the focus staying on the row). Not for a row the arrow keys only pass: they stay in the sidebar."""
+        if name == "help":
+            self.help_view.show_list()   # from a request's page, the row goes back to the list
 
         if name == "search" and self.search_view is not None:
             self.search_view.offer_box()
@@ -1299,7 +1354,8 @@ class MainWindow(Adw.ApplicationWindow):
     def open_link(self, raw: str, back: str = "") -> None:
         """Show the page for an install link, as an app's page of Find apps: the app's card when the App Center
         suggests it, else what Flathub says about it. A link that comes while the apps are being checked or installed
-        waits for that. back: the section its Back button opens ("requests": an answer of "Ask for an app"); a link
+        waits for that. back: the section its Back button opens ("requests": an answer of "Ask for an app"; "help": an app
+        suggested for someone's request); a link
         that comes while the picker or a Windows file's page shows goes back there."""
 
         if not self.detected or (self.install_view is not None and self.install_view.running):
@@ -1340,8 +1396,9 @@ class MainWindow(Adw.ApplicationWindow):
     def _link_back_action(self):
         """Where a link's page goes back to, when not to Find apps: the section or page the link came from."""
 
-        if self.link_back == "requests":
-            return lambda: self.show_section("requests")
+        if self.link_back in ("requests", "help"):
+            section = self.link_back
+            return lambda: self.show_section(section)
         if self.link_back == "wizard" and self.wizard is not None:
             return lambda: (self.show_section("suggest"), self.show_wizard(keep_choices=True))
         if self.link_back == "windows" and self.windows_state is not None:
@@ -2025,10 +2082,12 @@ class MainWindow(Adw.ApplicationWindow):
             self.scan_started = True
             GLib.timeout_add_seconds(2, self._start_scan)
         # Find apps' answers are not fetched here (owner 13/12: nothing ahead of time): Find apps asks when it opens,
-        # with the answers of the disk cache first.
+        # with the answers of the disk cache first. Only the number of requests of others is (_count_help): one small
+        # static file, at most every 6 hours.
 
     def _start_scan(self) -> bool:
         self.inventory.load()
+        self._count_help()
         return False
 
     # Closing while installing ----------------------------------------------------------------
