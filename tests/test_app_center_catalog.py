@@ -6,6 +6,7 @@ import copy
 import json
 import unittest
 from pathlib import Path
+from urllib.parse import urlparse
 
 from caramos_app_center.catalog import CatalogError, load_catalog, localized, more_apps_url, parse_catalog
 from caramos_app_center.plan import default_selection
@@ -183,6 +184,14 @@ class ShippedCatalogTests(unittest.TestCase):
         for language in ("vi", "en"):
             self.assertIn("“Only Show Current Language”", " ".join(app.cons[language]), language)
         self.assertTrue(all(other.recommends for other in self.catalog.apps.values() if other.id != app.id))
+
+    def test_no_website_goes_through_a_download_mirror(self) -> None:
+        """The website button opens the maker's own site, never a stranger's proxy in front of GitHub."""
+        self.assertEqual("https://github.com/fcitx/fcitx5-chinese-addons", self.catalog.apps["chinese-input"].website)
+        for app in self.catalog.apps.values():
+            host = urlparse(app.website).hostname or ""
+            with self.subTest(app=app.id, host=host):
+                self.assertNotRegex(host, r"^(gh|ghp|ghproxy|gh-proxy|mirror)\.|ghproxy|gh-proxy|\.cloudns\.")
 
     def test_every_app_can_be_reached_in_the_picker_or_by_search(self) -> None:
         # The store list is hidden (window.py). The picker offers the well-known apps; the others of a kind (twenty AI
