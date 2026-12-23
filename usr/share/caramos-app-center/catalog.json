@@ -1092,7 +1092,7 @@
         "en": ["After installing, add Pinyin yourself: log out and back in, open Fcitx 5 Configuration, untick “Only Show Current Language”, find Pinyin and add it to the list on the left"]
       },
       "size_mb": 46,
-      "website": "https://gh.ali360.cloudns.ch/fcitx/fcitx5-chinese-addons",
+      "website": "https://github.com/fcitx/fcitx5-chinese-addons",
       "install": {"apt": ["fcitx5-chinese-addons", "fcitx5-pinyin", "fcitx5-table", "fcitx5-module-chttrans", "fcitx5-module-fullwidth", "fcitx5-module-pinyinhelper"]},
       "recommends": false,
       "detect": {"deb": "fcitx5-pinyin"},
