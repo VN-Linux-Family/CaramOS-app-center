@@ -173,6 +173,16 @@ class CatalogTests(unittest.TestCase):
         with patch.dict(os.environ, {"LANGUAGE": "vi_VN:vi"}):
             self.assertIn("cài bản kia", vi.app("veyon-4-7").remove_note_text())
 
+    def test_the_old_version_is_offered_where_ubuntu_has_it(self) -> None:
+        """OLD is in noble's archive only. Ubuntu 26.04 has Veyon 4.9.7: there the pin would hold nothing."""
+
+        both = ["veyon-4-11", "veyon-4-7"]
+        for codename, there in (("noble", both), ("resolute", both[:1]), ("", both)):
+            with self.subTest(codename):
+                loaded = load_catalog(DATA / "catalog.json", DATA / "recipes", codename=codename)
+                self.assertEqual(there, [app_id for app_id in loaded.apps if app_id in both])
+                self.assertEqual(there, [app_id for step in loaded.steps for app_id in step.apps if app_id in both])
+
     def test_the_one_in_use_shows_as_installed(self) -> None:
         catalog = self.catalog("vi")
         with tempfile.TemporaryDirectory() as tmp:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import re
 import urllib.parse
 from collections.abc import Mapping
@@ -525,13 +526,35 @@ def parse_catalog(data: Mapping[str, object], recipe_dir: Path | None = None) ->
     return Catalog(apps=apps, steps=tuple(steps), categories=tuple(categories))
 
 
-def load_catalog(path: Path = CATALOG_FILE, recipe_dir: Path | None = RECIPE_DIR) -> Catalog:
+def _ubuntu_codename() -> str:
+    """noble for CaramOS 1.x, resolute for 2.x; empty when the computer does not say."""
+
+    try:
+        return platform.freedesktop_os_release().get("UBUNTU_CODENAME", "")
+    except OSError:
+        return ""
+
+
+def _offered_on(data: Mapping[str, object], codename: str) -> Mapping[str, object]:
+    """The catalog without the apps that "only_ubuntu" keeps for another Ubuntu release."""
+
+    gone = {raw.get("id") for raw in data.get("apps") or []
+            if codename and isinstance(raw, Mapping) and raw.get("only_ubuntu", codename) != codename}
+    if not gone:
+        return data
+    return {**data, "apps": [raw for raw in data["apps"] if raw.get("id") not in gone],
+            "steps": [{**raw, "apps": [app_id for app_id in raw.get("apps") or [] if app_id not in gone]}
+                      for raw in data.get("steps") or []]}
+
+
+def load_catalog(path: Path = CATALOG_FILE, recipe_dir: Path | None = RECIPE_DIR, *,
+                 codename: str | None = None) -> Catalog:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise CatalogError(f"cannot read {path}: {exc}") from exc
     _require(isinstance(data, Mapping), f"{path}: not a JSON object")
-    return parse_catalog(data, recipe_dir)
+    return parse_catalog(_offered_on(data, _ubuntu_codename() if codename is None else codename), recipe_dir)
 
 
 def more_apps_url(query: str = "", category: str = "") -> str:

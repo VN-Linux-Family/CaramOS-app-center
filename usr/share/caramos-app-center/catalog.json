@@ -1639,6 +1639,7 @@
       "size_mb": 10,
       "website": "https://veyon.io/",
       "install": {"recipe": "veyon-4-7"},
+      "only_ubuntu": "noble",
       "source": "ubuntu",
       "detect": {"deb": "veyon-service", "file": "/etc/apt/preferences.d/caramos-veyon-4-7.pref"},
       "keywords": {
