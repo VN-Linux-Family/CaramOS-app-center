@@ -1,3 +1,15 @@
+caramos-app-center (1.4.5) noble; urgency=medium
+
+  * Dropbox in the menu opens the Dropbox folder. Dropbox has no window of
+    its own, so a click while it ran showed nothing. The first click still
+    installs it and signs in as before, and a click while no account is
+    signed in opens the sign-in page. A Dropbox installed by an earlier App
+    Center gets this too (ticket H-1291, #125, #126).
+  * Chinese input: the Website button opens the project's own GitHub page.
+    The old address went through a domain in between (#124).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 10:38:40 +0700
+
 caramos-app-center (1.4.4) noble; urgency=medium
 
   * First login on CaramOS 1.6.0: the page that picks the first apps opens
