@@ -52,6 +52,13 @@ class PackagingTests(unittest.TestCase):
         self.assertTrue(helper.is_file() and os.access(helper, os.X_OK))
         self.assertTrue(helper.read_text(encoding="utf-8").startswith("#!/usr/bin/python3 -I\n"))
 
+    def test_an_update_gives_the_installed_dropbox_its_menu_entry(self) -> None:
+        postinst = (ROOT / "debian/postinst").read_text(encoding="utf-8")
+        self.assertIn("/usr/lib/caramos-app-center/caramos-app-center-recipe "
+                      "/usr/share/caramos-app-center/recipes/specs/dropbox.json refresh || true", postinst)
+        self.assertIn("#DEBHELPER#", postinst)
+        subprocess.run(["sh", "-n", str(ROOT / "debian/postinst")], check=True)
+
     def test_launchers(self) -> None:
         menu = (ROOT / "usr/share/applications/caramos-app-center.desktop").read_text(encoding="utf-8")
         autostart = (ROOT / "etc/xdg/autostart/caramos-app-center-first-run.desktop").read_text(encoding="utf-8")

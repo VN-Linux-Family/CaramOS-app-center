@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
 """Run a recipe of the App Center that is a spec file (usr/share/caramos-app-center/recipes/specs/<recipe>.json):
-caramos-app-center-recipe <spec.json> install|remove. Only the App Center's helper runs it, as root."""
+caramos-app-center-recipe <spec.json> install|remove. Only the App Center's helper runs it, as root, and debian/postinst
+(refresh)."""
 
 import sys
 

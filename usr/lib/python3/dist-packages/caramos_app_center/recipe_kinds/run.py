@@ -1,5 +1,7 @@
 """caramos-app-center-recipe <spec.json> install|remove: run a spec recipe (helper.Helper._recipe calls it as root for
-an app whose recipe is a spec). The last line of a failed run says why, for the App Center to show."""
+an app whose recipe is a spec). The last line of a failed run says why, for the App Center to show.
+
+refresh is for the App Center's own update (debian/postinst): the files a spec gained since the app was installed."""
 
 from __future__ import annotations
 
@@ -12,12 +14,12 @@ from . import install, latest
 from .spec import SpecError, load
 from .system import Context, RecipeError
 
-ACTIONS = ("install", "remove")
+ACTIONS = {"install": install.install, "remove": install.remove, "refresh": install.refresh}
 
 
 def main(argv: list[str], ctx: Context | None = None) -> int:
     if len(argv) != 3 or argv[2] not in ACTIONS:
-        print(f"usage: {Path(argv[0]).name} <spec.json> install|remove", file=sys.stderr)
+        print(f"usage: {Path(argv[0]).name} <spec.json> install|remove|refresh", file=sys.stderr)
         return 2
     try:
         spec = load(Path(argv[1]))
@@ -32,9 +34,9 @@ def main(argv: list[str], ctx: Context | None = None) -> int:
         ctx = Context()
     action = argv[2]
     try:
-        (install.install if action == "install" else install.remove)(ctx, spec)
+        ACTIONS[action](ctx, spec)
     except (RecipeError, latest.ReleaseError, OSError, ValueError, urllib.error.URLError) as error:
-        verb = "installed" if action == "install" else "removed"
+        verb = {"install": "installed", "remove": "removed", "refresh": "refreshed"}[action]
         print(f"{spec.name} could not be {verb}: {error}", flush=True)
         return 1
     return 0
