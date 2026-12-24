@@ -1,7 +1,7 @@
 """caramos-app-center-recipe <spec.json> install|remove: run a spec recipe (helper.Helper._recipe calls it as root for
 an app whose recipe is a spec). The last line of a failed run says why, for the App Center to show.
 
-refresh is for the App Center's own update (debian/postinst): the files a spec gained since the app was installed."""
+refresh is for dpkg (debian/postinst): the files of an app installed before, see install.refresh."""
 
 from __future__ import annotations
 
