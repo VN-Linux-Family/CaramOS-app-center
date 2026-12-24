@@ -368,6 +368,7 @@ emoji. Then write the English ones.
 - `needs_apt`: what a recipe installs from the computer's own software sources (`["ttf-mscorefonts-installer"]`,
   `["veyon-service>=4.11"]`). When apt does not have it there, the app has no Install button and its page says why
   (`availability.py`), before any password. The packages of an `apt` entry count without being named.
+  apt is asked on releases newer than noble only: every app of the catalog has to install on noble.
 - `only_ubuntu`: the one Ubuntu release (`"noble"`) an app is shown on (Veyon 4.7).
 - `community: true` (and no `source`) when the build is not the developer's. It also needs a `warning` that says who
   packages it and that the developer does not support it. The page then shows "Bản cộng đồng, không phải của hãng".

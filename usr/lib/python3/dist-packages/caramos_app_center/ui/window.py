@@ -127,11 +127,11 @@ class MainWindow(Adw.ApplicationWindow):
         # The installed packages of the catalog apps' Ubuntu sources (sources.py), read with self.installed.
         self.twin_debs: set[str] = set()
         self._twins_cache: dict[str, list] | None = None
-        # What cannot be installed on this computer (availability.py). While apt is asked, an Install waits for the
-        # answer, before the password (_when_available).
+        # What cannot be installed on this computer (availability.py). While apt is asked, the last Install clicked
+        # waits for the answer, before the password (_when_available).
         self.unavailable: Unavailable = {}
         self._asking_apt = False
-        self._waiting_for_apt: list[Callable[[], None]] = []
+        self._waiting_for_apt: Callable[[], None] | None = None
         self._find_apps_asked = False
         # Installed and Updates, once opened.
         self.installed_view = None
@@ -718,9 +718,10 @@ class MainWindow(Adw.ApplicationWindow):
         self._ask_apt()
 
     def _ask_apt(self) -> None:
-        """What cannot be installed on this computer, from apt's cache, in a thread (availability.ask)."""
+        """What cannot be installed on this computer, from apt's cache, in a thread (availability.ask). Not on CaramOS
+        1.x, where every app can be."""
 
-        if self._asking_apt:
+        if self._asking_apt or not availability.can_lack_apps():
             return
         self._asking_apt = True
         threading.Thread(target=lambda: GLib.idle_add(self._on_availability, availability.ask()), daemon=True).start()
@@ -733,9 +734,9 @@ class MainWindow(Adw.ApplicationWindow):
                 self.search_view.refresh_available()
             if self.wizard is not None and self.stack.get_visible_child_name() == "wizard":
                 self.show_wizard(selection=self.wizard.selection)
-        waiting, self._waiting_for_apt = self._waiting_for_apt, []
-        for install in waiting:
-            install()
+        waiting, self._waiting_for_apt = self._waiting_for_apt, None
+        if waiting is not None:
+            waiting()
         return False
 
     def _when_available(self, app: App, source_key: str, install: Callable[[], None]) -> None:
@@ -743,7 +744,7 @@ class MainWindow(Adw.ApplicationWindow):
         opens the app's page instead, which says why; no password is asked for."""
 
         if self._asking_apt:
-            self._waiting_for_apt.append(lambda: self._when_available(app, source_key, install))
+            self._waiting_for_apt = lambda: self._when_available(app, source_key, install)
         elif (app.id, source_key) not in self.unavailable:
             install()
         else:
@@ -928,7 +929,7 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _install_from_wizard(self, ids: list[str]) -> None:
         if self._asking_apt:
-            self._waiting_for_apt.append(lambda: self._install_from_wizard(ids))
+            self._waiting_for_apt = lambda: self._install_from_wizard(ids)
             return
         ids = [app_id for app_id in ids if (app_id, srcs.OWN) not in self.unavailable]
         if not ids:   # the picker, drawn again, says why

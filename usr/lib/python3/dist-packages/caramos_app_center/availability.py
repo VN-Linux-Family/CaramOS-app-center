@@ -4,8 +4,10 @@ An app is in the catalog of every CaramOS, but its packages may not be in the so
 them from the newer release, or CaramOS's own archive does not have them for it yet. apt's cache says so without root.
 Also an app whose recipe has no address for this computer's Ubuntu release (recipe_kinds.spec.UnknownReleaseError).
 
-The answer is only as good as apt's lists. Without Ubuntu's lists (a computer just installed), or with lists older than
-MAX_AGE_HOURS, nothing is said: the helper reads them again before it installs.
+When in doubt the Install button stays. The answer is only as good as apt's lists, and the helper reads them again before
+it installs. So nothing is said without Ubuntu's lists (a computer just installed) or with lists older than MAX_AGE_HOURS,
+nothing about an app of CaramOS's archive without the list of that archive, and nothing at all on CaramOS 1.x
+(can_lack_apps()).
 
 apt's cache takes a while to open and holds Python's lock meanwhile, so the window asks a child process (ask()).
 """
@@ -16,11 +18,11 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
 
 from . import sources, ubuntu
-from .aptview import apt_lists_age_hours
+from .aptview import CARAMOS_ORIGIN, apt_lists_age_hours
 from .catalog import SPEC_SUBDIR, App, Catalog, CatalogError, data_dir, load_catalog
 
 # Why: the packages are not in the sources of this release; CaramOS's archive has not got them for it yet; the App
@@ -30,11 +32,22 @@ MAX_AGE_HOURS = 7 * 24
 TIMEOUT = 60
 # (the app's id, the key of its source) -> why
 Unavailable = Mapping[tuple[str, str], str]
-# The needs ("name" or "name>=version") that apt cannot install; None when its lists cannot tell.
-Missing = Callable[[Iterable[str]], "set[str] | None"]
+# (needs, ours) -> the needs ("name" or "name>=version") that apt cannot install; None when its lists cannot tell.
+# ours: the needs that come from CaramOS's own archive.
+Missing = Callable[[Iterable[str], Collection[str]], "set[str] | None"]
+# The release the catalog is made for: every app of it installs there.
+CATALOG_RELEASE = "noble"
 
 
-def missing_packages(needs: Iterable[str]) -> set[str] | None:
+def can_lack_apps() -> bool:
+    """Whether it is worth asking on this computer. Not on CaramOS 1.x: a package that apt does not name there means lists
+    that are missing or old, and asking costs a weak computer time and 100 MB while the window opens. Not on a computer
+    that does not name its release either."""
+
+    return ubuntu.codename() not in ("", CATALOG_RELEASE)
+
+
+def missing_packages(needs: Iterable[str], ours: Collection[str] = ()) -> set[str] | None:
     age = apt_lists_age_hours()
     if age is None or age > MAX_AGE_HOURS:
         return None
@@ -51,6 +64,9 @@ def missing_packages(needs: Iterable[str]) -> set[str] | None:
     if not any(file.origin == "Ubuntu" and file.archive == release and file.component == "universe"
                for file in cache.file_list):
         return None
+    # Launchpad did not answer, or apt is reading its lists right now and Ubuntu's came first.
+    if not any(file.origin == CARAMOS_ORIGIN and file.archive == release for file in cache.file_list):
+        needs = [need for need in needs if need not in ours]
 
     def there(need: str) -> bool:
         name, _sep, minimum = need.partition(">=")
@@ -81,15 +97,18 @@ def _knows_address(app: App, spec_dir: Path) -> bool:
 
 def unavailable(catalog: Catalog, spec_dir: Path, missing: Missing = missing_packages) -> dict[tuple[str, str], str]:
     needs: dict[tuple[str, str], tuple[str, ...]] = {}
+    ours: set[str] = set()
     found: dict[tuple[str, str], str] = {}
     for app in catalog.apps.values():
         for source in sources.sources_of(app):
             key, packages = (app.id, source.key), source.app.apt_packages or source.app.needs_apt
             if packages:
                 needs[key] = packages
+                if source.own and app.source == "caramos-package":
+                    ours.update(packages)
             if source.own and app.recipe and not _knows_address(app, spec_dir):
                 found[key] = RELEASE
-    gone = missing(sorted({need for packages in needs.values() for need in packages}))
+    gone = missing(sorted({need for packages in needs.values() for need in packages}), ours)
     for key, packages in needs.items():
         if gone and set(packages) & gone:
             own = key[1] == sources.OWN

@@ -23,9 +23,9 @@ KY_SO, GIMP = CATALOG.app("caramos-ky-so"), CATALOG.app("gimp")
 
 
 def fake_apt(packages: dict[str, list[tuple[str, bool]]], *, candidates: set[str] | None = None,
-             release: str = "resolute", provided: tuple[str, ...] = ()):
+             release: str = "resolute", provided: tuple[str, ...] = (), caramos: str = "resolute"):
     """apt_pkg with these packages: name -> versions (the version, whether a source has it). candidates: the ones apt
-    would install, all of them by default."""
+    would install, all of them by default. caramos: the release of the CaramOS archive's list, "" without one."""
 
     def version(text: str, in_source: bool):
         return types.SimpleNamespace(ver_str=text, file_list=[(types.SimpleNamespace(not_source=not in_source), 0)])
@@ -35,7 +35,9 @@ def fake_apt(packages: dict[str, list[tuple[str, bool]]], *, candidates: set[str
                       for name, versions in packages.items()}
 
     class Cache(dict):
-        file_list = [types.SimpleNamespace(origin="Ubuntu", archive=release, component="universe")]
+        file_list = [types.SimpleNamespace(origin="Ubuntu", archive=release, component="universe")] + [
+            types.SimpleNamespace(origin="LP-PPA-vietnamlinuxfamily-caram-os", archive=name, component="main")
+            for name in (caramos,) if name]
 
     class DepCache:
         def __init__(self, _cache) -> None:
@@ -54,10 +56,10 @@ def fake_apt(packages: dict[str, list[tuple[str, bool]]], *, candidates: set[str
 
 
 class AptTests(unittest.TestCase):
-    def missing(self, apt, needs, *, age: float | None = 1.0, codename: str = "resolute"):
+    def missing(self, apt, needs, *, ours=(), age: float | None = 1.0, codename: str = "resolute"):
         with patch.dict(sys.modules, {"apt_pkg": apt}), patch.object(ubuntu, "codename", lambda: codename), \
                 patch.object(availability, "apt_lists_age_hours", lambda: age):
-            return availability.missing_packages(needs)
+            return availability.missing_packages(needs, ours)
 
     def test_a_package_without_a_candidate_is_missing(self) -> None:
         # Epoptes on Ubuntu 26.04: apt still knows the name, but nothing can be installed.
@@ -85,13 +87,25 @@ class AptTests(unittest.TestCase):
         self.assertIsNone(self.missing(broken, ["vlc"]))
 
 
+    def test_an_app_of_caramos_is_not_missing_without_the_list_of_its_archive(self) -> None:
+        """Launchpad did not answer, or apt reads its lists right now and Ubuntu's came first: the helper reads them
+        again before it installs, so the button stays."""
+
+        needs, ours = ["caramos-ky-so", "epoptes"], {"caramos-ky-so"}
+        for archive in ("", "noble"):
+            with self.subTest(archive):
+                self.assertEqual({"epoptes"}, self.missing(fake_apt({}, caramos=archive), needs, ours=ours))
+        self.assertEqual(set(needs), self.missing(fake_apt({}), needs, ours=ours))
+
+
 class CatalogTests(unittest.TestCase):
     def test_each_source_with_its_reason(self) -> None:
         gone = {"caramos-ky-so", "vlc", "gimp", "veyon-service>=4.11", "ttf-mscorefonts-installer"}
         asked: list[str] = []
 
-        def missing(needs):
+        def missing(needs, ours):
             asked.extend(needs)
+            self.assertEqual({"caramos-ky-so", "caramos-business", "veyon-service>=4.11"}, set(ours))
             return gone
 
         with patch.object(ubuntu, "codename", lambda: "resolute"):
@@ -103,9 +117,17 @@ class CatalogTests(unittest.TestCase):
 
     def test_an_address_for_another_release_only(self) -> None:
         with patch.object(ubuntu, "codename", lambda: "plucky"):
-            found = availability.unavailable(CATALOG, SPECS, lambda _needs: None)
+            found = availability.unavailable(CATALOG, SPECS, lambda _needs, _ours: None)
         self.assertEqual({(name, sources.OWN): RELEASE for name in ("pgadmin4", "mega", "onedrive", "docker", "dropbox")},
                          found)
+
+    def test_only_a_newer_release_is_asked_about(self) -> None:
+        """The catalog is made for noble, where every app of it installs: a package that apt does not name there means
+        lists that are missing or old. Nor is anything said on a computer that does not name its release."""
+
+        for codename, asked in (("noble", False), ("", False), ("resolute", True), ("plucky", True)):
+            with self.subTest(codename), patch.object(ubuntu, "codename", lambda name=codename: name):
+                self.assertEqual(asked, availability.can_lack_apps())
 
     def test_needs_apt_is_checked(self) -> None:
         data = json.loads((base.DATA / "catalog.json").read_text(encoding="utf-8"))
@@ -210,13 +232,26 @@ class WindowTests(base.WindowSearchTests):
             ([app.id for app in apps], action))
 
     def test_an_install_waits_for_the_answer(self) -> None:
+        for click in (lambda: self.window._store_action(CATALOG.app("remmina"), "install"),
+                      lambda: self.window._install_from_wizard(["caramos-ky-so", "remmina"])):
+            self.window._asking_apt = True
+            self.started.clear()
+            click()
+            click()   # nothing is seen to happen yet, so a person clicks again: one install
+            self.assertEqual([], self.started)
+            self.window._on_availability({("caramos-ky-so", sources.OWN): CARAMOS})
+            self.assertEqual([(["remmina"], "install")], self.started)
         self.window._asking_apt = True
-        self.window._store_action(CATALOG.app("remmina"), "install")
-        self.window._install_from_wizard(["caramos-ky-so", "remmina"])
         self.window._install_from_wizard(["caramos-ky-so"])
-        self.assertEqual([], self.started)
         self.window._on_availability({("caramos-ky-so", sources.OWN): CARAMOS})
-        self.assertEqual([(["remmina"], "install"), (["remmina"], "install")], self.started)
+        self.assertEqual([(["remmina"], "install")], self.started)
+
+    def test_on_caramos_1_nothing_is_asked_and_an_install_starts_at_once(self) -> None:
+        with patch.object(ubuntu, "codename", lambda: "noble"), \
+                patch.object(availability, "ask", side_effect=AssertionError("apt was asked")):
+            self.window._ask_apt()
+            self.window._store_action(CATALOG.app("caramos-ky-so"), "install")
+        self.assertEqual([(["caramos-ky-so"], "install")], self.started)
 
     def test_an_app_apt_does_not_have_opens_its_page(self) -> None:
         self.window._on_availability({("remmina", sources.OWN): ARCHIVE, ("gimp", sources.UBUNTU_KEY): ARCHIVE})
