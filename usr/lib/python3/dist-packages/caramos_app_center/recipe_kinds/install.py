@@ -84,13 +84,20 @@ def _finish(ctx: Context, spec: Spec, **state: object) -> None:
 
 
 def refresh(ctx: Context, spec: Spec) -> None:
-    """The files the spec gained since the app was installed, for an app of vendor-apt that is still there. dpkg runs it
-    while it updates the App Center, so nothing is installed here."""
+    """The files of an app installed before, after an update of the App Center or a change of the app outside it
+    (debian/postinst): the ones the spec gained are written, and a menu entry that wins over the package's own goes with
+    that one. dpkg runs it, so nothing is installed here."""
 
     state = read_state(ctx, spec)
-    if not state or not spec.packages or not apt_installed(ctx, spec.packages[0]):
+    if not state:
         return
-    files = write_config_files(ctx, spec, state)
+    own = [Path("/usr/share/applications") / Path(item.path).name for item in spec.files
+           if item.path.startswith("/usr/local/share/applications/")]
+    if all(ctx.path(path).exists() for path in own):
+        files = write_config_files(ctx, spec, state)
+    else:
+        remove_config_files(ctx, spec, state)
+        files = []
     if files != state.get("files", []):
         write_state(ctx, spec, **{**state, "files": files})
 

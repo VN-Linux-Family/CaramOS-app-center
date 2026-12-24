@@ -1,10 +1,19 @@
 #!/bin/sh
 set -e
 
-# A Dropbox installed by an older App Center gets the menu entry that opens its folder. Only files are written; a menu
-# entry is no reason to stop an update.
-if [ "$1" = configure ] && [ -n "$2" ]; then
+# The menu entry that opens the Dropbox folder: a Dropbox installed by an older App Center gets it, and it goes when
+# Dropbox is removed outside the App Center. Only files are written; a menu entry is no reason to stop an update.
+dropbox_entry() {
     /usr/lib/caramos-app-center/caramos-app-center-recipe /usr/share/caramos-app-center/recipes/specs/dropbox.json refresh || true
-fi
+}
+
+case "$1" in
+    configure)
+        if [ -n "$2" ]; then dropbox_entry; fi
+        ;;
+    triggered)
+        dropbox_entry
+        ;;
+esac
 
 #DEBHELPER#

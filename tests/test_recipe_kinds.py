@@ -757,6 +757,8 @@ class VendorAptTests(KindCase):
         # Dropbox has no window: its own menu entry shows nothing while it runs (H-1291). This one opens the folder.
         entry = self.file("/usr/local/share/applications/dropbox.desktop")
         self.assertIn("\nExec=/usr/lib/caramos-app-center/caramos-dropbox %k\n", entry.read_text())
+        # The copy Dropbox makes in ~/.config/autostart is skipped once Dropbox is gone.
+        self.assertIn("\nTryExec=/usr/bin/dropbox\n", entry.read_text())
         install.remove(self.ctx, dropbox)
         self.assertFalse(entry.exists())
         self.assertNotIn("dropbox", self.fake.installed)
@@ -774,7 +776,7 @@ class VendorAptTests(KindCase):
         system.write_state(self.ctx, dropbox, **before)
         self.assertEqual(0, run.main(["recipe", path, "refresh"], self.ctx))
         self.assertFalse(entry.exists(), "the package went without the App Center")
-        self.fake.installed.add("dropbox")
+        self.write("/usr/share/applications/dropbox.desktop", "[Desktop Entry]\nName=Dropbox\n")
         self.assertEqual(0, run.main(["recipe", path, "refresh"], self.ctx))
         self.assertIn("caramos-dropbox", entry.read_text())
         state = system.read_state(self.ctx, dropbox)
@@ -784,11 +786,29 @@ class VendorAptTests(KindCase):
         install.remove(self.ctx, dropbox)
         self.assertFalse(entry.exists())
 
+    def test_the_menu_entry_goes_with_a_dropbox_removed_outside_the_app_center(self):
+        # "Uninstall" of the Start menu, or apt: dpkg tells the App Center that Dropbox's own entry is gone.
+        path, dropbox = str(SPECS / "dropbox.json"), spec.load(SPECS / "dropbox.json")
+        entry = self.file("/usr/local/share/applications/dropbox.desktop")
+        own = self.file("/usr/share/applications/dropbox.desktop")
+        self.write("/usr/share/applications/dropbox.desktop", "[Desktop Entry]\nName=Dropbox\n")
+        system.write_state(self.ctx, dropbox, files=[], needs_added=["python3-gpg"])
+        install.refresh(self.ctx, dropbox)
+        self.assertTrue(entry.exists())
+        own.unlink()
+        self.assertEqual(0, run.main(["recipe", path, "refresh"], self.ctx))
+        self.assertFalse(entry.exists())
+        state = system.read_state(self.ctx, dropbox)
+        self.assertEqual(([], ["python3-gpg"]), (state["files"], state["needs_added"]))
+        self.write("/usr/share/applications/dropbox.desktop", "[Desktop Entry]\nName=Dropbox\n")   # and back with apt
+        install.refresh(self.ctx, dropbox)
+        self.assertTrue(entry.exists())
+
     def test_a_menu_entry_somebody_else_made_stays(self):
         dropbox = spec.load(SPECS / "dropbox.json")
+        self.write("/usr/share/applications/dropbox.desktop", "[Desktop Entry]\nName=Dropbox\n")
         self.write("/usr/local/share/applications/dropbox.desktop", "[Desktop Entry]\nName=Mine\n")
         system.write_state(self.ctx, dropbox, files=[])
-        self.fake.installed.add("dropbox")
         install.refresh(self.ctx, dropbox)
         self.assertIn("Name=Mine", self.file("/usr/local/share/applications/dropbox.desktop").read_text())
         self.assertEqual([], system.read_state(self.ctx, dropbox)["files"])

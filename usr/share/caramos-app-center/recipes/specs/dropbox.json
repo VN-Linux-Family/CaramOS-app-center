@@ -24,7 +24,7 @@
   "files": [
     {
       "path": "/usr/local/share/applications/dropbox.desktop",
-      "content": "[Desktop Entry]\n# Written by the CaramOS App Center. Dropbox has no window: its own entry shows nothing while it runs, this one opens the folder.\nType=Application\nName=Dropbox\nGenericName=File Synchronizer\nComment=Your Dropbox folder, in sync with your account\nComment[vi]=Thư mục Dropbox, đồng bộ với tài khoản của bạn\nExec=/usr/lib/caramos-app-center/caramos-dropbox %k\nIcon=dropbox\nTerminal=false\nCategories=Network;FileTransfer;\nKeywords=file;synchronization;sharing;collaboration;cloud;storage;backup;\nKeywords[vi]=đồng bộ;đám mây;lưu trữ;sao lưu;chia sẻ;\nStartupNotify=false\n"
+      "content": "[Desktop Entry]\n# Written by the CaramOS App Center. Dropbox has no window: its own entry shows nothing while it runs, this one opens the folder.\nType=Application\nName=Dropbox\nGenericName=File Synchronizer\nComment=Your Dropbox folder, in sync with your account\nComment[vi]=Thư mục Dropbox, đồng bộ với tài khoản của bạn\nExec=/usr/lib/caramos-app-center/caramos-dropbox %k\nTryExec=/usr/bin/dropbox\nIcon=dropbox\nTerminal=false\nCategories=Network;FileTransfer;\nKeywords=file;synchronization;sharing;collaboration;cloud;storage;backup;\nKeywords[vi]=đồng bộ;đám mây;lưu trữ;sao lưu;chia sẻ;\nStartupNotify=false\n"
     }
   ]
 }

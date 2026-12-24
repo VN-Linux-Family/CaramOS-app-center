@@ -1,0 +1,2 @@
+# Dropbox was installed, updated or removed, in the App Center or outside it (postinst).
+interest-noawait /usr/share/applications/dropbox.desktop
