@@ -11,12 +11,17 @@
   "source": {
     "path": "/etc/apt/sources.list.d/dropbox.list",
     "uris": "https://linux.dropbox.com/ubuntu",
-    "suites": "noble",
+    "suites": "{ubuntu}",
     "components": "main"
   },
   "packages": [
     "dropbox",
     "nemo-dropbox"
+  ],
+  "purge_needs": {"dropbox": "/usr/bin/apt-key"},
+  "purge": [
+    "/var/lib/update-notifier/user.d/dropbox-restart-required",
+    "/var/lib/update-notifier/user.d/dropbox-start-required"
   ],
   "needs": [
     "python3-gpg"

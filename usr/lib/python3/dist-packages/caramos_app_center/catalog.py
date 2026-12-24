@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import json
 import os
-import platform
 import re
 import urllib.parse
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import ubuntu
 from .i18n import prefers_vietnamese
 from .webapp import HOST_RE, is_allowed
 
@@ -31,6 +31,7 @@ ICON_DIR = DATA_DIR / "icons"
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 FLATPAK_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+){2,}$")
 DEB_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
+NEED_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]+(>=[0-9][A-Za-z0-9.+:~-]*)?$")
 METHODS = ("flatpak", "recipe", "apt", "preinstalled", "web")
 CHOICES = ("single", "multi")
 # What a recipe installs ("source" in catalog.json; the "Nguồn cài" label of ui/common.py source_label): the
@@ -167,6 +168,9 @@ class App:
     # Why the app keeps its own way when the source rule (sources.py) would recommend another one, per language: its
     # page then recommends its own way too, whatever Flathub and apt say (tests/test_source_rule.py).
     keep_source: Mapping[str, str] | None = None
+    # What a recipe installs from the computer's own software sources ("name" or "name>=version"): without it there,
+    # the app has no Install button (availability.py). An apt app's own packages count without being named here.
+    needs_apt: tuple[str, ...] = ()
 
     def remove_note_text(self, environ: Mapping[str, str] | None = None) -> str:
         return localized(self.remove_note, environ) if self.remove_note else ""
@@ -440,6 +444,10 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
     _require(not ubuntu or method in ("flatpak", "recipe"),
              f"{where}: ubuntu is for an app installed from Flathub or by a recipe")
     _require(not set(ubuntu) & set(archive_packages), f"{where}: a package is in ubuntu and archive_packages")
+    needs_apt = raw.get("needs_apt", [])
+    _require(isinstance(needs_apt, list) and all(isinstance(n, str) and NEED_RE.fullmatch(n) for n in needs_apt),
+             f"{where}: needs_apt needs package names, or name>=version")
+    _require(not needs_apt or method == "recipe", f"{where}: needs_apt is for a recipe")
     keep_source = _bilingual(raw, "keep_source", where) if "keep_source" in raw else None
     _require(keep_source is None or bool(alias or ubuntu),
              f"{where}: keep_source is for an app with another source (flathub or ubuntu)")
@@ -473,6 +481,7 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
         archive_packages=tuple(archive_packages),
         ubuntu_packages=tuple(ubuntu),
         keep_source=keep_source,
+        needs_apt=tuple(needs_apt),
     )
 
 
@@ -526,15 +535,6 @@ def parse_catalog(data: Mapping[str, object], recipe_dir: Path | None = None) ->
     return Catalog(apps=apps, steps=tuple(steps), categories=tuple(categories))
 
 
-def _ubuntu_codename() -> str:
-    """noble for CaramOS 1.x, resolute for 2.x; empty when the computer does not say."""
-
-    try:
-        return platform.freedesktop_os_release().get("UBUNTU_CODENAME", "")
-    except OSError:
-        return ""
-
-
 def _offered_on(data: Mapping[str, object], codename: str) -> Mapping[str, object]:
     """The catalog without the apps that "only_ubuntu" keeps for another Ubuntu release."""
 
@@ -554,7 +554,7 @@ def load_catalog(path: Path = CATALOG_FILE, recipe_dir: Path | None = RECIPE_DIR
     except (OSError, ValueError) as exc:
         raise CatalogError(f"cannot read {path}: {exc}") from exc
     _require(isinstance(data, Mapping), f"{path}: not a JSON object")
-    return parse_catalog(_offered_on(data, _ubuntu_codename() if codename is None else codename), recipe_dir)
+    return parse_catalog(_offered_on(data, ubuntu.codename() if codename is None else codename), recipe_dir)
 
 
 def more_apps_url(query: str = "", category: str = "") -> str:

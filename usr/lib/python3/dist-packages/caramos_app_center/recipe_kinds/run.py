@@ -11,7 +11,7 @@ import urllib.error
 from pathlib import Path
 
 from . import install, latest
-from .spec import SpecError, load
+from .spec import SpecError, UnknownReleaseError, load
 from .system import Context, RecipeError
 
 ACTIONS = {"install": install.install, "remove": install.remove, "refresh": install.refresh}
@@ -23,6 +23,9 @@ def main(argv: list[str], ctx: Context | None = None) -> int:
         return 2
     try:
         spec = load(Path(argv[1]))
+    except UnknownReleaseError as error:
+        print(f"Nothing was changed: {error}.", flush=True)
+        return 1
     except SpecError as error:
         print(f"The recipe is broken: {error}", flush=True)
         return 1

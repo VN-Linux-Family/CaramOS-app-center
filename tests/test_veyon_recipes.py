@@ -158,7 +158,7 @@ class CatalogTests(unittest.TestCase):
         environ = {"LANGUAGE": "vi_VN:vi", "LANG": "vi_VN.UTF-8"} if language == "vi" else \
             {"LANGUAGE": "en_US:en", "LANG": "en_US.UTF-8"}
         with patch.dict(os.environ, environ):
-            return load_catalog(DATA / "catalog.json", DATA / "recipes")
+            return load_catalog(DATA / "catalog.json", DATA / "recipes", codename="noble")
 
     def test_two_versions_side_by_side(self) -> None:
         vi, en = self.catalog("vi"), self.catalog("en")

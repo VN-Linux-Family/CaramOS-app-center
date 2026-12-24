@@ -28,13 +28,14 @@ import stat
 import subprocess
 import tarfile
 import zipfile
+from collections.abc import Mapping
 from pathlib import Path
 
 from . import latest
 from .spec import APPS_DIR, COMMAND_DIR, DEB_RE, SPEC_DIR, STATE_DIR, VENDOR_FILE_DIRS, Spec, SpecError, load
 from .system import (APT_GET, MARK, Context, RecipeError, apt_get, apt_installed, check_key, check_sha256, check_sha512,
-                     forget_state, install_needs, is_ours, key_in_use, read_state, remove_config_files, remove_launcher,
-                     remove_path, same_uri, set_debconf, sources_with, write_config_files, write_file, write_launcher,
+                     dpkg_knows, forget_state, install_needs, is_ours, key_in_use, read_state, remove_config_files,
+                     remove_launcher, remove_path, same_uri, set_debconf, sources_with, write_config_files, write_file, write_launcher,
                      write_state)
 
 APPIMAGE_MIN_BYTES = 1024 * 1024
@@ -179,10 +180,21 @@ def _remove_vendor_files(ctx: Context, spec: Spec, uri: str = "") -> None:
         ctx.say(f"Deleted {name}")
 
 
-def _purge_packages(ctx: Context, packages: tuple[str, ...], name: str) -> None:
+def _purge_packages(ctx: Context, packages: tuple[str, ...], name: str, needs: Mapping[str, str] | None = None) -> None:
+    """needs: the spec's purge_needs. A package whose script lacks its program here is removed as usual, which its
+    script can do, and then cleared without the script. One that an older App Center left half removed goes too."""
+
     installed = [package for package in packages if apt_installed(ctx, package)]
+    stuck = [package for package, program in (needs or {}).items()
+             if not ctx.path(program).exists() and (package in installed or dpkg_knows(ctx, package))]
+    if stuck:
+        if installed:
+            apt_get(ctx, ["remove", "-y", "--", *installed], f"apt-get could not remove {name}", 5, 60)
+        for package in stuck:
+            ctx.path(f"/var/lib/dpkg/info/{package}.postrm").unlink(missing_ok=True)
+        installed = [*installed, *(package for package in stuck if package not in installed)]
     if installed:
-        apt_get(ctx, ["purge", "-y", "--", *installed], f"apt-get could not remove {name}", 5, 90)
+        apt_get(ctx, ["purge", "-y", "--", *installed], f"apt-get could not remove {name}", 60 if stuck else 5, 90)
 
 
 # --- vendor-apt
@@ -290,7 +302,7 @@ def install_vendor_apt(ctx: Context, spec: Spec) -> None:
 
 def remove_vendor_apt(ctx: Context, spec: Spec) -> None:
     assert spec.source is not None
-    _purge_packages(ctx, spec.packages, spec.name)
+    _purge_packages(ctx, spec.packages, spec.name, spec.purge_needs)
     _forget_repository(ctx, spec)
     _remove_vendor_files(ctx, spec, spec.source.uris)
     _forget(ctx, spec)

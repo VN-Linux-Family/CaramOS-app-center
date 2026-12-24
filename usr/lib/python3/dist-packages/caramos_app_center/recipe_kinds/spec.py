@@ -23,6 +23,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .. import ubuntu
+
 SPEC_DIR = Path("/usr/share/caramos-app-center/recipes/specs")
 APPS_DIR = Path("/opt/caramos-apps")
 STATE_DIR = Path("/var/lib/caramos-app-center/recipes")
@@ -38,7 +40,7 @@ SOURCE_OF_KIND = {"vendor-apt": "vendor-apt", "vendor-deb": "vendor-deb", "appim
 # The keys each kind takes, besides kind, name and the common ones.
 COMMON_KEYS = {"kind", "name", "launcher", "purge", "files", "needs"}
 KIND_KEYS = {
-    "vendor-apt": {"key", "source", "packages", "debconf", "vendor_files"},
+    "vendor-apt": {"key", "source", "packages", "debconf", "vendor_files", "purge_needs"},
     "vendor-deb": {"download", "package", "debconf", "vendor_files"},
     "appimage": {"download", "file", "apparmor", "env"},
     "archive": {"download", "check", "commands", "env", "apparmor", "service", "executable"},
@@ -94,6 +96,10 @@ SERVICE_ARGS_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._=:-]{0,40}( [A-Za-z0-9][A
 
 class SpecError(ValueError):
     """A spec that is not exactly what docs/recipes.md allows."""
+
+
+class UnknownReleaseError(SpecError):
+    """The spec's addresses name the Ubuntu release, and the App Center does not know this computer's."""
 
 
 def _need(condition: object, message: str) -> None:
@@ -261,6 +267,9 @@ class Spec:
     source: AptSource | None = None
     packages: tuple[str, ...] = ()
     debconf: tuple[str, ...] = ()
+    # Package -> the program its removal script cannot do without (Dropbox: apt-key, which Ubuntu 26.04 no longer has).
+    # Where the program is missing, the package is cleared without that script (install._purge_packages).
+    purge_needs: Mapping[str, str] = field(default_factory=dict)
     vendor_files: tuple[str, ...] = ()
     # vendor-deb, appimage, archive, cli
     download: Download | None = None
@@ -577,6 +586,13 @@ def parse(recipe: str, raw: object) -> Spec:
                                            re.compile(r"^(amd64|all)$")))
         values["packages"] = _list(raw["packages"], f"{where}.packages", DEB_RE)
         _need(key_path != path, f"{where}: the key and the source are two files")
+        if "purge_needs" in raw:
+            needs = raw["purge_needs"]
+            _need(isinstance(needs, Mapping) and needs and set(needs) <= set(values["packages"]),
+                  f"{where}.purge_needs must be an object with some of its packages")
+            assert isinstance(needs, Mapping)
+            values["purge_needs"] = {package: _abs_path(program, f"{where}.purge_needs.{package}", ("/usr/bin/",))
+                                     for package, program in needs.items()}
     if kind == "vendor-deb":
         values["package"] = _text(raw["package"], f"{where}.package", DEB_RE)
     if kind in ("vendor-apt", "vendor-deb"):
@@ -654,15 +670,39 @@ def parse(recipe: str, raw: object) -> Spec:
     return spec
 
 
-def load(path: Path) -> Spec:
-    """The spec in a file; its name (without .json) is the recipe's."""
+# The addresses that may name the Ubuntu release: {ubuntu} is its name (noble), {ubuntu_number} its number (24.04).
+RELEASE_FIELDS = (("key", "url"), ("source", "uris"), ("source", "suites"), ("download", "url"))
+
+
+def for_release(raw: object, codename: str) -> object:
+    """The spec's JSON with the release filled into RELEASE_FIELDS; anywhere else parse() refuses the braces or keeps
+    them as they are."""
+
+    if not isinstance(raw, Mapping):
+        return raw
+    filled = dict(raw)
+    for block, name in RELEASE_FIELDS:
+        values = filled.get(block)
+        if not isinstance(values, Mapping) or "{ubuntu" not in str(values.get(name)):
+            continue
+        try:
+            number = ubuntu.number(codename)
+        except ubuntu.UnknownRelease as error:
+            raise UnknownReleaseError(str(error)) from error
+        text = str(values[name]).replace("{ubuntu}", codename).replace("{ubuntu_number}", number)
+        filled[block] = {**values, name: text}
+    return filled
+
+
+def load(path: Path, *, codename: str | None = None) -> Spec:
+    """The spec in a file, for this computer's Ubuntu release; its name (without .json) is the recipe's."""
 
     _need(path.suffix == ".json", f"{path} is not a .json file")
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise SpecError(f"cannot read {path}: {exc}") from exc
-    return parse(path.stem, raw)
+    return parse(path.stem, for_release(raw, ubuntu.codename() if codename is None else codename))
 
 
 def spec_file(recipe: str, spec_dir: Path = SPEC_DIR) -> Path:

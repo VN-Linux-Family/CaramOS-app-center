@@ -17,6 +17,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime
@@ -28,8 +29,9 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from ..i18n import _, ngettext, ui_language
 
 from .. import sources as srcs
-from .. import (app_launchers, app_logs, app_reports, apt_apps, firstrun, flatpak_ops, links, local_files,
+from .. import (app_launchers, app_logs, app_reports, apt_apps, availability, firstrun, flatpak_ops, links, local_files,
                local_install, malloc_tuning, problem, session_env, updates, windows_files)
+from ..availability import Unavailable
 from ..catalog import App, Catalog, apt_app, data_dir, flathub_app
 from .. import detect
 from ..detect import flatpak_app_installed, flatpak_runtime_installed, installed_apps, installed_flatpaks
@@ -125,6 +127,11 @@ class MainWindow(Adw.ApplicationWindow):
         # The installed packages of the catalog apps' Ubuntu sources (sources.py), read with self.installed.
         self.twin_debs: set[str] = set()
         self._twins_cache: dict[str, list] | None = None
+        # What cannot be installed on this computer (availability.py). While apt is asked, an Install waits for the
+        # answer, before the password (_when_available).
+        self.unavailable: Unavailable = {}
+        self._asking_apt = False
+        self._waiting_for_apt: list[Callable[[], None]] = []
         self._find_apps_asked = False
         # Installed and Updates, once opened.
         self.installed_view = None
@@ -488,7 +495,8 @@ class MainWindow(Adw.ApplicationWindow):
                                                                             lang=ui_language()),
                                       on_ask=self.ask_for_app, launcher_of=self.catalog_launcher,
                                       on_page_closed=self._link_page_closed, wait_until_shown=True,
-                                      on_source_action=self._source_action, twin_debs=lambda: self.twin_debs)
+                                      on_source_action=self._source_action, twin_debs=lambda: self.twin_debs,
+                                      unavailable=lambda: self.unavailable)
         # Reviews on the pages of apps (ui/reviews.py), with the window's account and Report this app.
         self.search_view.reviews = ReviewsHub(account=self.account, catalog=self.catalog, api=api,
                                               reporter=self.reporter)
@@ -647,6 +655,8 @@ class MainWindow(Adw.ApplicationWindow):
 
         background(lambda: (installed_apps(self.catalog), self._read_twin_debs()), done)
         self._refresh_flatpaks()
+        if self.unavailable:
+            self._ask_apt()   # "Check for updates" reads apt's lists again
 
     def _open_system_updates(self) -> None:
         """View on the System parts row of Installed's "Updates available": the Updates page's System parts page."""
@@ -705,6 +715,40 @@ class MainWindow(Adw.ApplicationWindow):
             GLib.idle_add(self._on_detected, installed)
 
         threading.Thread(target=work, daemon=True).start()
+        self._ask_apt()
+
+    def _ask_apt(self) -> None:
+        """What cannot be installed on this computer, from apt's cache, in a thread (availability.ask)."""
+
+        if self._asking_apt:
+            return
+        self._asking_apt = True
+        threading.Thread(target=lambda: GLib.idle_add(self._on_availability, availability.ask()), daemon=True).start()
+
+    def _on_availability(self, found: Unavailable) -> bool:
+        self._asking_apt = False
+        if found != self.unavailable:
+            self.unavailable = found
+            if self.search_view is not None:
+                self.search_view.refresh_available()
+            if self.wizard is not None and self.stack.get_visible_child_name() == "wizard":
+                self.show_wizard(selection=self.wizard.selection)
+        waiting, self._waiting_for_apt = self._waiting_for_apt, []
+        for install in waiting:
+            install()
+        return False
+
+    def _when_available(self, app: App, source_key: str, install: Callable[[], None]) -> None:
+        """An Install button: install() once apt has said that this source of the app can be installed. One that cannot
+        opens the app's page instead, which says why; no password is asked for."""
+
+        if self._asking_apt:
+            self._waiting_for_apt.append(lambda: self._when_available(app, source_key, install))
+        elif (app.id, source_key) not in self.unavailable:
+            install()
+        else:
+            self.show_section("search")
+            self.search_view.open_catalog_app(app)
 
     def _on_detected(self, installed: set[str]) -> bool:
         self.installed = installed
@@ -749,7 +793,9 @@ class MainWindow(Adw.ApplicationWindow):
                                  on_remove=self._remove_from_wizard, on_finish=self._finish_wizard,
                                  on_later=self.close if self.first_run else None, selection=selection,
                                  agreed=self.agreed, memory=self.picker_memory, on_find=self._find_apps,
-                                 expanded=expanded)
+                                 expanded=expanded,
+                                 unavailable={app_id: why for (app_id, key), why in self.unavailable.items()
+                                              if key == srcs.OWN})
         self.wizard.connect("map", self._on_picker_map)
         self._set_page("wizard", self.wizard)
 
@@ -854,6 +900,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.flatpaks = flatpaks
             self.twin_debs = twin_debs
             self._installed_changed()
+            if self.unavailable and not self.hidden_install:
+                self._ask_apt()   # the run may have read newer lists
             if self.hidden_install:
                 self._notify_and_quit(results)
             else:
@@ -879,6 +927,12 @@ class MainWindow(Adw.ApplicationWindow):
         threading.Thread(target=work, daemon=True).start()
 
     def _install_from_wizard(self, ids: list[str]) -> None:
+        if self._asking_apt:
+            self._waiting_for_apt.append(lambda: self._install_from_wizard(ids))
+            return
+        ids = [app_id for app_id in ids if (app_id, srcs.OWN) not in self.unavailable]
+        if not ids:   # the picker, drawn again, says why
+            return
         apps = [self.catalog.app(app_id) for app_id in ids]
 
         def after(results: Results | None) -> None:
@@ -1090,7 +1144,8 @@ class MainWindow(Adw.ApplicationWindow):
         if not recommended.own:   # a tile's Install: the source its page recommends when nothing more is known
             self._source_action(app, recommended, "install", None)
             return
-        self._ask_then_install(app, lambda: self._start_install([app], action, after, stay=True))
+        self._when_available(app, srcs.OWN, lambda: self._ask_then_install(
+            app, lambda: self._start_install([app], action, after, stay=True)))
 
     def _source_action(self, app: App, source: srcs.Source, action: str, old: srcs.Source | None) -> None:
         """Install, Open or Remove of one source of a catalog app (its page's "Where to install from"), or "switch":
@@ -1098,7 +1153,7 @@ class MainWindow(Adw.ApplicationWindow):
         _store_action; the Flathub source like an app of Flathub, the Ubuntu one like an app of Ubuntu's archive."""
 
         if action == "switch" and old is not None:
-            self._confirm_switch(app, source, old)
+            self._when_available(app, source.key, lambda: self._confirm_switch(app, source, old))
             return
         if source.own:
             self._store_action(app, action)
@@ -1119,7 +1174,7 @@ class MainWindow(Adw.ApplicationWindow):
         if action == "remove":
             self._confirm_remove(twin, run)
         else:
-            run()
+            self._when_available(app, source.key, run)
 
     def _source_runner(self, app: App, source: srcs.Source, action: str, after):
         """What starts the install or removal of one source, without asking: the catalog's way with its own steps,

@@ -71,7 +71,8 @@ class Temp(GtkCase):
 
         for expander in self.widgets(dialog.get_extra_child(), self.Adw.ExpanderRow):
             expander.set_expanded(True)
-        texts = self.labels(dialog.get_extra_child())
+        # get_text, what a person reads: with libadwaita 1.9 get_label of a row is the text with its markup.
+        texts = [label.get_text() for label in self.widgets(dialog.get_extra_child(), self.Gtk.Label)]
         for row in self.widgets(dialog.get_extra_child(), self.Adw.PreferencesRow):
             texts += [row.get_title()] + ([row.get_subtitle()] if hasattr(row, "get_subtitle") and row.get_subtitle()
                                           else [])

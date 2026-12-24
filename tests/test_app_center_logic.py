@@ -22,7 +22,7 @@ from caramos_app_center.plan import FLATPAK_RUNTIME_MB, default_selection, forma
 
 ROOT = Path(__file__).parents[1]
 DATA = ROOT / "usr/share/caramos-app-center"
-CATALOG = load_catalog(DATA / "catalog.json", DATA / "recipes")
+CATALOG = load_catalog(DATA / "catalog.json", DATA / "recipes", codename="noble")
 
 
 def fake_runner(flatpaks: str = "", dpkg: str = ""):

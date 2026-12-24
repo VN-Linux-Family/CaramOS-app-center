@@ -13,7 +13,7 @@ from gi.repository import Gtk
 from ..i18n import _
 
 from ..catalog import App
-from .common import app_icon, label, secondary, size_text, themed_image
+from .common import app_icon, label, secondary, size_text, themed_image, unavailable_status
 
 ICON_SIZE = 40
 
@@ -66,22 +66,25 @@ class ChoiceRow(Gtk.ListBoxRow):
     Activating the row ticks it; the info button shows what the app is good at and what to know."""
 
     def __init__(self, app: App, *, single: bool, group: Gtk.CheckButton | None, active: bool,
-                 on_info: Callable[[App], None], check_sizes: Gtk.SizeGroup) -> None:
-        super().__init__(activatable=True)
+                 on_info: Callable[[App], None], check_sizes: Gtk.SizeGroup, unavailable: bool = False) -> None:
+        """unavailable: the app cannot be installed on this computer, so it cannot be ticked; its details say why."""
+
+        super().__init__(activatable=not unavailable)
         self.app = app
         self.single = single
         self.add_css_class("app-row")
         self.check = Gtk.CheckButton(valign=Gtk.Align.CENTER)
         if group is not None:
             self.check.set_group(group)
-        self.check.set_active(active)
+        self.check.set_active(active and not unavailable)
+        self.check.set_sensitive(not unavailable)
         self.check.update_property([Gtk.AccessibleProperty.LABEL], [app.name])
         check_sizes.add_widget(self.check)
         box = _row_box()
         box.append(self.check)
         box.append(app_icon(app, ICON_SIZE))
         box.append(_text_column(app, one_line=False))
-        box.append(_status_text(size_text(app)))
+        box.append(unavailable_status() if unavailable else _status_text(size_text(app)))
         info = Gtk.Button(valign=Gtk.Align.CENTER, tooltip_text=_("More about %s") % app.name)
         info.set_child(themed_image("info-outline-symbolic", "dialog-information-symbolic"))
         info.add_css_class("flat")

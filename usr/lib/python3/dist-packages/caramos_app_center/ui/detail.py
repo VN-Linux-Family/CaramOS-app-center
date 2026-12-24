@@ -12,17 +12,19 @@ from gi.repository import Adw, Gtk
 from ..i18n import _
 
 from ..catalog import App
-from .common import (app_icon, boxed_list, label, open_uri, page_box, page_title, scrolled, secondary, section,
-                     source_sentence, themed_image)
+from .common import (app_icon, boxed_list, label, open_uri, page_box, page_title, paragraph, scrolled, secondary, section,
+                     source_sentence, themed_image, unavailable_text)
 
 
 def detail_content(app: App, action: Gtk.Widget | None = None,
                    on_report: Callable[[], None] | None = None, rating: Gtk.Widget | None = None,
-                   reviews: Gtk.Widget | None = None, sources: Gtk.Widget | None = None) -> Gtk.Box:
+                   reviews: Gtk.Widget | None = None, sources: Gtk.Widget | None = None,
+                   notice: Gtk.Widget | None = None) -> Gtk.Box:
     """The details as a page column; action (install or remove) goes at the right of the app's name. rating and
     reviews (ui/reviews.py): the stars under the source, and the Reviews section above Report this app. sources: the
     "Where to install from" section of an app with more than one source (source_choice.py), under the name; its rows
-    say where each one comes from, so the line under the summary does not."""
+    say where each one comes from, so the line under the summary does not. notice: why the app cannot be installed
+    here, under its name."""
 
     box = page_box()
     header = Gtk.Box(spacing=16)
@@ -41,6 +43,8 @@ def detail_content(app: App, action: Gtk.Widget | None = None,
         action.set_valign(Gtk.Align.CENTER)
         header.append(action)
     box.append(header)
+    if notice is not None:
+        box.append(notice)
     if sources is not None:
         box.append(sources)
     box.append(section(_("Strengths"), _sentences(app.pros_list())))
@@ -91,14 +95,15 @@ def website_list(url: str) -> Gtk.ListBox:
     return listbox
 
 
-def detail_dialog(app: App) -> Adw.Dialog:
-    """The details in a dialog, for the first-run picker."""
+def detail_dialog(app: App, why: str = "") -> Adw.Dialog:
+    """The details in a dialog, for the first-run picker. why: the app cannot be installed here (availability.py)."""
 
     dialog = Adw.Dialog(title=app.name, content_width=560)
     view = Adw.ToolbarView()
     header = Adw.HeaderBar(show_title=False)
     view.add_top_bar(header)
-    content = scrolled(detail_content(app))
+    notice = paragraph(label(unavailable_text(app.name, why), "paragraph")) if why else None
+    content = scrolled(detail_content(app, notice=notice))
     content.set_propagate_natural_height(True)
     view.set_content(content)
     dialog.set_child(view)

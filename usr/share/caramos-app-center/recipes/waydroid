@@ -51,8 +51,9 @@ KEYRING = Path("/etc/apt/keyrings/waydroid.gpg")
 SOURCE = Path("/etc/apt/sources.list.d/waydroid.list")
 OLD_KEYRING = Path("/usr/share/keyrings/waydroid.gpg")
 REPOSITORY = "https://repo.waydro.id/"
-# CaramOS 1.5 is Ubuntu 24.04.
-SUITE = "noble"
+# The repository has a folder for each Ubuntu release: noble on CaramOS 1.x, resolute on 2.x (python3-gbinder is built
+# for one Python). Another release is refused, not guessed.
+SUITES = ("noble", "resolute")
 PACKAGE = "caramos-waydroid"
 PACKAGE_VERSION = "1.0"
 # Waydroid and what only its repository has; the ones the install added go again with it.
@@ -132,8 +133,16 @@ def in_virtual_machine() -> bool:
 
 # --- key and repository ----------------------------------------------------------------------------------------------
 
+def suite() -> str:
+    codename = platform.freedesktop_os_release().get("UBUNTU_CODENAME", "")
+    if codename not in SUITES:
+        raise RuntimeError("the App Center does not know Waydroid's download address for this version of CaramOS "
+                           f"(Ubuntu {codename or 'without a name'}) yet")
+    return codename
+
+
 def source_line() -> str:
-    return f"deb [arch=amd64 signed-by={KEYRING}] {REPOSITORY} {SUITE} main\n"
+    return f"deb [arch=amd64 signed-by={KEYRING}] {REPOSITORY} {suite()} main\n"
 
 
 def fetch(url: str, limit: int) -> bytes:
@@ -454,12 +463,13 @@ def install() -> None:
     state = load_state()
     progress(1)
     check_computer((IMAGES / "system.img").is_file() and (IMAGES / "vendor.img").is_file())
+    source = source_line()   # before anything is written: another Ubuntu release stops here
     key = fetch(KEY_URL, KEY_MAX_BYTES)
     check_key(key)
     say("The signing key is Waydroid's")
     before = installed_packages(REPOSITORY_PACKAGES)
     write_file(KEYRING, key)
-    write_file(SOURCE, source_line().encode())
+    write_file(SOURCE, source.encode())
     work = Path(tempfile.mkdtemp(prefix="caramos-app-center-waydroid.", dir=WORK_PARENT))
     try:
         try:

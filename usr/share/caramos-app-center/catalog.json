@@ -679,8 +679,8 @@
       "icon": "webex.png",
       "summary": {"vi": "Họp video và nhắn tin của Cisco, cho công ty dùng Webex", "en": "Cisco's video meetings and messaging, for companies on Webex"},
       "pros": {
-        "vi": ["Vào cuộc họp Webex của công ty, đối tác bằng app, chia sẻ màn hình, nhắn tin", "Gói miễn phí cho họp không giới hạn số lần", "Bản chính hãng, Cisco làm sẵn cho Ubuntu 24.04"],
-        "en": ["Join your company's or partners' Webex meetings in the app, share your screen, send messages", "The free plan has unlimited meetings", "The official build, made by Cisco for Ubuntu 24.04"]
+        "vi": ["Vào cuộc họp Webex của công ty, đối tác bằng app, chia sẻ màn hình, nhắn tin", "Gói miễn phí cho họp không giới hạn số lần", "Bản chính thức, do Cisco làm cho Ubuntu"],
+        "en": ["Join your company's or partners' Webex meetings in the app, share your screen, send messages", "The free plan has unlimited meetings", "The official build, made by Cisco for Ubuntu"]
       },
       "cons": {
         "vi": ["Gói miễn phí: mỗi cuộc họp tối đa 40 phút và 100 người", "Bản Linux không cho người khác điều khiển máy từ xa", "App Center không tự cập nhật Webex", "Cài xong chiếm khoảng {size}; mã nguồn đóng"],
@@ -892,8 +892,9 @@
         "en": ["Does not include Calibri or Cambria (newer Office fonts)"]
       },
       "size_mb": 10,
-      "website": "https://packages.ubuntu.com/noble/ttf-mscorefonts-installer",
+      "website": "https://packages.ubuntu.com/ttf-mscorefonts-installer",
       "install": {"recipe": "ms-fonts"},
+      "needs_apt": ["ttf-mscorefonts-installer"],
       "source": "ubuntu",
       "detect": {"deb": "ttf-mscorefonts-installer"},
       "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Microsoft. Được dùng, không được bán lại.", "en": "Free of charge but closed source, under Microsoft's terms. They may be used, not resold."}},
@@ -1611,6 +1612,7 @@
       "size_mb": 15,
       "website": "https://veyon.io/",
       "install": {"recipe": "veyon-4-11"},
+      "needs_apt": ["veyon-service>=4.11"],
       "source": "caramos-package",
       "detect": {"deb": "veyon-service", "not_file": "/etc/apt/preferences.d/caramos-veyon-4-7.pref"},
       "keywords": {
@@ -2878,8 +2880,8 @@
       "icon": "docker.png",
       "summary": {"vi": "Chạy phần mềm trong container: Docker Engine, lệnh docker và Docker Compose", "en": "Run software in containers: Docker Engine, the docker command and Docker Compose"},
       "pros": {
-        "vi": ["Bản chính thức từ kho phần mềm của Docker cho Ubuntu 24.04, cập nhật cùng hệ thống", "Có sẵn docker compose và docker buildx: đúng những phần hướng dẫn của Docker cài", "Mã nguồn mở, miễn phí, kể cả trong công ty"],
-        "en": ["Docker's official build from its software archive for Ubuntu 24.04, updated with the system", "Comes with docker compose and docker buildx: what Docker's install guide installs", "Free and open source, also in companies"]
+        "vi": ["Bản chính thức từ kho phần mềm của Docker cho Ubuntu, cập nhật cùng hệ thống", "Có sẵn docker compose và docker buildx: đúng những phần hướng dẫn của Docker cài", "Mã nguồn mở, miễn phí, kể cả trong công ty"],
+        "en": ["Docker's official build from its software archive for Ubuntu, updated with the system", "Comes with docker compose and docker buildx: what Docker's install guide installs", "Free and open source, also in companies"]
       },
       "cons": {
         "vi": ["Chỉ có lệnh trong Terminal, không có cửa sổ hay biểu tượng trong menu", "Lúc đầu phải gõ sudo trước lệnh docker. Muốn bỏ sudo: mở Terminal, gõ sudo usermod -aG docker $USER, rồi đăng xuất và đăng nhập lại. Người trong nhóm docker có quyền ngang root trên máy", "Cổng mà container mở ra ngoài đi thẳng qua tường lửa ufw", "Docker không chính thức hỗ trợ các bản dựa trên Ubuntu như Linux Mint và CaramOS, dù thường vẫn chạy được"],

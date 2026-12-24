@@ -1782,7 +1782,7 @@ class WindowSearchTests(GtkCase):
         super().setUpClass()
         from gi.repository import Adw, Gio
 
-        cls.application = Adw.Application(application_id=f"net.vietnamlinuxfamily.CaramOSAppCenterSearch{os.getpid()}",
+        cls.application = Adw.Application(application_id=f"net.vietnamlinuxfamily.{cls.__name__}{os.getpid()}",
                                           flags=Gio.ApplicationFlags.NON_UNIQUE)
         cls.application.register(None)
 

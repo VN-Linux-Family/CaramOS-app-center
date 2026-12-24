@@ -2,6 +2,7 @@
 folder of their own, with fake commands and a fake network (docs/recipes.md)."""
 
 import base64
+import contextlib
 import gzip
 import hashlib
 import io
@@ -15,8 +16,9 @@ import unittest
 import zipfile
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
-from caramos_app_center import recipe_updates, rowmodel, updates
+from caramos_app_center import recipe_updates, rowmodel, ubuntu, updates
 from caramos_app_center.catalog import RECIPE_SOURCES, load_catalog
 from caramos_app_center.model import Entry, Kind, Origin, Tab, UpdateInfo
 from caramos_app_center.recipe_kinds import install, latest, run, spec, system
@@ -26,6 +28,14 @@ ROOT = Path(__file__).parents[1]
 DATA = ROOT / "usr/share/caramos-app-center"
 SPECS = DATA / "recipes" / "specs"
 CATALOG = DATA / "catalog.json"
+
+
+def setUpModule():
+    """A CaramOS 1.x computer, wherever the tests run; ReleaseTests name the release themselves."""
+
+    noble = patch.object(ubuntu, "codename", lambda: "noble")
+    noble.start()
+    unittest.addModuleCleanup(noble.stop)
 
 
 def raw_spec(name):
@@ -70,6 +80,8 @@ class FakeSystem:
     def __init__(self, root):
         self.root = root
         self.installed = set()
+        self.leftover = set()      # removed, not purged
+        self.needs_apt_key = ()    # packages whose postrm stops a purge without apt-key (Dropbox)
         self.calls = []
         self.deb_fields = {}
         self.on_install = None
@@ -89,7 +101,8 @@ class FakeSystem:
         if program in self.fail:
             return system.Done(100, "")
         if program == "dpkg-query":
-            return system.Done(0 if args[-1] in self.installed else 1, "installed" if args[-1] in self.installed else "")
+            known = "installed" if args[-1] in self.installed else "config-files" if args[-1] in self.leftover else ""
+            return system.Done(0 if known else 1, known)
         if program == "dpkg-deb":
             return system.Done(0, "".join(f"{k}: {v}\n" for k, v in self.deb_fields.items()))
         if program == "apt-get":
@@ -108,9 +121,18 @@ class FakeSystem:
                     self.installed.add(self.deb_fields.get("Package", name) if name.endswith(".deb") else name)
                 if self.on_install:
                     self.on_install(names)
+            elif "remove" in words:
+                for name in args[args.index("--") + 1:]:
+                    self.installed.discard(name)
+                    self.leftover.add(name)
             elif "purge" in words:
                 for name in args[args.index("--") + 1:]:
                     self.installed.discard(name)
+                    if (name in self.needs_apt_key and not (Path(self.root) / "usr/bin/apt-key").exists()
+                            and (Path(self.root) / f"var/lib/dpkg/info/{name}.postrm").exists()):
+                        self.leftover.add(name)
+                        return system.Done(100)
+                    self.leftover.discard(name)
             if on_line:
                 on_line("pmstatus:x:50.0:Installing")
             return system.Done(0)
@@ -766,6 +788,59 @@ class VendorAptTests(KindCase):
         self.assertIn("python3-gpg", self.fake.installed)   # a need stays
         self.assertFalse(self.file("/etc/apt/sources.list.d/dropbox.list").exists())
 
+    def dropbox_installed(self):
+        """Dropbox as its package leaves it, with the script that stops a purge where apt-key is missing."""
+
+        dropbox = spec.load(SPECS / "dropbox.json", codename="resolute")
+        self.fake.needs_apt_key = ("dropbox",)
+        key = b"-----BEGIN PGP PUBLIC KEY BLOCK-----\ndropbox\n"
+        self.fetch.data_by_url[dropbox.key.url] = key
+        self.keys[key] = list(dropbox.key.fingerprints)
+        install.install(self.ctx, dropbox)
+        for name in ("dropbox", "nemo-dropbox"):
+            self.write(f"/var/lib/dpkg/info/{name}.postrm", "#!/bin/sh\n")
+        self.write("/var/lib/update-notifier/user.d/dropbox-start-required", "Name: Dropbox Start Required\n")
+        return dropbox
+
+    def nothing_of_dropbox_is_left(self):
+        self.assertFalse({"dropbox", "nemo-dropbox"} & (self.fake.installed | self.fake.leftover))
+        for path in ("/etc/apt/sources.list.d/dropbox.list", "/etc/apt/keyrings/dropbox.asc",
+                     "/usr/local/share/applications/dropbox.desktop", "/var/lib/caramos-app-center/recipes/dropbox.json",
+                     "/var/lib/update-notifier/user.d/dropbox-start-required"):
+            self.assertFalse(self.file(path).exists(), path)
+
+    def test_dropbox_goes_whole_where_ubuntu_has_no_apt_key(self):
+        # Ubuntu 26.04: the package's postrm stops at `which apt-key` when it is purged, and dropbox stayed half removed.
+        dropbox = self.dropbox_installed()
+        install.remove(self.ctx, dropbox)
+        self.nothing_of_dropbox_is_left()
+        self.assertEqual(["remove", "purge"], [next(w for w in call if w in ("remove", "purge"))
+                                               for call in self.fake.ran("apt-get") if {"remove", "purge"} & set(call)])
+        self.assertTrue(self.file("/var/lib/dpkg/info/nemo-dropbox.postrm").exists(), "only Dropbox's own script")
+
+    def test_dropbox_is_purged_as_before_where_apt_key_is(self):
+        dropbox = self.dropbox_installed()
+        self.write("/usr/bin/apt-key", "#!/bin/sh\n")
+        install.remove(self.ctx, dropbox)
+        self.nothing_of_dropbox_is_left()
+        self.assertEqual([], self.fake.ran("apt-get", "remove"))
+        self.assertTrue(self.file("/var/lib/dpkg/info/dropbox.postrm").exists())
+
+    def test_a_dropbox_left_half_removed_goes_too(self):
+        dropbox = self.dropbox_installed()
+        self.fake.installed -= {"dropbox", "nemo-dropbox"}
+        self.fake.leftover.add("dropbox")
+        install.remove(self.ctx, dropbox)
+        self.nothing_of_dropbox_is_left()
+
+    def test_a_failed_remove_keeps_dropboxs_script(self):
+        dropbox = self.dropbox_installed()
+        self.fake.fail.add("apt-get")
+        with self.assertRaises(system.RecipeError):
+            install.remove(self.ctx, dropbox)
+        self.assertTrue(self.file("/var/lib/dpkg/info/dropbox.postrm").exists())
+        self.assertTrue(self.file("/etc/apt/sources.list.d/dropbox.list").exists())
+
     def test_a_dropbox_of_before_gets_the_menu_entry_with_the_app_centers_update(self):
         path = str(SPECS / "dropbox.json")
         dropbox = spec.load(SPECS / "dropbox.json")
@@ -826,6 +901,75 @@ class VendorAptTests(KindCase):
                       self.file("/etc/apt/sources.list.d/onedrive.list").read_text())
         install.remove(self.ctx, onedrive)
         self.assertFalse(self.file("/etc/apt/sources.list.d/onedrive.list").exists())
+
+
+class ReleaseTests(unittest.TestCase):
+    """Addresses that name the Ubuntu release: one App Center for CaramOS 1.x (noble) and 2.x (resolute)."""
+
+    ONEDRIVE = "https://download.opensuse.org/repositories/home:/npreining:/debian-ubuntu-onedrive/xUbuntu_"
+    # What App Center 1.4.5 had, letter for letter; and the same for 26.04.
+    ADDRESSES = {
+        "noble": {
+            "pgadmin4": ("https://ftp.postgresql.org/pub/pgadmin/pgadmin4/apt/noble", "pgadmin4"),
+            "mega": "https://mega.nz/linux/repo/xUbuntu_24.04/amd64/megasync-xUbuntu_24.04_amd64.deb",
+            "onedrive": (ONEDRIVE + "24.04", "./"),
+            "docker": ("https://download.docker.com/linux/ubuntu", "noble"),
+            "dropbox": ("https://linux.dropbox.com/ubuntu", "noble"),
+        },
+        "resolute": {
+            "pgadmin4": ("https://ftp.postgresql.org/pub/pgadmin/pgadmin4/apt/resolute", "pgadmin4"),
+            "mega": "https://mega.nz/linux/repo/xUbuntu_26.04/amd64/megasync-xUbuntu_26.04_amd64.deb",
+            "onedrive": (ONEDRIVE + "26.04", "./"),
+            "docker": ("https://download.docker.com/linux/ubuntu", "resolute"),
+            "dropbox": ("https://linux.dropbox.com/ubuntu", "resolute"),
+        },
+    }
+
+    def test_each_release_has_its_addresses(self):
+        for codename, addresses in self.ADDRESSES.items():
+            for name, address in addresses.items():
+                with self.subTest(codename, app=name):
+                    loaded = spec.load(SPECS / f"{name}.json", codename=codename)
+                    found = (loaded.download.url if loaded.download is not None
+                             else (loaded.source.uris, loaded.source.suites))
+                    self.assertEqual(address, found)
+            onedrive = spec.load(SPECS / "onedrive.json", codename=codename)
+            self.assertEqual(addresses["onedrive"][0] + "/Release.key", onedrive.key.url)
+
+    def test_the_other_recipes_name_no_release(self):
+        for path in sorted(SPECS.glob("*.json")):
+            with self.subTest(path.stem):
+                same = spec.load(path, codename="noble") == spec.load(path, codename="resolute")
+                self.assertEqual(path.stem not in self.ADDRESSES["noble"], same)
+                self.assertNotRegex(path.read_text(encoding="utf-8"), r"noble|24\.04|resolute|26\.04")
+
+    def test_another_release_is_refused_in_plain_words(self):
+        for codename in ("", "plucky", "noble2", "../noble"):
+            with self.subTest(codename), self.assertRaisesRegex(spec.UnknownReleaseError, "this version of CaramOS"):
+                spec.load(SPECS / "docker.json", codename=codename)
+            self.assertEqual("Slack", spec.load(SPECS / "slack.json", codename=codename).name)
+        lines = io.StringIO()
+        with patch.object(ubuntu, "codename", lambda: "plucky"), contextlib.redirect_stdout(lines):
+            self.assertEqual(1, run.main(["recipe", str(SPECS / "docker.json"), "install"]))
+        self.assertEqual("Nothing was changed: the App Center does not know the download address for this version of "
+                         "CaramOS (Ubuntu plucky) yet.\n", lines.getvalue())
+
+    def test_a_placeholder_elsewhere_is_no_address(self):
+        raw = raw_spec("mega")
+        raw["package"] = "megasync-{ubuntu}"
+        with self.assertRaises(SpecError):
+            parse("mega", spec.for_release(raw, "noble"))
+        raw = raw_spec("mega")
+        raw["download"]["url"] = "https://mega.nz/{ubuntu_name}.deb"
+        with self.assertRaises(SpecError):
+            parse("mega", spec.for_release(raw, "noble"))
+
+    def test_purge_needs_names_a_package_and_a_program(self):
+        for value in ({}, {"other": "/usr/bin/apt-key"}, {"dropbox": "apt-key"}, {"dropbox": "/etc/x"}, ["dropbox"]):
+            raw = spec.for_release(raw_spec("dropbox"), "noble")
+            raw["purge_needs"] = value
+            with self.subTest(value), self.assertRaises(SpecError):
+                parse("dropbox", raw)
 
 
 class VendorDebTests(KindCase):
