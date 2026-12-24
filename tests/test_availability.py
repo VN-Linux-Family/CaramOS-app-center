@@ -184,6 +184,18 @@ class PageTests(base.GtkCase):
         self.assertIn("Remove", self.buttons(page))
         self.assertNotIn("Cannot be installed", self.labels(page))
 
+    def test_a_file_that_lacks_something_names_the_release_of_this_computer(self) -> None:
+        """The page of a .deb that apt refuses: "a version made for Ubuntu ..." is this computer's own."""
+
+        from caramos_app_center.ui.filepage import problem_text
+
+        look = types.SimpleNamespace(problem="unmet", deb=None)
+        for codename, number in (("noble", "24.04"), ("resolute", "26.04")):
+            with self.subTest(codename), patch.object(ubuntu, "codename", lambda name=codename: name):
+                self.assertTrue(problem_text(look).endswith(f" A version made for Ubuntu {number} may work."))
+        with patch.object(ubuntu, "codename", lambda: "plucky"):
+            self.assertNotIn("Ubuntu", problem_text(look))
+
     def test_only_the_missing_source_has_no_install(self) -> None:
         view = self.view({("gimp", sources.UBUNTU_KEY): ARCHIVE})
         page = view.open_catalog_app(GIMP)
