@@ -296,6 +296,7 @@ class SpecTests(unittest.TestCase):
         self.broken("codex", lambda r: r.update(npm={"package": "x"}))
         self.broken("codex", lambda r: r.update(check="../bin/codex"))
         self.broken("codex", lambda r: r["files"][0].update(path="/usr/bin/codex"))
+        self.broken("codex", lambda r: r["files"][0].update(path="/usr/local/bin/codex"))
         self.broken("zed", lambda r: r["download"]["github"].update(asset="zed.deb"))
         self.broken("zed", lambda r: r.update(env={"PATH": "/tmp"}))
         self.broken("zed", lambda r: r.update(env={"ZED_X": "a'b"}))
@@ -753,11 +754,44 @@ class VendorAptTests(KindCase):
         self.assertIn("https://linux.dropbox.com/ubuntu noble main\n",
                       self.file("/etc/apt/sources.list.d/dropbox.list").read_text())
         self.assertLessEqual({"dropbox", "nemo-dropbox", "python3-gpg"}, set(self.fake.installed))
+        # Dropbox has no window: its own menu entry shows nothing while it runs (H-1291). This one opens the folder.
+        entry = self.file("/usr/local/share/applications/dropbox.desktop")
+        self.assertIn("\nExec=/usr/lib/caramos-app-center/caramos-dropbox %k\n", entry.read_text())
         install.remove(self.ctx, dropbox)
+        self.assertFalse(entry.exists())
         self.assertNotIn("dropbox", self.fake.installed)
         self.assertNotIn("nemo-dropbox", self.fake.installed)
         self.assertIn("python3-gpg", self.fake.installed)   # a need stays
         self.assertFalse(self.file("/etc/apt/sources.list.d/dropbox.list").exists())
+
+    def test_a_dropbox_of_before_gets_the_menu_entry_with_the_app_centers_update(self):
+        path = str(SPECS / "dropbox.json")
+        dropbox = spec.load(SPECS / "dropbox.json")
+        entry = self.file("/usr/local/share/applications/dropbox.desktop")
+        self.assertEqual(0, run.main(["recipe", path, "refresh"], self.ctx))
+        self.assertFalse(entry.exists(), "Dropbox was never installed")
+        before = {"files": [], "needs_added": ["python3-gpg"], "installed": "2026-12-01T00:00:00+00:00"}
+        system.write_state(self.ctx, dropbox, **before)
+        self.assertEqual(0, run.main(["recipe", path, "refresh"], self.ctx))
+        self.assertFalse(entry.exists(), "the package went without the App Center")
+        self.fake.installed.add("dropbox")
+        self.assertEqual(0, run.main(["recipe", path, "refresh"], self.ctx))
+        self.assertIn("caramos-dropbox", entry.read_text())
+        state = system.read_state(self.ctx, dropbox)
+        self.assertEqual({**before, "files": ["/usr/local/share/applications/dropbox.desktop"]},
+                         {key: state[key] for key in before})
+        self.assertEqual([], self.fake.ran("apt-get"))   # dpkg runs it: nothing may be installed here
+        install.remove(self.ctx, dropbox)
+        self.assertFalse(entry.exists())
+
+    def test_a_menu_entry_somebody_else_made_stays(self):
+        dropbox = spec.load(SPECS / "dropbox.json")
+        self.write("/usr/local/share/applications/dropbox.desktop", "[Desktop Entry]\nName=Mine\n")
+        system.write_state(self.ctx, dropbox, files=[])
+        self.fake.installed.add("dropbox")
+        install.refresh(self.ctx, dropbox)
+        self.assertIn("Name=Mine", self.file("/usr/local/share/applications/dropbox.desktop").read_text())
+        self.assertEqual([], system.read_state(self.ctx, dropbox)["files"])
 
     def test_onedrive_from_its_packagers_flat_repository(self):
         # The abraunegg/onedrive client as Norbert Preining builds it on the OpenSUSE Build Service, as the project's

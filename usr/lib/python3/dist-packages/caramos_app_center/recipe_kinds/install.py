@@ -83,6 +83,18 @@ def _finish(ctx: Context, spec: Spec, **state: object) -> None:
     ctx.say(f"{spec.name} is installed.")
 
 
+def refresh(ctx: Context, spec: Spec) -> None:
+    """The files the spec gained since the app was installed, for an app of vendor-apt that is still there. dpkg runs it
+    while it updates the App Center, so nothing is installed here."""
+
+    state = read_state(ctx, spec)
+    if not state or not spec.packages or not apt_installed(ctx, spec.packages[0]):
+        return
+    files = write_config_files(ctx, spec, state)
+    if files != state.get("files", []):
+        write_state(ctx, spec, **{**state, "files": files})
+
+
 def _forget(ctx: Context, spec: Spec) -> None:
     """What remove does last, for every kind: the menu entry, the config files, the purge list, the state file."""
 

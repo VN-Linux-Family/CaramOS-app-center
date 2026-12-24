@@ -1,0 +1,67 @@
+#!/usr/bin/python3 -I
+"""Dropbox in the menu (the entry the recipe specs/dropbox.json writes). Dropbox has no window of its own: its menu
+entry runs `dropbox start -i`, which installs Dropbox's sync part and signs in the first time, and after that only
+prints "Dropbox is already running!" where nobody sees it (H-1291). Here a click opens the Dropbox folder once there
+is one, and the sign-in page while Dropbox runs without an account.
+
+Dropbox copies this entry to ~/.config/autostart, word for word, to start at login. Nothing opens then: %k in the
+entry says which of the two files it was."""
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+LINK = re.compile(r"https://www\.dropbox\.com/\S+")
+
+
+def running(home: Path) -> bool:
+    """As Dropbox's own program checks it."""
+
+    try:
+        pid = int((home / ".dropbox/dropbox.pid").read_text())
+        return b"dropbox" in Path(f"/proc/{pid}/cmdline").read_bytes().lower()
+    except (OSError, ValueError):
+        return False
+
+
+def folder(home: Path) -> str:
+    """The Dropbox folder of the account signed in, "" when there is none (Dropbox's help: info.json)."""
+
+    try:
+        accounts = json.loads((home / ".dropbox/info.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    for name in ("personal", "business"):
+        account = accounts.get(name) if isinstance(accounts, dict) else None
+        path = account.get("path") if isinstance(account, dict) else None
+        if isinstance(path, str) and path.startswith("/") and os.path.isdir(path):
+            return path
+    return ""
+
+
+def main() -> None:
+    home = Path.home()
+    at_login = any("/autostart/" in word for word in sys.argv[1:])
+    target = "" if at_login else folder(home)
+    if running(home) and not at_login:
+        try:   # it asks the running Dropbox, which has 5 seconds to answer
+            said = subprocess.run(["dropbox", "start"], stdout=subprocess.PIPE, text=True, errors="replace",
+                                  timeout=20).stdout
+        except subprocess.TimeoutExpired:
+            said = ""
+        print(said, end="", flush=True)
+        link = LINK.search(said)
+        target = link.group() if link else target
+    elif target:
+        subprocess.Popen(["dropbox", "start", "-i"], start_new_session=True)
+    else:
+        os.execvp("dropbox", ["dropbox", "start", "-i"])
+    if target:
+        os.execvp("xdg-open", ["xdg-open", target])
+
+
+if __name__ == "__main__":
+    main()

@@ -85,7 +85,7 @@ APT_KEY_DIRS = ("/etc/apt/keyrings/",)
 VENDOR_FILE_DIRS = ("/etc/apt/sources.list.d/", "/etc/apt/keyrings/", "/usr/share/keyrings/", "/etc/apt/trusted.gpg.d/",
                     "/etc/cron.daily/", "/etc/default/")
 PURGE_DIRS = ("/etc/", "/opt/", "/var/lib/", "/usr/share/applications/")
-FILE_DIRS = ("/etc/",)
+FILE_DIRS = ("/etc/", "/usr/local/share/applications/")
 SERVICE_DIR = Path("/etc/systemd/system")
 # Where a service's system user may have its home (its data: Ollama's models). It is deleted with the user.
 SERVICE_HOME_DIRS = ("/usr/share/", "/var/lib/")
@@ -239,8 +239,9 @@ class Service:
 
 @dataclass(frozen=True)
 class ConfigFile:
-    """A setting the app reads from /etc (Codex: no update check of its own). Written only when there is no such file;
-    removed with the app only when nobody changed it."""
+    """A setting the app reads from /etc (Codex: no update check of its own), or a menu entry that wins over the package's
+    own one of the same name (Dropbox). Written only when there is no such file; removed with the app only when nobody
+    changed it."""
 
     path: str
     content: str
