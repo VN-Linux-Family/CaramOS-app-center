@@ -376,6 +376,36 @@ def installable(pkgs: Sequence[str], run: Runner = query) -> set[str]:
     return found
 
 
+# Ubuntu's programs of LibreOffice ask for neither the part that draws them like the rest of the desktop nor their words:
+# without these two they are grey, with the look of the nineties, and English.
+LIBREOFFICE = frozenset({"libreoffice", *(f"libreoffice-{name}" for name in (
+    "base", "calc", "core", "draw", "impress", "math", "writer"))})
+DEFAULT_LOCALE = Path("/etc/default/locale")
+
+
+def system_language(path: Path = DEFAULT_LOCALE) -> str:
+    """The language this computer was set to: vi for LANG="vi_VN.UTF-8"; empty for English or when it does not say. The
+    helper runs as root, without the language of the person's session."""
+
+    try:
+        found = re.search(r"^LANG=[\"']?([a-z]{2,3})[_.]", path.read_text(encoding="utf-8"), re.MULTILINE)
+    except (OSError, UnicodeDecodeError):
+        return ""
+    return found[1] if found and found[1] != "en" else ""
+
+
+def companions(pkgs: Sequence[str], packages: dict[str, Package], run: Runner = query, language: str = "") -> list[str]:
+    """What is installed along with pkgs though they do not ask for it: with LibreOffice its look and its words in this
+    language. Only what apt has and nothing else has to leave for; a program is never refused for them."""
+
+    if not LIBREOFFICE.intersection(pkgs):
+        return []
+    wanted = ["libreoffice-gtk3", *([f"libreoffice-l10n-{language}"] if language else [])]
+    wanted = [name for name in wanted if name not in packages and name not in pkgs]
+    wanted = [name for name in wanted if name in installable(wanted, run)] if wanted else []
+    return wanted if wanted and run(simulation("pkg-install", [*pkgs, *wanted])).strip() else []
+
+
 def validate_packages(verb: str, pkgs: Sequence[str], packages: dict[str, Package], protected: Protected,
                       ctx: LockContext, run: Runner = query) -> str:
     """The helper's own check of a package request, as root, before anything runs: "" or the code that refuses it as

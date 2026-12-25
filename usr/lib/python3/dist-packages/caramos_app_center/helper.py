@@ -26,7 +26,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
 
@@ -320,6 +320,7 @@ class Helper:
         self.read_packages = lambda: pkgdb.read_packages(self.query)
         self.load_protected = protected.load_protected
         self.kernel_release = lambda: os.uname().release
+        self.system_language = helper_actions.system_language
         self.flatpak_apps = lambda: helper_actions.installed_flatpaks(self.query)
         self.unused_runtimes = lambda: flatpak_ops.unused_runtimes(every_account=True)
         self.history_file = history.HISTORY_FILE
@@ -793,7 +794,9 @@ class Helper:
                 before = (helper_actions.read_auto_marks(self.extended_states)
                           if verb in helper_actions.KEEP_AUTO_VERBS else set())
                 try:
-                    results.update(self._apt_run(job, verb, kept, packages))
+                    along = (helper_actions.companions(kept, packages, self.query, self.system_language())
+                             if verb == "pkg-install" else [])
+                    results.update(self._apt_run(job, verb, kept, packages, along))
                 finally:  # also after a failed run: part of it may have gone through
                     self._restore_auto_marks(job, kept, before)
             return results
@@ -801,7 +804,10 @@ class Helper:
             fields = self._failure_fields(exc)
             return {name: dict(fields) for name in pkgs}
 
-    def _apt_run(self, job: App, verb: str, pkgs: list[str], before: dict[str, pkgdb.Package]) -> dict[str, dict]:
+    def _apt_run(self, job: App, verb: str, pkgs: list[str], before: dict[str, pkgdb.Package],
+                 along: Sequence[str] = ()) -> dict[str, dict]:
+        """along: installed in the same run, without a result of their own (helper_actions.companions)."""
+
         lines: list[str] = []
         code = 0
 
@@ -811,7 +817,7 @@ class Helper:
 
         # A reinstall names the installed versions: without them apt-get takes a newer one (ruling R49).
         args = helper_actions.pinned(pkgs, before) if verb == "pkg-reinstall" else pkgs
-        command = helper_actions.apt_command(verb, args)
+        command = helper_actions.apt_command(verb, [*args, *along])
 
         def attempt() -> None:
             nonlocal code
