@@ -42,6 +42,12 @@ SYSTEM = {"datetime": 1790539062, "filename": "lineage-20.0-20260927-VANILLA-way
 OLDER = dict(SYSTEM, datetime=1775215493, filename="lineage-20.0-20260403-VANILLA-waydroid_x86_64-system.zip")
 
 
+def release(codename: str):
+    """A computer of this Ubuntu release."""
+
+    return patch.object(recipe.platform, "freedesktop_os_release", lambda: {"UBUNTU_CODENAME": codename})
+
+
 def entry() -> dict:
     data = json.loads((DATA / "catalog.json").read_text(encoding="utf-8"))
     return next(app for app in data["apps"] if app["id"] == "waydroid")
@@ -105,8 +111,13 @@ class KeyTests(unittest.TestCase):
 
 class SourceTests(unittest.TestCase):
     def test_the_repository_trusts_only_waydroids_key(self) -> None:
-        self.assertEqual("deb [arch=amd64 signed-by=/etc/apt/keyrings/waydroid.gpg] https://repo.waydro.id/ noble main\n",
-                         recipe.source_line())
+        for codename in ("noble", "resolute"):
+            with self.subTest(codename), release(codename):
+                self.assertEqual("deb [arch=amd64 signed-by=/etc/apt/keyrings/waydroid.gpg] https://repo.waydro.id/ "
+                                 f"{codename} main\n", recipe.source_line())
+        for codename in ("", "plucky"):
+            with self.subTest(codename), release(codename), self.assertRaisesRegex(RuntimeError, "version of CaramOS"):
+                recipe.source_line()
         # The file name of Waydroid's own install script, so a manual install is replaced.
         self.assertEqual(Path("/etc/apt/sources.list.d/waydroid.list"), recipe.SOURCE)
 

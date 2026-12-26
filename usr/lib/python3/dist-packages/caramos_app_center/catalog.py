@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import ubuntu
 from .i18n import prefers_vietnamese
 from .webapp import HOST_RE, is_allowed
 
@@ -30,6 +31,7 @@ ICON_DIR = DATA_DIR / "icons"
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 FLATPAK_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+){2,}$")
 DEB_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
+NEED_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]+(>=[0-9][A-Za-z0-9.+:~-]*)?$")
 METHODS = ("flatpak", "recipe", "apt", "preinstalled", "web")
 CHOICES = ("single", "multi")
 # What a recipe installs ("source" in catalog.json; the "Nguồn cài" label of ui/common.py source_label): the
@@ -166,6 +168,9 @@ class App:
     # Why the app keeps its own way when the source rule (sources.py) would recommend another one, per language: its
     # page then recommends its own way too, whatever Flathub and apt say (tests/test_source_rule.py).
     keep_source: Mapping[str, str] | None = None
+    # What a recipe installs from the computer's own software sources ("name" or "name>=version"): without it there,
+    # the app has no Install button (availability.py). An apt app's own packages count without being named here.
+    needs_apt: tuple[str, ...] = ()
 
     def remove_note_text(self, environ: Mapping[str, str] | None = None) -> str:
         return localized(self.remove_note, environ) if self.remove_note else ""
@@ -439,6 +444,10 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
     _require(not ubuntu or method in ("flatpak", "recipe"),
              f"{where}: ubuntu is for an app installed from Flathub or by a recipe")
     _require(not set(ubuntu) & set(archive_packages), f"{where}: a package is in ubuntu and archive_packages")
+    needs_apt = raw.get("needs_apt", [])
+    _require(isinstance(needs_apt, list) and all(isinstance(n, str) and NEED_RE.fullmatch(n) for n in needs_apt),
+             f"{where}: needs_apt needs package names, or name>=version")
+    _require(not needs_apt or method == "recipe", f"{where}: needs_apt is for a recipe")
     keep_source = _bilingual(raw, "keep_source", where) if "keep_source" in raw else None
     _require(keep_source is None or bool(alias or ubuntu),
              f"{where}: keep_source is for an app with another source (flathub or ubuntu)")
@@ -472,6 +481,7 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
         archive_packages=tuple(archive_packages),
         ubuntu_packages=tuple(ubuntu),
         keep_source=keep_source,
+        needs_apt=tuple(needs_apt),
     )
 
 
@@ -525,13 +535,26 @@ def parse_catalog(data: Mapping[str, object], recipe_dir: Path | None = None) ->
     return Catalog(apps=apps, steps=tuple(steps), categories=tuple(categories))
 
 
-def load_catalog(path: Path = CATALOG_FILE, recipe_dir: Path | None = RECIPE_DIR) -> Catalog:
+def _offered_on(data: Mapping[str, object], codename: str) -> Mapping[str, object]:
+    """The catalog without the apps that "only_ubuntu" keeps for another Ubuntu release."""
+
+    gone = {raw.get("id") for raw in data.get("apps") or []
+            if codename and isinstance(raw, Mapping) and raw.get("only_ubuntu", codename) != codename}
+    if not gone:
+        return data
+    return {**data, "apps": [raw for raw in data["apps"] if raw.get("id") not in gone],
+            "steps": [{**raw, "apps": [app_id for app_id in raw.get("apps") or [] if app_id not in gone]}
+                      for raw in data.get("steps") or []]}
+
+
+def load_catalog(path: Path = CATALOG_FILE, recipe_dir: Path | None = RECIPE_DIR, *,
+                 codename: str | None = None) -> Catalog:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise CatalogError(f"cannot read {path}: {exc}") from exc
     _require(isinstance(data, Mapping), f"{path}: not a JSON object")
-    return parse_catalog(data, recipe_dir)
+    return parse_catalog(_offered_on(data, ubuntu.codename() if codename is None else codename), recipe_dir)
 
 
 def more_apps_url(query: str = "", category: str = "") -> str:

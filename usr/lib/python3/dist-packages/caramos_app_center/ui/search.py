@@ -19,13 +19,14 @@ from ..i18n import _, prefers_vietnamese
 
 from .. import apt_apps, detect, malloc_tuning
 from .. import sources as srcs
+from ..availability import Unavailable
 from ..apps_api import (ApiError, AppsApi, ResponseGate, SearchPage, SiteApp, SiteAppDetail, SiteCategory,
                         catalog_matches, site_app_of)
 from ..catalog import App, Catalog, flathub_app
 from ..flathub import fetch_app
 from .categories import CategoryGrid, shown_categories
-from .common import (FIND_APPS_WIDTH, JobProgress, Preedit, background, clamp, page_box, paragraph, scrolled, secondary,
-                     section)
+from .common import (FIND_APPS_WIDTH, JobProgress, Preedit, background, clamp, label, page_box, paragraph, scrolled,
+                     secondary, section, unavailable_status, unavailable_text)
 from .icons import IconLoader
 from .detail import detail_content
 from .reviews import catalog_parts, installed_changed, site_parts
@@ -127,7 +128,8 @@ class SearchView(Adw.Bin):
                  on_page_closed: Callable[[Adw.NavigationPage], None] | None = None,
                  wait_until_shown: bool = False,
                  on_source_action: Callable[[App, srcs.Source, str, srcs.Source | None], None] | None = None,
-                 twin_debs: Callable[[], set[str]] | None = None) -> None:
+                 twin_debs: Callable[[], set[str]] | None = None,
+                 unavailable: Callable[[], Unavailable] | None = None) -> None:
         """installed: the catalog's installed app ids; installed_flatpaks: the Flatpak ids on this computer.
         on_catalog_action(app, "install" | "remove" | "report"); on_flathub(site app, "install" | "open" | "remove" |
         "report").
@@ -143,7 +145,8 @@ class SearchView(Adw.Bin):
         on_source_action(app, source, action, installed source): Install, Open or Remove of one source of a catalog app
         with several (sources.py), or "switch" to it from the installed one; without it the page has no choice.
         twin_debs(): the installed packages of the catalog apps' Ubuntu sources, as the window read them last (else
-        the view reads them itself, once per change)."""
+        the view reads them itself, once per change).
+        unavailable(): the sources that cannot be installed on this computer (availability.py), as far as known."""
 
         super().__init__()
         self.catalog = catalog
@@ -157,6 +160,7 @@ class SearchView(Adw.Bin):
         self._launcher_of = launcher_of or (lambda _app: "")
         self._on_source_action = on_source_action
         self._read_twin_debs = twin_debs
+        self._unavailable = unavailable or dict
         # The packages of the catalog apps' Ubuntu sources that are installed (read with the tiles and after a job).
         self._twin_debs: set[str] | None = None
         self._on_page_closed = on_page_closed
@@ -664,6 +668,14 @@ class SearchView(Adw.Bin):
                                        flatpaks=self._installed_flatpaks(), debs=self._twin_debs)
         return {source.key for source in found}
 
+    def _why_unavailable(self, app: App, source_key: str) -> str:
+        return self._unavailable().get((app.id, source_key), "")
+
+    def _tile_unavailable(self, app: App) -> bool:
+        """Whether the source that the tile's Install button takes (window._store_action) cannot be installed here."""
+
+        return bool(self._why_unavailable(app, srcs.recommended(app).key))
+
     def _catalog_installed(self, app: App) -> bool:
         return app.preinstalled or app.id in self._installed() or bool(self._installed_keys(app))
 
@@ -707,11 +719,18 @@ class SearchView(Adw.Bin):
         if self._detail_apply is not None:
             self._detail_apply()
 
+    def refresh_available(self) -> None:
+        """What can be installed is known now, or changed: the tiles and the open page say it."""
+
+        self._update_tiles()
+        if self._detail_apply is not None:
+            self._detail_apply()
+
     def _update_tiles(self) -> None:
         for tile, app_id, installed in self._tiles:
             # A catalog app's tile goes by any of its sources' jobs.
             job = self._catalog_job(app_id) if isinstance(app_id, App) else self._job_for(app_id)
-            tile.set_state(installed(), job)
+            tile.set_state(installed(), job, isinstance(app_id, App) and self._tile_unavailable(app_id))
 
     def _draw(self, keep_scroll: bool = False) -> None:
         old = self.stack.get_child_by_name("page")
@@ -764,7 +783,7 @@ class SearchView(Adw.Bin):
                 tile = catalog_tile(app, installed=self._catalog_installed(app), job=self._catalog_job(app),
                                     on_open=self.open_catalog_app,
                                     on_install=lambda app_: self._on_catalog_action(app_, "install"),
-                                    hint=srcs.count_hint(count))
+                                    hint=srcs.count_hint(count), unavailable=self._tile_unavailable(app))
                 self._tiles.append((tile, app, lambda app=app: self._catalog_installed(app)))
                 grid.append(tile)
             box.append(section(_("Available in App Center"), grid))
@@ -939,7 +958,8 @@ class SearchView(Adw.Bin):
                               icons=self.icons, icon_scale=max(1, self.get_scale_factor()),
                               job=self._job_for(app_id), pool=self.api.pool)
         self._replace_detail(page)
-        self._detail_apply = lambda: (page.set_job(self._job_for(app_id), installed=self._site_installed(result.app)),
+        self._detail_apply = lambda: (page.set_job(self._job_for(app_id), installed=self._site_installed(result.app),
+                                                   elsewhere=self.installed_elsewhere(result.app)),
                                       installed_changed(reviews))
         self._detail_shown = True
         if value:
@@ -978,10 +998,11 @@ class SearchView(Adw.Bin):
             choice = SourceChoice(app, installed=self._installed_keys(app),
                                   on_changed=lambda: self._fill_catalog_action(action, app, choice))
         action = Gtk.Box(spacing=12, valign=Gtk.Align.CENTER)
+        action.notice = paragraph(label("", "paragraph"))   # why there is no Install button, when there is none
         self._fill_catalog_action(action, app, choice)
         rating, reviews = catalog_parts(self.reviews, app, lambda: self._catalog_installed(app))
         column = detail_content(app, action, on_report=lambda: self._on_catalog_action(app, "report"), rating=rating,
-                                reviews=reviews, sources=choice)
+                                reviews=reviews, sources=choice, notice=action.notice)
         if note:
             column.append(paragraph(secondary(note, "paragraph")))
         view.set_content(scrolled(clamp(column)))
@@ -1042,10 +1063,13 @@ class SearchView(Adw.Bin):
         job = self._job_for(app.id)
         installed = app.preinstalled or app.id in self._installed()
         launcher = self._launcher_of(app) if installed and job is None else ""
-        shown = (job, installed, launcher)
+        why = "" if installed or job is not None else self._why_unavailable(app, srcs.OWN)
+        shown = (job, installed, launcher, why)
         if getattr(box, "shown", None) == shown:
             return
         box.shown = shown
+        box.notice.set_label(unavailable_text(app.name, why) if why else "")
+        box.notice.set_visible(bool(why))
         if job is not None and isinstance(current, JobProgress):
             current.set_job(*job)
             return
@@ -1073,6 +1097,8 @@ class SearchView(Adw.Bin):
                 remove.add_css_class("tinted")
                 remove.connect("clicked", lambda _button: self._on_catalog_action(app, "remove"))
                 box.append(remove)
+        elif why:
+            box.append(unavailable_status())
         else:
             install = Gtk.Button(label=_("Install"), valign=Gtk.Align.CENTER)
             install.add_css_class("suggested-action")
@@ -1090,10 +1116,13 @@ class SearchView(Adw.Bin):
         chosen = choice.chosen
         installed = choice.installed_sources()
         launcher = self._source_launcher(app, chosen) if chosen.key in choice.installed and job is None else ""
-        shown = (job, chosen.key, tuple(s.key for s in installed), launcher)
+        why = "" if chosen.key in choice.installed or job is not None else self._why_unavailable(app, chosen.key)
+        shown = (job, chosen.key, tuple(s.key for s in installed), launcher, why)
         if getattr(box, "shown", None) == shown:
             return
         box.shown = shown
+        box.notice.set_label(unavailable_text(app.name, why) if why else "")
+        box.notice.set_visible(bool(why))
         if job is not None and isinstance(current, JobProgress):
             current.set_job(*job)
             return
@@ -1119,6 +1148,8 @@ class SearchView(Adw.Bin):
             remove.add_css_class("tinted")
             remove.connect("clicked", lambda _button: act(app, chosen, "remove", None))
             box.append(remove)
+        elif why:
+            box.append(unavailable_status())
         elif installed:
             old = installed[0]
             switch = Gtk.Button(label=_("Switch to this source"), valign=Gtk.Align.CENTER)

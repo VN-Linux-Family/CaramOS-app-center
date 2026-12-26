@@ -190,6 +190,14 @@ class LockTest(unittest.TestCase):
                      "network-manager-openvpn-gnome", "console-setup", "man-db", "cups", "avahi-daemon"):
             self.assertIsNone(self.p.package_lock(pkg(name), ctx()), name)
 
+    def test_the_packages_that_make_the_desktop_caramos_stay(self) -> None:
+        # im-config, which caramos-desktop-* needs, would otherwise take it along.
+        shipped = load_protected(Path(__file__).resolve().parents[1] / "usr/share/caramos-app-center/protected.json")
+        for name in ("caramos-desktop-cinnamon", "caramos-desktop-xfce", "caramos-settings-common",
+                     "caramos-settings-cinnamon", "caramos-settings-xfce", "caramos-branding"):
+            self.assertEqual("caramos", shipped.package_lock(pkg(name), ctx()).reason, name)
+        self.assertIsNone(shipped.package_lock(pkg("caramos-waydroid"), ctx()))   # apps of the catalog can go
+
     def test_shipped_protected_json_loads_and_locks_core(self) -> None:
         self.assertEqual(self.p.package_lock(pkg("apt"), ctx()).reason, "core")
         self.assertEqual(self.p.package_lock(pkg("dpkg"), ctx()).reason, "core")

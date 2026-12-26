@@ -15,7 +15,7 @@ import gi
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio  # noqa: E402
 
-from caramos_app_center import session_env  # noqa: E402
+from caramos_app_center import gl_off, session_env  # noqa: E402
 
 ROOT = Path(__file__).parents[1]
 PACKAGE = ROOT / "usr/lib/python3/dist-packages/caramos_app_center"
@@ -36,6 +36,16 @@ class SessionEnvTests(unittest.TestCase):
         environ.update(GSK_RENDERER="cairo", GDK_DEBUG="no-portals,gl-disable")   # renderer.apply(), gl_off
         self.assertEqual({"GSK_RENDERER": None, "GDK_DEBUG": "no-portals"}, session_env.changes(environ))
         self.assertEqual({"PATH": "/usr/bin", "GDK_DEBUG": "no-portals"}, session_env.environ(environ))
+
+    def test_what_switches_opengl_off_does_not_reach_the_apps(self) -> None:
+        """Every variable of gl_off.py, with GTK 4.14's name and with that of GTK 4.22."""
+
+        environ = {"GSK_RENDERER": "cairo", "GDK_DISABLE": "vulkan"}
+        session_env.remember(environ)
+        with gl_off.while_gtk_opens(environ):
+            self.assertEqual("vulkan,gl", environ["GDK_DISABLE"])
+            self.assertEqual({"GSK_RENDERER": "cairo", "GDK_DISABLE": "vulkan"}, session_env.environ(environ))
+        self.assertLessEqual(set(gl_off.SWITCHES), set(session_env.OWN))
 
     def test_a_session_that_draws_with_cairo_keeps_it(self) -> None:
         """CaramOS's session on a computer without a graphics card driver (90caramos-gtk4-renderer)."""

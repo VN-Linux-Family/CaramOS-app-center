@@ -18,6 +18,8 @@ progress() {
 }
 
 DOWNLOAD_ATTEMPTS=5
+# Every download of a shell recipe: https only, also where a server sends it on to (as recipe_kinds/system.py).
+HTTPS_ONLY=(--proto =https --proto-redir =https)
 
 # download URL OUTPUT: fetch over HTTPS with retries; reports 0-80 % while downloading.
 # A connection cut in the middle ("curl: (56) Recv failure: Connection reset by peer", common with the WPS
@@ -25,12 +27,12 @@ DOWNLOAD_ATTEMPTS=5
 # from the bytes already there (-C -).
 download() {
     local url="$1" out="$2" total now pid attempt=1 code
-    total=$(curl -fsIL --retry 3 --connect-timeout 30 "$url" \
+    total=$(curl -fsIL "${HTTPS_ONLY[@]}" --retry 3 --connect-timeout 30 "$url" \
         | tr -d '\r' | awk 'tolower($1)=="content-length:" {v=$2} END {print v+0}')
     rm -f "$out"
     while :; do
         code=0
-        curl -fL --retry 3 --connect-timeout 30 --silent --show-error -C - -o "$out" "$url" &
+        curl -fL "${HTTPS_ONLY[@]}" --retry 3 --connect-timeout 30 --silent --show-error -C - -o "$out" "$url" &
         pid=$!
         while kill -0 "$pid" 2>/dev/null; do
             if [ "${total:-0}" -gt 0 ]; then
@@ -68,8 +70,27 @@ apt_retry() {
     return "$code"
 }
 
-# install_deb FILE: install a downloaded package and its dependencies (80-100 %).
+# check_deb FILE PACKAGE: the download is the package the recipe is for (as recipe_kinds/install.py).
+check_deb() {
+    local name
+    name=$(dpkg-deb --field "$1" Package 2>/dev/null) || name=
+    if [ "$name" != "$2" ]; then
+        echo "The download is not the package $2 (${name:-not a package}). Try again later." >&2
+        return 1
+    fi
+}
+
+# check_sha256 FILE SHA256: for a file with a fixed version.
+check_sha256() {
+    if ! echo "$2  $1" | sha256sum --check --status; then
+        echo "The developer now sends another file than the one this App Center knows. Wait for the next App Center, then try again." >&2
+        return 1
+    fi
+}
+
+# install_deb FILE PACKAGE: install a downloaded package, when it is PACKAGE, and its dependencies (80-100 %).
 install_deb() {
+    check_deb "$1" "$2"
     progress 82
     apt_retry "${APT_GET[@]}" install -y "$1"
     progress 100

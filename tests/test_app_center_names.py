@@ -19,7 +19,7 @@ def catalog_in(language: str):
     environ = {key: value for key, value in os.environ.items() if key not in SESSION_KEYS}
     environ["LANG"] = "vi_VN.UTF-8" if language == "vi" else "en_US.UTF-8"
     with mock.patch.dict(os.environ, environ, clear=True):
-        return load_catalog(DATA / "catalog.json", DATA / "recipes")
+        return load_catalog(DATA / "catalog.json", DATA / "recipes", codename="noble")
 
 
 class NameTests(unittest.TestCase):

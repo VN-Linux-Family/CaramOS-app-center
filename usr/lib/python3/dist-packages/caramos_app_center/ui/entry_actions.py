@@ -20,6 +20,8 @@ from .jobs import JobResult, JobState
 
 # What an entry's buttons do besides opening it and its services (rowmodel.entry_steps).
 ENTRY_ACTIONS = ("update", "reinstall", "remove")
+# What the entry's row and page show in place of the buttons: also the check before a removal (EntryActions._check_removal).
+SHOWN_ACTIONS = (*ENTRY_ACTIONS, "check-removal")
 # What failed, as a report says it (app_reports.ACTIONS): reinstalling is installing; Updates' "update-all" is updating.
 REPORT_ACTIONS = {"update": "update", "reinstall": "install", "remove": "remove", "update-all": "update"}
 
@@ -172,11 +174,14 @@ class EntryActions:
 
     def _check_removal(self, entry, method: str) -> None:
         """Remove: what it takes with it is simulated in a thread (the job controller is held meanwhile, so nothing
-        else starts), then the person is asked in plain words, or told why it cannot be removed."""
+        else starts), then the person is asked in plain words, or told why it cannot be removed. It takes apt some
+        seconds, so the entry's row and page say "Checking…" meanwhile: with grey buttons alone it looked as if
+        nothing happened."""
 
         from ..protected import RemovalPlan
         from .common import background
 
+        self.job = (entry.id, "check-removal", "")   # until the controller is released (on_job_change)
         self.window.jobs.attach_external(_("Checking before removing %s…") % entry.name, entry_ids=(entry.id,))
 
         def done(plan, error: Exception | None) -> None:
@@ -409,11 +414,11 @@ class EntryActions:
             page.set_job(**self.page_job(page.entry))
 
     def row_running(self, state: JobState | None):
-        """The entry a job updates, reinstalls or removes, the action and its percent (None when unknown), for its row
+        """The entry a job checks, updates, reinstalls or removes, the action and its percent (None when unknown), for its row
         on Installed; None for any other job."""
 
         job = self.job
-        if state is None or job is None or job[1] not in ENTRY_ACTIONS:
+        if state is None or job is None or job[1] not in SHOWN_ACTIONS:
             return None
         return job[0], job[1], state.percent if state.steps else None
 
@@ -425,7 +430,7 @@ class EntryActions:
         state, job = self.window.jobs.state, self.job
         mine = job if state is not None and job is not None and job[0] == entry.id else None
         running = None
-        if mine is not None and mine[1] in ENTRY_ACTIONS:
+        if mine is not None and mine[1] in SHOWN_ACTIONS:
             running = (mine[1], state.percent if state.steps else None)
         unit = mine[2] if mine is not None and mine[1] in rowmodel.SERVICE_VERBS else ""
         return {"busy": self.window.jobs.busy, "running": running, "unit": unit}

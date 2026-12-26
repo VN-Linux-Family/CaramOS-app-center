@@ -9,7 +9,7 @@
   "source": {
     "path": "/etc/apt/sources.list.d/docker.sources",
     "uris": "https://download.docker.com/linux/ubuntu",
-    "suites": "noble",
+    "suites": "{ubuntu}",
     "components": "stable"
   },
   "packages": ["docker-ce", "docker-ce-cli", "containerd.io", "docker-buildx-plugin", "docker-compose-plugin",

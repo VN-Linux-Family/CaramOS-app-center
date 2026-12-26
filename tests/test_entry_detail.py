@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import os
 import tempfile
+import threading
 from dataclasses import replace
 from datetime import datetime
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from caramos_app_center import useractions
@@ -444,6 +446,8 @@ class WindowEntryTests(PageCase):
         with patch.object(self.entry_actions.EntryActions, "removal_plan", plan):
             self.window.entries.action(self.entry("deb:nginx"), "remove")
             self.assertTrue(self.window.jobs.busy)   # checking: no other job meanwhile
+            self.assertEqual(("deb:nginx", "check-removal", None),
+                             self.window.entries.row_running(self.window.jobs.state))
             dialog = self.dialog()
         self.assertEqual([("deb:nginx", "")], plans)
         self.assertEqual(f"Remove {NGINX}?", dialog.get_heading())
@@ -461,6 +465,52 @@ class WindowEntryTests(PageCase):
                       for name in ("libnginx-mod-http-geoip2", "nginx", "nginx-common")))
         self.assertEqual([f"Removed {NGINX}."], self.toasts)
         self.assertIn({"ram": False, "updates": "local"}, self.loads)
+
+    def test_the_store_page_of_a_program_that_came_with_the_system_removes_it(self) -> None:
+        # Seen on 26/12/2026: Remove on Flameshot's page in Find apps only opened its page in Installed; Remove there
+        # showed grey buttons for seconds, as if nothing had happened.
+        plan = RemovalPlan(("flameshot",), ("flameshot",), (), (), "")
+        go = threading.Event()
+        self.addCleanup(go.set)
+        self.window.search_view = Mock()
+        self.window.search_view.installed_elsewhere = lambda site: True
+        site = SimpleNamespace(apt_package="", flatpak_id="org.flameshot.Flameshot", slug="flameshot",
+                               app_center_id="", name="Flameshot", short_desc="", website_url="")
+        with patch.object(self.entry_actions.EntryActions, "removal_plan",
+                          lambda actions, entry, method: (go.wait(10), plan)[1]):
+            self.window._site_app_action(site, "remove")
+            page = self.window.entries.entry_page()
+            self.assertEqual("deb:flameshot", page.entry.id)
+            self.assertIn("Checking…", self.labels(page))
+            self.assertNotIn("Remove", self.buttons(page))
+            go.set()
+            dialog = self.dialog()
+        self.assertEqual("Remove Flameshot?", dialog.get_heading())
+        self.assertNotIn("Checking…", self.labels(page))
+        respond(dialog, "remove")
+        self.assertEqual([("pkg-remove", ["flameshot"])], [(run.action, run.ids) for run in self.runs])
+
+    def test_the_store_page_asks_nothing_about_what_cannot_be_removed(self) -> None:
+        flameshot = self.entry("deb:flameshot")
+        site = SimpleNamespace(apt_package="", flatpak_id="org.flameshot.Flameshot", slug="flameshot",
+                               app_center_id="", name="Flameshot", short_desc="", website_url="")
+        self.window.search_view = Mock()
+        self.window.search_view.installed_elsewhere = lambda site: True
+        # Locked, and a launcher of files that no package, Flatpak or AppImage of this account owns.
+        for kept in (replace(flameshot, lock="caramos"), replace(flameshot, packages=(), catalog_id="")):
+            inventory = replace(self.window.inventory.inventory, entries=type(self.window.inventory.inventory.entries)([kept]))
+            with patch.object(self.window.inventory, "inventory", inventory), \
+                    patch.object(self.window.entries, "action") as action:
+                self.window._site_app_action(site, "remove")
+            action.assert_not_called()
+
+    def test_the_store_page_never_answers_a_click_with_nothing(self) -> None:
+        self.window.search_view = Mock()
+        self.window.search_view.installed_elsewhere = lambda site: True
+        site = SimpleNamespace(apt_package="", flatpak_id="org.example.Unknown", slug="unknown", app_center_id="",
+                               name="Unknown", short_desc="", website_url="")
+        self.window._site_app_action(site, "remove")
+        self.assertEqual("installed", self.window.section)
 
     def test_a_refused_removal_runs_nothing(self) -> None:
         refused = RemovalPlan(("ufw",), (), (), (), "simulation-failed")

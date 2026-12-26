@@ -2,7 +2,7 @@
   "kind": "vendor-deb",
   "name": "MEGA",
   "download": {
-    "url": "https://mega.nz/linux/repo/xUbuntu_24.04/amd64/megasync-xUbuntu_24.04_amd64.deb",
+    "url": "https://mega.nz/linux/repo/xUbuntu_{ubuntu_number}/amd64/megasync-xUbuntu_{ubuntu_number}_amd64.deb",
     "hosts": ["mega.nz"]
   },
   "package": "megasync",

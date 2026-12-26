@@ -9,4 +9,4 @@ if [ "$1" = remove ]; then
 fi
 
 download "https://zoom.us/client/latest/zoom_amd64.deb" "$WORK_DIR/zoom.deb"
-install_deb "$WORK_DIR/zoom.deb"
+install_deb "$WORK_DIR/zoom.deb" zoom

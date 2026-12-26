@@ -1020,6 +1020,14 @@ class FixtureTests(unittest.TestCase):
         ssh = by_id["deb:openssh"]  # the test machine's setup installed openssh-server
         self.assertEqual((Tab.YOURS, "background", "Kết nối SSH"), (ssh.tab, ssh.section, ssh.name))
 
+    def test_the_terminal_of_caramos_2_is_everyday_and_explained(self) -> None:
+        """velocitty stands where gnome-terminal stood in Mint 27."""
+
+        data = Path(__file__).parents[1] / "usr/share/caramos-app-center"
+        everyday = json.loads((data / "classify.json").read_text(encoding="utf-8"))["everyday_apps"]
+        self.assertLessEqual({"gnome-terminal", "velocitty"}, set(everyday))
+        self.assertIn('"velocitty": {', (data / "explain.json").read_text(encoding="utf-8"))
+
     def test_integration_xfce_fixture(self) -> None:
         found = self.check_edition("xfce", "deb:thunar")
         by_id = {e.id: e for e in found}

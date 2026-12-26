@@ -15,7 +15,7 @@ controller sends it, so it works with the focus in the sidebar as well (MainWind
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from gi.repository import Adw, Gtk
 
@@ -39,8 +39,12 @@ class WizardView(Adw.Bin):
                  on_later: Callable[[], None] | None, selection: dict[str, set[str]] | None = None,
                  agreed: set[str] | None = None, ask: Ask = ask_before_install,
                  memory: PickerMemory | None = None, on_find: Callable[[], None] | None = None,
-                 expanded: set[str] | None = None) -> None:
+                 expanded: set[str] | None = None, unavailable: Mapping[str, str] | None = None) -> None:
+        """unavailable: the apps that cannot be installed on this computer and why (availability.py): shown, never
+        ticked."""
+
         super().__init__()
+        self.unavailable = dict(unavailable or {})
         self.catalog = catalog
         self.installed = installed
         self.on_install = on_install
@@ -68,6 +72,8 @@ class WizardView(Adw.Bin):
         else:
             self.selection = {step.id: {app_id for app_id in selection.get(step.id, set()) if app_id not in installed}
                               for step in catalog.steps}
+        for chosen in self.selection.values():
+            chosen -= set(self.unavailable)
         # Nothing with a warning is ticked unless the user agreed to it.
         for chosen in self.selection.values():
             chosen -= {app_id for app_id in chosen if needs_asking(catalog.app(app_id), self.agreed)}
@@ -154,7 +160,7 @@ class WizardView(Adw.Bin):
                 group.add_row(rows[-1])
                 continue
             row = ChoiceRow(app, single=single, group=radio if single else None, active=app_id in chosen,
-                            on_info=self._show_info, check_sizes=checks)
+                            on_info=self._show_info, check_sizes=checks, unavailable=app_id in self.unavailable)
             if single and radio is None:
                 radio = row.check
             row.check.connect("toggled", self._on_toggled, step, app_id)
@@ -200,7 +206,7 @@ class WizardView(Adw.Bin):
         return clamp(inner)
 
     def _show_info(self, app: App) -> None:
-        detail_dialog(app).present(self)
+        detail_dialog(app, self.unavailable.get(app.id, "")).present(self)
 
     # Selection and totals --------------------------------------------------------------------
 

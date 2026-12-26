@@ -384,6 +384,13 @@ def apt_installed(ctx: Context, package: str) -> bool:
     return done.returncode == 0 and done.stdout.strip() == "installed"
 
 
+def dpkg_knows(ctx: Context, package: str) -> bool:
+    """Whether dpkg still has anything of a package: installed, or removed with something left (config-files)."""
+
+    done = ctx.run(["dpkg-query", "-W", "-f=${db:Status-Status}", "--", package], capture=True)
+    return done.returncode == 0 and done.stdout.strip() not in ("", "not-installed")
+
+
 def install_needs(ctx: Context, spec: Spec) -> None:
     """The Ubuntu packages the app needs (libfuse2t64 for an AppImage). The ones that were not there are noted in
     ctx.needs_added; apt marks them automatic when the app goes, so Clean up can take them then."""

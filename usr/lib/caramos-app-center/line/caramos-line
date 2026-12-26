@@ -306,7 +306,7 @@ get_installer() { # $1 = optional local installer path; prints installer path
     dest="$src"
   else
     info "Downloading the official LINE installer from $INSTALLER_URL" >&2
-    curl -fL --retry 3 --proto '=https' -o "$dest.part" "$INSTALLER_URL" \
+    curl -fL --retry 3 --proto '=https' --proto-redir '=https' -o "$dest.part" "$INSTALLER_URL" \
       || die "download failed"
     mv -f "$dest.part" "$dest"
   fi

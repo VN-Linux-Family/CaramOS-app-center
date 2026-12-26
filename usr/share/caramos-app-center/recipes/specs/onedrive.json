@@ -2,13 +2,13 @@
   "kind": "vendor-apt",
   "name": "OneDrive",
   "key": {
-    "url": "https://download.opensuse.org/repositories/home:/npreining:/debian-ubuntu-onedrive/xUbuntu_24.04/Release.key",
+    "url": "https://download.opensuse.org/repositories/home:/npreining:/debian-ubuntu-onedrive/xUbuntu_{ubuntu_number}/Release.key",
     "fingerprints": ["63CE457B3C269D011BCD74ABB8AC39B0876D807E"],
     "path": "/etc/apt/keyrings/obs-onedrive.asc"
   },
   "source": {
     "path": "/etc/apt/sources.list.d/onedrive.list",
-    "uris": "https://download.opensuse.org/repositories/home:/npreining:/debian-ubuntu-onedrive/xUbuntu_24.04",
+    "uris": "https://download.opensuse.org/repositories/home:/npreining:/debian-ubuntu-onedrive/xUbuntu_{ubuntu_number}",
     "suites": "./"
   },
   "packages": ["onedrive"],

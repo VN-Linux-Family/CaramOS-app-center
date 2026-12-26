@@ -24,6 +24,7 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E4
 
 from ..i18n import _  # noqa: E402
 
+from .. import availability  # noqa: E402
 from ..catalog import App, data_dir, more_apps_url  # noqa: E402
 from ..plan import format_size  # noqa: E402
 
@@ -529,6 +530,27 @@ def clamp(child: Gtk.Widget, width: int = CONTENT_WIDTH, threshold: int | None =
     widget = Adw.Clamp(maximum_size=width, tightening_threshold=threshold)
     widget.set_child(child)
     return widget
+
+
+def unavailable_text(name: str, why: str) -> str:
+    """Why an app has no Install button (availability.py)."""
+
+    if why == availability.CARAMOS:
+        return _("%s is not ready for this version of CaramOS yet. When it is, the Install button comes back "
+                 "here.") % name
+    if why == availability.RELEASE:
+        return _("The App Center does not know yet where to download %s for this version of CaramOS. Update the App "
+                 "Center, then look again.") % name
+    return _("The software archive of this version of CaramOS does not have %s, so it cannot be installed from "
+             "there.") % name
+
+
+def unavailable_status() -> Gtk.Label:
+    """What stands in the place of the Install button then."""
+
+    status = secondary(_("Cannot be installed"), wrap=False, xalign=1.0)
+    status.set_valign(Gtk.Align.CENTER)
+    return status
 
 
 def paragraph(text: Gtk.Label) -> Gtk.Label:

@@ -110,6 +110,7 @@ class HelperCase(unittest.TestCase):
         run = helper.Helper(CATALOG, DATA / "recipes", self.stream)
         run.query = self.query
         run.read_packages = lambda: dict(self.packages)
+        run.system_language = lambda: "vi"
         run.load_protected = lambda: protected.load_protected(DATA / "protected.json")
         run.kernel_release = lambda: KERNEL
         run.flatpak_apps = lambda: set(self.flatpaks)
@@ -429,6 +430,30 @@ class PackageVerbTests(HelperCase):
         self.assertEqual(helper.EXIT_FAILED, self.dispatch("batch", "pkg-install=caramos-tools"))
         self.assertEqual("no-upgrade", self.done("caramos-tools")["code"])
         self.assertFalse(any("--no-remove" in command for command in self.commands))
+
+    def test_libreoffice_brings_its_look_and_its_vietnamese(self) -> None:
+        # Ubuntu's libreoffice-writer alone is grey and English.
+        writer, gtk3, words = "libreoffice-writer", "libreoffice-gtk3", "libreoffice-l10n-vi"
+        candidate = "{}:\n  Installed: (none)\n  Candidate: 1\n".format
+        self.query.answers[("apt-cache", "policy", "--", writer)] = candidate(writer)
+        self.query.answers[("apt-cache", "policy", "--", gtk3, words)] = candidate(gtk3) + candidate(words)
+        self.query.answers[sim("install", "--no-remove", "--", writer)] = SIM_OK
+        self.assertEqual(helper.EXIT_OK, self.dispatch("pkg-install", writer))
+        self.assertEqual(helper_actions.apt_command("pkg-install", [writer]), self.commands[-1])  # they do not fit: alone
+        self.query.answers[sim("install", "--no-remove", "--", writer, gtk3, words)] = SIM_OK
+        self.assertEqual(helper.EXIT_OK, self.dispatch("pkg-install", writer))
+        self.assertEqual(helper_actions.apt_command("pkg-install", [writer, gtk3, words]), self.commands[-1])
+        self.assertEqual([writer], [event["id"] for event in self.events()
+                                    if event["event"] == "done" and event["id"].startswith("libre")])
+        self.assertEqual([], helper_actions.companions(["htop"], {}, self.query, "vi"))
+
+    def test_the_language_of_the_computer(self) -> None:
+        path = self.tmp / "locale"
+        self.assertEqual("", helper_actions.system_language(path))
+        for text, language in (('LANG="vi_VN.UTF-8"\nLC_TIME="en_US.UTF-8"\n', "vi"), ("LANG=vi_VN\n", "vi"),
+                               ("LANG=en_US.UTF-8\n", ""), ("LANG=C.UTF-8\n", ""), ("LC_ALL=vi_VN\n", "")):
+            path.write_text(text, encoding="utf-8")
+            self.assertEqual(language, helper_actions.system_language(path), text)
 
     def test_only_the_package_that_pulls_in_a_kernel_is_left_out(self) -> None:
         self.query.answers[sim("install", "--only-upgrade", "--no-remove", "--", "htop")] = (

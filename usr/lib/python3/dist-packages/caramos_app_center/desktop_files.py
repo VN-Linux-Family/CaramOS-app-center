@@ -131,7 +131,8 @@ def localized_value(fields: dict[str, str], key: str, lang: str) -> str:
 
 def desktop_names(environ: Mapping[str, str]) -> list[str]:
     """The session's desktop names. Cinnamon also takes what is made for GNOME: Mint's Cinnamon menu lists
-    gnome-terminal, whose launcher says `OnlyShowIn=GNOME;Unity;`, so "GNOME" follows "X-Cinnamon"."""
+    gnome-terminal, whose launcher says `OnlyShowIn=GNOME;Unity;`, so "GNOME" follows "X-Cinnamon". (velocitty, the
+    terminal of Mint 27, names no desktop.)"""
 
     names = [part for part in environ.get("XDG_CURRENT_DESKTOP", "").split(":") if part]
     if "X-Cinnamon" in names and "GNOME" not in names:

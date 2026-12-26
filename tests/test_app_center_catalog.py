@@ -19,7 +19,7 @@ RECIPES = DATA / "recipes"
 
 class ShippedCatalogTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.catalog = load_catalog(CATALOG, RECIPES)
+        self.catalog = load_catalog(CATALOG, RECIPES, codename="noble")
 
     def test_loads_with_every_recipe_present_and_executable(self) -> None:
         recipes = {app.recipe for app in self.catalog.apps.values() if app.method == "recipe"}

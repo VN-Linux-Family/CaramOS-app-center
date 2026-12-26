@@ -19,7 +19,7 @@ from gi.repository import Adw, Gtk
 
 from ..i18n import _, ngettext
 
-from .. import local_files
+from .. import local_files, ubuntu
 from ..catalog import App
 from ..local_files import DEB_DOWNGRADE, DEB_NEW, DEB_SAME, DEB_UPGRADE
 from ..plan import format_size
@@ -127,8 +127,11 @@ def problem_text(look: FileLook) -> str:
         arch = look.deb.architecture if look.deb is not None else ""
         return _("This file is made for another kind of computer (%s), so it cannot be installed.") % arch
     if problem == "unmet":
-        return _("The software sources do not have everything this app needs, so it cannot be installed. A version "
-                 "made for Ubuntu 24.04 may work.")
+        text = _("The software sources do not have everything this app needs, so it cannot be installed.")
+        number = ubuntu.NUMBERS.get(ubuntu.codename(), "")
+        if number:
+            text += " " + _("A version made for Ubuntu %s may work.") % number
+        return text
     if problem == "would-remove":
         return _("Installing this file would remove other software, so the App Center does not install it.")
     return ""

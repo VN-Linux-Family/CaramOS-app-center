@@ -133,6 +133,18 @@ class RecipeTests(unittest.TestCase):
             if recipe.read_text(encoding="utf-8").startswith(("#!/bin/bash", "# Shared")):
                 subprocess.run([bash, "-n", str(recipe)], check=True)
 
+    def test_shell_recipes_stay_on_https_and_name_their_package(self) -> None:
+        for recipe in [*self.recipes(), RECIPES / "lib/common.sh"]:
+            source = recipe.read_text(encoding="utf-8")
+            if not source.startswith(("#!/bin/bash", "# Shared")):
+                continue
+            for line in source.splitlines():
+                command = line.split("#", 1)[0]
+                if re.search(r"\bcurl -", command):
+                    self.assertIn('"${HTTPS_ONLY[@]}"', command, recipe.name)
+                if re.match(r"\s*(install_deb|check_deb) ", command):
+                    self.assertRegex(command, r'(install_deb|check_deb) "\S+" \S+', recipe.name)
+
     def test_downloads_use_https_only(self) -> None:
         for recipe in self.recipes():
             for url in re.findall(r"""https?://[^\s"')]+""", recipe.read_text(encoding="utf-8")):

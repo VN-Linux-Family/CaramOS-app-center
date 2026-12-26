@@ -51,6 +51,15 @@ The pilots are working examples: `vscode`, `claude-code` (vendor-apt), `lm-studi
 The spec is checked as a whole (`recipe_kinds/spec.py`). An unknown field, an `http://` address, a path outside the
 allowed folders, or a lowercase fingerprint fails `load()`. The unit tests catch this.
 
+### Addresses that name the Ubuntu release
+
+One App Center serves CaramOS 1.x (Ubuntu 24.04, noble) and 2.x (26.04, resolute). When the developer's address names the
+release, write `{ubuntu}` for its name and `{ubuntu_number}` for its number, in `key.url`, `source.uris`,
+`source.suites` or `download.url` only: `"suites": "{ubuntu}"` (Docker), `…/xUbuntu_{ubuntu_number}` (OneDrive). They
+are filled in from `UBUNTU_CODENAME` in `/etc/os-release`. The names and numbers are in `ubuntu.py`; a computer with
+another release is told so and nothing is installed. Check that both addresses answer, and leave the placeholder out when
+the developer serves one build for all releases. `tests/test_recipe_kinds.py` compares the addresses with written ones.
+
 ## vendor-apt
 
 ```json
@@ -98,6 +107,10 @@ allowed folders, or a lowercase fingerprint fails `load()`. The unit tests catch
     vendor file that names the same repository is deleted. Any other file that names it stops the install, so we
     never change a source we did not write. After install, a vendor file that names the repository is deleted
     again. Remove deletes the vendor files too. A key goes only when no source names it any more.
+- `purge_needs`: `{"<package>": "/usr/bin/<program>"}` for a package whose removal script fails without a program that a
+  newer Ubuntu no longer has (Dropbox: `apt-key`). Where the program is missing, remove takes the package away as usual
+  and then clears the rest without that script; put what the script would have deleted in `purge`. Only for a package
+  that was seen to fail.
 - Updates: apt. Leave the spec without a version, the App Center's apt updates show the row.
 
 **Find and check the fingerprint.** Get the key from the URL in the developer's install docs. Read it in a throwaway
@@ -352,6 +365,11 @@ emoji. Then write the English ones.
   recommends the catalog's way too, and lists Flathub second.
 - Installed and Updates show one row per catalog app, whichever source its copy came from, with the source named
   (`Entry.catalog_sources`, classify.py).
+- `needs_apt`: what a recipe installs from the computer's own software sources (`["ttf-mscorefonts-installer"]`,
+  `["veyon-service>=4.11"]`). When apt does not have it there, the app has no Install button and its page says why
+  (`availability.py`), before any password. The packages of an `apt` entry count without being named.
+  apt is asked on releases newer than noble only: every app of the catalog has to install on noble.
+- `only_ubuntu`: the one Ubuntu release (`"noble"`) an app is shown on (Veyon 4.7).
 - `community: true` (and no `source`) when the build is not the developer's. It also needs a `warning` that says who
   packages it and that the developer does not support it. The page then shows "Bản cộng đồng, không phải của hãng".
 - `size_mb`: the installed size. For a .deb, use `Installed-Size` / 1024. For an AppImage, use the file size. For an

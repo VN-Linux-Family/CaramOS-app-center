@@ -14,7 +14,8 @@ from ..i18n import _
 
 from ..apps_api import SiteApp
 from ..catalog import App
-from .common import JobProgress, app_icon, generic_icon, label, open_uri, secondary, source_caption, themed_image
+from .common import (JobProgress, app_icon, generic_icon, label, open_uri, secondary, source_caption, themed_image,
+                     unavailable_status)
 
 TILE_ICON_SIZE = 48
 # A tile asks for this width. GTK 4.14's FlowBox counts how many tiles fit on a line from their natural width, so the
@@ -42,7 +43,7 @@ class AppTile(Gtk.FlowBoxChild):
         self._installable = installable
         self._url = url
         self.progress: JobProgress | None = None
-        self._state: tuple[bool, tuple[str, int] | None] | None = None
+        self._state: tuple[bool, tuple[str, int] | None, bool] | None = None
         box = Gtk.Box(spacing=12)
         self.icon = icon or generic_icon(TILE_ICON_SIZE)
         box.append(self.icon)
@@ -67,12 +68,13 @@ class AppTile(Gtk.FlowBoxChild):
         self.update_property([Gtk.AccessibleProperty.LABEL], [f"{name}. {summary}" if summary else name])
         self.set_state(installed, job)
 
-    def set_state(self, installed: bool, job: tuple[str, int] | None) -> None:
-        """Show what is true now at the right: the job's progress, else Installed, else the button."""
+    def set_state(self, installed: bool, job: tuple[str, int] | None, unavailable: bool = False) -> None:
+        """Show what is true now at the right: the job's progress, else Installed, else the button. unavailable: the
+        app cannot be installed on this computer (availability.py), which its page explains."""
 
-        if (installed, job) == self._state:
+        if (installed, job, unavailable) == self._state:
             return
-        self._state = (installed, job)
+        self._state = (installed, job, unavailable)
         if job is not None and self.progress is not None:
             self.progress.set_job(*job)
             return
@@ -89,6 +91,8 @@ class AppTile(Gtk.FlowBoxChild):
             status = secondary(_("Installed"), wrap=False, xalign=1.0)
             status.set_valign(Gtk.Align.CENTER)
             self.action.append(status)
+        elif unavailable:
+            self.action.append(unavailable_status())
         elif self._installable:
             self.action.append(self._button(_("Install"), self._on_install, _("Install %s") % self.name))
         elif self._url:
@@ -123,13 +127,14 @@ def site_tile(site: SiteApp, *, installed: bool, job: tuple[str, int] | None, on
 
 
 def catalog_tile(app: App, *, installed: bool, job: tuple[str, int] | None, on_open: Callable[[App], None],
-                 on_install: Callable[[App], None], hint: str = "") -> AppTile:
+                 on_install: Callable[[App], None], hint: str = "", unavailable: bool = False) -> AppTile:
     """One of the App Center's own apps; the ones CaramOS comes with say Installed too. hint: how many sources its page
     offers, when more than one ("3 sources")."""
 
     tile = AppTile(app.name, app.summary_text(), on_open=lambda: on_open(app), installed=installed or app.preinstalled,
                    job=job, on_install=lambda: on_install(app), icon=app_icon(app, TILE_ICON_SIZE), source=app.source,
                    hint=hint)
+    tile.set_state(installed or app.preinstalled, job, unavailable)
     tile.app = app
     return tile
 
