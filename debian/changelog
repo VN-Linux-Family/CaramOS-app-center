@@ -1,10 +1,8 @@
 caramos-app-center (1.4.6) noble; urgency=medium
 
-  * Dùng được trên cả CaramOS 1.x và CaramOS 2.0: cùng một App Center, cài,
-    mở và gỡ ứng dụng như nhau.
   * Ứng dụng chưa có bản cho máy của bạn thì trang của nó nói rõ ngay từ
-    đầu, không để bạn bấm Cài đặt, nhập mật khẩu rồi mới báo lỗi. Trên
-    CaramOS 1.x, ứng dụng nào trước đây cài được thì vẫn cài được.
+    đầu, không để bạn bấm Cài đặt, nhập mật khẩu rồi mới báo lỗi. Ứng dụng
+    nào trước đây cài được thì vẫn cài được.
   * LibreOffice từ kho Ubuntu cài xong là có ngay tiếng Việt, và trông giống
     các ứng dụng khác trên máy, không còn xám và toàn tiếng Anh.
   * Gỡ một ứng dụng có sẵn trong máy, như Flameshot: bấm Gỡ một lần là
@@ -12,7 +10,6 @@ caramos-app-center (1.4.6) noble; urgency=medium
     trang của nó không còn báo "Đã cài sẵn" nữa.
   * Chrome, Edge, Zoom, WPS Office và Cốc Cốc: App Center xem lại tệp vừa
     tải về, đúng là ứng dụng bạn chọn thì mới cài.
-  * Gỡ Dropbox trên CaramOS 2.0 là gỡ sạch.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 12:34:55 +0700
 
