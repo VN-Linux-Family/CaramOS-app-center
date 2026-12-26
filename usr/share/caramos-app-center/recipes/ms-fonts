@@ -3,6 +3,7 @@
 # SourceForge after its EULA is accepted; CaramOS accepts it here for the user who chose the fonts.
 . /usr/share/caramos-app-center/recipes/lib/common.sh
 require_action "${1:-}"
+ONE_FONT=/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf
 
 if [ "$1" = remove ]; then
     remove_packages ttf-mscorefonts-installer
@@ -13,6 +14,16 @@ echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select t
 echo "ttf-mscorefonts-installer msttcorefonts/present-mscorefonts-eula note" | debconf-set-selections
 progress 10
 apt_retry "${APT_GET[@]}" install -y ttf-mscorefonts-installer
+# The package may be there without its fonts: WPS Office used to bring it along, and without a yes to the licence it
+# downloads nothing. Only installing it again makes it try again.
+if [ ! -e "$ONE_FONT" ]; then
+    progress 50
+    apt_retry "${APT_GET[@]}" install -y --reinstall ttf-mscorefonts-installer
+fi
+if [ ! -e "$ONE_FONT" ]; then
+    echo "The fonts could not be downloaded from SourceForge. Try again later." >&2
+    exit 1
+fi
 progress 95
 fc-cache -f >/dev/null 2>&1 || true
 progress 100

@@ -42,6 +42,7 @@ class ShellRecipeTests(unittest.TestCase):
         source = source.replace("/usr/share/caramos-app-center/recipes/lib/common.sh", str(self.root / "common.sh"))
         source = source.replace("/var/lib/caramos-app-center/zoom-brought-ibus", str(self.note))
         source = source.replace("rm -rf /opt/", "true /opt/")
+        source = source.replace("/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf", str(self.root / "Times_New_Roman.ttf"))
         (self.root / "apt").write_text("", encoding="utf-8")
         done = subprocess.run(["bash", "-c", source, name, action], capture_output=True, text=True, check=False,
                               env={**os.environ, "HOME": str(self.root)})
@@ -56,6 +57,18 @@ class ShellRecipeTests(unittest.TestCase):
     def test_wps_comes_without_what_it_only_recommends(self) -> None:
         (run,) = self.run_recipe("wps-office", "install")
         self.assertRegex(run, r"^install -y --no-install-recommends /\S+/wps-office\.deb$")
+
+    def test_the_fonts_come_also_when_their_package_is_there_without_them(self) -> None:
+        font = self.root / "Times_New_Roman.ttf"
+        (self.bin / "debconf-set-selections").write_text("#!/bin/sh\ncat > /dev/null\n", encoding="utf-8")
+        (self.bin / "debconf-set-selections").chmod(0o755)
+        for name, does, runs in (("empty package", f'case "$*" in *--reinstall*) touch {font};; esac', 2),
+                                 ("new", f"touch {font}", 1)):
+            with self.subTest(name):
+                font.unlink(missing_ok=True)
+                self.command("apt-get", f'echo "$*" >> {self.root}/apt\n{does}')
+                self.assertEqual(["install -y ttf-mscorefonts-installer", "install -y --reinstall ttf-mscorefonts-installer"][:runs],
+                                 self.run_recipe("ms-fonts", "install"))
 
     def test_an_ibus_that_came_with_zoom_goes_with_it(self) -> None:
         self.run_recipe("zoom", "install")

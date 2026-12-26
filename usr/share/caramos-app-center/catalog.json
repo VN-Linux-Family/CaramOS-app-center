@@ -896,7 +896,7 @@
       "install": {"recipe": "ms-fonts"},
       "needs_apt": ["ttf-mscorefonts-installer"],
       "source": "ubuntu",
-      "detect": {"deb": "ttf-mscorefonts-installer"},
+      "detect": {"deb": "ttf-mscorefonts-installer", "file": "/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf"},
       "licence": {"class": "freeware", "note": {"vi": "Miễn phí nhưng mã nguồn đóng, theo điều khoản của Microsoft. Được dùng, không được bán lại.", "en": "Free of charge but closed source, under Microsoft's terms. They may be used, not resold."}},
       "keywords": {"vi": ["phông chữ", "font chữ", "times new roman", "arial"], "en": ["fonts", "times new roman", "arial"]}
     },
