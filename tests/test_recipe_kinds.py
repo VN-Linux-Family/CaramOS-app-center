@@ -223,7 +223,7 @@ class SpecTests(unittest.TestCase):
                           "mongodb-compass", "msty-studio", "navicat-premium-lite", "notion", "ollama", "onedrive",
                           "open-webui", "opencode", "opencode-desktop", "pgadmin4", "pinokio", "postman",
                           "rocketchat", "seafile", "signal", "slack", "stability-matrix", "sublime-merge", "sublime-text",
-                          "tabby", "tableplus", "teamviewer", "termius", "vibe", "vscode", "warp", "webex", "wechat",
+                          "tabby", "tableplus", "tailscale", "teamviewer", "termius", "vibe", "vscode", "warp", "webex", "wechat",
                           "zed"],
                          names)
         by_recipe = {app.recipe: app for app in catalog.apps.values() if app.method == "recipe"}
@@ -915,6 +915,7 @@ class ReleaseTests(unittest.TestCase):
             "onedrive": (ONEDRIVE + "24.04", "./"),
             "docker": ("https://download.docker.com/linux/ubuntu", "noble"),
             "dropbox": ("https://linux.dropbox.com/ubuntu", "noble"),
+            "tailscale": ("https://pkgs.tailscale.com/stable/ubuntu", "noble"),
         },
         "resolute": {
             "pgadmin4": ("https://ftp.postgresql.org/pub/pgadmin/pgadmin4/apt/resolute", "pgadmin4"),
@@ -922,6 +923,7 @@ class ReleaseTests(unittest.TestCase):
             "onedrive": (ONEDRIVE + "26.04", "./"),
             "docker": ("https://download.docker.com/linux/ubuntu", "resolute"),
             "dropbox": ("https://linux.dropbox.com/ubuntu", "resolute"),
+            "tailscale": ("https://pkgs.tailscale.com/stable/ubuntu", "resolute"),
         },
     }
 

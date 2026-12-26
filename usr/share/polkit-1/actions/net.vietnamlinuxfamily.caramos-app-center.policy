@@ -17,4 +17,18 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/caramos-app-center/caramos-app-center-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
   </action>
+  <action id="net.vietnamlinuxfamily.caramos-app-center.tailscale">
+    <description>Let your account connect and disconnect Tailscale</description>
+    <description xml:lang="vi">Cho tài khoản của bạn nối và ngắt Tailscale</description>
+    <message>The password is needed once, so that you can connect to your private network with Tailscale</message>
+    <message xml:lang="vi">Cần mật khẩu một lần để bạn nối máy vào mạng riêng bằng Tailscale</message>
+    <icon_name>network-vpn</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/caramos-app-center/caramos-tailscale</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">operator</annotate>
+  </action>
 </policyconfig>
