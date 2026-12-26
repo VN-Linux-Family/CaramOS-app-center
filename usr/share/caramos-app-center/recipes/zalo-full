@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """Install Zalo for Linux, the build of VN-Linux-Family/zalo-for-linux with voice and video calls.
 
 install: put the newest x86_64 ZaDark build at /usr/local/bin/Zalo.AppImage and add its menu launcher.
