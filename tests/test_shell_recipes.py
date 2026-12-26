@@ -57,6 +57,26 @@ class ShellRecipeTests(unittest.TestCase):
         (run,) = self.run_recipe("wps-office", "install")
         self.assertRegex(run, r"^install -y --no-install-recommends /\S+/wps-office\.deb$")
 
+    def test_an_ibus_that_came_with_zoom_goes_with_it(self) -> None:
+        self.run_recipe("zoom", "install")
+        self.assertTrue(self.note.exists())
+        self.assertEqual(["remove -y zoom", "-s remove ibus", "remove -y ibus"], self.run_recipe("zoom", "remove"))
+        self.assertFalse(self.note.exists())
+
+    def test_an_ibus_that_was_there_stays(self) -> None:
+        self.ibus.touch()
+        self.run_recipe("zoom", "install")
+        self.assertFalse(self.note.exists())
+        self.assertEqual(["remove -y zoom"], self.run_recipe("zoom", "remove"))
+
+    def test_an_ibus_something_else_uses_stays(self) -> None:
+        for name, text in (("plan", "Remv ibus [1.5]\nRemv another-app [1]\n"), ("auto", "")):
+            with self.subTest(name):
+                self.ibus.unlink(missing_ok=True)
+                self.run_recipe("zoom", "install")
+                (self.root / name).write_text(text, encoding="utf-8")
+                self.assertNotIn("remove -y ibus", self.run_recipe("zoom", "remove"))
+
 
 if __name__ == "__main__":
     unittest.main()

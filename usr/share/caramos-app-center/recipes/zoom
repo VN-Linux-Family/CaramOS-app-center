@@ -1,12 +1,33 @@
 #!/bin/bash
 # Zoom from zoom.us. Zoom has no apt repository; it offers updates from inside the app.
+#
+# Zoom's package needs IBus, which not every CaramOS has (it types with Fcitx 5). An IBus that came with Zoom goes
+# with Zoom, unless something else needs it by then: its entry stayed in the menu.
 . /usr/share/caramos-app-center/recipes/lib/common.sh
 require_action "${1:-}"
+IBUS_NOTE=/var/lib/caramos-app-center/zoom-brought-ibus
+
+has_ibus() {
+    [ "$(dpkg-query -W -f='${db:Status-Status}' ibus 2>/dev/null)" = installed ]
+}
 
 if [ "$1" = remove ]; then
     remove_packages zoom
+    if [ -e "$IBUS_NOTE" ]; then
+        # apt says first what would go: only IBus's own parts, and only while apt still counts it as brought along.
+        others=$(LC_ALL=C "${APT_GET[@]}" -s remove ibus | awk '$1 == "Remv" && $2 !~ /^ibus/ { print $2 }')
+        if has_ibus && [ -n "$(apt-mark showauto ibus)" ] && [ -z "$others" ]; then
+            remove_packages ibus
+        fi
+        rm -f "$IBUS_NOTE"
+    fi
     exit 0
 fi
 
 download "https://zoom.us/client/latest/zoom_amd64.deb" "$WORK_DIR/zoom.deb"
+had_ibus=yes
+has_ibus || had_ibus=no
 install_deb "$WORK_DIR/zoom.deb" zoom
+if [ "$had_ibus" = no ] && has_ibus; then
+    install -D -m 644 /dev/null "$IBUS_NOTE"
+fi
