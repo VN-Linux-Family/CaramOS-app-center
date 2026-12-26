@@ -25,6 +25,10 @@ import urllib.request
 from pathlib import Path
 from typing import NamedTuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+
+import https_only  # noqa: E402
+
 REPOSITORY = "exelearning/exelearning"
 API_URL = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=20"
 DOWNLOAD_PREFIX = f"https://github.com/{REPOSITORY}/releases/download/"
@@ -177,4 +181,5 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    https_only.use()
     raise SystemExit(main(sys.argv))

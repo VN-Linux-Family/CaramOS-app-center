@@ -27,8 +27,9 @@ HTTPS_ONLY=(--proto =https --proto-redir =https)
 # from the bytes already there (-C -).
 download() {
     local url="$1" out="$2" total now pid attempt=1 code
+    # Only for the progress bar: when this fails, the download below says why, or works all the same.
     total=$(curl -fsIL "${HTTPS_ONLY[@]}" --retry 3 --connect-timeout 30 "$url" \
-        | tr -d '\r' | awk 'tolower($1)=="content-length:" {v=$2} END {print v+0}')
+        | tr -d '\r' | awk 'tolower($1)=="content-length:" {v=$2} END {print v+0}') || total=0
     rm -f "$out"
     while :; do
         code=0
@@ -43,6 +44,11 @@ download() {
         done
         wait "$pid" || code=$?
         [ "$code" -eq 0 ] && return 0
+        # 1: curl does not use the address the server sent it on to (HTTPS_ONLY). Another try gives the same answer.
+        if [ "$code" -eq 1 ]; then
+            echo "The download was sent on to an address without https, so it was stopped. Try again later." >&2
+            return 1
+        fi
         if [ "$attempt" -ge "$DOWNLOAD_ATTEMPTS" ]; then
             return "$code"
         fi
