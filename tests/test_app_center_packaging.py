@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -144,6 +145,10 @@ class RecipeTests(unittest.TestCase):
                     self.assertIn('"${HTTPS_ONLY[@]}"', command, recipe.name)
                 if re.match(r"\s*(install_deb|check_deb) ", command):
                     self.assertRegex(command, r'(install_deb|check_deb) "\S+" \S+', recipe.name)
+
+    def test_the_package_goes_without_pythons_cache(self) -> None:
+        rules = (ROOT / "debian/rules").read_text(encoding="utf-8")
+        self.assertRegex(rules, r"(?m)^execute_after_dh_install:\n\tfind debian/caramos-app-center -name __pycache__ .*rm -rf")
 
     def test_downloads_use_https_only(self) -> None:
         for recipe in self.recipes():
