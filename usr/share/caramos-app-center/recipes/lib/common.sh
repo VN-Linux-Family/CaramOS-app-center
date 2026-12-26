@@ -17,6 +17,7 @@ progress() {
     echo "PROGRESS $1"
 }
 
+APT_SOURCES=/etc/apt/sources.list.d
 DOWNLOAD_ATTEMPTS=5
 # Every download of a shell recipe: https only, also where a server sends it on to (as recipe_kinds/system.py).
 HTTPS_ONLY=(--proto =https --proto-redir =https)
@@ -102,9 +103,18 @@ install_deb() {
     progress 100
 }
 
-# purge_packages PACKAGE...: remove a package whose own scripts take its apt repository and key away only on purge.
-purge_packages() {
-    "${APT_GET[@]}" purge -y "$@"
+# purge_browser PACKAGE NAME: remove a browser whose own scripts take its apt repository (NAME.sources) and key
+# (NAME.gpg) away only on purge. When another source of apt uses that key, both stay: apt-get update would fail there.
+purge_browser() {
+    local others
+    others=$(grep -lsF "/usr/share/keyrings/$2.gpg" "$APT_SOURCES"/* "$APT_SOURCES/../sources.list" \
+        | grep -vxF "$APT_SOURCES/$2.sources") || true
+    if [ -n "$others" ]; then
+        echo "Another apt source uses the key $2.gpg: the key and the repository stay"
+        remove_packages "$1"
+    else
+        "${APT_GET[@]}" purge -y "$1"
+    fi
 }
 
 remove_packages() {

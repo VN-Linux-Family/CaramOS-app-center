@@ -6,7 +6,7 @@ require_action "${1:-}"
 
 if [ "$1" = remove ]; then
     # Purge: only then its scripts take Google's repository and key away. Profiles in the home folders stay.
-    purge_packages google-chrome-stable
+    purge_browser google-chrome-stable google-chrome
     exit 0
 fi
 

@@ -5,7 +5,7 @@ require_action "${1:-}"
 
 if [ "$1" = remove ]; then
     # Purge: only then its scripts take Microsoft's repository and key away. Profiles in the home folders stay.
-    purge_packages microsoft-edge-stable
+    purge_browser microsoft-edge-stable microsoft-edge
     exit 0
 fi
 
