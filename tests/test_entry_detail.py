@@ -490,6 +490,20 @@ class WindowEntryTests(PageCase):
         respond(dialog, "remove")
         self.assertEqual([("pkg-remove", ["flameshot"])], [(run.action, run.ids) for run in self.runs])
 
+    def test_the_store_page_asks_nothing_about_what_cannot_be_removed(self) -> None:
+        flameshot = self.entry("deb:flameshot")
+        site = SimpleNamespace(apt_package="", flatpak_id="org.flameshot.Flameshot", slug="flameshot",
+                               app_center_id="", name="Flameshot", short_desc="", website_url="")
+        self.window.search_view = Mock()
+        self.window.search_view.installed_elsewhere = lambda site: True
+        # Locked, and a launcher of files that no package, Flatpak or AppImage of this account owns.
+        for kept in (replace(flameshot, lock="caramos"), replace(flameshot, packages=(), catalog_id="")):
+            inventory = replace(self.window.inventory.inventory, entries=type(self.window.inventory.inventory.entries)([kept]))
+            with patch.object(self.window.inventory, "inventory", inventory), \
+                    patch.object(self.window.entries, "action") as action:
+                self.window._site_app_action(site, "remove")
+            action.assert_not_called()
+
     def test_the_store_page_never_answers_a_click_with_nothing(self) -> None:
         self.window.search_view = Mock()
         self.window.search_view.installed_elsewhere = lambda site: True

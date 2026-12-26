@@ -1289,8 +1289,12 @@ class MainWindow(Adw.ApplicationWindow):
             inventory = self.inventory.inventory
             entry = next((e for e in (inventory.entries if inventory else []) if launcher in e.launchers), None)
             if entry is not None:
+                from ..rowmodel import possible_actions
+
                 self._open_entry_page(entry)
-                self.entries.action(entry, "remove")
+                # What its page has no Remove for (locked, or files nobody installed) is not asked about either.
+                if "remove" in possible_actions(entry, home=str(Path.home())):
+                    self.entries.action(entry, "remove")
             else:   # not scanned yet, or not among the entries: the list, never a click without an answer
                 self.show_section("installed")
             return
