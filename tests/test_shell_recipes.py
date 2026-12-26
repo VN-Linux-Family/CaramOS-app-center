@@ -1,0 +1,58 @@
+"""What the shell recipes ask of apt, with fake commands: nothing is installed and nothing downloaded."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+RECIPES = Path(__file__).resolve().parents[1] / "usr/share/caramos-app-center/recipes"
+
+
+class ShellRecipeTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.bin = self.root / "bin"
+        self.bin.mkdir()
+        self.note = self.root / "state/zoom-brought-ibus"
+        self.ibus = self.root / "ibus-is-here"
+        common = (RECIPES / "lib/common.sh").read_text(encoding="utf-8")
+        common = common.replace("export PATH=", f"export PATH={self.bin}:")
+        common += '\ndownload() { : > "$2"; }\ncheck_deb() { :; }\ncheck_sha256() { :; }\n'
+        (self.root / "common.sh").write_text(common, encoding="utf-8")
+        self.command("apt-get", f'echo "$*" >> {self.root}/apt\ncase "$*" in *"-s remove ibus"*) cat {self.root}/plan;; '
+                                f'*" /"*zoom.deb*) touch {self.ibus};; esac')
+        self.command("dpkg-query", f"[ ! -e {self.ibus} ] || printf installed")
+        self.command("apt-mark", f"cat {self.root}/auto")
+        (self.root / "plan").write_text("Remv ibus-gtk4 [1.5]\nRemv ibus [1.5]\n", encoding="utf-8")
+        (self.root / "auto").write_text("ibus\n", encoding="utf-8")
+
+    def command(self, name: str, does: str) -> None:
+        (self.bin / name).write_text(f"#!/bin/sh\n{does}\n", encoding="utf-8")
+        (self.bin / name).chmod(0o755)
+
+    def run_recipe(self, name: str, action: str) -> list[str]:
+        """The apt-get runs, without their options for dpkg."""
+
+        source = (RECIPES / name).read_text(encoding="utf-8")
+        source = source.replace("/usr/share/caramos-app-center/recipes/lib/common.sh", str(self.root / "common.sh"))
+        source = source.replace("/var/lib/caramos-app-center/zoom-brought-ibus", str(self.note))
+        source = source.replace("rm -rf /opt/", "true /opt/")
+        (self.root / "apt").write_text("", encoding="utf-8")
+        done = subprocess.run(["bash", "-c", source, name, action], capture_output=True, text=True, check=False,
+                              env={**os.environ, "HOME": str(self.root)})
+        self.assertEqual(0, done.returncode, done.stderr)
+        runs = (self.root / "apt").read_text(encoding="utf-8").splitlines()
+        return [" ".join(w for w in run.split() if w != "-o" and "::" not in w) for run in runs]
+
+    def test_chrome_and_edge_take_their_repository_along(self) -> None:
+        for recipe, package in (("google-chrome", "google-chrome-stable"), ("microsoft-edge", "microsoft-edge-stable")):
+            self.assertEqual([f"purge -y {package}"], self.run_recipe(recipe, "remove"))
+
+
+if __name__ == "__main__":
+    unittest.main()

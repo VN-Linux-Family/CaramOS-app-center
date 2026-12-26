@@ -102,6 +102,11 @@ install_deb() {
     progress 100
 }
 
+# purge_packages PACKAGE...: remove a package whose own scripts take its apt repository and key away only on purge.
+purge_packages() {
+    "${APT_GET[@]}" purge -y "$@"
+}
+
 remove_packages() {
     "${APT_GET[@]}" remove -y "$@"
 }
