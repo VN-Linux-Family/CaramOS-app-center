@@ -4,6 +4,8 @@
 . /usr/share/caramos-app-center/recipes/lib/common.sh
 require_action "${1:-}"
 
+# "deb <admins@coccoc.com>", RSA 4096, made 2025-10-06, valid to 2075: the key that signs the repository.
+FINGERPRINT=ABCAD2ECF85AB9335CF5E3C97F037349E4EF9041
 KEYRING=/usr/share/keyrings/coccoc-browser.gpg
 SOURCES=/etc/apt/sources.list.d/coccoc-browser.list
 
@@ -15,9 +17,17 @@ if [ "$1" = remove ]; then
 fi
 
 progress 2
-curl -fsSL --retry 3 --connect-timeout 30 https://browser-linux.coccoc.com/deb/public.gpg -o "$WORK_DIR/coccoc.asc"
-gpg --batch --yes --dearmor -o "$KEYRING" "$WORK_DIR/coccoc.asc"
-chmod 644 "$KEYRING"
+curl -fsSL "${HTTPS_ONLY[@]}" --retry 3 --connect-timeout 30 https://browser-linux.coccoc.com/deb/public.gpg -o "$WORK_DIR/coccoc.asc"
+# This key and no other, read in a gpg home that is thrown away.
+mkdir -m 700 "$WORK_DIR/gpg"
+found=$(gpg --homedir "$WORK_DIR/gpg" --batch --no-tty --with-colons --show-keys "$WORK_DIR/coccoc.asc" |
+    awk -F: '$1 == "pub" { primary = 1 } $1 == "fpr" && primary { print $10; primary = 0 }') || found=
+if [ "$found" != "$FINGERPRINT" ]; then
+    echo "Cốc Cốc could not be installed: the signing key it sent is not the expected one (${found:-none})"
+    exit 1
+fi
+gpg --homedir "$WORK_DIR/gpg" --batch --yes --dearmor -o "$WORK_DIR/coccoc.gpg" "$WORK_DIR/coccoc.asc"
+install -m 644 "$WORK_DIR/coccoc.gpg" "$KEYRING"
 echo "deb [arch=any signed-by=$KEYRING] https://browser-linux.coccoc.com/deb/ stable main" > "$SOURCES"
 progress 10
 # Refresh only this repository; apt_retry reads the others again when they are too old for its dependencies.
