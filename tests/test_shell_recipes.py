@@ -53,6 +53,10 @@ class ShellRecipeTests(unittest.TestCase):
         for recipe, package in (("google-chrome", "google-chrome-stable"), ("microsoft-edge", "microsoft-edge-stable")):
             self.assertEqual([f"purge -y {package}"], self.run_recipe(recipe, "remove"))
 
+    def test_wps_comes_without_what_it_only_recommends(self) -> None:
+        (run,) = self.run_recipe("wps-office", "install")
+        self.assertRegex(run, r"^install -y --no-install-recommends /\S+/wps-office\.deb$")
+
 
 if __name__ == "__main__":
     unittest.main()

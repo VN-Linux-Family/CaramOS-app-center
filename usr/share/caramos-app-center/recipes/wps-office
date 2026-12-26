@@ -33,6 +33,9 @@ download "$(wps_url)" "$WORK_DIR/wps-office.deb"
 check_deb "$WORK_DIR/wps-office.deb" wps-office
 check_sha256 "$WORK_DIR/wps-office.deb" "$WPS_SHA256"
 progress 82
-apt_retry "${APT_GET[@]}" "${REPAIRING_DPKG[@]}" install -y "$WORK_DIR/wps-office.deb"
+# Without what WPS only recommends, Microsoft's fonts: their package brings Ubuntu's own release upgrader along, which
+# has no place on CaramOS. CaramOS has fonts of the same widths with all Vietnamese letters (Liberation for Times New
+# Roman, Arial and Courier New, Carlito for Calibri), and "Microsoft Core Fonts" is an app of its own here.
+apt_retry "${APT_GET[@]}" "${REPAIRING_DPKG[@]}" install -y --no-install-recommends "$WORK_DIR/wps-office.deb"
 progress 100
 rm -rf /opt/kingsoft/wps-office/office6/mui/zh_CN /opt/kingsoft/wps-office/office6/wtool
