@@ -1,8 +1,10 @@
 """What to know before installing an app with a warning (catalog.py InstallWarning): the digital signature tools that
 CaramOS did not make and has not tried with a real token.
 
-The dialog has three answers: Cancel, Learn more (the default, so Enter never installs) and Install. Only Install goes
-ahead; Learn more opens the page about the app in the web browser and installs nothing.
+The dialog has three answers: Cancel, Learn more and Install. Only Install goes ahead; Learn more opens the page about
+the app in the web browser and installs nothing. Learn more is the default, so Enter never installs, but for
+ENTER_INSTALLS: everyday apps whose warning says how they are made, not that they can do harm. There Enter opened a page
+of GitHub instead of installing what the person had asked for.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from ..catalog import App
 from .common import label, open_uri
 
 CANCEL, LEARN_MORE, INSTALL = "cancel", "learn-more", "install"
+ENTER_INSTALLS = frozenset({"zalo-full", "line"})
 
 
 def goes_ahead(response: str) -> bool:
@@ -52,8 +55,9 @@ def warning_dialog(app: App) -> Adw.AlertDialog:
     dialog.add_response(CANCEL, _("Cancel"))
     dialog.add_response(LEARN_MORE, _("Learn more"))
     dialog.add_response(INSTALL, _("Install"))
-    dialog.set_response_appearance(LEARN_MORE, Adw.ResponseAppearance.SUGGESTED)
-    dialog.set_default_response(LEARN_MORE)
+    default = INSTALL if app.id in ENTER_INSTALLS else LEARN_MORE
+    dialog.set_response_appearance(default, Adw.ResponseAppearance.SUGGESTED)
+    dialog.set_default_response(default)
     dialog.set_close_response(CANCEL)
     return dialog
 

@@ -173,10 +173,10 @@
         "en": ["Closest look to Microsoft Office", "Light and quick on low-end machines", "Includes a PDF reader and editor"]
       },
       "cons": {
-        "vi": ["Mã nguồn đóng", "Bản dành cho Linux không tự cập nhật"],
-        "en": ["Closed source", "The Linux build does not update itself"]
+        "vi": ["Mã nguồn đóng", "Bản quốc tế, giao diện và điều khoản bằng tiếng Anh. Máy đang có bản tiếng Trung thì gỡ ra rồi cài lại là được bản này, tài liệu của bạn vẫn còn", "Bản dành cho Linux không tự cập nhật"],
+        "en": ["Closed source", "The international edition, in English. If this computer has the Chinese one, remove it and install again to get this one; your documents stay", "The Linux build does not update itself"]
       },
-      "size_mb": 1100,
+      "size_mb": 1400,
       "website": "https://www.wps.com/",
       "install": {"recipe": "wps-office"},
       "source": "vendor-deb",

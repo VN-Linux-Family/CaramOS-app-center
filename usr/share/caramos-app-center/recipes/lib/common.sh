@@ -23,6 +23,9 @@ WPS_FONT_NAMES=/etc/fonts/conf.d/09-caramos-wps-font-names.conf
 DOWNLOAD_ATTEMPTS=5
 # Every download of a shell recipe: https only, also where a server sends it on to (as recipe_kinds/system.py).
 HTTPS_ONLY=(--proto =https --proto-redir =https)
+# A download that stands still (below 1 KB a second for two minutes) ends, and the next attempt goes on from there: the
+# WPS server kept a connection open for 8 minutes without a byte. --retry-max-time: curl's own retries count that as one.
+NOT_STANDING_STILL=(--speed-limit 1024 --speed-time 120 --retry-max-time 60)
 
 # download URL OUTPUT: fetch over HTTPS with retries; reports 0-80 % while downloading.
 # A connection cut in the middle ("curl: (56) Recv failure: Connection reset by peer", common with the WPS
@@ -31,12 +34,13 @@ HTTPS_ONLY=(--proto =https --proto-redir =https)
 download() {
     local url="$1" out="$2" total now pid attempt=1 code
     # Only for the progress bar: when this fails, the download below says why, or works all the same.
-    total=$(curl -fsIL "${HTTPS_ONLY[@]}" --retry 3 --connect-timeout 30 "$url" \
+    total=$(curl -fsIL "${HTTPS_ONLY[@]}" --retry 3 --connect-timeout 30 --max-time 60 --retry-max-time 60 "$url" \
         | tr -d '\r' | awk 'tolower($1)=="content-length:" {v=$2} END {print v+0}') || total=0
     rm -f "$out"
     while :; do
         code=0
-        curl -fL "${HTTPS_ONLY[@]}" --retry 3 --connect-timeout 30 --silent --show-error -C - -o "$out" "$url" &
+        curl -fL "${HTTPS_ONLY[@]}" --retry 3 --connect-timeout 30 "${NOT_STANDING_STILL[@]}" \
+            --silent --show-error -C - -o "$out" "$url" &
         pid=$!
         while kill -0 "$pid" 2>/dev/null; do
             if [ "${total:-0}" -gt 0 ]; then

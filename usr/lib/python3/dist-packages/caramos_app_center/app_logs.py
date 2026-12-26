@@ -184,7 +184,13 @@ QUICK_EXIT_SECONDS = 10
 _CLOSING_SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 
 
-def quick_failure(wait_status: int, seconds: float) -> str:
+# Chrome, and the browsers made of it: the person closed the window with the terms of the first start (Chromium's
+# "EULA refused"). Seen with Chrome and Cốc Cốc on 27/12/2026: closing Google's terms was reported as a crash.
+TERMS_CLOSED = 28
+_CHROMIUM = ("google-chrome", "com.google.Chrome", "coccoc-browser", "microsoft-edge", "com.microsoft.Edge")
+
+
+def quick_failure(wait_status: int, seconds: float, desktop_id: str = "") -> str:
     """How the app stopped (for the team, in English), when it stopped with an error within QUICK_EXIT_SECONDS of
     its launch; "" when it ran longer, ended well (a launcher that hands over to a running copy exits 0), or was
     closed (SIGTERM, SIGINT, SIGHUP)."""
@@ -192,6 +198,8 @@ def quick_failure(wait_status: int, seconds: float) -> str:
     if seconds > QUICK_EXIT_SECONDS:
         return ""
     code = os.waitstatus_to_exitcode(wait_status)
+    if code == TERMS_CLOSED and desktop_id.startswith(_CHROMIUM):
+        return ""
     if code > 0:
         return f"exited with code {code}"
     if code < 0 and -code not in _CLOSING_SIGNALS:

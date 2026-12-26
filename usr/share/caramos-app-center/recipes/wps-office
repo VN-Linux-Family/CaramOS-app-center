@@ -1,7 +1,7 @@
 #!/bin/bash
-# WPS Office 12.1 Linux Personal (the build CaramOS ISOs up to 1.0.20 preinstalled through hook 0250).
-# The download URL is signed with a timestamp like the WPS website does. After installing, the zh_CN
-# interface pack and the wtool updater are removed, as before.
+# WPS Office for Linux: the international edition 11.1, or on a computer that has it already, the edition for China
+# (12.1, the build CaramOS ISOs up to 1.0.20 preinstalled through hook 0250; its download URL is signed with a timestamp
+# like the WPS website does). After installing, the zh_CN interface pack and the wtool updater are removed, as before.
 #
 # The scripts of the WPS package stop at a Desktop folder name with spaces, such as the Vietnamese "Màn hình nền"
 # (ticket H-1252): WPS stayed half-configured after installing, and could not be removed. apt-get runs dpkg through
@@ -10,18 +10,42 @@
 require_action "${1:-}"
 REPAIRING_DPKG=(-o Dir::Bin::dpkg=/usr/lib/caramos-app-center/caramos-app-center-dpkg)
 
+# What WPS of App Center 1.4.6 brought along through Microsoft's fonts: Ubuntu's own release upgrader and Ubuntu Pro. They
+# go with the next step of WPS, when apt marks them automatic, nothing needs them and nothing else would go with them.
+BROUGHT=(ttf-mscorefonts-installer ubuntu-pro-client ubuntu-pro-client-l10n ubuntu-release-upgrader-core
+         python3-distupgrade update-manager-core python3-update-manager update-notifier-common)
+take_what_came_along() {
+    local unused name left=() going
+    unused=$("${APT_GET[@]}" -s autoremove 2>/dev/null | awk '$1=="Remv" {print $2}') || return 0
+    for name in "${BROUGHT[@]}"; do
+        if grep -qxF -- "$name" <<< "$unused"; then left+=("$name"); fi
+    done
+    [ "${#left[@]}" -gt 0 ] || return 0
+    going=$("${APT_GET[@]}" -s remove "${left[@]}" 2>/dev/null | awk '$1=="Remv" {print $2}') || return 0
+    [ "$(sort <<< "$going")" = "$(printf '%s\n' "${left[@]}" | sort)" ] || return 0
+    echo "Removing what an earlier WPS Office brought along and nothing uses: ${left[*]}"
+    "${APT_GET[@]}" remove -y "${left[@]}" || echo "They stay; Cleanup lists them"
+}
+
 if [ "$1" = remove ]; then
     "${APT_GET[@]}" "${REPAIRING_DPKG[@]}" remove -y wps-office
+    take_what_came_along
     wps_font_names
     exit 0
 fi
 
-WPS_VER="12.1.2.25882"
-# The file of this version, read on 26/12/2026; a newer version needs its own.
-WPS_SHA256=65d62d07cde619b9db8e1ef01d102ddfb41f67517fe5ea0551c6584cd8461947
+# The international edition, in English, from Kingsoft's own server for wps.com: its address stays the same. Up to App
+# Center 1.4.6 this recipe installed the edition for China, whose licence and document templates are in Chinese.
+WPS_URL=https://wdl1.pcfg.cache.wpscdn.com/wpsdl/wpsoffice/download/linux/11723/wps-office_11.1.0.11723.XA_amd64.deb
+# The file of this version, read on 27/12/2026; a newer version needs its own.
+WPS_SHA256=fe6326210f69d94efdbf2728914d293036be391b93a614f58cd0e1ff1d4923b3
 
-wps_url() {
-    local furl="https://wps-linux-personal.wpscdn.cn/wps/download/ep/Linux2023/${WPS_VER##*.}/wps-office_${WPS_VER}.AK.preread.sw.Personal_662820_amd64.deb"
+# A computer that has the edition for China keeps it, also when it is installed again: its number is higher (12.1), so
+# the international one would be a step back under open documents and settings. Who wants the English one removes WPS and
+# installs it again.
+wps_url_china() {
+    local version=12.1.2.25882
+    local furl="https://wps-linux-personal.wpscdn.cn/wps/download/ep/Linux2023/${version##*.}/wps-office_${version}.AK.preread.sw.Personal_662820_amd64.deb"
     local uri="${furl#https://wps-linux-personal.wpscdn.cn}"
     local key='7f8faaaa468174dc1c9cd62e5f218a5b'
     local ts md5
@@ -29,8 +53,16 @@ wps_url() {
     md5=$(printf '%s' "${key}${uri}${ts}" | md5sum)
     echo "${furl}?t=${ts}&k=${md5%% *}"
 }
+have=$(dpkg-query -W -f '${db:Status-Status} ${Version}' wps-office 2>/dev/null) || have=
+case $have in
+    ''|not-installed*|config-files*|*.XA) ;;
+    *)
+        WPS_URL=$(wps_url_china)
+        WPS_SHA256=65d62d07cde619b9db8e1ef01d102ddfb41f67517fe5ea0551c6584cd8461947
+        ;;
+esac
 
-download "$(wps_url)" "$WORK_DIR/wps-office.deb"
+download "$WPS_URL" "$WORK_DIR/wps-office.deb"
 check_deb "$WORK_DIR/wps-office.deb" wps-office
 check_sha256 "$WORK_DIR/wps-office.deb" "$WPS_SHA256"
 progress 82
@@ -41,3 +73,4 @@ apt_retry "${APT_GET[@]}" "${REPAIRING_DPKG[@]}" install -y --no-install-recomme
 wps_font_names
 progress 100
 rm -rf /opt/kingsoft/wps-office/office6/mui/zh_CN /opt/kingsoft/wps-office/office6/wtool
+take_what_came_along

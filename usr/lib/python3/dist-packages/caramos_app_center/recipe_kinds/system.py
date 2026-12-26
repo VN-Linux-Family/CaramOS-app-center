@@ -130,6 +130,7 @@ def curl_download(ctx: Context, url: str, dest: Path, hosts: tuple[str, ...], si
         sys.stdout.flush()
         process = subprocess.Popen(
             ["curl", "-fL", "--proto", "=https", "--proto-redir", "=https", "--retry", "3", "--connect-timeout", "30",
+             "--speed-limit", "1024", "--speed-time", "120", "--retry-max-time", "60",   # as recipes/lib/common.sh
              "--max-filesize", str(MAX_DOWNLOAD), "--silent", "--show-error", "-C", "-", "-o", str(dest),
              "-w", "%{url_effective}", url], stdout=subprocess.PIPE, text=True, stdin=subprocess.DEVNULL)
         while process.poll() is None:

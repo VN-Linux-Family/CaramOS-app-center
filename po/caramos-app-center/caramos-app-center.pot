@@ -3372,12 +3372,12 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:2263
 #, python-format
-msgid "%s was not installed: the Internet connection was lost"
+msgid "%s was not installed: no Internet. Try again once connected"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:2265
 #, python-format
-msgid "%s was not installed: the disk is full"
+msgid "%s was not installed: the disk is full. Free some space first"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_app_center/ui/window.py:2268

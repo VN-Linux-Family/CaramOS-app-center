@@ -1779,7 +1779,7 @@ class MainWindow(Adw.ApplicationWindow):
         def ended(pid_: int, status: int, *_data) -> None:
             GLib.spawn_close_pid(pid_)
             self.launches_watched -= 1
-            error = app_logs.quick_failure(status, time.monotonic() - started)
+            error = app_logs.quick_failure(status, time.monotonic() - started, desktop_id)
             if not error:
                 return
             about = subject or app_reports.Subject(app_reports.clean_app_id(desktop_id.removesuffix(".desktop")),
@@ -2260,9 +2260,9 @@ def _change_text(app: App, action: str, results: Results, code: str = "") -> str
     # The reason is the installer's own last line, in English and often half-way ("trying again (3/5)"): it goes with
     # Report (the report dialog and its log), as on the done page's Details; the toast says it in plain words.
     if action == "install" and code == "network":
-        return _("%s was not installed: the Internet connection was lost") % app.name
+        return _("%s was not installed: no Internet. Try again once connected") % app.name
     if action == "install" and code == "disk-full":
-        return _("%s was not installed: the disk is full") % app.name
+        return _("%s was not installed: the disk is full. Free some space first") % app.name
     if action == "install":
         return _("%s was not installed") % app.name
     return _("Could not remove %s") % app.name

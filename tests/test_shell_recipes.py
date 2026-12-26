@@ -29,9 +29,13 @@ class ShellRecipeTests(unittest.TestCase):
         self.font, self.names = self.root / "Times_New_Roman.ttf", self.root / "names.conf"
         common = common.replace("/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf", str(self.font))
         common = common.replace("/etc/fonts/conf.d/09-caramos-wps-font-names.conf", str(self.names))
-        common += '\ndownload() { : > "$2"; }\ncheck_deb() { :; }\ncheck_sha256() { :; }\n'
+        common += f'\ndownload() {{ : > "$2"; echo "$1" > {self.root}/download; }}'
+        common += '\n\ncheck_deb() { :; }\ncheck_sha256() { :; }\n'
         (self.root / "common.sh").write_text(common, encoding="utf-8")
-        self.command("apt-get", f'echo "$*" >> {self.root}/apt\ncase "$*" in *"-s remove ibus"*) cat {self.root}/plan;; '
+        self.simulation("", "")
+        self.command("apt-get", f'case "$*" in *"-s autoremove"*) cat {self.root}/unused; exit;; '
+                                f'*"-s remove ubuntu-"*) cat {self.root}/going; exit;; esac\n'
+                                f'echo "$*" >> {self.root}/apt\ncase "$*" in *"-s remove ibus"*) cat {self.root}/plan;; '
                                 f'*" /"*zoom.deb*) touch {self.ibus};; esac')
         self.command("dpkg-query", f"[ ! -e {self.ibus} ] || printf installed")
         self.command("fc-cache", "true")
@@ -39,6 +43,12 @@ class ShellRecipeTests(unittest.TestCase):
         self.command("apt-mark", f"cat {self.root}/auto")
         (self.root / "plan").write_text("Remv ibus-gtk4 [1.5]\nRemv ibus [1.5]\n", encoding="utf-8")
         (self.root / "auto").write_text("ibus\n", encoding="utf-8")
+
+    def simulation(self, unused: str, going: str) -> None:
+        """What apt-get -s autoremove, and -s remove of what WPS brought along, would remove."""
+
+        for name, packages in (("unused", unused), ("going", going)):
+            (self.root / name).write_text("".join(f"Remv {package} [1]\n" for package in packages.split()), encoding="utf-8")
 
     def command(self, name: str, does: str) -> None:
         (self.bin / name).write_text(f"#!/bin/sh\n{does}\n", encoding="utf-8")
@@ -70,6 +80,25 @@ class ShellRecipeTests(unittest.TestCase):
     def test_wps_comes_without_what_it_only_recommends(self) -> None:
         (run,) = self.run_recipe("wps-office", "install")
         self.assertRegex(run, r"^install -y --no-install-recommends /\S+/wps-office\.deb$")
+
+    def test_wps_in_english_and_the_chinese_one_stays_where_it_is(self) -> None:
+        for status, edition in (("exit 1", "11.1.0.11723.XA"), ("printf 'config-files 12.1.2.25882.AK.preread.sw'", "11.1.0.11723.XA"),
+                                ("printf 'installed 11.1.0.11723.XA'", "11.1.0.11723.XA"),
+                                ("printf 'installed 12.1.2.25882.AK.preread.sw'", "12.1.2.25882.AK")):
+            with self.subTest(status):
+                self.command("dpkg-query", status)
+                self.run_recipe("wps-office", "install")
+                self.assertIn(f"/wps-office_{edition}", (self.root / "download").read_text(encoding="utf-8"))
+
+    def test_what_wps_of_1_4_6_brought_goes_only_when_nothing_uses_it(self) -> None:
+        upgrader = "ubuntu-release-upgrader-core"
+        for unused, going, gone in ((f"{upgrader} old-kernel", upgrader, True), ("old-kernel", "", False), ("", "", False),
+                                    (upgrader, f"{upgrader} mint-meta", False)):
+            with self.subTest(unused=unused, going=going):
+                self.simulation(unused, going)
+                runs = self.run_recipe("wps-office", "remove")
+                self.assertEqual(gone, f"remove -y {upgrader}" in runs, runs)
+                self.assertFalse(any("old-kernel" in run for run in runs), runs)
 
     def test_wps_finds_fonts_under_the_names_it_looks_for(self) -> None:
         def names() -> list[str]:

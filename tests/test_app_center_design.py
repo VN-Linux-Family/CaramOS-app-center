@@ -594,6 +594,10 @@ class WidgetTests(unittest.TestCase):
             dialog = warning.warning_dialog(app)
             self.assertEqual("Cài VGCA_XeOnline?", dialog.get_heading())
         self.assertEqual(warning.LEARN_MORE, dialog.get_default_response())
+        for app_id in warning.ENTER_INSTALLS:   # Zalo and LINE: Enter does what the person asked for
+            everyday = warning.warning_dialog(CATALOG.app(app_id))
+            self.assertEqual((warning.INSTALL, warning.CANCEL),
+                             (everyday.get_default_response(), everyday.get_close_response()))
         self.assertEqual(warning.CANCEL, dialog.get_close_response())
         self.assertTrue(dialog.has_response(warning.INSTALL))
         text = " ".join(self.labels(dialog.get_extra_child()))

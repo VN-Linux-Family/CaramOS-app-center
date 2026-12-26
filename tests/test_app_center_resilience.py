@@ -376,6 +376,9 @@ printf 'ta' >> "$out"
             calls = (root / "args").read_text(encoding="utf-8").splitlines()
             self.assertEqual(4, len(calls))   # the size, then three times the file: each https only, redirects too
             self.assertEqual([], [call for call in calls if "--proto =https --proto-redir =https" not in call])
+            # A download that stands still ends by itself, and so does asking for its size.
+            self.assertIn("--max-time 60", calls[0])
+            self.assertEqual([], [call for call in calls[1:] if "--speed-limit 1024 --speed-time 120" not in call])
             self.assertEqual("3", (root / "count").read_text(encoding="utf-8").strip())
             self.assertIn("trying again (2/5)", result.stdout)
             self.assertEqual("dadata", (root / "file").read_text(encoding="utf-8"))
@@ -526,6 +529,7 @@ class RemovalGuardTests(unittest.TestCase):
                             (["E: You don't have enough free space in /var/cache/apt/archives/."], "disk-full"),
                             ([unreachable], "network"),
                             (["curl: (6) Could not resolve host: dl.example.org"], "network"),
+                            (["curl: (28) Operation too slow. Less than 1024 bytes/sec transferred"], "network"),
                             # A source that is gone, or a download tried again, is not why it failed.
                             (["W: Failed to fetch http://gone.example  Could not resolve 'gone.example'"], None),
                             ([unreachable, *["Unpacking"] * 40], None),

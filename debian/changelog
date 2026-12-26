@@ -13,14 +13,20 @@ caramos-app-center (1.4.7) noble; urgency=medium
     Search no longer trips over the Vietnamese keyboard: when "zoom" turns
     into "zôm" or "office" into "ofice" as you type, Zoom and WPS Office
     still come up.
+  * WPS Office nay là bản quốc tế, giao diện và điều khoản bằng tiếng Anh
+    chứ không còn tiếng Trung. Máy đang có bản cũ thì vẫn dùng như thường;
+    muốn đổi thì gỡ ra rồi cài lại, tài liệu của bạn vẫn còn nguyên. Nút Mở
+    trên trang của WPS Office nay bấm là mở.
+    WPS Office is now the international edition, in English instead of
+    Chinese. If you have the old one, it goes on working; to change, remove
+    it and install it again, your documents stay. The Open button on its
+    page now opens it.
   * WPS Office cài gọn hơn, không còn kéo theo mấy gói của Ubuntu mà CaramOS
     không dùng tới. Văn bản dùng Times New Roman, Arial, Calibri nay hiện
-    đúng kiểu chữ, xuống dòng đúng chỗ. Máy đã có WPS Office thì bấm cài lại
-    một lần là được. Nút Mở trên trang của WPS Office nay bấm là mở.
+    đúng kiểu chữ, xuống dòng đúng chỗ.
     WPS Office installs without a few Ubuntu packages that CaramOS has no
     use for. Documents in Times New Roman, Arial and Calibri now look right
-    and break their lines where they should. If you already have WPS Office,
-    reinstall it once. The Open button on its page now opens it.
+    and break their lines where they should.
   * "Microsoft Core Fonts" tải đủ phông về máy, cả khi trước đó App Center
     báo đã cài mà máy chưa có phông nào.
     "Microsoft Core Fonts" now fetches its fonts also on computers where it
@@ -42,10 +48,14 @@ caramos-app-center (1.4.7) noble; urgency=medium
     dùng cũng được dọn theo.
     Removing an app from Ubuntu's archive, such as VLC, also clears the
     packages that only it used.
-  * Khi tải một ứng dụng không được, App Center nói rõ lý do hơn. Đang tải
-    mà mất mạng, hay ổ đĩa đã đầy, thì báo đúng như vậy.
+  * Khi tải một ứng dụng không được, App Center nói rõ lý do hơn, như mất
+    mạng hay ổ đĩa đã đầy. Đang tải mà đứng im quá lâu thì App Center tự
+    tải tiếp, không bắt bạn chờ mãi.
     When a download does not work, the App Center says more clearly why, a
-    lost connection and a full disk among them.
+    lost connection and a full disk among them. A download that stands
+    still for too long is taken up again by itself.
+  * Cài Zalo hay LINE: ở câu hỏi trước khi cài, bấm Enter là cài luôn.
+    Zalo and LINE: Enter in the question before the install now installs.
   * Gói biểu tượng và giao diện của CaramOS không còn bị gỡ nhầm được nữa.
     The package with the icons and theme of CaramOS can no longer be removed
     by mistake.

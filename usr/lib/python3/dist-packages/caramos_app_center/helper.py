@@ -256,7 +256,8 @@ DISK_FULL = re.compile(r"No space left on device|You don't have enough free spac
 NETWORK_LINES = 25
 NETWORK_AWAY = re.compile(r"(?:^E:|^curl: \(|^error:|<urlopen error).*(?:Network is unreachable|Could not resolve|Couldn't resolve|"
                           r"Temporary failure resolving|Could not connect|Couldn't connect|Failed to connect|"
-                          r"Connection timed out|No route to host)", re.I)
+                          r"Connection timed out|No route to host|Operation too slow|Operation timed out|"
+                          r"Recv failure|Connection reset)", re.I)
 
 
 def trouble_of(line: str) -> str:
