@@ -1689,7 +1689,7 @@ class SiteDetailTests(GtkCase):
         self.assertIn("Remove", self.buttons(page))
 
     def test_the_page_follows_when_the_other_copy_is_removed(self) -> None:
-        # CaramOS 2.0~test2: Flameshot's package was removed and its page went on saying that it was here.
+        # Seen on 26/12/2026: Flameshot's package was removed and its page went on saying that it was here.
         asked: list[str] = []
         page = self.page(KRITA, installed=True, elsewhere=True, fetch_size=asked.append)
         page.set_job(None, installed=False, elsewhere=False)

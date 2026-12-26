@@ -467,7 +467,7 @@ class WindowEntryTests(PageCase):
         self.assertIn({"ram": False, "updates": "local"}, self.loads)
 
     def test_the_store_page_of_a_program_that_came_with_the_system_removes_it(self) -> None:
-        # CaramOS 2.0~test2: Remove on Flameshot's page in Find apps only opened its page in Installed; Remove there
+        # Seen on 26/12/2026: Remove on Flameshot's page in Find apps only opened its page in Installed; Remove there
         # showed grey buttons for seconds, as if nothing had happened.
         plan = RemovalPlan(("flameshot",), ("flameshot",), (), (), "")
         go = threading.Event()
