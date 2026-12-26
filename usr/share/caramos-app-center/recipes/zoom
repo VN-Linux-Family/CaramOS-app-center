@@ -14,8 +14,10 @@ has_ibus() {
 if [ "$1" = remove ]; then
     remove_packages zoom
     if [ -e "$IBUS_NOTE" ]; then
-        # apt says first what would go: only IBus's own parts, and only while apt still counts it as brought along.
-        others=$(LC_ALL=C "${APT_GET[@]}" -s remove ibus | awk '$1 == "Remv" && $2 !~ /^ibus/ { print $2 }')
+        # apt says first what would go: only IBus's own parts, and only while apt still counts it as brought along. A
+        # typing engine (ibus-unikey, ibus-table-telex) is not one of them: somebody chose it, and IBus stays with it.
+        others=$(LC_ALL=C "${APT_GET[@]}" -s remove ibus \
+            | awk '$1 == "Remv" && $2 !~ /^ibus(-data|-gtk[0-9]*|-wayland)?$/ { print $2 }')
         if has_ibus && [ -n "$(apt-mark showauto ibus)" ] && [ -z "$others" ]; then
             remove_packages ibus
         fi

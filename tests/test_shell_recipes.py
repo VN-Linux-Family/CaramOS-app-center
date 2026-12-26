@@ -70,8 +70,10 @@ class ShellRecipeTests(unittest.TestCase):
         self.assertEqual(["remove -y zoom"], self.run_recipe("zoom", "remove"))
 
     def test_an_ibus_something_else_uses_stays(self) -> None:
-        for name, text in (("plan", "Remv ibus [1.5]\nRemv another-app [1]\n"), ("auto", "")):
-            with self.subTest(name):
+        for name, text in (("plan", "Remv ibus [1.5]\nRemv another-app [1]\n"),
+                           ("plan", "Remv ibus-unikey [0.7]\nRemv ibus [1.5]\n"), ("auto", "")):
+            with self.subTest(name, text=text):
+                self.setUp()
                 self.ibus.unlink(missing_ok=True)
                 self.run_recipe("zoom", "install")
                 (self.root / name).write_text(text, encoding="utf-8")
