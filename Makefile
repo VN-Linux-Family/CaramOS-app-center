@@ -25,7 +25,7 @@ UI_SOURCES := $(sort $(wildcard usr/lib/python3/dist-packages/caramos_app_center
 DOMAIN := caramos-app-center
 CURRENT_VERSION = $(shell dpkg-parsechangelog -S Version)
 
-.PHONY: help compile test pot build changelog check-release release run scan-fixture clean
+.PHONY: help compile test pot build changelog check-release check-main release run scan-fixture clean
 
 help:
 	@echo 'CaramOS App Center'
@@ -76,9 +76,13 @@ check-release:
 	@test '$(CURRENT_VERSION)' = '$(VERSION)' || { echo "debian/changelog is at $(CURRENT_VERSION), not $(VERSION). Run: make changelog VERSION=$(VERSION)" >&2; exit 1; }
 	@! grep -q 'Describe the changes' debian/changelog || { echo 'Write the changes into debian/changelog first.' >&2; exit 1; }
 
+# The tag goes on a commit of main, not on a branch that is not merged yet.
+check-main:
+	@git merge-base --is-ancestor HEAD origin/main || { echo 'This commit is not on origin/main. Merge it, run git fetch origin, and release from main.' >&2; exit 1; }
+
 # GitHub Actions (.github/workflows/release.yml) builds, signs and publishes the tag; CaramOS machines
 # install it from the GitHub release within a day.
-release: check-release test build
+release: check-release check-main test build
 	@git diff --quiet && git diff --cached --quiet || { echo 'Commit the release (debian/changelog) first.' >&2; exit 1; }
 	git tag -a 'v$(VERSION)' -m 'CaramOS App Center $(VERSION)'
 	@echo "[OK] Tagged v$(VERSION). Publish it: git push origin HEAD v$(VERSION)"
