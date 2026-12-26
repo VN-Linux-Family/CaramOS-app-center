@@ -1,0 +1,135 @@
+#!/usr/bin/python3 -I
+"""Tailscale in the menu (the entry the recipe specs/tailscale.json writes). Tailscale for Linux has no window: after
+the install a person would have to open a terminal and type `sudo tailscale up`. Here a click does it. It opens the
+sign-in page, says when the computer is connected and which address it has, and opens the list of computers when it is
+connected already. "Disconnect" is the entry's second action (`caramos-tailscale down`).
+
+Only root may change Tailscale, unless one account is named its operator (Tailscale's documents: `tailscale set
+--operator`). The first time, polkit asks for an administrator's password and the account that clicked becomes the
+operator; after that no password is needed. `caramos-tailscale operator` is that part, run by pkexec: it takes the
+account from pkexec, never from the caller, and the App Center's polkit file has the words of the question."""
+
+import json
+import os
+import pwd
+import re
+import subprocess
+import sys
+import threading
+
+ICON = "/usr/share/caramos-app-center/icons/tailscale.png"
+PROGRAM = "/usr/lib/caramos-app-center/caramos-tailscale"
+MACHINES = "https://login.tailscale.com/admin/machines"
+LINK = re.compile(r"https://login\.tailscale\.com/\S+")
+WAIT_S = 15 * 60   # to sign in; `tailscale up` itself waits for ever
+
+
+def text(vi: str, en: str) -> str:
+    language = next((os.environ[v] for v in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG") if os.environ.get(v)), "")
+    return vi if language.startswith("vi") else en
+
+
+def say(message: str) -> None:
+    print(message, flush=True)
+    try:
+        subprocess.run(["notify-send", "-a", "Tailscale", "-i", ICON, "Tailscale", message], timeout=10,
+                       stderr=subprocess.DEVNULL, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def show(address: str) -> None:
+    subprocess.Popen(["xdg-open", address], start_new_session=True, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def state() -> str:
+    """What Tailscale's service says it is doing (Running, Stopped, NeedsLogin…), "" when it does not answer."""
+
+    try:
+        said = subprocess.run(["tailscale", "status", "--json"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              text=True, errors="replace", timeout=20).stdout
+        value = json.loads(said).get("BackendState")
+    except (OSError, ValueError, AttributeError, subprocess.TimeoutExpired):
+        return ""
+    return value if isinstance(value, str) else ""
+
+
+def tailscale(verb: str, user: str) -> tuple[int, str]:
+    """`tailscale up` or `down` as this account; a sign-in address it prints is opened once."""
+
+    # USER: tailscale compares it with the operator, and refuses a plain `up` when they differ.
+    done = subprocess.Popen(["tailscale", verb], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, errors="replace", env={**os.environ, "USER": user})
+    stop = threading.Timer(WAIT_S, done.terminate)
+    stop.daemon = True
+    stop.start()
+    said, opened = "", False
+    assert done.stdout is not None
+    for line in done.stdout:
+        said += line
+        link = LINK.search(line)
+        if link and not opened:
+            opened = True
+            show(link.group())
+    code = done.wait()
+    stop.cancel()
+    return code, said
+
+
+def change(verb: str) -> tuple[int, str]:
+    user = pwd.getpwuid(os.getuid()).pw_name
+    code, said = tailscale(verb, user)
+    if code and "access denied" in said.lower():
+        if subprocess.run(["pkexec", PROGRAM, "operator"], check=False).returncode:
+            sys.exit(1)   # the password window was closed, or polkit has said why
+        code, said = tailscale(verb, user)
+    return code, said
+
+
+def operator() -> None:
+    """As root: the account that pkexec asked for may change Tailscale from now on."""
+
+    uid = os.environ.get("PKEXEC_UID", "")
+    if os.geteuid() or not uid.isdecimal():
+        sys.exit("only for pkexec")
+    os.execv("/usr/bin/tailscale", ["tailscale", "set", f"--operator={pwd.getpwuid(int(uid)).pw_name}"])
+
+
+def failed(said: str) -> None:
+    lines = [line.strip() for line in said.splitlines() if line.strip()]
+    say(text("Chưa làm được. Tailscale báo: ", "That did not work. Tailscale says: ") + (lines[-1] if lines else "?"))
+    sys.exit(1)
+
+
+def main() -> None:
+    if sys.argv[1:] == ["operator"]:
+        operator()
+    now = state()
+    if not now:
+        say(text("Dịch vụ Tailscale chưa chạy. Bạn khởi động lại máy rồi thử lại.",
+                 "Tailscale's service is not running. Restart the computer, then try again."))
+        sys.exit(1)
+    if sys.argv[1:] == ["down"]:
+        code, said = change("down")
+        if code:
+            failed(said)
+        say(text("Đã ngắt kết nối. Muốn nối lại thì bấm Tailscale trong menu.",
+                 "Disconnected. To connect again, click Tailscale in the menu."))
+        return
+    if now in ("Running", "NeedsMachineAuth"):
+        show(MACHINES)
+        return
+    code, said = change("up")
+    if code < 0:   # nobody signed in within WAIT_S
+        return
+    if code:
+        failed(said)
+    address = subprocess.run(["tailscale", "ip", "-4"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                             check=False).stdout.strip()
+    say(text("Đã kết nối.", "Connected.")
+        + (text(f" Địa chỉ của máy: {address}", f" This computer's address: {address}") if address else ""))
+
+
+if __name__ == "__main__":
+    main()

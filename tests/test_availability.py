@@ -118,7 +118,7 @@ class CatalogTests(unittest.TestCase):
     def test_an_address_for_another_release_only(self) -> None:
         with patch.object(ubuntu, "codename", lambda: "plucky"):
             found = availability.unavailable(CATALOG, SPECS, lambda _needs, _ours: None)
-        self.assertEqual({(name, sources.OWN): RELEASE for name in ("pgadmin4", "mega", "onedrive", "docker", "dropbox")},
+        self.assertEqual({(name, sources.OWN): RELEASE for name in ("pgadmin4", "mega", "onedrive", "docker", "dropbox", "tailscale")},
                          found)
 
     def test_only_a_newer_release_is_asked_about(self) -> None:
