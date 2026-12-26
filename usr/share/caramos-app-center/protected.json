@@ -63,7 +63,8 @@
     "caramos-settings-common": "caramos",
     "caramos-settings-cinnamon": "caramos",
     "caramos-settings-xfce": "caramos",
-    "caramos-branding": "caramos"
+    "caramos-branding": "caramos",
+    "caramos-artwork": "caramos"
   },
   "package_patterns": {
     "grub*": "core",
