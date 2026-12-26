@@ -159,7 +159,8 @@ def _label(action: str, entry: Entry) -> str:
 
 
 def _running_status(action: str, percent: int | None) -> str:
-    word = {"update": _("Updating…"), "reinstall": _("Reinstalling…"), "remove": _("Removing…")}.get(action, "")
+    word = {"update": _("Updating…"), "reinstall": _("Reinstalling…"), "remove": _("Removing…"),
+            "check-removal": _("Checking…")}.get(action, "")
     return word if percent is None or not word else f"{word} {percent}%"
 
 

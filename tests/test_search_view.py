@@ -1688,6 +1688,19 @@ class SiteDetailTests(GtkCase):
         self.assertEqual([], asked)
         self.assertIn("Remove", self.buttons(page))
 
+    def test_the_page_follows_when_the_other_copy_is_removed(self) -> None:
+        # CaramOS 2.0~test2: Flameshot's package was removed and its page went on saying that it was here.
+        asked: list[str] = []
+        page = self.page(KRITA, installed=True, elsewhere=True, fetch_size=asked.append)
+        page.set_job(None, installed=False, elsewhere=False)
+        self.assertNotIn("Already installed, not from Flathub.",
+                         [label.get_label() for label in self.widgets(page, self.Gtk.Label) if label.get_visible()])
+        self.assertIn("Install", self.buttons(page))
+        self.assertNotIn("Remove", self.buttons(page))
+        wait_for(lambda: asked == ["org.kde.krita"])   # the size of the copy that Install would bring
+        page.set_job(None, installed=True, elsewhere=True)
+        self.assertIn("Already installed, not from Flathub.", self.labels(page))
+
     def test_size_failure_says_nothing(self) -> None:
         from caramos_app_center.flathub import FlathubError
 

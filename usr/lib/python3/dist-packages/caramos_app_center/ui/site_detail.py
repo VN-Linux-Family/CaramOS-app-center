@@ -118,6 +118,7 @@ class SiteDetailPage(Adw.NavigationPage):
         self._on_action = on_action
         self._installed = installed
         self._elsewhere = elsewhere
+        self._fetch_size = fetch_size
         self._job = job
         self._gone = False
         self._pool = pool
@@ -151,8 +152,7 @@ class SiteDetailPage(Adw.NavigationPage):
             icons = IconLoader(fetch_icon, workers=1)
         if icons is not None and app.icon_url:
             icons.load(app.icon_url, ICON_SIZE, icon_scale, self._icon_arrived)
-        if fetch_size is not None and app.flatpak_id and not elsewhere:
-            self._fetch(lambda: fetch_size(app.flatpak_id), self._size_arrived)
+        self._ask_size()
         if fetch_shot is not None and detail.screenshots:
             self._fetch_shots(detail.screenshots[:MAX_SHOTS], fetch_shot)
 
@@ -174,18 +174,34 @@ class SiteDetailPage(Adw.NavigationPage):
                 texts.append(secondary(sentence))
         if self._rating is not None:
             texts.append(self._rating)
-        if self._elsewhere:
-            texts.append(secondary(_("Already installed, not from Flathub.")))
-        elif app.apt_package:
-            texts.append(secondary(_("From the Ubuntu software archive.")))
-        elif not app.flatpak_id:
-            texts.append(secondary(_("The App Center cannot install this app yet. The developer's page explains how "
-                                     "to install it.")))
+        self.origin_label = secondary("")
+        texts.append(self.origin_label)
+        self._say_origin()
         header.append(texts)
         self.buttons = Gtk.Box(spacing=12, valign=Gtk.Align.START)
         self._fill_buttons()
         header.append(self.buttons)
         return header
+
+    def _say_origin(self) -> None:
+        """Where the app comes from, or that it is here already another way: read again when that changed."""
+
+        app, text = self.app, ""
+        if self._elsewhere:
+            text = _("Already installed, not from Flathub.")
+        elif app.apt_package:
+            text = _("From the Ubuntu software archive.")
+        elif not app.flatpak_id:
+            text = _("The App Center cannot install this app yet. The developer's page explains how to install it.")
+        self.origin_label.set_label(text)
+        self.origin_label.set_visible(bool(text))
+
+    def _ask_size(self) -> None:
+        """The size of the Flathub copy, unless the app is here another way."""
+
+        fetch_size, app_id = self._fetch_size, self.app.flatpak_id
+        if fetch_size is not None and app_id and not self._elsewhere:
+            self._fetch(lambda: fetch_size(app_id), self._size_arrived)
 
     def _fill_buttons(self) -> None:
         app, buttons = self.app, self.buttons
@@ -215,10 +231,17 @@ class SiteDetailPage(Adw.NavigationPage):
             url = app.download_url or app.website_url
             buttons.append(self._button(_("Open the download page"), lambda: open_uri(self, url), "suggested-action"))
 
-    def set_job(self, job: tuple[str, int] | None, *, installed: bool | None = None) -> None:
+    def set_job(self, job: tuple[str, int] | None, *, installed: bool | None = None,
+                elsewhere: bool | None = None) -> None:
         """The app is being installed or removed (job = (action, percent)) or no longer is (None): the buttons or the
-        progress. installed: what is installed now, for the buttons that come back."""
+        progress. installed: what is installed now, for the buttons that come back. elsewhere: whether it is here
+        another way than from Flathub now (Flameshot's package was removed: the page no longer says it is here)."""
 
+        if elsewhere is not None and elsewhere != self._elsewhere:
+            self._elsewhere = elsewhere
+            self._say_origin()
+            self.size_label.set_visible(False)
+            self._ask_size()
         installed = self._installed if installed is None else installed
         if (job, installed) == (self._job, self._installed):
             return   # drawn again only when something changed (a button keeps the keyboard focus)

@@ -958,7 +958,8 @@ class SearchView(Adw.Bin):
                               icons=self.icons, icon_scale=max(1, self.get_scale_factor()),
                               job=self._job_for(app_id), pool=self.api.pool)
         self._replace_detail(page)
-        self._detail_apply = lambda: (page.set_job(self._job_for(app_id), installed=self._site_installed(result.app)),
+        self._detail_apply = lambda: (page.set_job(self._job_for(app_id), installed=self._site_installed(result.app),
+                                                   elsewhere=self.installed_elsewhere(result.app)),
                                       installed_changed(reviews))
         self._detail_shown = True
         if value:
