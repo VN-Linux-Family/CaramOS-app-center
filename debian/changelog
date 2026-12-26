@@ -1,5 +1,11 @@
 caramos-app-center (1.4.7) noble; urgency=medium
 
+  * Thêm Tailscale: nối các máy của bạn thành một mạng riêng, ở đâu cũng
+    vào được máy ở nhà, ở cơ quan. Bấm Tailscale trong menu là ra trang
+    đăng nhập, không phải gõ lệnh.
+    New: Tailscale joins your computers into one private network, so you
+    can reach home or work from anywhere. Click Tailscale in the menu to
+    sign in; there is nothing to type.
   * WPS Office cài gọn hơn, không còn kéo theo mấy gói của Ubuntu mà CaramOS
     không dùng tới. Văn bản dùng Times New Roman, Arial, Calibri nay hiện
     đúng kiểu chữ, xuống dòng đúng chỗ. Máy đã có WPS Office thì bấm cài lại
