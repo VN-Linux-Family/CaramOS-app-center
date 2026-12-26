@@ -18,7 +18,7 @@ progress() {
 }
 
 DOWNLOAD_ATTEMPTS=5
-# Every download of a recipe: https only, also where a server sends it on to (as recipe_kinds/system.py).
+# Every download of a shell recipe: https only, also where a server sends it on to (as recipe_kinds/system.py).
 HTTPS_ONLY=(--proto =https --proto-redir =https)
 
 # download URL OUTPUT: fetch over HTTPS with retries; reports 0-80 % while downloading.
@@ -83,7 +83,7 @@ check_deb() {
 # check_sha256 FILE SHA256: for a file with a fixed version.
 check_sha256() {
     if ! echo "$2  $1" | sha256sum --check --status; then
-        echo "The download is not the file the App Center knows. Try again later." >&2
+        echo "The developer now sends another file than the one this App Center knows. Wait for the next App Center, then try again." >&2
         return 1
     fi
 }
