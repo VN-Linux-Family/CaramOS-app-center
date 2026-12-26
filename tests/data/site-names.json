@@ -1,0 +1,2099 @@
+{
+"version": 1,
+"categories": [
+{
+"id": 1,
+"slug": "network",
+"name_vi": "Mạng & Internet",
+"name_en": "Network",
+"icon": "globe",
+"color": "#2563eb",
+"app_count": 160
+},
+{
+"id": 2,
+"slug": "development",
+"name_vi": "Lập trình",
+"name_en": "Development",
+"icon": "code",
+"color": "#0d9488",
+"app_count": 90
+},
+{
+"id": 3,
+"slug": "graphics",
+"name_vi": "Đồ hoạ",
+"name_en": "Graphics",
+"icon": "image",
+"color": "#7c3aed",
+"app_count": 77
+},
+{
+"id": 4,
+"slug": "audiovideo",
+"name_vi": "Âm thanh & Video",
+"name_en": "Audio & Video",
+"icon": "play",
+"color": "#dc2626",
+"app_count": 156
+},
+{
+"id": 5,
+"slug": "office",
+"name_vi": "Văn phòng",
+"name_en": "Office",
+"icon": "file",
+"color": "#0284c7",
+"app_count": 80
+},
+{
+"id": 6,
+"slug": "game",
+"name_vi": "Trò chơi",
+"name_en": "Games",
+"icon": "gamepad",
+"color": "#ea580c",
+"app_count": 135
+},
+{
+"id": 7,
+"slug": "system",
+"name_vi": "Hệ thống",
+"name_en": "System",
+"icon": "settings",
+"color": "#4b5563",
+"app_count": 76
+},
+{
+"id": 8,
+"slug": "education",
+"name_vi": "Giáo dục",
+"name_en": "Education",
+"icon": "book",
+"color": "#0891b2",
+"app_count": 40
+},
+{
+"id": 9,
+"slug": "security",
+"name_vi": "Bảo mật",
+"name_en": "Security",
+"icon": "shield",
+"color": "#b91c1c",
+"app_count": 0
+},
+{
+"id": 10,
+"slug": "communication",
+"name_vi": "Liên lạc",
+"name_en": "Communication",
+"icon": "message",
+"color": "#7c3aed",
+"app_count": 0
+},
+{
+"id": 11,
+"slug": "science",
+"name_vi": "Khoa học",
+"name_en": "Science",
+"icon": "flask",
+"color": "#6366f1",
+"app_count": 5
+},
+{
+"id": 12,
+"slug": "utility",
+"name_vi": "Tiện ích",
+"name_en": "Utility",
+"icon": "wrench",
+"color": "#78716c",
+"app_count": 223
+}
+],
+"apps": [
+{
+"slug": "app.organicmaps.desktop",
+"name": "Organic Maps",
+"short_desc": "Bản đồ offline miễn phí cho mọi người",
+"short_desc_en": "Free offline maps for everyone",
+"developer_name": "The Organic Maps Community",
+"flatpak_id": "app.organicmaps.desktop",
+"category_slug": "education",
+"is_verified": 1
+},
+{
+"slug": "com.collaboraoffice.Office",
+"name": "Collabora Office",
+"short_desc": "Bộ ứng dụng văn phòng Collabora Office",
+"short_desc_en": "The Collabora Office productivity suite",
+"developer_name": "Collabora Productivity Limited",
+"flatpak_id": "com.collaboraoffice.Office",
+"category_slug": "office",
+"is_verified": 1
+},
+{
+"slug": "com.github.debauchee.barrier",
+"name": "Barrier",
+"short_desc": "Chia sẻ chuột và bàn phím qua mạng nội bộ",
+"short_desc_en": "Barrier - Share mouse and keyboard over the local network",
+"developer_name": "Siix",
+"flatpak_id": "com.github.debauchee.barrier",
+"category_slug": "utility"
+},
+{
+"slug": "com.github.jeromerobert.pdfarranger",
+"name": "PDF Arranger",
+"short_desc": "Sắp xếp lại trang PDF",
+"short_desc_en": "Merge, shuffle, and crop PDFs",
+"developer_name": "The PDF Arranger team",
+"flatpak_id": "com.github.jeromerobert.pdfarranger",
+"category_slug": "office",
+"is_verified": 1
+},
+{
+"slug": "com.github.wwmm.easyeffects",
+"name": "Easy Effects",
+"short_desc": "Hiệu ứng âm thanh đơn giản",
+"short_desc_en": "Simple audio effects",
+"developer_name": "Wellington Wallace",
+"flatpak_id": "com.github.wwmm.easyeffects",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.ktechpit.torrhunt",
+"name": "Torrhunt",
+"short_desc": "Công cụ tìm kiếm Torrent",
+"short_desc_en": "Torrent Search Engine",
+"developer_name": "Keshav Bhatt",
+"flatpak_id": "com.ktechpit.torrhunt",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.onepassword.OnePassword",
+"name": "1Password",
+"short_desc": "Quản lý mật khẩu và ví bảo mật",
+"short_desc_en": "Password manager and secure wallet",
+"developer_name": "1Password",
+"flatpak_id": "com.onepassword.OnePassword",
+"category_slug": "utility"
+},
+{
+"slug": "com.pojtinger.felicitas.Sessions",
+"name": "Sessions",
+"short_desc": "Tập trung với phiên làm việc hẹn giờ",
+"short_desc_en": "Focus with timed work intervals",
+"developer_name": "Felicitas Pojtinger",
+"flatpak_id": "com.pojtinger.felicitas.Sessions",
+"category_slug": "office",
+"is_verified": 1
+},
+{
+"slug": "com.realm667.Wolfenstein_Blade_of_Agony",
+"name": "Wolfenstein: Blade of Agony",
+"short_desc": "FPS story-driven lấy cảm hứng từ WWII shooter thập niên 90-2000",
+"short_desc_en": "Story-driven FPS inspired by WWII shooters from the 90's and early 2000's",
+"developer_name": "Realm667",
+"flatpak_id": "com.realm667.Wolfenstein_Blade_of_Agony",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "com.ultimaker.cura",
+"name": "UltiMaker Cura",
+"short_desc": "Slicer chuẩn bị dự án in 3D",
+"short_desc_en": "Slicer to prepare your 3D printing projects",
+"developer_name": "UltiMaker",
+"flatpak_id": "com.ultimaker.cura",
+"category_slug": "utility"
+},
+{
+"slug": "com.wps.Office",
+"name": "WPS Office",
+"short_desc": "Bộ WPS Office",
+"short_desc_en": "WPS Office Suite",
+"developer_name": "Kingsoft Office Corporation",
+"flatpak_id": "com.wps.Office",
+"category_slug": "office"
+},
+{
+"slug": "community.pathofbuilding.PathOfBuilding",
+"name": "Path of Building",
+"short_desc": "Build planner mạnh mẽ cho Path of Exile",
+"short_desc_en": "A powerful build planner for Path of Exile",
+"developer_name": "Path of Building Community",
+"flatpak_id": "community.pathofbuilding.PathOfBuilding",
+"category_slug": "game"
+},
+{
+"slug": "dev.diegovsky.Riff",
+"name": "Riff",
+"short_desc": "Nghe nhạc trên Spotify",
+"short_desc_en": "Listen to music on Spotify",
+"developer_name": "Diego Augusto",
+"flatpak_id": "dev.diegovsky.Riff",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "dev.edfloreshz.Tasks",
+"name": "Tasks",
+"short_desc": "Hoàn thành công việc",
+"short_desc_en": "Get things done",
+"developer_name": "Eduardo Flores",
+"flatpak_id": "dev.edfloreshz.Tasks",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "eu.jumplink.Learn6502",
+"name": "Learn 6502 Assembly",
+"short_desc": "Lập trình console game cổ điển",
+"short_desc_en": "Program vintage game consoles",
+"developer_name": "Pascal Garber",
+"flatpak_id": "eu.jumplink.Learn6502",
+"category_slug": "development",
+"is_verified": 1
+},
+{
+"slug": "eu.scarpetta.PDFMixTool",
+"name": "PDF Mix Tool",
+"short_desc": "Thao tác chỉnh sửa phổ biến trên file PDF",
+"short_desc_en": "An application to perform common editing operations on PDF files",
+"developer_name": "Marco Scarpetta",
+"flatpak_id": "eu.scarpetta.PDFMixTool",
+"category_slug": "office"
+},
+{
+"slug": "io.ente.photos",
+"name": "Ente Photos",
+"short_desc": "Nơi an toàn cho ảnh của bạn",
+"short_desc_en": "Safe home for your photos",
+"developer_name": "Ente.io Developers",
+"flatpak_id": "io.ente.photos",
+"category_slug": "system",
+"is_verified": 1
+},
+{
+"slug": "io.github.debasish_patra_1987.linuxthemestore",
+"name": "Linux Theme Store",
+"short_desc": "Duyệt, xem trước và cài đặt theme desktop",
+"short_desc_en": "Browse, preview, and install desktop themes",
+"developer_name": "Debasish Patra",
+"flatpak_id": "io.github.debasish_patra_1987.linuxthemestore",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "io.github.fabrialberio.pinapp",
+"name": "Pins",
+"short_desc": "Tạo và chỉnh sửa shortcut ứng dụng",
+"short_desc_en": "Create and edit app shortcuts",
+"developer_name": "Fabrizio Alberio",
+"flatpak_id": "io.github.fabrialberio.pinapp",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "io.github.ferraridamiano.ConverterNOW",
+"name": "Converter NOW: Unit Converter",
+"short_desc": "Chuyển đổi đơn vị đơn giản, nhanh!",
+"short_desc_en": "A simple, immediate and fast unit converter!",
+"developer_name": "Damiano Ferrari",
+"flatpak_id": "io.github.ferraridamiano.ConverterNOW",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "io.github.hmlendea.geforcenow-electron",
+"name": "GeForce NOW Electron",
+"short_desc": "Ứng dụng GeForce NOW không chính thức bằng Electron",
+"short_desc_en": "Unofficial GeForce NOW application written in Electron",
+"developer_name": "hmlendea",
+"flatpak_id": "io.github.hmlendea.geforcenow-electron",
+"category_slug": "game"
+},
+{
+"slug": "io.github.mrvladus.List",
+"name": "Errands",
+"short_desc": "Quản lý tác vụ",
+"short_desc_en": "Manage your tasks",
+"developer_name": "Vlad Krupinskii",
+"flatpak_id": "io.github.mrvladus.List",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "io.github.teacond.Morse",
+"name": "Morse",
+"short_desc": "Học mã Morse",
+"short_desc_en": "Learn Morse Code",
+"developer_name": "Jaŭhien Lavonćjeŭ",
+"flatpak_id": "io.github.teacond.Morse",
+"category_slug": "education",
+"is_verified": 1
+},
+{
+"slug": "me.proton.Pass",
+"name": "Proton Pass",
+"short_desc": "Trình quản lý mật khẩu mã hóa",
+"short_desc_en": "Encrypted password manager to keep your login credentials safe",
+"developer_name": "Proton AG",
+"flatpak_id": "me.proton.Pass",
+"category_slug": "utility"
+},
+{
+"slug": "net.giuspen.cherrytree",
+"name": "CherryTree",
+"short_desc": "Ghi chú phân cấp",
+"short_desc_en": "Hierarchical Note Taking",
+"developer_name": "Giuseppe Penone",
+"flatpak_id": "net.giuspen.cherrytree",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "no.mifi.losslesscut",
+"name": "LosslessCut",
+"short_desc": "Cắt audio và video không mất chất lượng",
+"short_desc_en": "Losslessly trim audio and video",
+"developer_name": "Mikael Finstad",
+"flatpak_id": "no.mifi.losslesscut",
+"category_slug": "audiovideo"
+},
+{
+"slug": "org.gnome.Boxes",
+"name": "Boxes",
+"short_desc": "Ảo hóa đơn giản",
+"short_desc_en": "Virtualization made simple",
+"developer_name": "The GNOME Project",
+"flatpak_id": "org.gnome.Boxes",
+"category_slug": "system",
+"is_verified": 1
+},
+{
+"slug": "org.gnome.Chess",
+"name": "GNOME Chess",
+"short_desc": "Chơi cờ vua",
+"short_desc_en": "Play the classic two-player board game of chess",
+"developer_name": "The GNOME Project",
+"flatpak_id": "org.gnome.Chess",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "org.gnome.GHex",
+"name": "GHex",
+"short_desc": "Xem và chỉnh sửa file binary",
+"short_desc_en": "Inspect and edit binary files",
+"developer_name": "Logan Rathbone",
+"flatpak_id": "org.gnome.GHex",
+"category_slug": "development"
+},
+{
+"slug": "org.gnome.Maps",
+"name": "Maps",
+"short_desc": "Tìm địa điểm trên thế giới",
+"short_desc_en": "Find places around the world",
+"developer_name": "The GNOME Project",
+"flatpak_id": "org.gnome.Maps",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "org.gnome.eog",
+"name": "Eye of GNOME",
+"short_desc": "Duyệt và xoay ảnh",
+"short_desc_en": "Browse and rotate images",
+"developer_name": "The Eye of GNOME Team",
+"flatpak_id": "org.gnome.eog",
+"category_slug": "graphics"
+},
+{
+"slug": "org.jitsi.jitsi-meet",
+"name": "Jitsi Meet",
+"short_desc": "Hội nghị video an toàn, đơn giản, mở rộng",
+"short_desc_en": "Jitsi Meet - Secure, Simple and Scalable Video Conferences",
+"developer_name": "Jitsi Team",
+"flatpak_id": "org.jitsi.jitsi-meet",
+"category_slug": "audiovideo"
+},
+{
+"slug": "org.kde.kaffeine",
+"name": "Kaffeine",
+"short_desc": "Trình phát multimedia",
+"short_desc_en": "Multimedia Player",
+"developer_name": "KDE",
+"flatpak_id": "org.kde.kaffeine",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "org.kde.kasts",
+"name": "Kasts",
+"short_desc": "Ứng dụng podcast",
+"short_desc_en": "Podcast application",
+"developer_name": "KDE",
+"flatpak_id": "org.kde.kasts",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "org.kde.koko",
+"name": "Photos",
+"short_desc": "Thư viện ảnh",
+"short_desc_en": "Image Gallery",
+"developer_name": "KDE",
+"flatpak_id": "org.kde.koko",
+"category_slug": "graphics",
+"is_verified": 1
+},
+{
+"slug": "org.mixxx.Mixxx",
+"name": "Mixxx",
+"short_desc": "Mix DJ trực tiếp",
+"short_desc_en": "Perform live DJ mixes",
+"developer_name": "The Mixxx Development Team",
+"flatpak_id": "org.mixxx.Mixxx",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "org.musescore.MuseScore",
+"name": "MuseScore",
+"short_desc": "Tạo, phát và in bản nhạc đẹp",
+"short_desc_en": "Create, play and print beautiful sheet music",
+"developer_name": "MuseScore Limited",
+"flatpak_id": "org.musescore.MuseScore",
+"category_slug": "audiovideo"
+},
+{
+"slug": "org.torproject.torbrowser-launcher",
+"name": "Tor Browser Launcher",
+"short_desc": "Chương trình giúp tải, cập nhật và chạy Tor Browser",
+"short_desc_en": "A program to help you download, keep updated, and run Tor Browser",
+"developer_name": "Tor Project",
+"flatpak_id": "org.torproject.torbrowser-launcher",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "page.codeberg.tahoso.azul-box",
+"name": "Azul Box",
+"short_desc": "Chuyển đổi audio/video và tải YouTube",
+"short_desc_en": "audio/video conversion and youtube downloader",
+"developer_name": "Tahoso",
+"flatpak_id": "page.codeberg.tahoso.azul-box",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "ro.go.hmlendea.DL-Desktop",
+"name": "DL: language lessons",
+"short_desc": "Client desktop không chính thức cho Duolingo",
+"short_desc_en": "Unofficial desktop client for the language-learning app Duolingo",
+"developer_name": "hmlendea",
+"flatpak_id": "ro.go.hmlendea.DL-Desktop",
+"category_slug": "education"
+},
+{
+"slug": "rs.ruffle.Ruffle",
+"name": "Ruffle",
+"short_desc": "Chơi game và phim Flash",
+"short_desc_en": "Play Flash games & movies",
+"developer_name": "The Ruffle Team",
+"flatpak_id": "rs.ruffle.Ruffle",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "so.libdb.dissent",
+"name": "Dissent",
+"short_desc": "Ứng dụng Discord native nhỏ gọn",
+"short_desc_en": "Tiny native Discord app",
+"developer_name": "diamondburned",
+"flatpak_id": "so.libdb.dissent",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "space.rirusha.Cassette",
+"name": "Cassette",
+"short_desc": "Client Yandex Music không chính thức",
+"short_desc_en": "Unofficial Yandex Music client",
+"developer_name": "Vladimir Vaskov",
+"flatpak_id": "space.rirusha.Cassette",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "us.zoom.Zoom",
+"name": "Zoom",
+"short_desc": "Họp video, Hội nghị web, Webinar, Chia sẻ màn hình",
+"short_desc_en": "Video Conferencing, Web Conferencing, Webinars, Screen Sharing",
+"developer_name": "zoom.us",
+"flatpak_id": "us.zoom.Zoom",
+"category_slug": "network"
+},
+{
+"slug": "edu.mit.Scratch",
+"name": "Scratch",
+"short_desc": "Tạo câu chuyện, game, hoạt hình — chia sẻ với mọi người",
+"short_desc_en": "Create stories, games, and animations, share with others around the world",
+"developer_name": "Lifelong Kindergarten Group at the MIT Media Lab",
+"flatpak_id": "edu.mit.Scratch",
+"category_slug": "development"
+},
+{
+"slug": "ai.jan.Jan",
+"name": "Jan",
+"short_desc": "Trợ lý AI offline riêng tư",
+"short_desc_en": "Private offline AI assistant",
+"developer_name": "Menlo Research Pte. Ltd.",
+"flatpak_id": "ai.jan.Jan",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "app.bluebubbles.BlueBubbles",
+"name": "BlueBubbles",
+"short_desc": "BlueBubbles client cho Linux",
+"short_desc_en": "BlueBubbles client for Linux",
+"developer_name": "BlueBubbles",
+"flatpak_id": "app.bluebubbles.BlueBubbles",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "app.comaps.comaps",
+"name": "CoMaps",
+"short_desc": "Bản đồ offline miễn phí cho mọi người",
+"short_desc_en": "Free offline maps for everyone",
+"developer_name": "CoMaps Community",
+"flatpak_id": "app.comaps.comaps",
+"category_slug": "education",
+"is_verified": 1
+},
+{
+"slug": "app.devsuite.Ptyxis",
+"name": "Ptyxis",
+"short_desc": "Terminal hướng container",
+"short_desc_en": "Container-oriented terminal",
+"developer_name": "Christian Hergert",
+"flatpak_id": "app.devsuite.Ptyxis",
+"category_slug": "system",
+"is_verified": 1
+},
+{
+"slug": "app.drey.Dialect",
+"name": "Dialect",
+"short_desc": "Dịch giữa các ngôn ngữ",
+"short_desc_en": "Translate between languages",
+"developer_name": "The Dialect Authors",
+"flatpak_id": "app.drey.Dialect",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "app.drey.EarTag",
+"name": "Ear Tag",
+"short_desc": "Chỉnh sửa tag file audio",
+"short_desc_en": "Edit audio file tags",
+"developer_name": "knuxify",
+"flatpak_id": "app.drey.EarTag",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "app.drey.Warp",
+"name": "Warp",
+"short_desc": "Chuyển file nhanh và an toàn",
+"short_desc_en": "Fast and secure file transfer",
+"developer_name": "Fina Wilke",
+"flatpak_id": "app.drey.Warp",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "app.eduroam.geteduroam",
+"name": "geteduroam",
+"short_desc": "Client geteduroam cho Linux",
+"short_desc_en": "A geteduroam client for Linux. Geteduroam simplifies the process of connecting to eduroam",
+"developer_name": "geteduroam",
+"flatpak_id": "app.eduroam.geteduroam",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "app.fotema.Fotema",
+"name": "Fotema",
+"short_desc": "Chiêm ngưỡng ảnh của bạn",
+"short_desc_en": "Admire your photos",
+"developer_name": "David Bliss",
+"flatpak_id": "app.fotema.Fotema",
+"category_slug": "graphics",
+"is_verified": 1
+},
+{
+"slug": "app.grayjay.Grayjay",
+"name": "Grayjay",
+"short_desc": "Tập hợp media đa nền tảng",
+"short_desc_en": "Universal media aggregator",
+"developer_name": "FUTO",
+"flatpak_id": "app.grayjay.Grayjay",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "app.opencomic.OpenComic",
+"name": "OpenComic",
+"short_desc": "Trình đọc truyện tranh và manga",
+"short_desc_en": "Comic and Manga reader",
+"developer_name": "Oleguer Llopart",
+"flatpak_id": "app.opencomic.OpenComic",
+"category_slug": "graphics",
+"is_verified": 1
+},
+{
+"slug": "app.polychromatic.controller",
+"name": "Polychromatic",
+"short_desc": "Phần mềm quản lý đèn LED RGB cho OpenRazer",
+"short_desc_en": "RGB lighting management software for OpenRazer",
+"developer_name": "Luke Horwell",
+"flatpak_id": "app.polychromatic.controller",
+"category_slug": "system",
+"is_verified": 1
+},
+{
+"slug": "app.tintero.Tintero",
+"name": "Tintero",
+"short_desc": "Studio viết lách chuyên nghiệp",
+"short_desc_en": "Professional writing studio",
+"developer_name": "Francisco Nadal",
+"flatpak_id": "app.tintero.Tintero",
+"category_slug": "office",
+"is_verified": 1
+},
+{
+"slug": "app.twintaillauncher.ttl",
+"name": "Twintail Launcher",
+"short_desc": "Chạy game anime dễ dàng",
+"short_desc_en": "Run anime games hassle free",
+"developer_name": "TwintailTeam",
+"flatpak_id": "app.twintaillauncher.ttl",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "app.xemu.xemu",
+"name": "xemu",
+"short_desc": "Giả lập Xbox gốc",
+"short_desc_en": "Original Xbox Emulator",
+"developer_name": "xemu project",
+"flatpak_id": "app.xemu.xemu",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "app.zen_browser.zen",
+"name": "Zen",
+"short_desc": "Tập trung hơn, lướt nhanh hơn",
+"short_desc_en": "Stay focused, browse faster",
+"developer_name": "Zen Team",
+"flatpak_id": "app.zen_browser.zen",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "at.vintagestory.VintageStory",
+"name": "Vintage Story",
+"short_desc": "Game sinh tồn sandbox hoang dã",
+"short_desc_en": "Wilderness survival sandbox game",
+"developer_name": "Anego Studios",
+"flatpak_id": "at.vintagestory.VintageStory",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "be.alexandervanhee.gradia",
+"name": "Gradia",
+"short_desc": "Chú thích ảnh chụp màn hình",
+"short_desc_en": "Annotate your screenshots",
+"developer_name": "Alexander Vanhee",
+"flatpak_id": "be.alexandervanhee.gradia",
+"category_slug": "graphics",
+"is_verified": 1
+},
+{
+"slug": "best.ellie.StartupConfiguration",
+"name": "Startup Configuration",
+"short_desc": "Xem và cài đặt script và ứng dụng khởi động",
+"short_desc_en": "View and set startup scripts and applications",
+"developer_name": "ellie",
+"flatpak_id": "best.ellie.StartupConfiguration",
+"category_slug": "system",
+"is_verified": 1
+},
+{
+"slug": "br.eng.silas.qpdftools",
+"name": "Qpdf Tools",
+"short_desc": "Quản lý và tối ưu file PDF",
+"short_desc_en": "Manage and optimize PDF files",
+"developer_name": "Silas Henrique",
+"flatpak_id": "br.eng.silas.qpdftools",
+"category_slug": "office",
+"is_verified": 1
+},
+{
+"slug": "ca.desrt.dconf-editor",
+"name": "Dconf Editor",
+"short_desc": "Công cụ đồ họa chỉnh sửa cơ sở dữ liệu dconf",
+"short_desc_en": "A graphical tool for editing the dconf database",
+"developer_name": "The GNOME Project",
+"flatpak_id": "ca.desrt.dconf-editor",
+"category_slug": "system",
+"is_verified": 1
+},
+{
+"slug": "ca.edestcroix.Recordbox",
+"name": "Recordbox",
+"short_desc": "Duyệt và phát nhạc local",
+"short_desc_en": "Browse and play your local music",
+"developer_name": "Emmett de St. Croix",
+"flatpak_id": "ca.edestcroix.Recordbox",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "ca.parallel_launcher.ParallelLauncher",
+"name": "Parallel Launcher",
+"short_desc": "Giả lập N64 hiện đại",
+"short_desc_en": "Modern N64 Emulator",
+"developer_name": "Matt Pharoah",
+"flatpak_id": "ca.parallel_launcher.ParallelLauncher",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "cafe.avery.Delfin",
+"name": "Delfin",
+"short_desc": "Stream phim và TV show từ Jellyfin",
+"short_desc_en": "Stream movies and TV shows from Jellyfin",
+"developer_name": "Avery",
+"flatpak_id": "cafe.avery.Delfin",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "ch.tlaun.TL",
+"name": "Legacy Launcher",
+"short_desc": "Chơi Minecraft theo cách của bạn!",
+"short_desc_en": "Play Minecraft in your own world!",
+"developer_name": "Legacy Launcher Team",
+"flatpak_id": "ch.tlaun.TL",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "chat.delta.desktop",
+"name": "Delta Chat",
+"short_desc": "Nhắn tin riêng tư phi tập trung với công cụ chia sẻ và game",
+"short_desc_en": "Decentralized private messenger with chat-shared tools and games",
+"developer_name": "Delta Chat",
+"flatpak_id": "chat.delta.desktop",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "chat.simplex.simplex",
+"name": "SimpleX Chat",
+"short_desc": "Nhắn tin riêng tư và an toàn",
+"short_desc_en": "A private & encrypted open-source messenger without any user IDs (not even random)!",
+"developer_name": "SimpleX Chat",
+"flatpak_id": "chat.simplex.simplex",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "cn.xfangfang.wiliwili",
+"name": "wiliwili",
+"short_desc": "Xem video từ Bilibili",
+"short_desc_en": "Watch videos from Bilibili",
+"developer_name": "xfangfang and the wiliwili contributors",
+"flatpak_id": "cn.xfangfang.wiliwili",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.abisource.AbiWord",
+"name": "AbiWord",
+"short_desc": "Trình soạn thảo văn bản",
+"short_desc_en": "A word processor",
+"developer_name": "AbiWord contributors",
+"flatpak_id": "com.abisource.AbiWord",
+"category_slug": "office",
+"is_verified": 1
+},
+{
+"slug": "com.actualbudget.actual",
+"name": "Actual Budget",
+"short_desc": "Quản lý tài chính đơn giản",
+"short_desc_en": "Your Finances made simple",
+"developer_name": "Actual Core Contributors",
+"flatpak_id": "com.actualbudget.actual",
+"category_slug": "office",
+"is_verified": 1
+},
+{
+"slug": "com.adamcake.Bolt",
+"name": "Bolt Launcher",
+"short_desc": "Launcher bên thứ ba cho Jagex",
+"short_desc_en": "Third-party Jagex launcher",
+"developer_name": "Adamcake",
+"flatpak_id": "com.adamcake.Bolt",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "com.adilhanney.saber",
+"name": "Saber",
+"short_desc": "Ứng dụng ghi chú viết tay",
+"short_desc_en": "The notes app built for handwriting",
+"developer_name": "Adil Hanney",
+"flatpak_id": "com.adilhanney.saber",
+"category_slug": "education",
+"is_verified": 1
+},
+{
+"slug": "com.atlauncher.ATLauncher",
+"name": "ATLauncher",
+"short_desc": "Launcher Minecraft với tích hợp nhiều modpack",
+"short_desc_en": "A launcher for Minecraft which integrates multiple different modpacks to allow you to download and install modpacks easily and quickly",
+"developer_name": "The ATLauncher Team",
+"flatpak_id": "com.atlauncher.ATLauncher",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "com.bambulab.BambuStudio",
+"name": "Bambu Studio",
+"short_desc": "Phần mềm slicing cho máy in 3D Bambu Lab",
+"short_desc_en": "Get perfect 3D prints!",
+"developer_name": "Bambu Lab",
+"flatpak_id": "com.bambulab.BambuStudio",
+"category_slug": "graphics",
+"is_verified": 1
+},
+{
+"slug": "com.beavernotes.beavernotes",
+"name": "Beaver Notes",
+"short_desc": "Ứng dụng ghi chú riêng tư",
+"short_desc_en": "Private note taking app",
+"developer_name": "Daniele Rolli",
+"flatpak_id": "com.beavernotes.beavernotes",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.belmoussaoui.Authenticator",
+"name": "Authenticator",
+"short_desc": "Tạo mã xác thực hai yếu tố",
+"short_desc_en": "Generate two-factor codes",
+"developer_name": "Bilal Elmoussaoui",
+"flatpak_id": "com.belmoussaoui.Authenticator",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.belmoussaoui.Decoder",
+"name": "Decoder",
+"short_desc": "Quét và tạo mã QR",
+"short_desc_en": "Scan and generate QR codes",
+"developer_name": "Bilal Elmoussaoui",
+"flatpak_id": "com.belmoussaoui.Decoder",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.belmoussaoui.Obfuscate",
+"name": "Obfuscate",
+"short_desc": "Che thông tin riêng tư",
+"short_desc_en": "Censor private information",
+"developer_name": "Bilal Elmoussaoui",
+"flatpak_id": "com.belmoussaoui.Obfuscate",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.bilingify.readest",
+"name": "Readest",
+"short_desc": "Trình đọc ebook hiện đại, nhiều tính năng",
+"short_desc_en": "Modern, feature-rich ebook reader",
+"developer_name": "Readest Team",
+"flatpak_id": "com.bilingify.readest",
+"category_slug": "office",
+"is_verified": 1
+},
+{
+"slug": "com.bitwarden.desktop",
+"name": "Bitwarden",
+"short_desc": "Trình quản lý mật khẩu an toàn và miễn phí cho mọi thiết bị",
+"short_desc_en": "A secure and free password manager for all of your devices",
+"developer_name": "Bitwarden Inc.",
+"flatpak_id": "com.bitwarden.desktop",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.bitwig.BitwigStudio",
+"name": "Bitwig Studio",
+"short_desc": "Sản xuất và biểu diễn âm nhạc hiện đại",
+"short_desc_en": "Modern music production and performance",
+"developer_name": "Bitwig GmbH",
+"flatpak_id": "com.bitwig.BitwigStudio",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.blitterstudio.amiberry",
+"name": "Amiberry",
+"short_desc": "Giả lập Amiga đa nền tảng",
+"short_desc_en": "A multi-platform Amiga emulator",
+"developer_name": "BlitterStudio",
+"flatpak_id": "com.blitterstudio.amiberry",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "com.borgbase.Vorta",
+"name": "Vorta",
+"short_desc": "Backup client cho BorgBackup",
+"short_desc_en": "Backup client",
+"developer_name": "Vorta contributors",
+"flatpak_id": "com.borgbase.Vorta",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.boxy_svg.BoxySVG",
+"name": "Boxy SVG",
+"short_desc": "Trình soạn thảo SVG",
+"short_desc_en": "Scalable Vector Graphics editor",
+"developer_name": "Boxy SVG PL, Jarosław Foksa",
+"flatpak_id": "com.boxy_svg.BoxySVG",
+"category_slug": "graphics",
+"is_verified": 1
+},
+{
+"slug": "com.brave.Browser",
+"name": "Brave",
+"short_desc": "Internet nhanh, AI, chặn quảng cáo",
+"short_desc_en": "Fast Internet, AI, Adblock",
+"developer_name": "Brave Software",
+"flatpak_id": "com.brave.Browser",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "com.cassidyjames.butler",
+"name": "Butler",
+"short_desc": "Bạn đồng hành cho Home Assistant",
+"short_desc_en": "Companion for Home Assistant",
+"developer_name": "Cassidy James Blaede",
+"flatpak_id": "com.cassidyjames.butler",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "com.chatterino.chatterino",
+"name": "Chatterino",
+"short_desc": "Chat client cho twitch.tv",
+"short_desc_en": "Chat client for twitch.tv",
+"developer_name": "Chatterino Developers",
+"flatpak_id": "com.chatterino.chatterino",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "com.core447.StreamController",
+"name": "StreamController",
+"short_desc": "Điều khiển Elgato Stream Deck với plugin",
+"short_desc_en": "Control your Elgato Stream Decks with plugin support",
+"developer_name": "Core447",
+"flatpak_id": "com.core447.StreamController",
+"category_slug": "system",
+"is_verified": 1
+},
+{
+"slug": "com.daniel15.wcc",
+"name": "WebCamControl",
+"short_desc": "Điều khiển webcam pan/tilt/zoom",
+"short_desc_en": "Control webcam pan/tilt/zoom settings and more",
+"developer_name": "Daniel Lo Nigro",
+"flatpak_id": "com.daniel15.wcc",
+"category_slug": "system",
+"is_verified": 1
+},
+{
+"slug": "com.dec05eba.gpu_screen_recorder",
+"name": "GPU Screen Recorder",
+"short_desc": "Quay màn hình nhanh nhất cho Linux, kiểu Shadowplay",
+"short_desc_en": "A shadowplay-like screen recorder for Linux. The fastest screen recorder for Linux",
+"developer_name": "dec05eba",
+"flatpak_id": "com.dec05eba.gpu_screen_recorder",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.discordapp.Discord",
+"name": "Discord",
+"short_desc": "Trò chuyện, chơi game, giao lưu",
+"short_desc_en": "Talk, play, hang out",
+"developer_name": "Discord Inc.",
+"flatpak_id": "com.discordapp.Discord",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "com.expidusos.file_manager",
+"name": "File Manager",
+"short_desc": "ExpidusOS File Manager",
+"short_desc_en": "ExpidusOS File Manager",
+"developer_name": "Midstall Software",
+"flatpak_id": "com.expidusos.file_manager",
+"category_slug": "system",
+"is_verified": 1
+},
+{
+"slug": "com.fastmail.Fastmail",
+"name": "Fastmail",
+"short_desc": "Email tốt hơn",
+"short_desc_en": "Email made better",
+"developer_name": "Fastmail",
+"flatpak_id": "com.fastmail.Fastmail",
+"category_slug": "office",
+"is_verified": 1
+},
+{
+"slug": "com.feaneron.Boatswain",
+"name": "Boatswain",
+"short_desc": "Điều khiển Elgato Stream Deck",
+"short_desc_en": "Control your Elgato Stream Decks",
+"developer_name": "Georges Basile Stavracas Neto",
+"flatpak_id": "com.feaneron.Boatswain",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.freerdp.FreeRDP",
+"name": "FreeRDP Client",
+"short_desc": "Ứng dụng Remote Desktop Protocol",
+"short_desc_en": "Remote Desktop Protocol Client",
+"developer_name": "FreeRDP developers",
+"flatpak_id": "com.freerdp.FreeRDP",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "com.geeks3d.furmark",
+"name": "FurMark",
+"short_desc": "Công cụ stress test GPU OpenGL và Vulkan",
+"short_desc_en": "OpenGL and Vulkan GPU stress test",
+"developer_name": "Geeks3D",
+"flatpak_id": "com.geeks3d.furmark",
+"category_slug": "system",
+"is_verified": 1
+},
+{
+"slug": "com.github.ADBeveridge.Raider",
+"name": "File Shredder",
+"short_desc": "Xóa vĩnh viễn file của bạn",
+"short_desc_en": "Permanently delete your files",
+"developer_name": "Alan Beveridge",
+"flatpak_id": "com.github.ADBeveridge.Raider",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.github.Darazaki.Spedread",
+"name": "Spedread",
+"short_desc": "Phần mềm đọc nhanh GTK",
+"short_desc_en": "GTK speed reading software: Read like a speedrunner!",
+"developer_name": "Naqua Darazaki",
+"flatpak_id": "com.github.Darazaki.Spedread",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.github.IsmaelMartinez.teams_for_linux",
+"name": "Portal for Teams",
+"short_desc": "Microsoft Teams cho Linux",
+"short_desc_en": "Unofficial Microsoft Teams client for Linux",
+"developer_name": "Ismael Martinez",
+"flatpak_id": "com.github.IsmaelMartinez.teams_for_linux",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "com.github.KRTirtho.Spotube",
+"name": "Spotube",
+"short_desc": "Tự do âm nhạc",
+"short_desc_en": "Freedom of music",
+"developer_name": "Kingkor Roy Tirtho",
+"flatpak_id": "com.github.KRTirtho.Spotube",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.github.Matoking.protontricks",
+"name": "Protontricks",
+"short_desc": "Ứng dụng và bản sửa lỗi cho game Proton",
+"short_desc_en": "Apps and fixes for Proton games",
+"developer_name": "Janne Pulkkinen",
+"flatpak_id": "com.github.Matoking.protontricks",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.github.Murmele.Gittyup",
+"name": "Gittyup",
+"short_desc": "Git client đồ họa giúp hiểu và quản lý lịch sử code",
+"short_desc_en": "Graphical Git client designed to help you understand and manage your source code history",
+"developer_name": "Gittyup Community",
+"flatpak_id": "com.github.Murmele.Gittyup",
+"category_slug": "development",
+"is_verified": 1
+},
+{
+"slug": "com.github.PintaProject.Pinta",
+"name": "Pinta",
+"short_desc": "Chỉnh sửa ảnh và vẽ tranh kỹ thuật số",
+"short_desc_en": "Edit images and paint digitally",
+"developer_name": "Jonathan Pobst",
+"flatpak_id": "com.github.PintaProject.Pinta",
+"category_slug": "graphics",
+"is_verified": 1
+},
+{
+"slug": "com.github.Rosalie241.RMG",
+"name": "Rosalie's Mupen GUI",
+"short_desc": "Chơi game Nintendo 64 dễ dàng",
+"short_desc_en": "Play Nintendo 64 games easily",
+"developer_name": "Rosalie",
+"flatpak_id": "com.github.Rosalie241.RMG",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "com.github.d4nj1.tlpui",
+"name": "TLP-UI",
+"short_desc": "Tiện ích cấu hình TLP",
+"short_desc_en": "TLP configuration utility",
+"developer_name": "Daniel Christophis",
+"flatpak_id": "com.github.d4nj1.tlpui",
+"category_slug": "system",
+"is_verified": 1
+},
+{
+"slug": "com.github.dail8859.NotepadNext",
+"name": "Notepad Next",
+"short_desc": "Bản reimplementation đa nền tảng của Notepad++",
+"short_desc_en": "A cross-platform, reimplementation of Notepad++",
+"developer_name": "Justin Dailey",
+"flatpak_id": "com.github.dail8859.NotepadNext",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.github.dynobo.normcap",
+"name": "NormCap",
+"short_desc": "Chụp văn bản từ mọi vùng màn hình",
+"short_desc_en": "Capture text from any screen area",
+"developer_name": "dynobo",
+"flatpak_id": "com.github.dynobo.normcap",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.github.finefindus.eyedropper",
+"name": "Eyedropper",
+"short_desc": "Chọn và định dạng màu",
+"short_desc_en": "Pick and format colors",
+"developer_name": "FineFindus",
+"flatpak_id": "com.github.finefindus.eyedropper",
+"category_slug": "development",
+"is_verified": 1
+},
+{
+"slug": "com.github.flxzt.rnote",
+"name": "Rnote",
+"short_desc": "Vẽ và ghi chú viết tay",
+"short_desc_en": "Sketch and take handwritten notes",
+"developer_name": "Felix Zwettler",
+"flatpak_id": "com.github.flxzt.rnote",
+"category_slug": "graphics",
+"is_verified": 1
+},
+{
+"slug": "com.github.gabutakut.gabutdm",
+"name": "Gabut Download Manager",
+"short_desc": "Trình quản lý tải xuống đơn giản và nhanh",
+"short_desc_en": "Simple and Fast Download Manager",
+"developer_name": "Gabut Akut",
+"flatpak_id": "com.github.gabutakut.gabutdm",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "com.github.geigi.cozy",
+"name": "Cozy",
+"short_desc": "Nghe sách nói",
+"short_desc_en": "Listen to audio books",
+"developer_name": "Julian Geywitz",
+"flatpak_id": "com.github.geigi.cozy",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.github.hluk.copyq",
+"name": "CopyQ",
+"short_desc": "Quản lý clipboard nâng cao",
+"short_desc_en": "Advanced clipboard manager",
+"developer_name": "Lukas Holecek",
+"flatpak_id": "com.github.hluk.copyq",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.github.hugolabe.Wike",
+"name": "Wike",
+"short_desc": "Tìm kiếm và đọc bài viết Wikipedia",
+"short_desc_en": "Search and read Wikipedia articles",
+"developer_name": "Hugo Olabera",
+"flatpak_id": "com.github.hugolabe.Wike",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "com.github.huluti.Curtail",
+"name": "Curtail",
+"short_desc": "Nén ảnh của bạn",
+"short_desc_en": "Compress your images",
+"developer_name": "Hugo Posnic",
+"flatpak_id": "com.github.huluti.Curtail",
+"category_slug": "graphics",
+"is_verified": 1
+},
+{
+"slug": "com.github.iwalton3.jellyfin-media-player",
+"name": "Jellyfin Media Player",
+"short_desc": "Desktop client cho Jellyfin media server",
+"short_desc_en": "Desktop client for Jellyfin media server",
+"developer_name": "Izzie Walton",
+"flatpak_id": "org.jellyfin.JellyfinDesktop",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.github.iwalton3.jellyfin-mpv-shim",
+"name": "Jellyfin MPV Shim",
+"short_desc": "Client cast cho Jellyfin Media Server",
+"short_desc_en": "Cast-only client for Jellyfin Media Server",
+"developer_name": "Izzie Walton",
+"flatpak_id": "com.github.iwalton3.jellyfin-mpv-shim",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.github.jkotra.eovpn",
+"name": "eOVPN",
+"short_desc": "Quản lý cấu hình OpenVPN",
+"short_desc_en": "OpenVPN Configuration Manager",
+"developer_name": "Jagadeesh Kotra",
+"flatpak_id": "com.github.jkotra.eovpn",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "com.github.johnfactotum.Foliate",
+"name": "Foliate",
+"short_desc": "Đọc sách điện tử phong cách",
+"short_desc_en": "Read e-books in style",
+"developer_name": "John Factotum",
+"flatpak_id": "com.github.johnfactotum.Foliate",
+"category_slug": "office",
+"is_verified": 1
+},
+{
+"slug": "com.github.joseexposito.touche",
+"name": "Touché",
+"short_desc": "Cử chỉ đa chạm",
+"short_desc_en": "Multi-touch gestures",
+"developer_name": "José Expósito",
+"flatpak_id": "com.github.joseexposito.touche",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.github.louis77.tuner",
+"name": "Tuner",
+"short_desc": "Radio Internet",
+"short_desc_en": "Internet Radio",
+"developer_name": "technosf",
+"flatpak_id": "io.github.tuner_labs.tuner",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.github.maoschanz.drawing",
+"name": "Drawing",
+"short_desc": "Chỉnh sửa ảnh chụp màn hình hoặc meme",
+"short_desc_en": "Edit screenshots or memes",
+"developer_name": "Romain F. T.",
+"flatpak_id": "com.github.maoschanz.drawing",
+"category_slug": "graphics",
+"is_verified": 1
+},
+{
+"slug": "com.github.marhkb.Pods",
+"name": "Pods",
+"short_desc": "Quản lý container Podman",
+"short_desc_en": "Manage your Podman containers",
+"developer_name": "Marcus Behrendt",
+"flatpak_id": "com.github.marhkb.Pods",
+"category_slug": "development",
+"is_verified": 1
+},
+{
+"slug": "com.github.mtkennerly.ludusavi",
+"name": "Ludusavi",
+"short_desc": "Sao lưu save game PC",
+"short_desc_en": "Back up your PC video game save data",
+"developer_name": "mtkennerly",
+"flatpak_id": "com.github.mtkennerly.ludusavi",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.github.neithern.g4music",
+"name": "Gapless",
+"short_desc": "Phát nhạc thanh lịch",
+"short_desc_en": "Play your music elegantly",
+"developer_name": "Nanling",
+"flatpak_id": "com.github.neithern.g4music",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.github.phase1geo.minder",
+"name": "Minder",
+"short_desc": "Tạo, phát triển và hình dung ý tưởng",
+"short_desc_en": "Create, develop and visualize your ideas",
+"developer_name": "Trevor Williams",
+"flatpak_id": "io.github.phase1geo.minder",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.github.polymeilex.neothesia",
+"name": "Neothesia",
+"short_desc": "Học chơi piano",
+"short_desc_en": "Learn how to play the piano",
+"developer_name": "PolyMeilex - Bartłomiej Maryńczak",
+"flatpak_id": "com.github.polymeilex.neothesia",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "com.github.qarmin.czkawka",
+"name": "Czkawka",
+"short_desc": "Tìm file trùng lặp, thư mục trống, ảnh tương tự và hơn nữa",
+"short_desc_en": "Multi functional app to find duplicates, empty folders, similar images, broken files etc.",
+"developer_name": "Rafał Mikrut",
+"flatpak_id": "com.github.qarmin.czkawka",
+"category_slug": "system",
+"is_verified": 1
+},
+{
+"slug": "com.github.rafostar.Clapper",
+"name": "Clapper",
+"short_desc": "Thư giãn và xem video",
+"short_desc_en": "Lean back and enjoy videos",
+"developer_name": "Rafał Dzięgiel",
+"flatpak_id": "com.github.rafostar.Clapper",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.github.ryonakano.pinit",
+"name": "Pin It!",
+"short_desc": "Ghim ứng dụng portable vào launcher",
+"short_desc_en": "Pin portable apps to the launcher",
+"developer_name": "Ryo Nakano",
+"flatpak_id": "com.github.ryonakano.pinit",
+"category_slug": "system",
+"is_verified": 1
+},
+{
+"slug": "com.github.ryonakano.reco",
+"name": "Reco",
+"short_desc": "Tập trung vào ghi âm",
+"short_desc_en": "Focus on recording",
+"developer_name": "Ryo Nakano",
+"flatpak_id": "com.github.ryonakano.reco",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.github.sdv43.whaler",
+"name": "Whaler",
+"short_desc": "Quản lý Docker Container",
+"short_desc_en": "Docker Container Management",
+"developer_name": "Selivestrov Dmitriy",
+"flatpak_id": "com.github.sdv43.whaler",
+"category_slug": "development",
+"is_verified": 1
+},
+{
+"slug": "com.github.skylot.jadx",
+"name": "JADX",
+"short_desc": "Dex to Java decompiler",
+"short_desc_en": "Dex to Java decompiler",
+"developer_name": "skylot",
+"flatpak_id": "com.github.skylot.jadx",
+"category_slug": "development",
+"is_verified": 1
+},
+{
+"slug": "com.github.taiko2k.tauonmb",
+"name": "Tauon",
+"short_desc": "Phát nhạc có phong cách",
+"short_desc_en": "Play your music with style",
+"developer_name": "Taiko2k",
+"flatpak_id": "com.github.taiko2k.tauonmb",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.github.tchx84.Flatseal",
+"name": "Flatseal",
+"short_desc": "Quản lý quyền Flatpak",
+"short_desc_en": "Manage Flatpak permissions",
+"developer_name": "Martin Abente Lahaye",
+"flatpak_id": "com.github.tchx84.Flatseal",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.github.tenderowl.frog",
+"name": "Frog",
+"short_desc": "Trích xuất văn bản từ ảnh",
+"short_desc_en": "Extract text from images",
+"developer_name": "Tender Owl",
+"flatpak_id": "com.github.tenderowl.frog",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.github.unrud.VideoDownloader",
+"name": "Video Downloader",
+"short_desc": "Tải video từ web",
+"short_desc_en": "Download web videos",
+"developer_name": "Unrud",
+"flatpak_id": "com.github.unrud.VideoDownloader",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "com.github.unrud.djpdf",
+"name": "Scans to PDF",
+"short_desc": "Tạo PDF nhỏ, tìm kiếm được từ tài liệu scan",
+"short_desc_en": "Create small, searchable PDFs from scanned documents",
+"developer_name": "Unrud",
+"flatpak_id": "com.github.unrud.djpdf",
+"category_slug": "graphics",
+"is_verified": 1
+},
+{
+"slug": "com.github.vikdevelop.timer",
+"name": "Timer",
+"short_desc": "Bộ đếm ngược đơn giản",
+"short_desc_en": "Simple countdown timer",
+"developer_name": "vikdevelop",
+"flatpak_id": "com.github.vikdevelop.timer",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.github.vkohaupt.vokoscreenNG",
+"name": "vokoscreenNG",
+"short_desc": "Trình tạo screencast dễ dùng",
+"short_desc_en": "Easy to use screencast creator",
+"developer_name": "Volker Kohaupt",
+"flatpak_id": "com.github.vkohaupt.vokoscreenNG",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.github.vladimiry.ElectronMail",
+"name": "ElectronMail",
+"short_desc": "Ứng dụng ProtonMail desktop không chính thức",
+"short_desc_en": "Unofficial ProtonMail desktop app",
+"developer_name": "Vladimir Yakovlev",
+"flatpak_id": "com.github.vladimiry.ElectronMail",
+"category_slug": "office",
+"is_verified": 1
+},
+{
+"slug": "com.github.wwmm.pulseeffects",
+"name": "PulseEffects",
+"short_desc": "Hiệu ứng âm thanh cho ứng dụng PulseAudio",
+"short_desc_en": "Audio Effects for PulseAudio Applications",
+"developer_name": "Wellington Wallace",
+"flatpak_id": "com.github.wwmm.pulseeffects",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.github.xournalpp.xournalpp",
+"name": "Xournal++",
+"short_desc": "Ghi chú viết tay",
+"short_desc_en": "Take handwritten notes",
+"developer_name": "Xournalpp Developers",
+"flatpak_id": "com.github.xournalpp.xournalpp",
+"category_slug": "office",
+"is_verified": 1
+},
+{
+"slug": "com.github.zocker_160.SyncThingy",
+"name": "SyncThingy",
+"short_desc": "SyncThingy = Syncthing + system tray đơn giản",
+"short_desc_en": "SyncThingy = Syncthing + simple tray indicator",
+"developer_name": "zocker_160",
+"flatpak_id": "com.github.zocker_160.SyncThingy",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "com.github.ztefn.haguichi",
+"name": "Haguichi",
+"short_desc": "Quản lý mạng Hamachi",
+"short_desc_en": "Manage your Hamachi networks",
+"developer_name": "Stephen Brandt",
+"flatpak_id": "com.github.ztefn.haguichi",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "com.gitlab.bitseater.meteo",
+"name": "Meteo",
+"short_desc": "Dự báo thời tiết với dữ liệu và bản đồ",
+"short_desc_en": "Know the forecast of the next hours and days with data and maps",
+"developer_name": "Carlos Suarez",
+"flatpak_id": "com.gitlab.bitseater.meteo",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.gopeed.Gopeed",
+"name": "Gopeed",
+"short_desc": "Trình quản lý tải xuống hiện đại",
+"short_desc_en": "A modern download manager",
+"developer_name": "GopeedLab",
+"flatpak_id": "com.gopeed.Gopeed",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.heroicgameslauncher.hgl",
+"name": "Heroic",
+"short_desc": "Chơi game Epic, GOG và Amazon",
+"short_desc_en": "Play Epic, GOG and Amazon Games",
+"developer_name": "Heroic Games Launcher",
+"flatpak_id": "com.heroicgameslauncher.hgl",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "com.icons8.Lunacy",
+"name": "Lunacy",
+"short_desc": "Công cụ thiết kế đồ họa miễn phí cho UX/UI",
+"short_desc_en": "Free graphic design tool for UX/UI",
+"developer_name": "Icons8",
+"flatpak_id": "com.icons8.Lunacy",
+"category_slug": "graphics",
+"is_verified": 1
+},
+{
+"slug": "com.indomitusgroup.indipdf",
+"name": "indiPDF",
+"short_desc": "Trình chỉnh sửa PDF mạnh mẽ cho Linux",
+"short_desc_en": "A powerful PDF editor for Linux",
+"developer_name": "Indomitus Group",
+"flatpak_id": "com.indomitusgroup.indipdf",
+"category_slug": "office",
+"is_verified": 1
+},
+{
+"slug": "com.infinipaint.infinipaint",
+"name": "Infinipaint",
+"short_desc": "Vẽ trên canvas lớn",
+"short_desc_en": "Draw on a big canvas",
+"developer_name": "ErrorAtLine0",
+"flatpak_id": "com.infinipaint.infinipaint",
+"category_slug": "graphics",
+"is_verified": 1
+},
+{
+"slug": "com.interversehq.qView",
+"name": "qView",
+"short_desc": "Trình xem ảnh thực dụng, tối giản",
+"short_desc_en": "Practical and minimal image viewer",
+"developer_name": "jurplel",
+"flatpak_id": "com.interversehq.qView",
+"category_slug": "graphics",
+"is_verified": 1
+},
+{
+"slug": "com.jeffser.Alpaca",
+"name": "Alpaca",
+"short_desc": "Chat với mô hình AI",
+"short_desc_en": "Chat with AI models",
+"developer_name": "Jeffry Samuel Eduarte Rojas",
+"flatpak_id": "com.jeffser.Alpaca",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.jwestall.Forecast",
+"name": "Forecast",
+"short_desc": "Xem dự báo thời tiết",
+"short_desc_en": "View weather predictions",
+"developer_name": "Jacob Westall",
+"flatpak_id": "com.jwestall.Forecast",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.kgurgul.cpuinfo",
+"name": "CPU Info",
+"short_desc": "Thông tin phần cứng và phần mềm thiết bị",
+"short_desc_en": "Information about device hardware and software",
+"developer_name": "Kamil Gurgul",
+"flatpak_id": "com.kgurgul.cpuinfo",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.ktechpit.colorwall",
+"name": "ColorWall",
+"short_desc": "Ứng dụng hình nền desktop tối ưu",
+"short_desc_en": "The Ultimate Desktop Wallpaper Application",
+"developer_name": "Keshav Bhatt",
+"flatpak_id": "com.ktechpit.colorwall",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.ktechpit.orion",
+"name": "Orion Torrent Client",
+"short_desc": "Torrent client và streamer hoàn chỉnh cho Linux Desktop",
+"short_desc_en": "Complete torrent client and streamer for Linux Desktop",
+"developer_name": "Keshav Bhatt",
+"flatpak_id": "com.ktechpit.orion",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.ktechpit.ultimate-media-downloader",
+"name": "Ultimate Media Downloader",
+"short_desc": "Tải video & audio trực tuyến, hỗ trợ 1400+ trang web",
+"short_desc_en": "Online video & audio downloader for Linux, 1400+ websites support",
+"developer_name": "Keshav Bhatt",
+"flatpak_id": "com.ktechpit.ultimate-media-downloader",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.ktechpit.whatsie",
+"name": "Whatsie",
+"short_desc": "Ứng dụng WhatsApp Web cho Linux dựa trên Qt",
+"short_desc_en": "Qt Whatsapp Web Client for Linux Desktop",
+"developer_name": "Keshav Bhatt",
+"flatpak_id": "com.ktechpit.whatsie",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "com.ktechpit.wonderwall",
+"name": "Wonderwall",
+"short_desc": "Quản lý hình nền",
+"short_desc_en": "Wallpaper manager",
+"developer_name": "Keshav Bhatt",
+"flatpak_id": "com.ktechpit.wonderwall",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.logseq.Logseq",
+"name": "Logseq",
+"short_desc": "Kết nối ghi chú và kiến thức",
+"short_desc_en": "Connect your notes and knowledge",
+"developer_name": "Logseq, Inc.",
+"flatpak_id": "com.logseq.Logseq",
+"category_slug": "office",
+"is_verified": 1
+},
+{
+"slug": "com.lunarclient.LunarClient",
+"name": "Lunar Client",
+"short_desc": "Modpack cho mọi phiên bản Minecraft hiện đại!",
+"short_desc_en": "A modpack for all modern versions of Minecraft!",
+"developer_name": "Moonsworth",
+"flatpak_id": "com.lunarclient.LunarClient",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "com.markopejic.downloader",
+"name": "Media Downloader",
+"short_desc": "Tải video/audio từ web",
+"short_desc_en": "Web video/audio downloader",
+"developer_name": "Marko Pejić",
+"flatpak_id": "com.markopejic.downloader",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.mastermindzh.tidal-hifi",
+"name": "TIDAL Hi-Fi",
+"short_desc": "Phiên bản web Tidal với hỗ trợ Hi-Fi",
+"short_desc_en": "The web version of listen.tidal.com with Hi-Fi (High and Max) support",
+"developer_name": "Rick van Lieshout",
+"flatpak_id": "com.mastermindzh.tidal-hifi",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.mattjakeman.ExtensionManager",
+"name": "Extension Manager",
+"short_desc": "Cài đặt Extension GNOME",
+"short_desc_en": "Install GNOME Extensions",
+"developer_name": "Matthew Jakeman",
+"flatpak_id": "com.mattjakeman.ExtensionManager",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.modrinth.ModrinthApp",
+"name": "Modrinth App",
+"short_desc": "Ứng dụng Modrinth",
+"short_desc_en": "Modrinth's game launcher",
+"developer_name": "Rinth, Inc",
+"flatpak_id": "com.modrinth.ModrinthApp",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "com.moonlight_stream.Moonlight",
+"name": "Moonlight",
+"short_desc": "Stream game từ PC",
+"short_desc_en": "Stream games and other applications from another PC running Sunshine or GeForce Experience",
+"developer_name": "Moonlight Game Streaming Team",
+"flatpak_id": "com.moonlight_stream.Moonlight",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "com.neatdecisions.Detwinner",
+"name": "Detwinner",
+"short_desc": "Tìm và xóa file trùng lặp và ảnh tương tự",
+"short_desc_en": "Find and remove duplicate files and similar images",
+"developer_name": "Neat Decisions",
+"flatpak_id": "com.neatdecisions.Detwinner",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.notesnook.Notesnook",
+"name": "Notesnook",
+"short_desc": "Ứng dụng ghi chú mã nguồn mở, mã hóa đầu cuối — thay thế Evernote",
+"short_desc_en": "A fully open source & end-to-end encrypted note taking alternative to Evernote",
+"developer_name": "Streetwriters",
+"flatpak_id": "com.notesnook.Notesnook",
+"category_slug": "education",
+"is_verified": 1
+},
+{
+"slug": "com.ntrack.n-track",
+"name": "n-Track Studio",
+"short_desc": "Sáng tạo âm nhạc (DAW)",
+"short_desc_en": "Creative Music Making (DAW)",
+"developer_name": "n-Track S.r.l.",
+"flatpak_id": "com.ntrack.n-track",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.obsproject.Studio",
+"name": "OBS Studio",
+"short_desc": "Livestream và quay video",
+"short_desc_en": "Live stream and record videos",
+"developer_name": "OBS Project",
+"flatpak_id": "com.obsproject.Studio",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.odnoyko.valot",
+"name": "Valot",
+"short_desc": "Theo dõi thời gian không phiền phức",
+"short_desc_en": "Time tracking without the hassle",
+"developer_name": "Odnoyko",
+"flatpak_id": "com.odnoyko.valot",
+"category_slug": "office",
+"is_verified": 1
+},
+{
+"slug": "com.pikatorrent.PikaTorrent",
+"name": "PikaTorrent",
+"short_desc": "Chọn Torrent, stream và tải",
+"short_desc_en": "Just pick a Torrent, stream and download",
+"developer_name": "Geoffrey Bonneville",
+"flatpak_id": "com.pikatorrent.PikaTorrent",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "com.play0ad.zeroad",
+"name": "0 A.D.",
+"short_desc": "Game chiến thuật thời gian thực",
+"short_desc_en": "Real-time strategy game",
+"developer_name": "Wildfire Games",
+"flatpak_id": "com.play0ad.zeroad",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "com.plexamp.Plexamp",
+"name": "Plexamp",
+"short_desc": "Trình phát nhạc đẹp cho Plex",
+"short_desc_en": "Beautiful music player for Plex",
+"developer_name": "Plex",
+"flatpak_id": "com.plexamp.Plexamp",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.pokemmo.PokeMMO",
+"name": "PokeMMO",
+"short_desc": "Giả lập game Nintendo DS và GBA nhiều người chơi",
+"short_desc_en": "Multiplayer Nintendo DS and GBA game emulator",
+"developer_name": "PokeMMO Developers",
+"flatpak_id": "com.pokemmo.PokeMMO",
+"category_slug": "game",
+"is_verified": 1
+},
+{
+"slug": "com.prusa3d.PrusaSlicer",
+"name": "PrusaSlicer",
+"short_desc": "Phần mềm Slicer cho mọi nhà sáng tạo",
+"short_desc_en": "The Slicer for Every Maker",
+"developer_name": "Prusa Research a.s",
+"flatpak_id": "com.prusa3d.PrusaSlicer",
+"category_slug": "graphics",
+"is_verified": 1
+},
+{
+"slug": "com.rafaelmardojai.Blanket",
+"name": "Blanket",
+"short_desc": "Nghe âm thanh môi trường",
+"short_desc_en": "Listen to ambient sounds",
+"developer_name": "Rafael Mardojai CM",
+"flatpak_id": "com.rafaelmardojai.Blanket",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.ranfdev.DistroShelf",
+"name": "DistroShelf",
+"short_desc": "Khám phá bản phân phối Linux",
+"short_desc_en": "Graphical interface for managing Distrobox containers",
+"developer_name": "Lorenzo Miglietta",
+"flatpak_id": "com.ranfdev.DistroShelf",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.rcloneui.RcloneUI",
+"name": "Rclone UI",
+"short_desc": "Giao diện đồ họa cho rclone",
+"short_desc_en": "The GUI for rclone.",
+"developer_name": "Rclone UI",
+"flatpak_id": "com.rcloneui.RcloneUI",
+"category_slug": "system",
+"is_verified": 1
+},
+{
+"slug": "com.redis.RedisInsight",
+"name": "Redis Insight",
+"short_desc": "GUI cho developer Redis, từ Redis",
+"short_desc_en": "Developer GUI for Redis, by Redis",
+"developer_name": "Redis, Inc",
+"flatpak_id": "com.redis.RedisInsight",
+"category_slug": "development",
+"is_verified": 1
+},
+{
+"slug": "com.rtosta.zapzap",
+"name": "ZapZap",
+"short_desc": "WhatsApp Messenger",
+"short_desc_en": "WhatsApp Messenger",
+"developer_name": "Rafael Tosta",
+"flatpak_id": "com.rtosta.zapzap",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.rustdesk.RustDesk",
+"name": "RustDesk",
+"short_desc": "Truy cập desktop từ xa an toàn",
+"short_desc_en": "Secure remote desktop access",
+"developer_name": "RustDesk",
+"flatpak_id": "com.rustdesk.RustDesk",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.saivert.pwvucontrol",
+"name": "pwvucontrol",
+"short_desc": "Điều khiển âm lượng cho PipeWire",
+"short_desc_en": "Volume control for pipewire",
+"developer_name": "Nicolai Syvertsen",
+"flatpak_id": "com.saivert.pwvucontrol",
+"category_slug": "system",
+"is_verified": 1
+},
+{
+"slug": "com.sidevesh.Luminance",
+"name": "Luminance",
+"short_desc": "Điều chỉnh độ sáng màn hình",
+"short_desc_en": "Control brightness of displays",
+"developer_name": "Swapnil Devesh",
+"flatpak_id": "com.sidevesh.Luminance",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.steamgriddb.SGDBoop",
+"name": "SGDBoop",
+"short_desc": "Áp dụng artwork SteamGridDB cho Steam",
+"short_desc_en": "Apply SteamGridDB assets to Steam",
+"developer_name": "SteamGridDB",
+"flatpak_id": "com.steamgriddb.SGDBoop",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.steamgriddb.steam-rom-manager",
+"name": "Steam ROM Manager",
+"short_desc": "Steam bulk importer & art manager!",
+"short_desc_en": "Steam bulk importer & art manager!",
+"developer_name": "SteamGridDB",
+"flatpak_id": "com.steamgriddb.steam-rom-manager",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.stremio.Service",
+"name": "Stremio Service",
+"short_desc": "Tự do xem phim",
+"short_desc_en": "Freedom to Stream",
+"developer_name": "Stremio",
+"flatpak_id": "com.stremio.Service",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.stremio.Stremio",
+"name": "Stremio",
+"short_desc": "Tự do xem phim",
+"short_desc_en": "Freedom to Stream",
+"developer_name": "Stremio",
+"flatpak_id": "com.stremio.Stremio",
+"category_slug": "audiovideo",
+"is_verified": 1
+},
+{
+"slug": "com.super_productivity.SuperProductivity",
+"name": "Super Productivity",
+"short_desc": "To-do list và time tracker",
+"short_desc_en": "To-do list and time tracker",
+"developer_name": "Johannes Millan",
+"flatpak_id": "com.super_productivity.SuperProductivity",
+"category_slug": "office",
+"is_verified": 1
+},
+{
+"slug": "com.surfshark.Surfshark",
+"name": "Surfshark",
+"short_desc": "Kết nối web an toàn, riêng tư!",
+"short_desc_en": "Connect to secure, private web!",
+"developer_name": "Surfshark B.V",
+"flatpak_id": "com.surfshark.Surfshark",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.thincast.client",
+"name": "Thincast Remote Desktop Client",
+"short_desc": "Ứng dụng RDP miễn phí cho Linux, macOS và Windows",
+"short_desc_en": "A free RDP (Remote Desktop Protocol) Client for Linux, macOS and Windows",
+"developer_name": "Thincast Technologies GmbH",
+"flatpak_id": "com.thincast.client",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "com.tomjwatson.Emote",
+"name": "Emote",
+"short_desc": "Bảng chọn emoji hiện đại",
+"short_desc_en": "Modern popup emoji picker",
+"developer_name": "Tom Watson",
+"flatpak_id": "com.tomjwatson.Emote",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.toolstack.Folio",
+"name": "Folio",
+"short_desc": "Ứng dụng ghi chú Markdown đẹp",
+"short_desc_en": "Beautiful markdown note-taking app",
+"developer_name": "Greg Ross",
+"flatpak_id": "com.toolstack.Folio",
+"category_slug": "utility",
+"is_verified": 1
+},
+{
+"slug": "com.ulaa.Ulaa",
+"name": "Ulaa",
+"short_desc": "Duyệt web riêng tư, an toàn, nhanh",
+"short_desc_en": "Private, Secure & Fast Browsing",
+"developer_name": "Zoho Corporation Pvt. Ltd.",
+"flatpak_id": "com.ulaa.Ulaa",
+"category_slug": "network",
+"is_verified": 1
+},
+{
+"slug": "com.unicornsonlsd.finamp",
+"name": "Finamp",
+"short_desc": "Trình phát nhạc mã nguồn mở cho Jellyfin",
+"short_desc_en": "Open source Jellyfin music player",
+"developer_name": "jmshrv",
+"flatpak_id": "com.unicornsonlsd.finamp",
+"category_slug": "audiovideo",
+"is_verified": 1
+}
+]
+}

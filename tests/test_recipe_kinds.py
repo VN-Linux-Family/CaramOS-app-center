@@ -888,6 +888,57 @@ class VendorAptTests(KindCase):
         self.assertIn("Name=Mine", self.file("/usr/local/share/applications/dropbox.desktop").read_text())
         self.assertEqual([], system.read_state(self.ctx, dropbox)["files"])
 
+    def tailscale_installed(self):
+        tailscale = spec.load(SPECS / "tailscale.json", codename="noble")
+        self.fetch.data_by_url[tailscale.key.url] = b"tailscale"
+        self.keys[b"tailscale"] = list(tailscale.key.fingerprints)
+        built = {}
+
+        def build(ctx, spec_, directory):
+            built["deb"] = directory / "caramos-tailscale.deb"
+            return built["deb"]
+
+        with patch.object(install.menu_package, "build", build):
+            install.install(self.ctx, tailscale)
+        return tailscale, str(built["deb"])
+
+    def test_tailscales_menu_entry_belongs_to_a_package_that_needs_it(self):
+        # The Start menu's "Uninstall" removes the package of the entry and what only that one needs: an entry nobody
+        # owned went alone, and Tailscale stayed with its service.
+        tailscale, deb = self.tailscale_installed()
+        asked = next(call for call in self.fake.ran("apt-get", "install") if "tailscale" in call)
+        self.assertIn(deb, asked)
+        self.assertEqual([["apt-mark", "auto", "tailscale", "tailscale-archive-keyring"]], self.fake.ran("apt-mark"))
+        self.fake.installed.add("caramos-tailscale")
+        install.remove(self.ctx, tailscale)
+        self.assertFalse({"caramos-tailscale", "tailscale", "tailscale-archive-keyring"} & self.fake.installed)
+
+    def test_tailscale_removed_in_the_start_menu_leaves_no_repository(self):
+        tailscale, _deb = self.tailscale_installed()
+        left = [self.file(path) for path in ("/etc/apt/sources.list.d/tailscale.list", "/etc/apt/keyrings/tailscale.gpg",
+                                             "/var/lib/caramos-app-center/recipes/tailscale.json")]
+        self.assertEqual([True] * 3, [path.exists() for path in left])
+        before = len(self.fake.ran("apt-get"))
+        self.assertEqual(0, run.main(["recipe", str(SPECS / "tailscale.json"), "forget"], self.ctx))
+        self.assertEqual([False] * 3, [path.exists() for path in left])
+        self.assertEqual(before, len(self.fake.ran("apt-get")))   # its package's prerm runs it: dpkg is at work
+        self.assertEqual(2, run.main(["recipe", str(SPECS / "lm-studio.json"), "forget"], self.ctx))
+
+    @unittest.skipUnless(shutil.which("dpkg-deb"), "needs dpkg-deb")
+    def test_the_package_of_a_menu_entry(self):
+        tailscale = spec.load(SPECS / "tailscale.json", codename="noble")
+        with tempfile.TemporaryDirectory() as tmp:
+            ctx = system.Context(root=Path(tmp))
+            deb = install.menu_package.build(ctx, tailscale, Path(tmp))
+            field = lambda name: subprocess.run(["dpkg-deb", "-f", deb, name], capture_output=True, text=True).stdout.strip()
+            self.assertEqual(("caramos-tailscale", "tailscale, tailscale-archive-keyring"), (field("Package"), field("Depends")))
+            subprocess.run(["dpkg-deb", "-R", deb, f"{tmp}/out"], check=True)
+            entry = Path(tmp, "out/usr/share/applications/caramos-tailscale.desktop")
+            self.assertEqual(tailscale.menu_entry, entry.read_text(encoding="utf-8"))
+            prerm = Path(tmp, "out/DEBIAN/prerm")
+            self.assertIn("specs/tailscale.json forget", prerm.read_text())
+            self.assertEqual(0, subprocess.run(["sh", "-n", prerm]).returncode)
+
     def test_onedrive_from_its_packagers_flat_repository(self):
         # The abraunegg/onedrive client as Norbert Preining builds it on the OpenSUSE Build Service, as the project's
         # own install guide says; Ubuntu's onedrive 2.4 is too old for it.

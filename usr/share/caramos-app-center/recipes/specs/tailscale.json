@@ -21,10 +21,5 @@
   "vendor_files": [
     "/usr/share/keyrings/tailscale-archive-keyring.gpg"
   ],
-  "files": [
-    {
-      "path": "/usr/local/share/applications/tailscale.desktop",
-      "content": "[Desktop Entry]\n# Written by the CaramOS App Center. Tailscale has no window: this entry signs in, connects and disconnects.\nType=Application\nName=Tailscale\nGenericName=Private network\nGenericName[vi]=Mạng riêng\nComment=Connect this computer to your private network\nComment[vi]=Nối máy vào mạng riêng của bạn\nExec=/usr/lib/caramos-app-center/caramos-tailscale\nTryExec=/usr/bin/tailscale\nIcon=/usr/share/caramos-app-center/icons/tailscale.png\nTerminal=false\nCategories=Network;\nKeywords=vpn;wireguard;remote;private network;\nKeywords[vi]=vpn;mạng riêng;truy cập từ xa;\nStartupNotify=false\nActions=down;\n\n[Desktop Action down]\nName=Disconnect\nName[vi]=Ngắt kết nối\nExec=/usr/lib/caramos-app-center/caramos-tailscale down\n"
-    }
-  ]
+  "menu_entry": "[Desktop Entry]\n# Written by the CaramOS App Center. Tailscale has no window: this entry signs in, connects and disconnects.\nType=Application\nName=Tailscale\nGenericName=Private network\nGenericName[vi]=Mạng riêng\nComment=Connect this computer to your private network\nComment[vi]=Nối máy vào mạng riêng của bạn\nExec=/usr/lib/caramos-app-center/caramos-tailscale\nTryExec=/usr/bin/tailscale\nIcon=/usr/share/caramos-app-center/icons/tailscale.png\nTerminal=false\nCategories=Network;\nKeywords=vpn;wireguard;remote;private network;\nKeywords[vi]=vpn;mạng riêng;truy cập từ xa;\nStartupNotify=false\nActions=down;\n\n[Desktop Action down]\nName=Disconnect\nName[vi]=Ngắt kết nối\nExec=/usr/lib/caramos-app-center/caramos-tailscale down\n"
 }

@@ -328,7 +328,8 @@ class HelperRunTests(unittest.TestCase):
         kinds = [(e["event"], e.get("id")) for e in events]
         self.assertIn(("log", "bad-app"), kinds)
         # The last line the recipe printed is the reason the App Center shows.
-        self.assertIn({"event": "done", "id": "bad-app", "ok": False, "error": "curl: (6) Could not resolve host"}, events)
+        self.assertIn({"event": "done", "id": "bad-app", "ok": False, "error": "curl: (6) Could not resolve host",
+                       "code": "network"}, events)
         self.assertIn({"event": "progress", "id": "good-app", "percent": 40, "message": ""}, events)
         self.assertIn({"event": "log", "id": "good-app", "line": "fetching"}, events)
         self.assertIn({"event": "done", "id": "good-app", "ok": True}, events)

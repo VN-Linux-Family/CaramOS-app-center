@@ -37,6 +37,13 @@ def candidates(app: App, *, arch: str, info_dir: Path = Path("/var/lib/dpkg/info
         if package:
             found += [Path(path).name for path in pkgdb.package_files(package, arch, info_dir)
                       if path.startswith(APPLICATIONS) and path.endswith(".desktop") and "/" not in path[len(APPLICATIONS):]]
+    # WPS Office keeps its entries in a folder of its own ("desktops") and its postinst copies them into the menu, so
+    # dpkg does not know those: the same names come last, and the entry of the whole suite before its single programs.
+    for package in dict.fromkeys((*app.apt_packages, str(detect.get("deb") or ""))):
+        if package:
+            names = [Path(path).name for path in pkgdb.package_files(package, arch, info_dir)
+                     if path.endswith(".desktop") and Path(path).parent.name == "desktops"]
+            found += sorted(names, key=lambda name: "prometheus" not in name)
     return list(dict.fromkeys(found))
 
 

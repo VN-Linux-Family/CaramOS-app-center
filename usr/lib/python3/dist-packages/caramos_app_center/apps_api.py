@@ -35,6 +35,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from . import typed_keys
 from .catalog import FLATPAK_RE, ID_RE, App, Catalog
 
 API_BASE = "https://apps-api.vietnamlinuxfamily.net"
@@ -504,6 +505,7 @@ class SiteIndex:
             for folded, written in e.texts:
                 (accented if folded != written else plain)[folded] += 1
         self._vietnamese = frozenset(word for word, n in accented.items() if n > plain[word])
+        self._names = typed_keys.starts(word for e in entries for word, _ in e.name_all if word.isalnum())
 
     @classmethod
     def parse(cls, raw: object, lang: str) -> SiteIndex:
@@ -528,21 +530,35 @@ class SiteIndex:
 
     def found(self, query: str, category: str = "") -> tuple[list[SiteApp], int]:
         """(the apps that answer the query, best first; how many of them match the accents typed: the others come
-        last). With a query, ordered by _Entry.rank, then the verified apps first, then by name; a query without a word
+        last). Between them stand the apps whose name has the keys that a Vietnamese keyboard may have made the query of
+        ("zôm": Zoom, typed_keys.py). With a query, ordered by _Entry.rank, then the verified apps first, then by name; a query without a word
         ("#", "...") finds nothing. Without one, every app: the verified apps first, then by name. Unlike the site's
         GET /api/apps, which lists the newest apps first and also reads the long descriptions."""
 
         words = self.query(query)
         entries = [e for e in self._entries if not category or e.app.category_slug == category]
         if words:
-            phrase = " ".join(folded for folded, _, _ in words)
-            ranked = [(rank, e) for e in entries if (rank := e.rank(words, phrase)) is not None]
-            ranked.sort(key=lambda item: (item[0], not item[1].app.verified, item[1].name, item[1].app.slug))
-            return [e.app for _, e in ranked], sum(1 for rank, _ in ranked if not rank[0])
+            ranked = self._ranked(entries, words)
+            apps = [e.app for _, e in ranked]
+            close = sum(1 for rank, _ in ranked if not rank[0])
+            typed = []   # by the keys of the words, in the name only (tier 0 to 2)
+            seen = {app.slug for app in apps[:close]}
+            for keys in typed_keys.queries(query, self._names):
+                typed += [e.app for rank, e in self._ranked(entries, self.query(keys))
+                          if rank[1] <= 2 and e.app.slug not in seen]
+                seen.update(app.slug for app in typed)
+            return apps[:close] + typed + [app for app in apps[close:] if app.slug not in seen], close
         if query.strip():
             return [], 0
         apps = [e.app for e in sorted(entries, key=lambda e: (not e.app.verified, e.name, e.app.slug))]
         return apps, len(apps)
+
+    @staticmethod
+    def _ranked(entries: list[_Entry], words: tuple[tuple[str, str, bool], ...]) -> list[tuple[tuple, _Entry]]:
+        phrase = " ".join(folded for folded, _, _ in words)
+        ranked = [(rank, e) for e in entries if (rank := e.rank(words, phrase)) is not None]
+        ranked.sort(key=lambda item: (item[0], not item[1].app.verified, item[1].name, item[1].app.slug))
+        return ranked
 
     def search(self, query: str, category: str = "", page: int = 1) -> SearchPage:
         """A page of found(query, category)."""
@@ -1143,23 +1159,39 @@ _WORDS = re.compile(r"[a-z0-9]+")
 def catalog_matches(catalog: Catalog, query: str) -> list[App]:
     """The catalog's apps whose name, id or summary holds the query (INSIDE_MIN letters or more), ignoring case and
     accents, or whose name (its parts too: "WeChat"), id, summary or keywords have a word starting with each word of the
-    query ("quan ly hoc sinh" finds Veyon; "word" does not find inside "1Password")."""
+    query ("quan ly hoc sinh" finds Veyon; "word" does not find inside "1Password"). The app whose name is
+    the query comes first ("chatgpt": ChatGPT, then the apps that say they work with it). Last come the apps for
+    the keys that a Vietnamese keyboard may have made the query of ("zôm": Zoom, typed_keys.py), first the one whose whole
+    name they are."""
 
+    found = _catalog_answers(catalog, query)
+    known = typed_keys.starts(
+        word for app in catalog.apps.values()
+        for text in (app.name, app.id, *name_parts(app.name), *(v for words in (app.keywords or {}).values() for v in words))
+        if text.isascii() for word in _WORDS.findall(_fold(text)))
+    for keys in typed_keys.queries(query, known):
+        more = [app for app in _catalog_answers(catalog, keys) if app not in found or _fold(app.name) == keys]
+        named = [app for app in more if _fold(app.name) == keys]
+        found = named + [app for app in found if app not in named] + [app for app in more if app not in named]
+    return found
+
+
+def _catalog_answers(catalog: Catalog, query: str) -> list[App]:
     needle = " ".join(_fold(query.strip()).split())
     words = _WORDS.findall(needle)
     if not needle:
         return []
-    found = []
+    named, found = [], []
     for app in catalog.apps.values():
         haystack = _fold(" ".join([app.name, app.id, *(str(v) for v in app.summary.values())]))
         if len(needle) >= INSIDE_MIN and needle in haystack:
-            found.append(app)
+            (named if _fold(app.name) == needle else found).append(app)
             continue
         more = [" ".join(v) for v in (app.keywords or {}).values()]
         have = _WORDS.findall(_fold(" ".join([haystack, *name_parts(app.name), *more])))
         if words and all(any(word_of.startswith(word) for word_of in have) for word in words):
-            found.append(app)
-    return found
+            (named if _fold(app.name) == needle else found).append(app)
+    return named + found
 
 
 def merge_with_catalog(apps: list[SiteApp], catalog: Catalog, query: str) -> tuple[list[App], list[SiteApp]]:

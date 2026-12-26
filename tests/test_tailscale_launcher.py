@@ -13,6 +13,8 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from test_search_view import NEEDS_DISPLAY
+
 ROOT = Path(__file__).parents[1]
 PROGRAM = ROOT / "usr/lib/caramos-app-center/caramos-tailscale"
 POLICY = ROOT / "usr/share/polkit-1/actions/net.vietnamlinuxfamily.caramos-app-center.policy"
@@ -45,9 +47,10 @@ class TailscaleLauncherTests(unittest.TestCase):
         self.program("tailscale", FAKE.format(d=self.dir))
         self.program("xdg-open", f'#!/bin/sh\necho "xdg-open $*" >> "{self.dir}/log"\n')
         self.program("notify-send", f'#!/bin/sh\nfor last; do :; done; echo "say $last" >> "{self.dir}/log"\n')
-        # pkexec runs `caramos-tailscale operator` as root; here it does what that would.
+        # pkexec runs `caramos-tailscale operator VERB` as root; here it does what that would.
         self.program("pkexec", f'#!/bin/sh\necho "pkexec $*" >> "{self.dir}/log"\n[ -e "{self.dir}/refuse" ] && exit 126\n'
-                               f'exec "{self.dir}/bin/tailscale" set --operator={USER}\n')
+                               f'who="$(cat {self.dir}/operator)"; [ -n "$who" ] || {{ who={USER}; "{self.dir}/bin/tailscale" set --operator="$who"; }}\n'
+                               f'USER="$who" exec "{self.dir}/bin/tailscale" "$3"\n')
 
     def put(self, **files: str) -> None:
         for name, content in files.items():
@@ -68,7 +71,7 @@ class TailscaleLauncherTests(unittest.TestCase):
     def test_the_first_click_asks_once_for_a_password_and_opens_the_sign_in_page(self) -> None:
         code, log = self.click()
         self.assertEqual(0, code)
-        self.assertEqual(1, log.count(f"pkexec {INSTALLED} operator"))
+        self.assertEqual(1, log.count(f"pkexec {INSTALLED} operator up"))
         self.assertEqual(1, log.count(f"xdg-open {LINK}"))
         self.assertEqual("say Connected. This computer's address: 100.101.102.103", log[-1])
 
@@ -79,11 +82,24 @@ class TailscaleLauncherTests(unittest.TestCase):
         self.assertFalse([line for line in log if line.startswith(("pkexec", "xdg-open"))])
         self.assertEqual("say Đã kết nối. Địa chỉ của máy: 100.101.102.103", log[-1])
 
-    def test_connected_it_opens_the_list_of_computers_and_changes_nothing(self) -> None:
+    def test_another_account_is_asked_each_time_and_the_operator_stays(self) -> None:
+        self.put(state="Running", operator="somebody-else")
+        for verb in ("down", ""):
+            with self.subTest(verb=verb):
+                self.put(log="", up="")
+                code, log = self.click(*([verb] if verb else []))
+                self.assertEqual(0, code)
+                self.assertEqual(1, log.count(f"pkexec {INSTALLED} operator {verb or 'up'}"))
+                self.assertEqual("somebody-else", (self.dir / "operator").read_text())
+                self.assertRegex(log[-1], "^say (Disconnected|Connected)")
+
+    def test_connected_and_no_screen_for_the_window_it_opens_the_list_of_computers_and_changes_nothing(self) -> None:
         for state in ("Running", "NeedsMachineAuth"):
             with self.subTest(state=state):
                 self.put(state=state, log="")
-                self.assertEqual((0, ["tailscale status --json", f"xdg-open {MACHINES}"]), self.click())
+                code, log = self.click()
+                asked = [line for line in log if line not in ("tailscale status --json", "tailscale ip -4")]
+                self.assertEqual((0, [f"xdg-open {MACHINES}"]), (code, asked))
 
     def test_disconnect(self) -> None:
         self.put(state="Running", operator=USER)
@@ -111,8 +127,9 @@ class TailscaleLauncherTests(unittest.TestCase):
         self.assertEqual([None, "vi"], [message.get(lang) for message in action.iter("message")])
 
     def test_the_root_part_takes_no_account_from_the_caller(self) -> None:
-        for env, args in (({}, ["operator"]), ({"PKEXEC_UID": "root"}, ["operator"]), ({"PKEXEC_UID": "0"}, ["operator"])):
-            if env.get("PKEXEC_UID") == "0" and not os.geteuid():
+        for env, args in (({}, ["operator"]), ({"PKEXEC_UID": "root"}, ["operator"]), ({"PKEXEC_UID": "0"}, ["operator"]),
+                          ({"PKEXEC_UID": "0"}, ["operator", "set"]), ({"PKEXEC_UID": "0"}, ["operator", "up"])):
+            if args[1:] == ["up"] and not os.geteuid():
                 continue   # the tests as root in CI: this one would run the real program
             with self.subTest(env=env):
                 done = subprocess.run([str(PROGRAM), *args], env={"PATH": "/usr/bin:/bin", **env}, stderr=subprocess.PIPE,
@@ -136,16 +153,49 @@ class TailscaleLauncherTests(unittest.TestCase):
         self.assertIn("service is not running", log[-1])
 
     def test_the_menu_entry_runs_it(self) -> None:
-        entry = json.loads(SPEC.read_text(encoding="utf-8"))["files"][0]
-        self.assertEqual("/usr/local/share/applications/tailscale.desktop", entry["path"])
-        path = self.dir / "tailscale.desktop"
-        path.write_text(entry["content"], encoding="utf-8")
+        entry = json.loads(SPEC.read_text(encoding="utf-8"))["menu_entry"]
+        path = self.dir / "caramos-tailscale.desktop"
+        path.write_text(entry, encoding="utf-8")
         for run in ("Exec=/usr/lib/caramos-app-center/caramos-tailscale\n", "Exec=/usr/lib/caramos-app-center/caramos-tailscale down\n",
                     "TryExec=/usr/bin/tailscale\n"):
-            self.assertIn(run, entry["content"])
+            self.assertIn(run, entry)
         if Path("/usr/bin/desktop-file-validate").exists():
             done = subprocess.run(["desktop-file-validate", str(path)], stdout=subprocess.PIPE, text=True, check=False)
             self.assertEqual("", done.stdout)
+
+
+@NEEDS_DISPLAY
+class SmallWindowTests(unittest.TestCase):
+    """What a click on Tailscale opens while the computer is connected (caramos_app_center/ui/small_window.py)."""
+
+    def ask(self, act) -> str:
+        from gi.repository import GLib, Gtk
+
+        from caramos_app_center.ui.small_window import ask
+
+        def later() -> bool:
+            windows = [w for w in Gtk.Window.list_toplevels() if w.get_title() == "Tailscale" and w.get_visible()]
+            if not windows or windows[0].get_focus() is None:
+                return True
+            act(windows[0])
+            return False
+
+        GLib.timeout_add(50, later)
+        return ask(name="caramos-tailscale-test", icon=str(ROOT / "usr/share/caramos-app-center/icons/tailscale.png"),
+                   title="Tailscale", heading="Connected", body="100.101.102.103",
+                   answers=(("machines", "See the computers"), ("down", "Disconnect")))
+
+    def test_the_first_answer_has_the_cursor_and_the_other_comes_after_it(self) -> None:
+        self.assertEqual("machines", self.ask(lambda window: window.get_focus().emit("clicked")))
+
+        def second(window) -> None:
+            self.assertEqual("See the computers", window.get_focus().get_label())
+            window.get_focus().get_next_sibling().emit("clicked")
+
+        self.assertEqual("down", self.ask(second))
+
+    def test_closed_it_answers_nothing(self) -> None:
+        self.assertEqual("", self.ask(lambda window: window.close()))
 
 
 if __name__ == "__main__":

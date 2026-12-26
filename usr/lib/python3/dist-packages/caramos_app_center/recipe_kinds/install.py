@@ -31,7 +31,7 @@ import zipfile
 from collections.abc import Mapping
 from pathlib import Path
 
-from . import latest
+from . import latest, menu_package
 from .spec import APPS_DIR, COMMAND_DIR, DEB_RE, SPEC_DIR, STATE_DIR, VENDOR_FILE_DIRS, Spec, SpecError, load
 from .system import (APT_GET, MARK, Context, RecipeError, apt_get, apt_installed, check_key, check_sha256, check_sha512,
                      dpkg_knows, forget_state, install_needs, is_ours, key_in_use, read_state, remove_config_files,
@@ -284,8 +284,12 @@ def install_vendor_apt(ctx: Context, spec: Spec) -> None:
             remove_path(lists)
         # --no-remove: a package that conflicts with something already installed (Docker's with Ubuntu's docker.io)
         # stops the install instead of taking the other software away, as the App Center's own installs do.
-        apt_get(ctx, ["install", "-y", "--no-remove", "--", *spec.packages], f"apt-get could not install {spec.name}",
-                20, 96)
+        menu = [str(menu_package.build(ctx, spec, _work_dir(ctx)))] if spec.menu_entry else []
+        apt_get(ctx, ["install", "-y", "--no-remove", *(["--allow-downgrades"] if menu else []), "--", *menu, *spec.packages],
+                f"apt-get could not install {spec.name}", 20, 96)
+        if menu:   # they are there for the package of the menu entry, and go with it
+            ctx.run(["apt-mark", "auto", *spec.packages], capture=True)
+            remove_path(_work_dir(ctx))
     except BaseException:
         if not any(apt_installed(ctx, package) for package in spec.packages):
             _forget_repository(ctx, spec)
@@ -301,8 +305,16 @@ def install_vendor_apt(ctx: Context, spec: Spec) -> None:
 
 
 def remove_vendor_apt(ctx: Context, spec: Spec) -> None:
+    menu = (menu_package.package_name(spec),) if spec.menu_entry else ()
+    _purge_packages(ctx, (*menu, *spec.packages), spec.name, spec.purge_needs)
+    forget_vendor_apt(ctx, spec)
+
+
+def forget_vendor_apt(ctx: Context, spec: Spec) -> None:
+    """All of an app but its packages. Its menu package runs it when somebody removes the app outside the App Center, so
+    dpkg is at work and nothing here may need it."""
+
     assert spec.source is not None
-    _purge_packages(ctx, spec.packages, spec.name, spec.purge_needs)
     _forget_repository(ctx, spec)
     _remove_vendor_files(ctx, spec, spec.source.uris)
     _forget(ctx, spec)

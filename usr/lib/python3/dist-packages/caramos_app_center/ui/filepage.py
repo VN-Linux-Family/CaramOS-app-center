@@ -91,6 +91,8 @@ def relation_text(look: FileLook) -> str:
     """What the computer has of the app now, or ""."""
 
     installed = look.plan.installed_version if look.plan is not None else look.installed_version
+    if look.relation == DEB_SAME and not look.version:   # an AppImage that does not say its version
+        return _("Installed on this computer.")
     if look.relation == DEB_SAME:
         return _("Version %s of this app is installed already.") % look.version
     if look.relation == DEB_UPGRADE:

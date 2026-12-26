@@ -1084,12 +1084,12 @@
       "icon": "tailscale.png",
       "summary": {"vi": "Nối các máy của bạn thành một mạng riêng, ở đâu cũng vào được máy ở nhà, ở cơ quan", "en": "Joins your computers into one private network, so you can reach home or work from anywhere"},
       "pros": {
-        "vi": ["Không cần IP tĩnh, không phải mở cổng trên modem: máy nào cài Tailscale và đăng nhập cùng tài khoản là thấy nhau", "Có bản cho Windows, macOS, Android, iPhone", "Bấm Tailscale trong menu là ra trang đăng nhập, không phải gõ lệnh", "Bản chính hãng từ kho phần mềm của Tailscale, cập nhật cùng hệ thống"],
-        "en": ["No fixed IP and no ports to open on the router: computers with Tailscale and the same account see each other", "Also for Windows, macOS, Android and iPhone", "Click Tailscale in the menu to sign in; there is nothing to type", "The official build from Tailscale's software archive, updated with the system"]
+        "vi": ["Không cần IP tĩnh, không phải mở cổng trên modem: máy nào cài Tailscale và đăng nhập cùng tài khoản là thấy nhau", "Có bản cho Windows, macOS, Android, iPhone", "Bấm Tailscale trong menu là ra trang đăng nhập, không phải gõ lệnh. Đang kết nối mà bấm thì xem được các máy hoặc ngắt kết nối", "Bản chính hãng từ kho phần mềm của Tailscale, cập nhật cùng hệ thống"],
+        "en": ["No fixed IP and no ports to open on the router: computers with Tailscale and the same account see each other", "Also for Windows, macOS, Android and iPhone", "Click Tailscale in the menu to sign in; there is nothing to type. Once connected, a click lets you see your computers or disconnect", "The official build from Tailscale's software archive, updated with the system"]
       },
       "cons": {
-        "vi": ["Không có cửa sổ riêng: xem danh sách máy và đổi thiết lập trên trang web của Tailscale, trang này bằng tiếng Anh", "Luôn chạy nền từ khi bật máy", "Máy trong cùng mạng riêng vào được các dịch vụ đang mở trên máy bạn, nên chỉ thêm máy bạn tin", "Lần đầu kết nối cần mật khẩu quản trị của máy", "Cài xong chiếm khoảng {size}"],
-        "en": ["No window of its own: the list of computers and the settings are on Tailscale's website", "Always runs in the background from start-up", "Computers in the same private network can reach the services open on this one, so add only those you trust", "The first connection needs an administrator's password", "Takes about {size} once installed"]
+        "vi": ["Danh sách máy và các thiết lập nằm trên trang web của Tailscale, trang này bằng tiếng Anh", "Luôn chạy nền từ khi bật máy", "Máy trong cùng mạng riêng vào được các dịch vụ đang mở trên máy bạn, nên chỉ thêm máy bạn tin", "Lần đầu kết nối cần mật khẩu quản trị của máy. Cả máy dùng chung một kết nối: tài khoản khác muốn đổi thì lần nào cũng cần mật khẩu này", "Cài xong chiếm khoảng {size}"],
+        "en": ["The list of computers and the settings are on Tailscale's website", "Always runs in the background from start-up", "Computers in the same private network can reach the services open on this one, so add only those you trust", "The first connection needs an administrator's password. The computer has one connection for everybody: another account needs that password for each change", "Takes about {size} once installed"]
       },
       "size_mb": 75,
       "website": "https://tailscale.com/",
