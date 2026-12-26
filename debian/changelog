@@ -1,3 +1,34 @@
+caramos-app-center (1.4.7) noble; urgency=medium
+
+  * WPS Office cài gọn hơn, không còn kéo theo mấy gói của Ubuntu mà CaramOS
+    không dùng tới. Máy đã có sẵn phông chữ đủ dấu tiếng Việt. Bạn cần đúng
+    phông Times New Roman, Arial của Microsoft thì cài thêm "Microsoft Core
+    Fonts" trong App Center.
+    WPS Office installs without a few Ubuntu packages that CaramOS has no
+    use for. CaramOS already has fonts with all Vietnamese letters. For
+    Microsoft's own Times New Roman and Arial, install "Microsoft Core
+    Fonts" from the App Center.
+  * Gỡ Chrome hay Edge thì địa chỉ cập nhật của trình duyệt đó cũng được
+    dọn khỏi máy. Dấu trang và mật khẩu đã lưu trong thư mục của bạn vẫn
+    còn nguyên.
+    Removing Chrome or Edge also clears its update address from the
+    computer. Your bookmarks and saved passwords stay in your home folder.
+  * Gỡ Zoom thì IBus, thứ được cài kèm theo Zoom, cũng đi theo, không còn
+    nằm lại trong menu.
+    Removing Zoom also removes the IBus that came with it, which used to
+    stay in the menu.
+  * Bấm liên kết cài một ứng dụng đã có sẵn trong máy, như Flameshot, thì
+    App Center báo là đã có và cho mở luôn, không mời cài thêm bản thứ hai.
+    An install link for an app the computer already has, such as Flameshot,
+    now says so and offers to open it, not to install a second copy.
+  * Khi tải một ứng dụng không được, App Center nói rõ lý do hơn.
+    When a download does not work, the App Center says more clearly why.
+  * Gói biểu tượng và giao diện của CaramOS không còn bị gỡ nhầm được nữa.
+    The package with the icons and theme of CaramOS can no longer be removed
+    by mistake.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 16:54:20 +0700
+
 caramos-app-center (1.4.6) noble; urgency=medium
 
   * Ứng dụng chưa có bản cho máy của bạn thì trang của nó nói rõ ngay từ
