@@ -1,13 +1,17 @@
 caramos-app-center (1.4.7) noble; urgency=medium
 
   * WPS Office cài gọn hơn, không còn kéo theo mấy gói của Ubuntu mà CaramOS
-    không dùng tới. Máy đã có sẵn phông chữ đủ dấu tiếng Việt. Bạn cần đúng
-    phông Times New Roman, Arial của Microsoft thì cài thêm "Microsoft Core
-    Fonts" trong App Center.
+    không dùng tới. Văn bản dùng Times New Roman, Arial, Calibri nay hiện
+    đúng kiểu chữ, xuống dòng đúng chỗ. Máy đã có WPS Office thì bấm cài lại
+    một lần là được.
     WPS Office installs without a few Ubuntu packages that CaramOS has no
-    use for. CaramOS already has fonts with all Vietnamese letters. For
-    Microsoft's own Times New Roman and Arial, install "Microsoft Core
-    Fonts" from the App Center.
+    use for. Documents in Times New Roman, Arial and Calibri now look right
+    and break their lines where they should. If you already have WPS Office,
+    reinstall it once.
+  * "Microsoft Core Fonts" tải đủ phông về máy, cả khi trước đó App Center
+    báo đã cài mà máy chưa có phông nào.
+    "Microsoft Core Fonts" now fetches its fonts also on computers where it
+    was shown as installed without any.
   * Gỡ Chrome hay Edge thì địa chỉ cập nhật của trình duyệt đó cũng được
     dọn khỏi máy. Dấu trang và mật khẩu đã lưu trong thư mục của bạn vẫn
     còn nguyên.
