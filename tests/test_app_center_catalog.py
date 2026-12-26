@@ -32,7 +32,7 @@ class ShippedCatalogTests(unittest.TestCase):
                           "devin-cli", "kiro", "gitkraken", "goose", "opencode", "opencode-desktop", "signal",
                           "element", "mattermost", "slack", "rocketchat", "wechat", "teamviewer", "copilot-cli",
                           "kilo", "cline", "antigravity-cli", "antigravity-ide", "android-studio", "ollama", "drawio", "affine",
-                          "clickup",
+                          "clickup", "tailscale",
                           "webex", "dropbox", "mega", "seafile", "onedrive", "vibe", "pinokio",
                           "cherry-studio", "chatbox", "open-webui", "msty-studio", "stability-matrix", "waydroid"},
                          recipes)
@@ -245,7 +245,7 @@ class ShippedCatalogTests(unittest.TestCase):
         steps = {step.id: step for step in self.catalog.steps}
         self.assertEqual(("vlc", "spotify", "obs-studio", "kdenlive", "gimp", "inkscape"), steps["media"].apps)
         self.assertEqual(("ms-fonts", "thunderbird", "obsidian", "notion", "affine", "clickup", "drawio", "rustdesk",
-                          "anydesk", "teamviewer", "ventoy", "openconnect", "chinese-input"),
+                          "anydesk", "teamviewer", "ventoy", "openconnect", "tailscale", "chinese-input"),
                          steps["extras"].apps)
         self.assertEqual("audiovideo", steps["media"].web_category)
 

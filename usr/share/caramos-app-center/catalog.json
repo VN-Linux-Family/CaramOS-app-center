@@ -31,7 +31,7 @@
       "title": {"vi": "Tiện ích thường dùng", "en": "Everyday tools"},
       "choice": "multi",
       "apps": ["ms-fonts", "thunderbird", "obsidian", "notion", "affine", "clickup", "drawio", "rustdesk", "anydesk", "teamviewer",
-               "ventoy", "openconnect", "chinese-input"],
+               "ventoy", "openconnect", "tailscale", "chinese-input"],
       "default": []
     },
     {
@@ -1076,6 +1076,29 @@
       "install": {"apt": ["openconnect", "network-manager-openconnect-gnome"]},
       "detect": {"deb": "network-manager-openconnect-gnome"},
       "licence": {"class": "free", "note": {"vi": "Mã nguồn mở, dùng miễn phí, kể cả trong công ty.", "en": "Open source, free to use, also in companies."}}
+    },
+    {
+      "id": "tailscale",
+      "name": "Tailscale",
+      "category": "tools",
+      "icon": "tailscale.png",
+      "summary": {"vi": "Nối các máy của bạn thành một mạng riêng, ở đâu cũng vào được máy ở nhà, ở cơ quan", "en": "Joins your computers into one private network, so you can reach home or work from anywhere"},
+      "pros": {
+        "vi": ["Không cần IP tĩnh, không phải mở cổng trên modem: máy nào cài Tailscale và đăng nhập cùng tài khoản là thấy nhau", "Có bản cho Windows, macOS, Android, iPhone", "Bấm Tailscale trong menu là ra trang đăng nhập, không phải gõ lệnh", "Bản chính hãng từ kho phần mềm của Tailscale, cập nhật cùng hệ thống"],
+        "en": ["No fixed IP and no ports to open on the router: computers with Tailscale and the same account see each other", "Also for Windows, macOS, Android and iPhone", "Click Tailscale in the menu to sign in; there is nothing to type", "The official build from Tailscale's software archive, updated with the system"]
+      },
+      "cons": {
+        "vi": ["Không có cửa sổ riêng: xem danh sách máy và đổi thiết lập trên trang web của Tailscale, trang này bằng tiếng Anh", "Luôn chạy nền từ khi bật máy", "Máy trong cùng mạng riêng vào được các dịch vụ đang mở trên máy bạn, nên chỉ thêm máy bạn tin", "Lần đầu kết nối cần mật khẩu quản trị của máy", "Cài xong chiếm khoảng {size}"],
+        "en": ["No window of its own: the list of computers and the settings are on Tailscale's website", "Always runs in the background from start-up", "Computers in the same private network can reach the services open on this one, so add only those you trust", "The first connection needs an administrator's password", "Takes about {size} once installed"]
+      },
+      "size_mb": 75,
+      "website": "https://tailscale.com/",
+      "install": {"recipe": "tailscale"},
+      "source": "vendor-apt",
+      "detect": {"deb": "tailscale"},
+      "remove_note": {"vi": "Gỡ xong, tên máy vẫn còn trong danh sách máy của tài khoản Tailscale. Muốn xóa hẳn thì vào login.tailscale.com, mục Machines.", "en": "This computer stays in the list of computers of your Tailscale account. To delete it, go to login.tailscale.com, Machines."},
+      "keywords": {"vi": ["vpn", "mạng riêng", "truy cập từ xa", "vào máy ở nhà", "hamachi", "zerotier"], "en": ["vpn", "private network", "remote access", "wireguard", "hamachi", "zerotier"]},
+      "licence": {"class": "commercial", "note": {"vi": "Miễn phí cho cá nhân, tối đa 6 người dùng, không giới hạn số máy. Công ty dùng cho công việc cần gói trả phí. Phần cài trên máy là mã nguồn mở (BSD).", "en": "Free for personal use, up to 6 users and any number of devices. Companies need a paid plan. The part on this computer is open source (BSD)."}}
     },
     {
       "id": "chinese-input",
