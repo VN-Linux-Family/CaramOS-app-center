@@ -16,6 +16,8 @@ if [ "$1" = remove ]; then
 fi
 
 WPS_VER="12.1.2.25882"
+# The file of this version, read on 26/12/2026; a newer version needs its own.
+WPS_SHA256=65d62d07cde619b9db8e1ef01d102ddfb41f67517fe5ea0551c6584cd8461947
 
 wps_url() {
     local furl="https://wps-linux-personal.wpscdn.cn/wps/download/ep/Linux2023/${WPS_VER##*.}/wps-office_${WPS_VER}.AK.preread.sw.Personal_662820_amd64.deb"
@@ -28,10 +30,8 @@ wps_url() {
 }
 
 download "$(wps_url)" "$WORK_DIR/wps-office.deb"
-if ! file "$WORK_DIR/wps-office.deb" | grep -qi "Debian binary package"; then
-    echo "The WPS server did not return a package. Try again later." >&2
-    exit 1
-fi
+check_deb "$WORK_DIR/wps-office.deb" wps-office
+check_sha256 "$WORK_DIR/wps-office.deb" "$WPS_SHA256"
 progress 82
 apt_retry "${APT_GET[@]}" "${REPAIRING_DPKG[@]}" install -y "$WORK_DIR/wps-office.deb"
 progress 100

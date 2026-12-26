@@ -358,6 +358,7 @@ class DownloadTests(unittest.TestCase):
             tools = root / "bin"
             tools.mkdir()
             (tools / "curl").write_text("""#!/bin/sh
+echo "$*" >> "$ARGS"
 case " $* " in *" -fsIL "*) printf 'HTTP/1.1 200 OK\\r\\ncontent-length: 4\\r\\n\\r\\n'; exit 0 ;; esac
 count=$(cat "$COUNT" 2>/dev/null || echo 0); count=$((count + 1)); echo "$count" > "$COUNT"
 while [ "$#" -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done
@@ -370,8 +371,11 @@ printf 'ta' >> "$out"
             script = (f". '{DATA}/recipes/lib/common.sh'\nexport PATH='{tools}':\"$PATH\"\n"
                       f"download https://example.invalid/file '{root}/file'\n")
             result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60,
-                                    env={**os.environ, "COUNT": str(root / "count")})
+                                    env={**os.environ, "COUNT": str(root / "count"), "ARGS": str(root / "args")})
             self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            calls = (root / "args").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(4, len(calls))   # the size, then three times the file: each https only, redirects too
+            self.assertEqual([], [call for call in calls if "--proto =https --proto-redir =https" not in call])
             self.assertEqual("3", (root / "count").read_text(encoding="utf-8").strip())
             self.assertIn("trying again (2/5)", result.stdout)
             self.assertEqual("dadata", (root / "file").read_text(encoding="utf-8"))
@@ -386,13 +390,15 @@ else echo "E: Failed to fetch http://archive.ubuntu.com/ubuntu/pool/main/x/x.deb
 exit 100
 """
 
-    def run_install_deb(self, broken: bool) -> tuple[subprocess.CompletedProcess, list[str]]:
+    def run_install_deb(self, broken: bool, package: str = "x") -> tuple[subprocess.CompletedProcess, list[str]]:
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "apt-get").write_text(self.APT, encoding="utf-8")
             (root / "apt-get").chmod(0o755)
+            (root / "log").touch()
             script = (f". '{DATA}/recipes/lib/common.sh'\nAPT_GET=('{root}/apt-get' -o DPkg::Lock::Timeout=600)\n"
-                      "install_deb /tmp/x.deb\necho finished\n")
+                      f"dpkg-deb() {{ echo '{package}'; [ -n '{package}' ]; }}\n"
+                      "install_deb /tmp/x.deb x\necho finished\n")
             result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60,
                                     env={**os.environ, "LOG": str(root / "log"), "FRESH": str(root / "fresh"),
                                          "BROKEN": "1" if broken else ""})
@@ -404,6 +410,22 @@ exit 100
         self.assertEqual(["install", "update", "install"], [call.split()[2] for call in calls])
         self.assertIn("reading them again (apt-get update)", result.stdout)
         self.assertIn("finished", result.stdout)
+
+    def test_only_the_recipe_s_own_package_is_installed(self) -> None:
+        for package, named in (("other", "(other)"), ("", "(not a package)")):
+            result, calls = self.run_install_deb(broken=False, package=package)
+            self.assertNotEqual(0, result.returncode)
+            self.assertEqual([], calls)
+            self.assertIn(f"The download is not the package x {named}", result.stderr)
+
+    def test_a_file_with_a_fixed_version_is_compared(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "file"
+            path.write_bytes(b"data")
+            for sha256, code in (("3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7", 0), ("0" * 64, 1)):
+                done = subprocess.run(["bash", "-c", f". '{DATA}/recipes/lib/common.sh'\ncheck_sha256 '{path}' {sha256}"],
+                                      capture_output=True, text=True, timeout=60)
+                self.assertEqual(code, done.returncode, done.stdout + done.stderr)
 
     def test_another_failure_does_not_update_the_lists(self) -> None:
         result, calls = self.run_install_deb(broken=True)

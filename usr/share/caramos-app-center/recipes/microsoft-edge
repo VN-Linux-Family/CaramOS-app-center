@@ -9,4 +9,4 @@ if [ "$1" = remove ]; then
 fi
 
 download "https://go.microsoft.com/fwlink?linkid=2149051" "$WORK_DIR/edge.deb"
-install_deb "$WORK_DIR/edge.deb"
+install_deb "$WORK_DIR/edge.deb" microsoft-edge-stable
