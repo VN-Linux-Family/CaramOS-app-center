@@ -18,6 +18,8 @@ progress() {
 }
 
 APT_SOURCES=/etc/apt/sources.list.d
+MS_FONT=/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf
+WPS_FONT_NAMES=/etc/fonts/conf.d/09-caramos-wps-font-names.conf
 DOWNLOAD_ATTEMPTS=5
 # Every download of a shell recipe: https only, also where a server sends it on to (as recipe_kinds/system.py).
 HTTPS_ONLY=(--proto =https --proto-redir =https)
@@ -119,6 +121,30 @@ purge_browser() {
 
 remove_packages() {
     "${APT_GET[@]}" remove -y "$@"
+}
+
+# wps_font_names: WPS Office does not ask fontconfig which font stands in for a missing one: it showed Times New Roman,
+# Arial and Calibri in DejaVu Sans, whose lines break elsewhere. While WPS is there, the fonts of the same widths carry
+# those names too. Microsoft's own fonts, when somebody has them from the App Center, come first.
+wps_font_names() {
+    local pair
+    rm -f "$WPS_FONT_NAMES"
+    if [ "$(dpkg-query -W -f='${db:Status-Status}' wps-office 2>/dev/null)" = installed ]; then
+        {
+            echo '<?xml version="1.0"?>'
+            echo '<!DOCTYPE fontconfig SYSTEM "fonts.dtd">'
+            echo '<!-- Written by the CaramOS App Center for WPS Office; goes when WPS Office is removed there. -->'
+            echo '<fontconfig>'
+            for pair in "Carlito=Calibri" "Liberation Serif=Times New Roman" "Liberation Sans=Arial" "Liberation Mono=Courier New"; do
+                [ "$pair" = "Carlito=Calibri" ] || [ ! -e "$MS_FONT" ] || continue
+                echo "<match target=\"scan\"><test name=\"family\"><string>${pair%=*}</string></test>"
+                echo "<edit name=\"family\" mode=\"append\"><string>${pair#*=}</string></edit></match>"
+            done
+            echo '</fontconfig>'
+        } > "$WPS_FONT_NAMES"
+        chmod 644 "$WPS_FONT_NAMES"
+    fi
+    fc-cache -f >/dev/null 2>&1 || true
 }
 
 require_action() {

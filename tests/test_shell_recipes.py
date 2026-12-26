@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from xml.etree import ElementTree
 
 RECIPES = Path(__file__).resolve().parents[1] / "usr/share/caramos-app-center/recipes"
 
@@ -25,11 +26,16 @@ class ShellRecipeTests(unittest.TestCase):
         self.sources = self.root / "sources.list.d"
         self.sources.mkdir()
         common = common.replace("APT_SOURCES=/etc/apt/sources.list.d", f"APT_SOURCES={self.sources}")
+        self.font, self.names = self.root / "Times_New_Roman.ttf", self.root / "names.conf"
+        common = common.replace("/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf", str(self.font))
+        common = common.replace("/etc/fonts/conf.d/09-caramos-wps-font-names.conf", str(self.names))
         common += '\ndownload() { : > "$2"; }\ncheck_deb() { :; }\ncheck_sha256() { :; }\n'
         (self.root / "common.sh").write_text(common, encoding="utf-8")
         self.command("apt-get", f'echo "$*" >> {self.root}/apt\ncase "$*" in *"-s remove ibus"*) cat {self.root}/plan;; '
                                 f'*" /"*zoom.deb*) touch {self.ibus};; esac')
         self.command("dpkg-query", f"[ ! -e {self.ibus} ] || printf installed")
+        self.command("fc-cache", "true")
+        self.command("debconf-set-selections", "cat > /dev/null")
         self.command("apt-mark", f"cat {self.root}/auto")
         (self.root / "plan").write_text("Remv ibus-gtk4 [1.5]\nRemv ibus [1.5]\n", encoding="utf-8")
         (self.root / "auto").write_text("ibus\n", encoding="utf-8")
@@ -45,7 +51,6 @@ class ShellRecipeTests(unittest.TestCase):
         source = source.replace("/usr/share/caramos-app-center/recipes/lib/common.sh", str(self.root / "common.sh"))
         source = source.replace("/var/lib/caramos-app-center/zoom-brought-ibus", str(self.note))
         source = source.replace("rm -rf /opt/", "true /opt/")
-        source = source.replace("/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf", str(self.root / "Times_New_Roman.ttf"))
         (self.root / "apt").write_text("", encoding="utf-8")
         done = subprocess.run(["bash", "-c", source, name, action], capture_output=True, text=True, check=False,
                               env={**os.environ, "HOME": str(self.root)})
@@ -66,10 +71,24 @@ class ShellRecipeTests(unittest.TestCase):
         (run,) = self.run_recipe("wps-office", "install")
         self.assertRegex(run, r"^install -y --no-install-recommends /\S+/wps-office\.deb$")
 
+    def test_wps_finds_fonts_under_the_names_it_looks_for(self) -> None:
+        def names() -> list[str]:
+            strings = [node.text for node in ElementTree.parse(self.names).getroot().iter("string")]
+            return [f"{old}={new}" for old, new in zip(strings[::2], strings[1::2])]
+
+        self.command("dpkg-query", "printf installed")
+        self.run_recipe("wps-office", "install")
+        self.assertEqual(["Carlito=Calibri", "Liberation Serif=Times New Roman", "Liberation Sans=Arial",
+                          "Liberation Mono=Courier New"], names())
+        self.font.touch()   # Microsoft's own fonts come first
+        self.run_recipe("ms-fonts", "install")
+        self.assertEqual(["Carlito=Calibri"], names())
+        self.command("dpkg-query", "exit 1")
+        self.run_recipe("wps-office", "remove")
+        self.assertFalse(self.names.exists())
+
     def test_the_fonts_come_also_when_their_package_is_there_without_them(self) -> None:
-        font = self.root / "Times_New_Roman.ttf"
-        (self.bin / "debconf-set-selections").write_text("#!/bin/sh\ncat > /dev/null\n", encoding="utf-8")
-        (self.bin / "debconf-set-selections").chmod(0o755)
+        font = self.font
         for name, does, runs in (("empty package", f'case "$*" in *--reinstall*) touch {font};; esac', 2),
                                  ("new", f"touch {font}", 1)):
             with self.subTest(name):
