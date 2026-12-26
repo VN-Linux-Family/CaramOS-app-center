@@ -1534,6 +1534,7 @@ class MainWindow(Adw.ApplicationWindow):
         app = flathub_app(info.id, name=info.name, summary=info.summary, size_mb=round(info.installed_size / MB),
                           website=info.homepage, icon=icon)
         page = flathub_page(info, app, installed=installed, setup=setup, runtime_missing=runtime_missing,
+                            elsewhere=not installed and own_launcher(info.id),
                             on_install=lambda app_: self._link_install(app_, info, icon),
                             on_remove=lambda app_: self._link_remove(app_, info, icon), on_later=self._link_later,
                             on_open=lambda: self._launch(f"{info.id}.desktop", app_reports.subject_of_app(app)),
@@ -2278,6 +2279,15 @@ def _desktop_app(desktop_id: str) -> Gio.DesktopAppInfo | None:
         return Gio.DesktopAppInfo.new(desktop_id)
     except TypeError:
         return None
+
+
+def own_launcher(app_id: str) -> bool:
+    """Whether a package of the system, not a Flatpak, has the menu entry <app_id>.desktop."""
+
+    for info in Gio.AppInfo.get_all():
+        if info.get_id() == f"{app_id}.desktop":
+            return "/flatpak/exports/" not in (info.get_filename() or "")
+    return False
 
 
 def _pill(text: str, on_clicked, *, suggested: bool = False) -> Gtk.Button:

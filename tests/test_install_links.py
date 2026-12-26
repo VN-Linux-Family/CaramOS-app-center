@@ -428,6 +428,37 @@ class LinkPageTests(unittest.TestCase):
             self.assertIn("Remove", self.buttons(window))
             window.destroy()
 
+    def test_a_link_to_an_app_the_computer_has_another_way(self) -> None:
+        # Flameshot comes with CaramOS as a package; the link offered a second copy from Flathub.
+        from caramos_app_center.flathub import fetch_app as real_fetch
+        from caramos_app_center.ui import window as window_module
+
+        def launcher(path: str) -> Mock:
+            return Mock(get_id=lambda: "org.gnome.Calculator.desktop", get_filename=lambda: path)
+
+        system = "/usr/share/applications/org.gnome.Calculator.desktop"
+        flatpak = "/var/lib/flatpak/exports/share/applications/org.gnome.Calculator.desktop"
+        for path, has in ((system, True), (flatpak, False)):
+            with self.subTest(path=path), patch.dict(os.environ, {"LANGUAGE": "en_US:en"}), \
+                    patch.object(window_module.Gio.AppInfo, "get_all", lambda: [launcher(path)]), \
+                    patch.object(window_module, "fetch_app", lambda i: real_fetch(i, get_json=fake_api(CALCULATOR))), \
+                    patch.object(window_module, "fetch_icon", lambda *_a, **_k: None), \
+                    patch.object(window_module, "flatpak_app_installed", lambda _id: False), \
+                    patch.object(window_module, "flatpak_runtime_installed", lambda _runtime: False), \
+                    patch.object(window_module.flatpak_ops, "flathub_state", lambda: flatpak_ops.NO_REMOTE), \
+                    patch.object(window_module.MainWindow, "_detect_installed", lambda self: None), \
+                    patch.object(window_module.MainWindow, "_apps_api", lambda self: Mock()):
+                window = window_module.MainWindow(self.application, CATALOG, page="suggest", first_run=False,
+                                                  link="caramos-app://install/org.gnome.Calculator")
+                window._on_detected(set())
+                self.wait_for(lambda: "An app from Flathub" in self.labels(window))
+                texts, buttons = self.labels(window), self.buttons(window)
+                self.assertEqual(has, "Already installed, not from Flathub." in texts)
+                self.assertEqual(has, "Open" in buttons)
+                self.assertEqual(not has, "Install" in buttons)
+                self.assertEqual(not has, any(t.startswith("This computer does not use Flathub yet.") for t in texts))
+                window.destroy()
+
     def test_closing_the_first_run_picker(self) -> None:
         # Closed on the picker: done, it does not come back at the next login. Closed offline: asked again.
         from caramos_app_center import firstrun
