@@ -64,9 +64,11 @@ class TailscaleLauncherTests(unittest.TestCase):
 
     def click(self, *args: str, lang: str = "en_US.UTF-8") -> tuple[int, list[str]]:
         env = {"PATH": f"{self.dir}/bin:/usr/bin:/bin", "HOME": str(self.dir), "LANG": lang}
-        code = subprocess.run([str(PROGRAM), *args], env=env, timeout=30, stdout=subprocess.DEVNULL, check=False).returncode
+        done = subprocess.run([str(PROGRAM), *args], env=env, timeout=30, stdout=subprocess.PIPE, text=True, check=False)
         time.sleep(0.3)   # xdg-open runs beside it
-        return code, (self.dir / "log").read_text().splitlines()
+        # What it prints lands in the session's log and in fault reports: no address, key or name of the network.
+        self.assertEqual("", done.stdout)
+        return done.returncode, (self.dir / "log").read_text().splitlines()
 
     def test_the_first_click_asks_once_for_a_password_and_opens_the_sign_in_page(self) -> None:
         code, log = self.click()

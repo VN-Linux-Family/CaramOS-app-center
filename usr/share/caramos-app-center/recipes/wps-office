@@ -18,6 +18,8 @@ take_what_came_along() {
     local unused name left=() going
     unused=$("${APT_GET[@]}" -s autoremove 2>/dev/null | awk '$1=="Remv" {print $2}') || return 0
     for name in "${BROUGHT[@]}"; do
+        # Somebody has said yes to their licence since: removing the package deletes the fonts themselves.
+        [ "$name" != ttf-mscorefonts-installer ] || [ ! -e "$MS_FONT" ] || continue
         if grep -qxF -- "$name" <<< "$unused"; then left+=("$name"); fi
     done
     [ "${#left[@]}" -gt 0 ] || return 0

@@ -100,6 +100,16 @@ class ShellRecipeTests(unittest.TestCase):
                 self.assertEqual(gone, f"remove -y {upgrader}" in runs, runs)
                 self.assertFalse(any("old-kernel" in run for run in runs), runs)
 
+    def test_microsofts_fonts_stay_where_somebody_has_them(self) -> None:
+        """The package without its fonts goes with WPS; removing it deletes the fonts where the licence was accepted."""
+
+        self.command("apt-get", f'case "$*" in *"-s autoremove"*) cat {self.root}/unused; exit;; '
+                                f'*"-s remove ttf-"*) cat {self.root}/going; exit;; esac\necho "$*" >> {self.root}/apt')
+        self.simulation("ttf-mscorefonts-installer", "ttf-mscorefonts-installer")
+        self.assertIn("remove -y ttf-mscorefonts-installer", self.run_recipe("wps-office", "remove"))
+        self.font.touch()
+        self.assertEqual(["remove -y wps-office"], self.run_recipe("wps-office", "remove"))
+
     def test_wps_finds_fonts_under_the_names_it_looks_for(self) -> None:
         def names() -> list[str]:
             strings = [node.text for node in ElementTree.parse(self.names).getroot().iter("string")]

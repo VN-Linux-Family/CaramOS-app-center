@@ -40,7 +40,9 @@ LOCK_FILE = Path("/run/caramos-app-center.lock")
 # Runs the recipes that are specs (recipe_kinds).
 RECIPE_RUNNER = Path("/usr/lib/caramos-app-center/caramos-app-center-recipe")
 MAX_APPS = 40
-RECIPE_TIMEOUT = 3600
+# A run that hangs ends. A download that stands still ends by itself (recipes/lib/common.sh), so this is only for what
+# never ends: 500 MB at 50 KB a second take 2 hours 50 minutes, and LINE's Wine is larger.
+RECIPE_TIMEOUT = 8 * 3600
 RECIPE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8", "HOME": "/root", "DEBIAN_FRONTEND": "noninteractive"}
 # apt-get and apt-mark wait up to 10 minutes for another program's apt or dpkg run (Update Manager, the OTA).
 APT_LOCK_WAIT = ("-o", "DPkg::Lock::Timeout=600")
@@ -405,9 +407,9 @@ class Helper:
             raise RuntimeError(last_line[:REASON_MAX] or f"{app.recipe} {action} exited with {code}")
 
     def _apt(self, app: App, action: str) -> None:
-        before = self._automatic_leftovers() if action == "remove" else set()
+        before = self._automatic_leftovers() if action == "remove" else None
         self._apt_packages(app, action, app.apt_packages)
-        if action == "remove":
+        if before is not None:
             self._remove_what_came_along(app, before)
         self._progress(app, 100)
 
@@ -458,18 +460,31 @@ class Helper:
         if _stream([*APT_BASE, verb, *without, "--", *packages], on_line, env=env) != 0:
             raise RuntimeError(f"apt-get {verb} failed")
 
-    def _automatic_leftovers(self) -> set[str]:
-        """What apt-get autoremove would remove now; empty when it cannot say."""
+    def _automatic_leftovers(self) -> set[str] | None:
+        """What apt-get autoremove would remove now; None when it cannot say."""
 
-        return {name for name, _size in cleanup.autoremovable(self.query)}
+        output = self.query([*protected.APT_SIM, "autoremove"])
+        if not output.strip() or any(line.startswith("E:") for line in output.splitlines()):
+            return None
+        return set(cleanup.parse_autoremove(output))
 
     def _remove_what_came_along(self, app: App, before: set[str]) -> None:
         """After an app of Ubuntu's archive went: the packages apt installed only for it (VLC left 15 of them, GCompris
         its big data package). Only what nothing needs since this removal: what was left over before stays for the
-        Cleanup page. The app is removed either way."""
+        Cleanup page. Never a locked package (protected.json), and nothing that takes others along: then all of them stay
+        for Cleanup, which shows them first. The app is removed either way."""
 
-        left = sorted(self._automatic_leftovers() - before)
+        left = sorted((self._automatic_leftovers() or set()) - before)
         if not left:
+            return
+        try:
+            packages, locks = self.read_packages(), self.load_protected()
+            code = protected.check_helper_removal(left, packages, locks,
+                                                  protected.lock_context(packages, locks, self.kernel_release()), self.query)
+        except (protected.ProtectedError, OSError) as exc:
+            code = str(exc)
+        if code:
+            self._log(app, f"What came with it stays for Cleanup ({code}): " + ", ".join(left))
             return
         self._log(app, "Removing packages that came with it and nothing uses any more: " + ", ".join(left))
         if _stream([*APT_BASE, "remove", "--", *left], lambda line: self._apt_line(app, line), env=dict(RECIPE_ENV)) != 0:

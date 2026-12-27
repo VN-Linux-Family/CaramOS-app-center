@@ -24,6 +24,8 @@ from unittest.mock import patch
 
 from caramos_app_center import helper, problem
 from caramos_app_center.catalog import parse_catalog
+from caramos_app_center.pkgdb import Package
+from caramos_app_center.protected import load_protected
 
 ROOT = Path(__file__).parents[1]
 DATA = ROOT / "usr/share/caramos-app-center"
@@ -508,18 +510,32 @@ class RemovalGuardTests(unittest.TestCase):
 
         from caramos_app_center.catalog import load_catalog
 
-        for left, removals in (("Remv old-lib [1]\nRemv vlc-data [3]\nRemv libvlc5 [3]\n", [["vlc"], ["libvlc5", "vlc-data"]]),
-                               ("Remv old-lib [1]\n", [["vlc"]]), ("", [["vlc"]])):
-            answers = iter(["Remv old-lib [1]\n", left])
+        old, both = "Remv old-lib [1]\n", "Remv old-lib [1]\nRemv vlc-data [3]\nRemv libvlc5 [3]\n"
+        plan = "Remv vlc-data [3]\nRemv libvlc5 [3]\n"
+        for before, left, going, removals in (
+                (old, both, plan, [["vlc"], ["libvlc5", "vlc-data"]]), (old, old, "", [["vlc"]]), (old, "", "", [["vlc"]]),
+                ("", both, plan + old, [["vlc"]]),                             # apt could not say what was left before
+                (old, both, plan + "Remv nemo [6]\n", [["vlc"]]),              # something else would go with them
+                (old, old + "Remv caramos-ota [1]\n", "Remv caramos-ota [1]\n", [["vlc"]])):   # a locked package
+            answers = iter([before, left])
             stream = io.StringIO()
             runner = helper.Helper(load_catalog(DATA / "catalog.json", DATA / "recipes"), DATA / "recipes", stream)
             runner.dpkg_interrupted = runner.dependencies_broken = lambda: False
             runner.removed_along = lambda packages: []
-            runner.query = lambda args: next(answers) if "autoremove" in args else ""
+            runner.query = lambda args, going=going: next(answers) if "autoremove" in args else going if "remove" in args else ""
+            runner.read_packages = lambda: {name: Package(name, name, "1", "all", 1, False, "optional", "", "")
+                                            for name in ("libvlc5", "vlc-data", "old-lib", "nemo", "caramos-ota")}
+            runner.load_protected = lambda: load_protected(DATA / "protected.json")
             calls = []
             with patch.object(helper, "_stream", side_effect=lambda args, *_a, **_k: calls.append(args) or 0):
                 self.assertEqual(helper.EXIT_OK, runner.run("remove", ["vlc"]))
             self.assertEqual(removals, [args[args.index("--") + 1:] for args in calls if "remove" in args])
+
+    def test_a_slow_download_is_not_cut_off(self) -> None:
+        """WPS Office's 641 MB (China) and 319 MB at 50 KB a second: the recipe was killed after an hour, its download ran
+        on to its end, and only then the install failed."""
+
+        self.assertGreater(helper.RECIPE_TIMEOUT, 641 * 1000 * 1000 / 50_000)
 
     def test_a_failure_says_a_full_disk_and_a_lost_connection(self) -> None:
         from caramos_app_center.catalog import load_catalog
