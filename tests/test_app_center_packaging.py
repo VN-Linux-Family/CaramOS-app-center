@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -144,6 +145,27 @@ class RecipeTests(unittest.TestCase):
                     self.assertIn('"${HTTPS_ONLY[@]}"', command, recipe.name)
                 if re.match(r"\s*(install_deb|check_deb) ", command):
                     self.assertRegex(command, r'(install_deb|check_deb) "\S+" \S+', recipe.name)
+
+    def test_the_package_goes_without_pythons_cache(self) -> None:
+        rules = (ROOT / "debian/rules").read_text(encoding="utf-8")
+        self.assertRegex(rules, r"(?m)^execute_after_dh_install:\n\tfind debian/caramos-app-center -name __pycache__ .*rm -rf")
+
+    def test_a_release_is_tagged_on_main_only(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            def git(*args: str) -> None:
+                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=folder, check=True,
+                               capture_output=True)
+
+            def check() -> int:
+                return subprocess.run(["make", "-f", str(ROOT / "Makefile"), "check-main"], cwd=folder, check=False,
+                                      capture_output=True).returncode
+
+            git("init", "-q")
+            git("commit", "-q", "--allow-empty", "-m", "main")
+            git("update-ref", "refs/remotes/origin/main", "HEAD")
+            self.assertEqual(0, check())
+            git("commit", "-q", "--allow-empty", "-m", "branch")
+            self.assertNotEqual(0, check())
 
     def test_downloads_use_https_only(self) -> None:
         for recipe in self.recipes():

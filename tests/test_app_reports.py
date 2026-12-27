@@ -195,6 +195,9 @@ class QuickExitTests(unittest.TestCase):
         self.assertEqual("stopped by signal 11", app_logs.quick_failure(signal(11), 0.5))
         self.assertEqual("", app_logs.quick_failure(0, 0.1))            # handed over to a running copy, or a script
         self.assertEqual("", app_logs.quick_failure(1 << 8, 60.0))      # used for a minute, then failed: not "at once"
+        self.assertEqual("", app_logs.quick_failure(28 << 8, 6.0, "google-chrome.desktop"))   # its terms were closed
+        self.assertEqual("exited with code 28", app_logs.quick_failure(28 << 8, 6.0, "gimp.desktop"))
+        self.assertEqual("exited with code 1", app_logs.quick_failure(1 << 8, 6.0, "google-chrome.desktop"))
         self.assertEqual("", app_logs.quick_failure(15, 3.0))           # closed by the person (SIGTERM at logout)
 
 

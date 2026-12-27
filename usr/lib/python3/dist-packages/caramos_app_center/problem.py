@@ -127,6 +127,9 @@ def _code_sentences_mint() -> dict[str, str]:
         "unknown-unit": _("This service is not on this computer any more."),
         "refresh-errors": _("Some software sources could not be reached. Check the Internet connection, then try "
                             "again."),
+        "network": _("The download stopped because the Internet connection was lost. Check the connection, then try "
+                     "again."),
+        "disk-full": _("The disk is full. Free some space, for example on the Cleanup page, then try again."),
         # Installer files a person opened (local_install.py)
         "file-unreadable": _("The file could not be read. It may have been moved or deleted: open it again."),
         "architecture": _("This file is made for another kind of computer, so it cannot be installed."),

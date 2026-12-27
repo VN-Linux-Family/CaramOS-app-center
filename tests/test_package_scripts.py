@@ -147,7 +147,7 @@ class RepairTests(unittest.TestCase):
         recipe = (DATA / "recipes/wps-office").read_text(encoding="utf-8")
         self.assertIn("Dir::Bin::dpkg=/usr/lib/caramos-app-center/caramos-app-center-dpkg", recipe)
         self.assertIn('"${APT_GET[@]}" "${REPAIRING_DPKG[@]}" remove -y wps-office', recipe)
-        self.assertIn('"${APT_GET[@]}" "${REPAIRING_DPKG[@]}" install -y "$WORK_DIR/wps-office.deb"', recipe)
+        self.assertIn('"${APT_GET[@]}" "${REPAIRING_DPKG[@]}" install -y --no-install-recommends "$WORK_DIR/wps-office.deb"', recipe)
         launcher = ROOT / "usr/lib/caramos-app-center/caramos-app-center-dpkg"
         self.assertTrue(os.access(launcher, os.X_OK))
         self.assertTrue(launcher.read_text(encoding="utf-8").startswith("#!/usr/bin/python3 -I\n"))

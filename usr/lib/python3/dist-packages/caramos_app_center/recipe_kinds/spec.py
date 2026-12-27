@@ -40,7 +40,7 @@ SOURCE_OF_KIND = {"vendor-apt": "vendor-apt", "vendor-deb": "vendor-deb", "appim
 # The keys each kind takes, besides kind, name and the common ones.
 COMMON_KEYS = {"kind", "name", "launcher", "purge", "files", "needs"}
 KIND_KEYS = {
-    "vendor-apt": {"key", "source", "packages", "debconf", "vendor_files", "purge_needs"},
+    "vendor-apt": {"key", "source", "packages", "debconf", "vendor_files", "purge_needs", "menu_entry"},
     "vendor-deb": {"download", "package", "debconf", "vendor_files"},
     "appimage": {"download", "file", "apparmor", "env"},
     "archive": {"download", "check", "commands", "env", "apparmor", "service", "executable"},
@@ -270,6 +270,9 @@ class Spec:
     # Package -> the program its removal script cannot do without (Dropbox: apt-key, which Ubuntu 26.04 no longer has).
     # Where the program is missing, the package is cleared without that script (install._purge_packages).
     purge_needs: Mapping[str, str] = field(default_factory=dict)
+    # The menu entry of packages that have none (Tailscale), in a small package of its own that needs them
+    # (menu_package.py): "Uninstall" in the Start menu then removes the app, not only its icon.
+    menu_entry: str = ""
     vendor_files: tuple[str, ...] = ()
     # vendor-deb, appimage, archive, cli
     download: Download | None = None
@@ -586,6 +589,11 @@ def parse(recipe: str, raw: object) -> Spec:
                                            re.compile(r"^(amd64|all)$")))
         values["packages"] = _list(raw["packages"], f"{where}.packages", DEB_RE)
         _need(key_path != path, f"{where}: the key and the source are two files")
+        if "menu_entry" in raw:
+            entry = raw["menu_entry"]
+            _need(isinstance(entry, str) and len(entry) <= 4096 and entry.startswith("[Desktop Entry]\n") and entry.endswith("\n")
+                  and "launcher" not in raw, f"{where}.menu_entry is the text of a .desktop file, instead of a launcher")
+            values["menu_entry"] = entry
         if "purge_needs" in raw:
             needs = raw["purge_needs"]
             _need(isinstance(needs, Mapping) and needs and set(needs) <= set(values["packages"]),

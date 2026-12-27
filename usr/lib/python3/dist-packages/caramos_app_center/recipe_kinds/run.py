@@ -1,7 +1,8 @@
 """caramos-app-center-recipe <spec.json> install|remove: run a spec recipe (helper.Helper._recipe calls it as root for
 an app whose recipe is a spec). The last line of a failed run says why, for the App Center to show.
 
-refresh is for dpkg (debian/postinst): the files of an app installed before, see install.refresh."""
+refresh and forget are for dpkg: the files of an app installed before (debian/postinst, install.refresh), and what is left
+of one whose menu package is removed (install.forget_vendor_apt)."""
 
 from __future__ import annotations
 
@@ -14,12 +15,13 @@ from . import install, latest
 from .spec import SpecError, UnknownReleaseError, load
 from .system import Context, RecipeError
 
-ACTIONS = {"install": install.install, "remove": install.remove, "refresh": install.refresh}
+ACTIONS = {"install": install.install, "remove": install.remove, "refresh": install.refresh,
+           "forget": install.forget_vendor_apt}
 
 
 def main(argv: list[str], ctx: Context | None = None) -> int:
     if len(argv) != 3 or argv[2] not in ACTIONS:
-        print(f"usage: {Path(argv[0]).name} <spec.json> install|remove|refresh", file=sys.stderr)
+        print(f"usage: {Path(argv[0]).name} <spec.json> install|remove|refresh|forget", file=sys.stderr)
         return 2
     try:
         spec = load(Path(argv[1]))
@@ -36,10 +38,13 @@ def main(argv: list[str], ctx: Context | None = None) -> int:
         os.umask(0o022)
         ctx = Context()
     action = argv[2]
+    if action == "forget" and spec.kind != "vendor-apt":
+        print(f"{spec.name} has no repository to forget", flush=True)
+        return 2
     try:
         ACTIONS[action](ctx, spec)
     except (RecipeError, latest.ReleaseError, OSError, ValueError, urllib.error.URLError) as error:
-        verb = {"install": "installed", "remove": "removed", "refresh": "refreshed"}[action]
+        verb = {"install": "installed", "remove": "removed", "refresh": "refreshed", "forget": "forgotten"}[action]
         print(f"{spec.name} could not be {verb}: {error}", flush=True)
         return 1
     return 0

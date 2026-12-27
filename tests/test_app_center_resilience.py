@@ -24,6 +24,8 @@ from unittest.mock import patch
 
 from caramos_app_center import helper, problem
 from caramos_app_center.catalog import parse_catalog
+from caramos_app_center.pkgdb import Package
+from caramos_app_center.protected import load_protected
 
 ROOT = Path(__file__).parents[1]
 DATA = ROOT / "usr/share/caramos-app-center"
@@ -376,6 +378,9 @@ printf 'ta' >> "$out"
             calls = (root / "args").read_text(encoding="utf-8").splitlines()
             self.assertEqual(4, len(calls))   # the size, then three times the file: each https only, redirects too
             self.assertEqual([], [call for call in calls if "--proto =https --proto-redir =https" not in call])
+            # A download that stands still ends by itself, and so does asking for its size.
+            self.assertIn("--max-time 60", calls[0])
+            self.assertEqual([], [call for call in calls[1:] if "--speed-limit 1024 --speed-time 120" not in call])
             self.assertEqual("3", (root / "count").read_text(encoding="utf-8").strip())
             self.assertIn("trying again (2/5)", result.stdout)
             self.assertEqual("dadata", (root / "file").read_text(encoding="utf-8"))
@@ -499,6 +504,69 @@ class RemovalGuardTests(unittest.TestCase):
         with patch.object(helper, "_stream", side_effect=fake_stream):
             code = runner.run("remove", [app_id])
         return code, [json.loads(line) for line in stream.getvalue().splitlines()], calls
+
+    def test_what_came_with_the_app_goes_and_older_leftovers_stay(self) -> None:
+        """Removing VLC left 15 packages, GCompris its big data package (Xfce round 26/12/2026)."""
+
+        from caramos_app_center.catalog import load_catalog
+
+        old, both = "Remv old-lib [1]\n", "Remv old-lib [1]\nRemv vlc-data [3]\nRemv libvlc5 [3]\n"
+        plan = "Remv vlc-data [3]\nRemv libvlc5 [3]\n"
+        for before, left, going, removals in (
+                (old, both, plan, [["vlc"], ["libvlc5", "vlc-data"]]), (old, old, "", [["vlc"]]), (old, "", "", [["vlc"]]),
+                ("", both, plan + old, [["vlc"]]),                             # apt could not say what was left before
+                (old, both, plan + "Remv nemo [6]\n", [["vlc"]]),              # something else would go with them
+                (old, old + "Remv caramos-ota [1]\n", "Remv caramos-ota [1]\n", [["vlc"]])):   # a locked package
+            answers = iter([before, left])
+            stream = io.StringIO()
+            runner = helper.Helper(load_catalog(DATA / "catalog.json", DATA / "recipes"), DATA / "recipes", stream)
+            runner.dpkg_interrupted = runner.dependencies_broken = lambda: False
+            runner.removed_along = lambda packages: []
+            runner.query = lambda args, going=going: next(answers) if "autoremove" in args else going if "remove" in args else ""
+            runner.read_packages = lambda: {name: Package(name, name, "1", "all", 1, False, "optional", "", "")
+                                            for name in ("libvlc5", "vlc-data", "old-lib", "nemo", "caramos-ota")}
+            runner.load_protected = lambda: load_protected(DATA / "protected.json")
+            calls = []
+            with patch.object(helper, "_stream", side_effect=lambda args, *_a, **_k: calls.append(args) or 0):
+                self.assertEqual(helper.EXIT_OK, runner.run("remove", ["vlc"]))
+            self.assertEqual(removals, [args[args.index("--") + 1:] for args in calls if "remove" in args])
+
+    def test_a_slow_download_is_not_cut_off(self) -> None:
+        """WPS Office's 641 MB (China) and 319 MB at 50 KB a second: the recipe was killed after an hour, its download ran
+        on to its end, and only then the install failed."""
+
+        self.assertGreater(helper.RECIPE_TIMEOUT, 641 * 1000 * 1000 / 50_000)
+
+    def test_a_failure_says_a_full_disk_and_a_lost_connection(self) -> None:
+        from caramos_app_center.catalog import load_catalog
+
+        unreachable = "E: Failed to fetch http://archive.ubuntu.com/x.deb  Could not connect: Network is unreachable"
+        for lines, code in ((["dpkg: error: failed to write: No space left on device"], "disk-full"),
+                            (["E: You don't have enough free space in /var/cache/apt/archives/."], "disk-full"),
+                            ([unreachable], "network"),
+                            (["curl: (6) Could not resolve host: dl.example.org"], "network"),
+                            (["curl: (28) Operation too slow. Less than 1024 bytes/sec transferred"], "network"),
+                            # A source that is gone, or a download tried again, is not why it failed.
+                            (["W: Failed to fetch http://gone.example  Could not resolve 'gone.example'"], None),
+                            ([unreachable, *["Unpacking"] * 40], None),
+                            (["Something else"], None)):
+            stream = io.StringIO()
+            runner = helper.Helper(load_catalog(DATA / "catalog.json", DATA / "recipes"), DATA / "recipes", stream)
+            runner.dpkg_interrupted = runner.dependencies_broken = lambda: False
+            runner.system_updates_running = lambda: False
+
+            def fake_stream(args, on_line, **_kwargs):
+                if "install" not in args:
+                    return 0
+                for line in lines:
+                    on_line(line)
+                return 100
+
+            with self.subTest(lines[0]), patch.object(helper, "_stream", side_effect=fake_stream):
+                runner.run("install", ["vlc"])
+                done = next(event for event in map(json.loads, stream.getvalue().splitlines()) if event["event"] == "done")
+                self.assertEqual((False, code), (done["ok"], done.get("code")))
+        self.assertEqual("network", helper.trouble_of("Zalo could not be installed: <urlopen error [Errno 101] Network is unreachable>"))
 
     def test_usb_token_support_stays_while_the_signing_programs_need_it(self) -> None:
         code, events, calls = self.run_remove("usb-token", ["ky-so-da-nang", "vgca-signer"])

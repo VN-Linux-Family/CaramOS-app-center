@@ -75,12 +75,13 @@ def _button(text: str, on_clicked: Callable[[], None], *css: str) -> Gtk.Button:
     return button
 
 
-def flathub_page(info: FlathubApp, app: App, *, installed: bool, setup: str, runtime_missing: bool,
+def flathub_page(info: FlathubApp, app: App, *, installed: bool, setup: str, runtime_missing: bool, elsewhere: bool = False,
                  on_install: Callable[[App], None], on_remove: Callable[[App], None], on_later: Callable[[], None],
                  on_open: Callable[[], None] | None = None,
                  on_report: Callable[[], None] | None = None) -> Gtk.Widget:
     """A Flathub app the App Center does not suggest: what Flathub says about it, and Install / Later, or Remove / Open
-    once installed."""
+    once installed. elsewhere: the computer has the app another way (Flameshot, which CaramOS includes): Open, and no
+    second copy from Flathub."""
 
     column = page_box()
     head = Gtk.Box(spacing=16)
@@ -100,14 +101,14 @@ def flathub_page(info: FlathubApp, app: App, *, installed: bool, setup: str, run
         developer = _("%s. Verified by Flathub.") % developer.rstrip(".")
     facts.append(_info_row(_("Developer"), developer))
     facts.append(_info_row(_("Licence"), licence_text(info)))
-    facts.append(_info_row(_("Size"), size_text(info, runtime_missing and not installed)))
+    facts.append(_info_row(_("Size"), size_text(info, runtime_missing and not (installed or elsewhere))))
     column.append(section(_("About this app"), facts))
 
     about = [_("Flathub is the shared app store for Linux. This app is not on the App Center's list of suggestions, "
                "so the CaramOS team has not tried it on CaramOS.")]
     if info.end_of_life:
         about.append(_("Its developer no longer updates this app."))
-    note = setup_note(setup) if not installed else ""
+    note = setup_note(setup) if not (installed or elsewhere) else ""
     if note:
         about.append(note)
     flathub_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -135,6 +136,13 @@ def flathub_page(info: FlathubApp, app: App, *, installed: bool, setup: str, run
             bar.append(_button(_("Open"), on_open, "suggested-action"))
         else:
             bar.append(_button(_("Close"), on_later, "suggested-action"))
+    elif elsewhere:
+        hint = label(_("Already installed, not from Flathub."), "row-title", lines=1)
+        hint.set_hexpand(True)
+        bar.append(hint)
+        bar.append(_button(_("Close"), on_later))
+        if on_open is not None:
+            bar.append(_button(_("Open"), on_open, "suggested-action"))
     else:
         hint = secondary(_("From Flathub, about %s.") % format_size(app.size_mb), lines=1)
         hint.set_hexpand(True)

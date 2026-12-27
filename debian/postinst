@@ -9,6 +9,9 @@ dropbox_entry() {
 
 case "$1" in
     configure)
+        # Menu entries that win over a package's own go there (Dropbox). Cinnamon only looks into the folder when it was
+        # there at the login, so it is made ahead, not with the first entry.
+        mkdir -p /usr/local/share/applications || true
         if [ -n "$2" ]; then dropbox_entry; fi
         ;;
     triggered)

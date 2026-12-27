@@ -40,6 +40,10 @@ import urllib.request
 from pathlib import Path
 from typing import NamedTuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+
+import https_only  # noqa: E402
+
 RELEASE_URL = "https://signer.flygo.vn/downloads/release.json"
 DOWNLOAD_PREFIX = "https://signer.flygo.vn/downloads/"
 ASSET = "ky-so-da-nang-linux-amd64.deb"
@@ -447,4 +451,5 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    https_only.use()
     raise SystemExit(main(sys.argv))

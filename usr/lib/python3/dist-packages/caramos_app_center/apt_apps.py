@@ -34,6 +34,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
+from . import typed_keys
+
 YAML_DIRS = (Path("/var/lib/app-info/yaml"), Path("/var/lib/apt/lists"))
 YAML_GLOB = "*_dep11_Components-*.yml.gz"
 CACHE_FORMAT = 2
@@ -419,15 +421,25 @@ def _starts_words(words: list[str], text: str) -> bool:
 def matches(apps: Iterable[AptApp], query: str, lang: str, *, skip: frozenset[str] = frozenset(),
             limit: int = MAX_RESULTS) -> list[AptApp]:
     """The apps whose name, package, keywords or summary hold every word of the query, ignoring case and accents;
-    names first. skip: packages the catalog installs itself."""
+    names first, and last the apps for the keys that a Vietnamese keyboard may have made the query of (typed_keys.py).
+    skip: packages the catalog installs itself."""
 
+    apps = [app for app in apps if app.package not in SNAP_STAND_INS and app.package not in skip]
+    found = _answers(apps, query, lang)
+    if _WORD.search(fold(query)):
+        known = typed_keys.starts(word for app in apps
+                                  for word in _WORD.findall(fold(f"{app.name(lang)} {app.text(app.names, 'C')} {app.package}")))
+        for keys in typed_keys.queries(query, known):
+            found += [app for app in _answers(apps, keys, lang) if app not in found]
+    return found[:limit]
+
+
+def _answers(apps: Iterable[AptApp], query: str, lang: str) -> list[AptApp]:
     words = _WORD.findall(fold(query))
     if not words:
         return []
     ranked = []
     for app in apps:
-        if app.package in SNAP_STAND_INS or app.package in skip:
-            continue
         name = fold(" ".join({app.name(lang), app.text(app.names, "C")}))
         other = fold(" ".join([app.package, *app.keywords.get("C", []),
                                *app.keywords.get(lang.split("_")[0], [])]))
@@ -445,7 +457,7 @@ def matches(apps: Iterable[AptApp], query: str, lang: str, *, skip: frozenset[st
             rank = 3
         ranked.append((rank, len(name), app.package, app))
     ranked.sort(key=lambda item: item[:3])
-    return [item[3] for item in ranked[:limit]]
+    return [item[3] for item in ranked]
 
 
 if __name__ == "__main__":

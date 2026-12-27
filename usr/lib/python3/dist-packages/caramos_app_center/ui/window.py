@@ -204,6 +204,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         self.network = Gio.NetworkMonitor.get_default()
         self._offline_watched = False
+        self.result_toast: Adw.Toast | None = None   # how the last job went (_report_change)
         self._apps_api_cached = None
         self._show_loading()
         # The autostarted picker opens on the picker, whatever page was asked for.
@@ -854,6 +855,9 @@ class MainWindow(Adw.ApplicationWindow):
 
         if self._busy():
             return
+        if self.result_toast is not None:   # what the job before came to: it no longer holds, or hides the next one
+            self.result_toast.dismiss()
+            self.result_toast = None
 
         def cancelled() -> None:
             self.jobs.release_external()
@@ -1344,7 +1348,8 @@ class MainWindow(Adw.ApplicationWindow):
 
         ok, reason = results.get(app.id, (False, ""))
         if ok or self.last_codes.get(app.id) != "needed-by":
-            self.toasts.add_toast(self._result_toast(app, action, results))
+            self.result_toast = self._result_toast(app, action, results)
+            self.toasts.add_toast(self.result_toast)
             return
         dialog = Adw.AlertDialog(heading=_("%s was not removed") % app.name, body=reason)
         dialog.add_response("close", _("Close"))
@@ -1356,7 +1361,7 @@ class MainWindow(Adw.ApplicationWindow):
         """A failure's toast has Report (Report to the CaramOS team): the report dialog, with Ask for help in it when
         Feedback & Help is on this computer (a toast has one button)."""
 
-        toast = Adw.Toast(title=_change_text(app, action, results), timeout=6)
+        toast = Adw.Toast(title=_change_text(app, action, results, self.last_codes.get(app.id, "")), timeout=6)
         if not results.get(app.id, (False, ""))[0]:
             toast.set_button_label(_("Report"))
             toast.set_timeout(0)   # the user may want the button: it stays until dismissed
@@ -1534,6 +1539,7 @@ class MainWindow(Adw.ApplicationWindow):
         app = flathub_app(info.id, name=info.name, summary=info.summary, size_mb=round(info.installed_size / MB),
                           website=info.homepage, icon=icon)
         page = flathub_page(info, app, installed=installed, setup=setup, runtime_missing=runtime_missing,
+                            elsewhere=not installed and own_launcher(info.id),
                             on_install=lambda app_: self._link_install(app_, info, icon),
                             on_remove=lambda app_: self._link_remove(app_, info, icon), on_later=self._link_later,
                             on_open=lambda: self._launch(f"{info.id}.desktop", app_reports.subject_of_app(app)),
@@ -1773,7 +1779,7 @@ class MainWindow(Adw.ApplicationWindow):
         def ended(pid_: int, status: int, *_data) -> None:
             GLib.spawn_close_pid(pid_)
             self.launches_watched -= 1
-            error = app_logs.quick_failure(status, time.monotonic() - started)
+            error = app_logs.quick_failure(status, time.monotonic() - started, desktop_id)
             if not error:
                 return
             about = subject or app_reports.Subject(app_reports.clean_app_id(desktop_id.removesuffix(".desktop")),
@@ -2248,11 +2254,15 @@ class MainWindow(Adw.ApplicationWindow):
         return False
 
 
-def _change_text(app: App, action: str, results: Results) -> str:
+def _change_text(app: App, action: str, results: Results, code: str = "") -> str:
     if results.get(app.id, (False, ""))[0]:
         return _("%s is installed") % app.name if action == "install" else _("%s was removed") % app.name
     # The reason is the installer's own last line, in English and often half-way ("trying again (3/5)"): it goes with
     # Report (the report dialog and its log), as on the done page's Details; the toast says it in plain words.
+    if action == "install" and code == "network":
+        return _("%s was not installed: no Internet. Try again once connected") % app.name
+    if action == "install" and code == "disk-full":
+        return _("%s was not installed: the disk is full. Free some space first") % app.name
     if action == "install":
         return _("%s was not installed") % app.name
     return _("Could not remove %s") % app.name
@@ -2278,6 +2288,15 @@ def _desktop_app(desktop_id: str) -> Gio.DesktopAppInfo | None:
         return Gio.DesktopAppInfo.new(desktop_id)
     except TypeError:
         return None
+
+
+def own_launcher(app_id: str) -> bool:
+    """Whether a package of the system, not a Flatpak, has the menu entry <app_id>.desktop."""
+
+    for info in Gio.AppInfo.get_all():
+        if info.get_id() == f"{app_id}.desktop":
+            return "/flatpak/exports/" not in (info.get_filename() or "")
+    return False
 
 
 def _pill(text: str, on_clicked, *, suggested: bool = False) -> Gtk.Button:

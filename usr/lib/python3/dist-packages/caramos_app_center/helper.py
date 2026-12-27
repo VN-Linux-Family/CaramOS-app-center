@@ -30,7 +30,7 @@ from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
 
-from . import (detect, flatpak_ops, helper_actions, history, local_files, local_install, package_scripts, pkgdb, protected,
+from . import (cleanup, detect, flatpak_ops, helper_actions, history, local_files, local_install, package_scripts, pkgdb, protected,
                system_updates, webapp)
 from .catalog import CATALOG_FILE, ID_RE, RECIPE_DIR, SPEC_SUBDIR, App, Catalog, CatalogError, flathub_app, load_catalog
 from .events import emit
@@ -40,7 +40,9 @@ LOCK_FILE = Path("/run/caramos-app-center.lock")
 # Runs the recipes that are specs (recipe_kinds).
 RECIPE_RUNNER = Path("/usr/lib/caramos-app-center/caramos-app-center-recipe")
 MAX_APPS = 40
-RECIPE_TIMEOUT = 3600
+# A run that hangs ends. A download that stands still ends by itself (recipes/lib/common.sh), so this is only for what
+# never ends: 500 MB at 50 KB a second take 2 hours 50 minutes, and LINE's Wine is larger.
+RECIPE_TIMEOUT = 8 * 3600
 RECIPE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8", "HOME": "/root", "DEBIAN_FRONTEND": "noninteractive"}
 # apt-get and apt-mark wait up to 10 minutes for another program's apt or dpkg run (Update Manager, the OTA).
 APT_LOCK_WAIT = ("-o", "DPkg::Lock::Timeout=600")
@@ -173,6 +175,22 @@ class DpkgErrors:
         self.packages: list[str] = []
         self.debconf_locked = False
         self._listing = False
+        self._disk_full = False
+        self._network_lines = 0   # how many more lines a lost connection explains a failure
+
+    def watch(self, line: str) -> None:
+        """Every line of the job's output: a full disk, and a lost connection when it is among the last lines (a
+        download tried again may well have worked)."""
+
+        trouble = trouble_of(line)
+        self._disk_full = self._disk_full or trouble == "disk-full"
+        self._network_lines = NETWORK_LINES if trouble == "network" else max(0, self._network_lines - 1)
+
+    @property
+    def trouble(self) -> str:
+        """"disk-full", "network" or ""."""
+
+        return "disk-full" if self._disk_full else "network" if self._network_lines else ""
 
     def feed(self, line: str) -> None:
         if DEBCONF_LOCKED in line:
@@ -232,6 +250,24 @@ def _stream(args: list[str], on_line: Callable[[str], None], *, env: dict[str, s
         return process.wait()
     finally:
         timer.cancel()
+
+
+# What apt-get, curl and flatpak print when the disk is full or the network is away. Of the network only lines that end a
+# download: apt-get update also warns (W:) about a source that is gone while the install itself goes on.
+DISK_FULL = re.compile(r"No space left on device|You don't have enough free space|not enough (?:free |disk )?space", re.I)
+NETWORK_LINES = 25
+NETWORK_AWAY = re.compile(r"(?:^E:|^curl: \(|^error:|<urlopen error).*(?:Network is unreachable|Could not resolve|Couldn't resolve|"
+                          r"Temporary failure resolving|Could not connect|Couldn't connect|Failed to connect|"
+                          r"Connection timed out|No route to host|Operation too slow|Operation timed out|"
+                          r"Recv failure|Connection reset)", re.I)
+
+
+def trouble_of(line: str) -> str:
+    """"disk-full" or "network" when a line of a job's output says so, else ""."""
+
+    if DISK_FULL.search(line):
+        return "disk-full"
+    return "network" if NETWORK_AWAY.search(line) else ""
 
 
 def removed_along(packages: tuple[str, ...] | list[str], run: Callable[[list[str]], str] = detect._run) -> list[str]:
@@ -334,6 +370,7 @@ class Helper:
 
     def _log(self, app: App, line: str) -> None:
         if line.strip():
+            self.dpkg_errors.watch(line)
             self.emit("log", id=app.id, line=line)
 
     def recipe_command(self, app: App, action: str) -> list[str]:
@@ -370,7 +407,10 @@ class Helper:
             raise RuntimeError(last_line[:REASON_MAX] or f"{app.recipe} {action} exited with {code}")
 
     def _apt(self, app: App, action: str) -> None:
+        before = self._automatic_leftovers() if action == "remove" else None
         self._apt_packages(app, action, app.apt_packages)
+        if before is not None:
+            self._remove_what_came_along(app, before)
         self._progress(app, 100)
 
     def _apt_line(self, app: App, line: str) -> bool:
@@ -419,6 +459,36 @@ class Helper:
         without = ["--no-install-recommends"] if action == "install" and not app.recommends else []
         if _stream([*APT_BASE, verb, *without, "--", *packages], on_line, env=env) != 0:
             raise RuntimeError(f"apt-get {verb} failed")
+
+    def _automatic_leftovers(self) -> set[str] | None:
+        """What apt-get autoremove would remove now; None when it cannot say."""
+
+        output = self.query([*protected.APT_SIM, "autoremove"])
+        if not output.strip() or any(line.startswith("E:") for line in output.splitlines()):
+            return None
+        return set(cleanup.parse_autoremove(output))
+
+    def _remove_what_came_along(self, app: App, before: set[str]) -> None:
+        """After an app of Ubuntu's archive went: the packages apt installed only for it (VLC left 15 of them, GCompris
+        its big data package). Only what nothing needs since this removal: what was left over before stays for the
+        Cleanup page. Never a locked package (protected.json), and nothing that takes others along: then all of them stay
+        for Cleanup, which shows them first. The app is removed either way."""
+
+        left = sorted((self._automatic_leftovers() or set()) - before)
+        if not left:
+            return
+        try:
+            packages, locks = self.read_packages(), self.load_protected()
+            code = protected.check_helper_removal(left, packages, locks,
+                                                  protected.lock_context(packages, locks, self.kernel_release()), self.query)
+        except (protected.ProtectedError, OSError) as exc:
+            code = str(exc)
+        if code:
+            self._log(app, f"What came with it stays for Cleanup ({code}): " + ", ".join(left))
+            return
+        self._log(app, "Removing packages that came with it and nothing uses any more: " + ", ".join(left))
+        if _stream([*APT_BASE, "remove", "--", *left], lambda line: self._apt_line(app, line), env=dict(RECIPE_ENV)) != 0:
+            self._log(app, "apt-get could not remove them; Cleanup lists them")
 
     def _needed_by(self, packages: list[str]) -> tuple[list[str], list[str]]:
         """These packages as the catalog's apps that need them (Ký số đa năng for ky-so-da-nang), and the rest by
@@ -717,6 +787,9 @@ class Helper:
                 fields["system"] = list(exc.system)
         elif isinstance(exc, local_install.FileInstallError):
             fields["code"] = exc.code
+        elif (trouble := trouble_of(f"error: {exc}") or self.dpkg_errors.trouble) == "disk-full" or (
+                trouble and not self.dpkg_errors.packages):
+            fields["code"] = trouble
         elif self.dpkg_errors.packages:
             fields.update(code="broken-packages", packages=list(self.dpkg_errors.packages))
         return fields

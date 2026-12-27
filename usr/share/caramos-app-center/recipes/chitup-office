@@ -37,6 +37,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import BinaryIO
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+
+import https_only  # noqa: E402
+
 URL = "https://office-s1.chitup.com/CHITUP-OFFICE-LINUX.AppImage"
 APPIMAGE = Path("/opt/chitup-office/CHITUP-Office.AppImage")
 LAUNCHER = Path("/usr/share/applications/chitup-office.desktop")
@@ -343,7 +347,7 @@ def main(argv: list[str]) -> int:
             install()
         else:
             remove()
-    except (OSError, http.client.HTTPException, RecipeError) as error:
+    except (OSError, http.client.HTTPException, RuntimeError, RecipeError) as error:
         # The App Center shows the last line of a failed recipe as the reason.
         say(f"CHITUP Office could not be {'installed' if argv[1] == 'install' else 'removed'}: {error}")
         return 1
@@ -351,4 +355,5 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    https_only.use()
     raise SystemExit(main(sys.argv))

@@ -42,6 +42,10 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+
+import https_only  # noqa: E402
+
 KEY_URL = "https://repo.waydro.id/waydroid.gpg"
 # "Czarek Nakamoto <ci@mrcyjanek.net>", RSA 3072, made 2023-08-03: the key https://repo.waydro.id (Waydroid's install
 # script) downloads, which signs the repository's InRelease. Waydroid's docs print no fingerprint.
@@ -635,4 +639,5 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    https_only.use()
     raise SystemExit(main(sys.argv))

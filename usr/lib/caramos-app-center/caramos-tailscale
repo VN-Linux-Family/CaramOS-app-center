@@ -1,13 +1,16 @@
 #!/usr/bin/python3 -I
-"""Tailscale in the menu (the entry the recipe specs/tailscale.json writes). Tailscale for Linux has no window: after
+"""Tailscale in the menu (the entry of the recipe specs/tailscale.json). Tailscale for Linux has no window: after
 the install a person would have to open a terminal and type `sudo tailscale up`. Here a click does it. It opens the
-sign-in page, says when the computer is connected and which address it has, and opens the list of computers when it is
-connected already. "Disconnect" is the entry's second action (`caramos-tailscale down`).
+sign-in page, says when the computer is connected and which address it has. When it is connected already, a small window
+offers the list of computers and "Disconnect" (the Start menus of CaramOS do not show an entry's actions, so
+`caramos-tailscale down` alone was out of reach).
 
 Only root may change Tailscale, unless one account is named its operator (Tailscale's documents: `tailscale set
 --operator`). The first time, polkit asks for an administrator's password and the account that clicked becomes the
-operator; after that no password is needed. `caramos-tailscale operator` is that part, run by pkexec: it takes the
-account from pkexec, never from the caller, and the App Center's polkit file has the words of the question."""
+operator; after that no password is needed. There is one operator, and one connection for the whole computer: another
+account sees whether it is connected, and each change it makes needs an administrator's password. The operator stays who it
+was. `caramos-tailscale operator up|down` is that part, run by pkexec: it takes the account from pkexec, never from the
+caller, and the App Center's polkit file has the words of the question."""
 
 import json
 import os
@@ -15,13 +18,14 @@ import pwd
 import re
 import subprocess
 import sys
-import threading
+from pathlib import Path
 
 ICON = "/usr/share/caramos-app-center/icons/tailscale.png"
 PROGRAM = "/usr/lib/caramos-app-center/caramos-tailscale"
 MACHINES = "https://login.tailscale.com/admin/machines"
 LINK = re.compile(r"https://login\.tailscale\.com/\S+")
-WAIT_S = 15 * 60   # to sign in; `tailscale up` itself waits for ever
+WAIT = ("timeout", "900")   # 15 minutes to sign in; `tailscale up` itself waits for ever
+TIMED_OUT = 124
 
 
 def text(vi: str, en: str) -> str:
@@ -30,10 +34,12 @@ def text(vi: str, en: str) -> str:
 
 
 def say(message: str) -> None:
-    print(message, flush=True)
+    """In a notification only: what a menu entry prints goes to the session's log or, when the App Center opened it, into
+    the file that a fault report ends with (app_logs.launch_output), and the message names addresses of the network."""
+
     try:
         subprocess.run(["notify-send", "-a", "Tailscale", "-i", ICON, "Tailscale", message], timeout=10,
-                       stderr=subprocess.DEVNULL, check=False)
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     except (OSError, subprocess.TimeoutExpired):
         pass
 
@@ -55,15 +61,12 @@ def state() -> str:
     return value if isinstance(value, str) else ""
 
 
-def tailscale(verb: str, user: str) -> tuple[int, str]:
-    """`tailscale up` or `down` as this account; a sign-in address it prints is opened once."""
+def run(command: list[str], user: str) -> tuple[int, str]:
+    """`tailscale up` or `down`; a sign-in address it prints is opened once."""
 
     # USER: tailscale compares it with the operator, and refuses a plain `up` when they differ.
-    done = subprocess.Popen(["tailscale", verb], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+    done = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, errors="replace", env={**os.environ, "USER": user})
-    stop = threading.Timer(WAIT_S, done.terminate)
-    stop.daemon = True
-    stop.start()
     said, opened = "", False
     assert done.stdout is not None
     for line in done.stdout:
@@ -72,28 +75,60 @@ def tailscale(verb: str, user: str) -> tuple[int, str]:
         if link and not opened:
             opened = True
             show(link.group())
-    code = done.wait()
-    stop.cancel()
-    return code, said
+    return done.wait(), said
 
 
 def change(verb: str) -> tuple[int, str]:
     user = pwd.getpwuid(os.getuid()).pw_name
-    code, said = tailscale(verb, user)
+    code, said = run([*WAIT, "tailscale", verb], user)
     if code and "access denied" in said.lower():
-        if subprocess.run(["pkexec", PROGRAM, "operator"], check=False).returncode:
+        code, said = run(["pkexec", PROGRAM, "operator", verb], user)
+        if code in (126, 127):
             sys.exit(1)   # the password window was closed, or polkit has said why
-        code, said = tailscale(verb, user)
     return code, said
 
 
-def operator() -> None:
-    """As root: the account that pkexec asked for may change Tailscale from now on."""
+def operator(verb: str) -> None:
+    """As root: verb for the account that pkexec asked for, which becomes the operator when there is none."""
 
     uid = os.environ.get("PKEXEC_UID", "")
-    if os.geteuid() or not uid.isdecimal():
+    if os.geteuid() or not uid.isdecimal() or verb not in ("up", "down"):
         sys.exit("only for pkexec")
-    os.execv("/usr/bin/tailscale", ["tailscale", "set", f"--operator={pwd.getpwuid(int(uid)).pw_name}"])
+    try:
+        prefs = json.loads(subprocess.run(["/usr/bin/tailscale", "debug", "prefs"], stdout=subprocess.PIPE,
+                                          stderr=subprocess.DEVNULL, timeout=20, check=False).stdout)
+        name = str(prefs.get("OperatorUser") or "")
+        pwd.getpwnam(name)
+    except (ValueError, KeyError, AttributeError, OSError, subprocess.TimeoutExpired):
+        name = pwd.getpwuid(int(uid)).pw_name   # none yet, or an account that is gone
+        if code := subprocess.run(["/usr/bin/tailscale", "set", f"--operator={name}"], check=False).returncode:
+            sys.exit(code)
+    os.execve("/usr/bin/timeout", [*WAIT, "/usr/bin/tailscale", verb], {**os.environ, "USER": name})
+
+
+def address() -> str:
+    return subprocess.run(["tailscale", "ip", "-4"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                          check=False).stdout.strip()
+
+
+def choose(now: str) -> str:
+    """The small window of a computer that is connected: "machines", "down", or "" when it was closed."""
+
+    waits = now == "NeedsMachineAuth"
+    here = "" if waits else address()
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python3/dist-packages"))
+        from caramos_app_center.ui.small_window import ask
+        return ask(name="caramos-tailscale", icon=ICON, title="Tailscale",
+                   heading=text("Đang chờ duyệt", "Waiting for approval") if waits else text("Đã kết nối", "Connected"),
+                   body=text("Người quản lý mạng riêng cần duyệt máy này trên trang danh sách máy.",
+                             "Who manages the private network has to approve this computer in the list of computers.") if waits
+                   else text(f"Địa chỉ của máy: {here}", f"This computer's address: {here}"),
+                   answers=(("machines", text("Xem các máy", "See the computers")),
+                            ("down", text("Ngắt kết nối", "Disconnect"))))
+    except Exception as error:   # no window: the list, as before
+        print(error, file=sys.stderr)
+        return "machines"
 
 
 def failed(said: str) -> None:
@@ -103,32 +138,31 @@ def failed(said: str) -> None:
 
 
 def main() -> None:
-    if sys.argv[1:] == ["operator"]:
-        operator()
+    if sys.argv[1:2] == ["operator"]:
+        operator("".join(sys.argv[2:]))
     now = state()
     if not now:
         say(text("Dịch vụ Tailscale chưa chạy. Bạn khởi động lại máy rồi thử lại.",
                  "Tailscale's service is not running. Restart the computer, then try again."))
         sys.exit(1)
-    if sys.argv[1:] == ["down"]:
+    chosen = "down" if sys.argv[1:] == ["down"] else choose(now) if now in ("Running", "NeedsMachineAuth") else "up"
+    if chosen == "machines":
+        show(MACHINES)
+    elif chosen == "down":
         code, said = change("down")
         if code:
             failed(said)
         say(text("Đã ngắt kết nối. Muốn nối lại thì bấm Tailscale trong menu.",
                  "Disconnected. To connect again, click Tailscale in the menu."))
-        return
-    if now in ("Running", "NeedsMachineAuth"):
-        show(MACHINES)
-        return
-    code, said = change("up")
-    if code < 0:   # nobody signed in within WAIT_S
-        return
-    if code:
-        failed(said)
-    address = subprocess.run(["tailscale", "ip", "-4"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-                             check=False).stdout.strip()
-    say(text("Đã kết nối.", "Connected.")
-        + (text(f" Địa chỉ của máy: {address}", f" This computer's address: {address}") if address else ""))
+    elif chosen == "up":
+        code, said = change("up")
+        if code == TIMED_OUT:   # nobody signed in
+            return
+        if code:
+            failed(said)
+        here = address()
+        say(text("Đã kết nối.", "Connected.")
+            + (text(f" Địa chỉ của máy: {here}", f" This computer's address: {here}") if here else ""))
 
 
 if __name__ == "__main__":

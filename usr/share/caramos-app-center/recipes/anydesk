@@ -22,6 +22,10 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+
+import https_only  # noqa: E402
+
 KEY_URL = "https://keys.anydesk.com/repos/DEB-GPG-KEY"
 # "AnyDesk Software GmbH <ops@anydesk.com>", RSA 3072, made 2025-02-06 (after AnyDesk replaced its keys), valid to 2035.
 FINGERPRINT = "06B5EA2FAE208E7CDA9761DCA2FB21D5A8772835"
@@ -177,4 +181,5 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    https_only.use()
     raise SystemExit(main(sys.argv))

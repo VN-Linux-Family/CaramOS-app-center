@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime
 from pathlib import Path
 
-from . import history, pkgdb, protected, texts, updates
+from . import history, pkgdb, protected, texts, typed_keys, updates
 from .catalog import DEB_RE
 from .detect import Runner
 from .local_files import FILE_ID_RE
@@ -206,16 +206,19 @@ def _matches(entry: Entry, filter_key: str, autostart_on: set[str], running: set
 
 def filter_entries(entries: list[Entry], *, tab: Tab, filter_key: str, query: str, autostart_on: set[str],
                    running: set[str], hidden: set[str]) -> list[Entry]:
-    needle = texts.fold(query).strip()
+    needles = [needle] if (needle := texts.fold(query).strip()) else []
+    if needles:   # and the names whose keys a Vietnamese keyboard may have made the query of ("zôm": Zoom)
+        needles += typed_keys.queries(query, typed_keys.starts(
+            word for entry in entries for word in re.findall(r"[a-z0-9]+", texts.fold(entry.name))))
     found = []
     for entry in entries:
         # "Starts at login" and "Running" list the programs of both tabs (Running now is a page of its own).
         if (entry.tab != tab and filter_key not in BOTH_TABS) or entry.id in hidden \
                 or not _matches(entry, filter_key, autostart_on, running):
             continue
-        if needle:
-            haystack = [entry.name, entry.explanation, *entry.packages]
-            if not any(needle in texts.fold(text) for text in haystack):
+        if needles:
+            haystack = [texts.fold(text) for text in (entry.name, entry.explanation, *entry.packages)]
+            if not any(needle in text for text in haystack for needle in needles):
                 continue
         found.append(entry)
     return found

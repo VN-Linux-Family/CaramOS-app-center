@@ -20,8 +20,8 @@
   <action id="net.vietnamlinuxfamily.caramos-app-center.tailscale">
     <description>Let your account connect and disconnect Tailscale</description>
     <description xml:lang="vi">Cho tài khoản của bạn nối và ngắt Tailscale</description>
-    <message>The password is needed once, so that you can connect to your private network with Tailscale</message>
-    <message xml:lang="vi">Cần mật khẩu một lần để bạn nối máy vào mạng riêng bằng Tailscale</message>
+    <message>An administrator's password is needed to change this computer's Tailscale connection</message>
+    <message xml:lang="vi">Cần mật khẩu của quản trị viên để đổi kết nối Tailscale của máy này</message>
     <icon_name>network-vpn</icon_name>
     <defaults>
       <allow_any>no</allow_any>

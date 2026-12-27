@@ -6,6 +6,7 @@ require_action "${1:-}"
 
 if [ "$1" = remove ]; then
     remove_packages ttf-mscorefonts-installer
+    wps_font_names
     exit 0
 fi
 
@@ -13,6 +14,16 @@ echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select t
 echo "ttf-mscorefonts-installer msttcorefonts/present-mscorefonts-eula note" | debconf-set-selections
 progress 10
 apt_retry "${APT_GET[@]}" install -y ttf-mscorefonts-installer
+# The package may be there without its fonts: WPS Office used to bring it along, and without a yes to the licence it
+# downloads nothing. Only installing it again makes it try again.
+if [ ! -e "$MS_FONT" ]; then
+    progress 50
+    apt_retry "${APT_GET[@]}" install -y --reinstall ttf-mscorefonts-installer
+fi
+if [ ! -e "$MS_FONT" ]; then
+    echo "The fonts could not be downloaded from SourceForge. Try again later." >&2
+    exit 1
+fi
 progress 95
-fc-cache -f >/dev/null 2>&1 || true
+wps_font_names
 progress 100

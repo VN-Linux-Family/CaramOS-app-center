@@ -35,6 +35,13 @@ class CandidateTests(unittest.TestCase):
         web = next(app for app in CATALOG.apps.values() if app.method == "web")
         self.assertEqual([f"caramos-web-{web.id}.desktop"], self.candidates(web.id))
 
+    def test_the_entries_wps_copies_into_the_menu_itself(self) -> None:
+        folder = "/opt/kingsoft/wps-office/desktops"
+        (self.info / "wps-office.list").write_text("".join(f"{folder}/wps-office-{name}.desktop\n"
+                                                           for name in ("et", "prometheus", "wps")))
+        self.assertEqual(["wps-office-prometheus.desktop", "wps-office-et.desktop", "wps-office-wps.desktop"],
+                         self.candidates("wps-office")[-3:])
+
 
 class NotifyOpenTests(unittest.TestCase):
     """The notification of an install made with the window closed: Open, from a process of its own."""

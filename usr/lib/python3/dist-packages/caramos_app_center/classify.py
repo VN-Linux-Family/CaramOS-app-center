@@ -400,7 +400,9 @@ class _Builder:
             group = _Group(f"web:{app_id}" if app.method == "web" else f"catalog:{app_id}", "catalog", app=app)
             group.own_installed = app_id in self.s.catalog_installed
             detect = app.detect or {}
-            group.own = [n for n in dict.fromkeys((*app.apt_packages, detect.get("deb", ""))) if n in self.s.packages]
+            # caramos-<recipe>: the package of a recipe's menu entry (recipe_kinds/menu_package.py).
+            menu = f"caramos-{app.recipe}" if app.method == "recipe" else ""
+            group.own = [n for n in dict.fromkeys((*app.apt_packages, detect.get("deb", ""), menu)) if n in self.s.packages]
             if not group.own_installed:
                 group.own = []   # an apt app's packages are only its own when its detection says it is installed
             group.packages = self.claim_sources(group.own)

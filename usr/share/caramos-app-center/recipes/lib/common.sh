@@ -17,9 +17,15 @@ progress() {
     echo "PROGRESS $1"
 }
 
+APT_SOURCES=/etc/apt/sources.list.d
+MS_FONT=/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf
+WPS_FONT_NAMES=/etc/fonts/conf.d/09-caramos-wps-font-names.conf
 DOWNLOAD_ATTEMPTS=5
 # Every download of a shell recipe: https only, also where a server sends it on to (as recipe_kinds/system.py).
 HTTPS_ONLY=(--proto =https --proto-redir =https)
+# A download that stands still (below 1 KB a second for two minutes) ends, and the next attempt goes on from there: the
+# WPS server kept a connection open for 8 minutes without a byte. --retry-max-time: curl's own retries count that as one.
+NOT_STANDING_STILL=(--speed-limit 1024 --speed-time 120 --retry-max-time 60)
 
 # download URL OUTPUT: fetch over HTTPS with retries; reports 0-80 % while downloading.
 # A connection cut in the middle ("curl: (56) Recv failure: Connection reset by peer", common with the WPS
@@ -27,12 +33,14 @@ HTTPS_ONLY=(--proto =https --proto-redir =https)
 # from the bytes already there (-C -).
 download() {
     local url="$1" out="$2" total now pid attempt=1 code
-    total=$(curl -fsIL "${HTTPS_ONLY[@]}" --retry 3 --connect-timeout 30 "$url" \
-        | tr -d '\r' | awk 'tolower($1)=="content-length:" {v=$2} END {print v+0}')
+    # Only for the progress bar: when this fails, the download below says why, or works all the same.
+    total=$(curl -fsIL "${HTTPS_ONLY[@]}" --retry 3 --connect-timeout 30 --max-time 60 --retry-max-time 60 "$url" \
+        | tr -d '\r' | awk 'tolower($1)=="content-length:" {v=$2} END {print v+0}') || total=0
     rm -f "$out"
     while :; do
         code=0
-        curl -fL "${HTTPS_ONLY[@]}" --retry 3 --connect-timeout 30 --silent --show-error -C - -o "$out" "$url" &
+        curl -fL "${HTTPS_ONLY[@]}" --retry 3 --connect-timeout 30 "${NOT_STANDING_STILL[@]}" \
+            --silent --show-error -C - -o "$out" "$url" &
         pid=$!
         while kill -0 "$pid" 2>/dev/null; do
             if [ "${total:-0}" -gt 0 ]; then
@@ -43,6 +51,11 @@ download() {
         done
         wait "$pid" || code=$?
         [ "$code" -eq 0 ] && return 0
+        # 1: curl does not use the address the server sent it on to (HTTPS_ONLY). Another try gives the same answer.
+        if [ "$code" -eq 1 ]; then
+            echo "The download was sent on to an address without https, so it was stopped. Try again later." >&2
+            return 1
+        fi
         if [ "$attempt" -ge "$DOWNLOAD_ATTEMPTS" ]; then
             return "$code"
         fi
@@ -96,8 +109,46 @@ install_deb() {
     progress 100
 }
 
+# purge_browser PACKAGE NAME: remove a browser whose own scripts take its apt repository (NAME.sources) and key
+# (NAME.gpg) away only on purge. When another source of apt uses that key, both stay: apt-get update would fail there.
+purge_browser() {
+    local others
+    others=$(grep -lsF "/usr/share/keyrings/$2.gpg" "$APT_SOURCES"/* "$APT_SOURCES/../sources.list" \
+        | grep -vxF "$APT_SOURCES/$2.sources") || true
+    if [ -n "$others" ]; then
+        echo "Another apt source uses the key $2.gpg: the key and the repository stay"
+        remove_packages "$1"
+    else
+        "${APT_GET[@]}" purge -y "$1"
+    fi
+}
+
 remove_packages() {
     "${APT_GET[@]}" remove -y "$@"
+}
+
+# wps_font_names: WPS Office does not ask fontconfig which font stands in for a missing one: it showed Times New Roman,
+# Arial and Calibri in DejaVu Sans, whose lines break elsewhere. While WPS is there, the fonts of the same widths carry
+# those names too. Microsoft's own fonts, when somebody has them from the App Center, come first.
+wps_font_names() {
+    local pair
+    rm -f "$WPS_FONT_NAMES"
+    if [ "$(dpkg-query -W -f='${db:Status-Status}' wps-office 2>/dev/null)" = installed ]; then
+        {
+            echo '<?xml version="1.0"?>'
+            echo '<!DOCTYPE fontconfig SYSTEM "fonts.dtd">'
+            echo '<!-- Written by the CaramOS App Center for WPS Office; goes when WPS Office is removed there. -->'
+            echo '<fontconfig>'
+            for pair in "Carlito=Calibri" "Liberation Serif=Times New Roman" "Liberation Sans=Arial" "Liberation Mono=Courier New"; do
+                [ "$pair" = "Carlito=Calibri" ] || [ ! -e "$MS_FONT" ] || continue
+                echo "<match target=\"scan\"><test name=\"family\"><string>${pair%=*}</string></test>"
+                echo "<edit name=\"family\" mode=\"append\"><string>${pair#*=}</string></edit></match>"
+            done
+            echo '</fontconfig>'
+        } > "$WPS_FONT_NAMES"
+        chmod 644 "$WPS_FONT_NAMES"
+    fi
+    fc-cache -f >/dev/null 2>&1 || true
 }
 
 require_action() {

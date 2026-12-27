@@ -311,7 +311,7 @@ class FailureHooksTests(Temp):
         from caramos_app_center.ui import window
 
         self.reported, self.helped = [], []
-        values = dict(last_logs={"zalo": ["Unpacking zalo", "dpkg: error"]}, last_reasons={}, catalog=CATALOG,
+        values = dict(last_logs={"zalo": ["Unpacking zalo", "dpkg: error"]}, last_reasons={}, last_codes={}, catalog=CATALOG,
                       catalog_launcher=lambda app: "",
                       report_app=lambda subject, **failure: self.reported.append((subject, failure)),
                       _ask_for_help=lambda action, results, **kwargs: self.helped.append(action))

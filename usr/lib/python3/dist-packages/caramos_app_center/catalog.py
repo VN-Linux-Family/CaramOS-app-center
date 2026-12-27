@@ -394,10 +394,11 @@ def _parse_app(raw: Mapping[str, object], recipe_dir: Path | None) -> App:
                                               and detect["appimage"].endswith(".AppImage")),
                  f"{where}: detect appimage must be a plain path under /opt that ends in .AppImage")
         for key in ("file", "not_file"):
-            # /etc for a setting a recipe writes, /opt for an app a recipe unpacks there (Ventoy).
-            _require(key not in detect or (isinstance(detect[key], str) and detect[key].startswith(("/etc/", "/opt/"))
+            # /etc for a setting a recipe writes, /opt for an app a recipe unpacks there (Ventoy), /usr/share/fonts for fonts.
+            _require(key not in detect or (isinstance(detect[key], str)
+                                           and detect[key].startswith(("/etc/", "/opt/", "/usr/share/fonts/"))
                                            and os.path.normpath(detect[key]) == detect[key]),
-                     f"{where}: detect {key} must be a plain path under /etc or /opt")
+                     f"{where}: detect {key} must be a plain path under /etc, /opt or /usr/share/fonts")
     _require(method in ("flatpak", "apt", "web") or detect is not None, f"{where}: needs detect to know when it is installed")
     _require(method != "web" or detect is None, f"{where}: a website is installed when its launcher is there")
     badge = str(raw.get("badge") or "")

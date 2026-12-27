@@ -33,6 +33,8 @@ VENDOR, CARAMOS, UBUNTU, FLATHUB, COMMUNITY, WEBSITE = "vendor", "caramos", "ubu
 _DEVELOPER, _UBUNTU_SAME, _FLATHUB_VERIFIED, _FLATHUB, _UBUNTU_OLDER, _COMMUNITY = range(6)
 # The keys of the sources of one app: its catalog way, its Flathub twin, its Ubuntu twin.
 OWN, FLATHUB_KEY, UBUNTU_KEY = "app", "flathub", "ubuntu"
+# Apps of a developer that nothing updates: their pages say so under "Good to know".
+NOT_UPDATED = frozenset({"wps-office", "webex", "ventoy"})
 KEYS = (OWN, FLATHUB_KEY, UBUNTU_KEY)
 
 
@@ -241,6 +243,8 @@ def app_of_source(catalog: Catalog, *, flatpak_id: str = "", package: str = "") 
 def reason(source: Source) -> str:
     """The one line that says what this source is like, without the period."""
 
+    if source.kind == VENDOR and source.app.id in NOT_UPDATED:
+        return _("The developer's own version")
     if source.kind == VENDOR:
         return _("The developer's own version, updates itself")
     if source.kind == CARAMOS:
