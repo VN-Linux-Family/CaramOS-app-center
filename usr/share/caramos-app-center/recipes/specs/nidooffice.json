@@ -1,0 +1,12 @@
+{
+  "kind": "vendor-deb",
+  "name": "NidoOffice",
+  "download": {
+    "github": {
+      "repo": "stevedat/nidooffice-releases",
+      "asset": "nidooffice_{version}_amd64.deb",
+      "tag": "^v([0-9]+\\.[0-9]+\\.[0-9]+)$"
+    }
+  },
+  "package": "nidooffice"
+}
