@@ -6,7 +6,7 @@
       "web_category": "office",
       "title": {"vi": "Bộ ứng dụng văn phòng", "en": "Office suite"},
       "choice": "multi",
-      "apps": ["onlyoffice", "chitup-office", "wps-office", "libreoffice"],
+      "apps": ["onlyoffice", "chitup-office", "nidooffice", "wps-office", "libreoffice"],
       "default": []
     },
     {
@@ -161,6 +161,28 @@
       "detect": {"appimage": "/opt/chitup-office/CHITUP-Office.AppImage"},
       "licence": {"class": "freeware", "note": {"vi": "Của người Việt làm. Miễn phí cho cá nhân, kích hoạt cho 1 máy. Mã nguồn đóng; giá cho doanh nghiệp chưa công bố.", "en": "Made in Vietnam. Free for personal use, activated on 1 computer. Closed source; the price for companies is not announced yet."}},
       "keywords": {"vi": ["soạn thảo văn bản", "word", "excel", "powerpoint", "bảng tính", "trình chiếu", "microsoft office", "đọc file docx"], "en": ["word processor", "spreadsheet", "presentation", "microsoft office", "docx", "xlsx", "pptx"]}
+    },
+    {
+      "id": "nidooffice",
+      "name": "NidoOffice",
+      "category": "office",
+      "icon": "nidooffice.png",
+      "summary": {"vi": "Bộ văn phòng của người Việt: Word, Excel, PowerPoint, PDF, ký số USB Token và AI cục bộ", "en": "Vietnamese-made office suite: Word, Excel, PowerPoint, PDF, USB Token signing and local AI"},
+      "pros": {
+        "vi": ["Của người Việt làm; chạy ngoại tuyến không cần mạng, không cần tài khoản", "Giữ nguyên định dạng .docx, .xlsx, .pptx khi mở và lưu; máy tính bảng tính viết bằng Rust", "Tích hợp PDF, OCR tiếng Việt, ký số USB Token (PKCS#11), đọc XML thuế điện tử và hỗ trợ AI cục bộ qua Ollama"],
+        "en": ["Made in Vietnam; runs offline with no account or telemetry", "Byte-preserving .docx, .xlsx and .pptx round-trip editing with a native Rust spreadsheet engine", "Built-in PDF studio, offline OCR, PKCS#11 USB Token signing, eTax XML viewer and optional local AI via Ollama"]
+      },
+      "cons": {
+        "vi": ["Mã nguồn đóng", "Cài xong chiếm khoảng {size}"],
+        "en": ["Closed source", "Takes about {size} once installed"]
+      },
+      "size_mb": 493,
+      "website": "https://office.nido-holdings.com/",
+      "install": {"recipe": "nidooffice"},
+      "source": "vendor-deb",
+      "detect": {"deb": "nidooffice"},
+      "licence": {"class": "freeware", "note": {"vi": "Của người Việt làm (Nido Holdings). Bản Standard miễn phí cho cá nhân, giáo dục và doanh nghiệp, không cần kích hoạt. Mã nguồn đóng; có gói Pro trả phí tùy chọn cho tính năng AI đám mây.", "en": "Made in Vietnam (Nido Holdings). Standard Edition is free for personal, educational and commercial use with no activation required. Closed source; an optional paid Pro plan adds cloud AI features."}},
+      "keywords": {"vi": ["soạn thảo văn bản", "word", "excel", "powerpoint", "bảng tính", "trình chiếu", "microsoft office", "đọc file docx", "pdf", "ký số", "usb token", "ocr"], "en": ["word processor", "spreadsheet", "presentation", "microsoft office", "docx", "xlsx", "pptx", "pdf", "ocr", "digital signature"]}
     },
     {
       "id": "wps-office",
